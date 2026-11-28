@@ -61,6 +61,17 @@ Every issue is written to `translation_issues.json`. Nothing is guessed: an unma
 
 Cross-check: the expansion already ships its own port of FireRed (419 `*_Frlg` maps). Diffing pokefirered's map scripts against those shows only a handful of command-level changes, which matches the rules above.
 
+## Feature ports (decision)
+
+When the source engine has a feature the target lacks, the tool should generate an equivalent instead of dropping the calls. First two cases, both from FireRed:
+
+- **Quest Log:** about 4,950 lines across 5 source files, with hooks in about 20 other files and a save block structure. 113 script calls in vanilla FireRed depend on it.
+- **Help System:** about 3,470 lines across several files, with hooks in about 20 other files. 19 script calls in vanilla FireRed depend on it.
+
+Plan: treat each as a feature pack. A pack copies the source engine's code into the target project, adds the glue (specials, save data, build rules) and registers the specials the scripts call. Until a pack is applied, calls to its specials stay flagged as unmapped rather than being dropped.
+
+Nothing here can be compiled in the development sandbox (no ARM toolchain), so packs need a build check elsewhere, for example CI in this repo using devkitARM.
+
 ## Limits right now
 
 - There is no ARM toolchain in the development sandbox, so the decomps cannot be built here. Script and struct definitions come from reading their source, not from a built reference ROM or symbol map.
