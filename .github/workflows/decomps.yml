@@ -108,6 +108,11 @@ jobs:
           set -o pipefail
           make clean >/dev/null 2>&1 || true
           make -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-emerald.log"
+      - name: Quest Log smoke summary
+        if: always()
+        run: |
+          echo "==== Quest Log smoke summary ===="
+          grep -aE "CHECK|phase[01]|playback|RESULT|exit=|overworld at|loaded|core reset|SIG|^#[0-9]|usage|failed" ql-smoke.txt | tail -50 || echo "no smoke output"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
