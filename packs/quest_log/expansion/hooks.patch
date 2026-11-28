@@ -67,6 +67,19 @@
  void StopPlayerAvatar(void);
  void SetSpinStartFacingDir(enum Direction direction);
  void GetXYCoordsOneStepInFrontOfPlayer(s16 *xPtr, s16 *yPtr);
+--- a/include/field_specials.h
++++ b/include/field_specials.h
+@@ -41,4 +41,10 @@
+ bool8 CutMoveRuinValleyCheck(void);
+ void CutMoveOpenDottedHoleDoor(void);
+ 
++#if IS_FRLG
++void QuestLog_CheckDepartingIndoorsMap(void);
++void QuestLog_TryRecordDepartedLocation(void);
++void SetUsedPkmnCenterQuestLogEvent(void);
++#endif
++
+ #endif // GUARD_FIELD_SPECIALS_H
 --- a/include/field_weather.h
 +++ b/include/field_weather.h
 @@ -143,6 +143,9 @@
@@ -1374,13 +1387,15 @@
  
 --- a/src/overworld.c
 +++ b/src/overworld.c
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,7 @@
  #include "global.h"
 +#include "quest_log.h"
++#include "quest_log_objects.h"
++#include "field_specials.h"
  #include "overworld.h"
  #include "battle_pyramid.h"
  #include "battle_setup.h"
-@@ -139,6 +140,13 @@
+@@ -139,6 +142,13 @@
  static void SpawnLinkPlayers(void);
  static void SetCameraToTrackGuestPlayer(void);
  static void ResumeMap(bool32);
@@ -1394,7 +1409,7 @@
  static void SetCameraToTrackPlayer(void);
  static void InitObjectEventsReturnToField(void);
  static void InitViewGraphics(void);
-@@ -411,6 +419,10 @@
+@@ -411,6 +421,10 @@
      VarSet(VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE, 0);
      FlagClear(FLAG_SYS_USE_STRENGTH);
      FlagClear(FLAG_SYS_USE_FLASH);
@@ -1405,7 +1420,7 @@
  }
  
  void Overworld_ResetStateAfterTeleport(void)
-@@ -423,6 +435,10 @@
+@@ -423,6 +437,10 @@
      FlagClear(FLAG_SYS_USE_STRENGTH);
      FlagClear(FLAG_SYS_USE_FLASH);
      RunScriptImmediately(EventScript_ResetMrBriney);
@@ -1416,7 +1431,7 @@
  }
  
  void Overworld_ResetStateAfterDigEscRope(void)
-@@ -434,6 +450,10 @@
+@@ -434,6 +452,10 @@
      VarSet(VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE, 0);
      FlagClear(FLAG_SYS_USE_STRENGTH);
      FlagClear(FLAG_SYS_USE_FLASH);
@@ -1427,7 +1442,7 @@
  }
  
  #if B_RESET_FLAGS_VARS_AFTER_WHITEOUT == TRUE
-@@ -975,6 +995,9 @@
+@@ -975,6 +997,9 @@
      UpdateLocationHistoryForRoamer();
      MoveAllRoamersToOtherLocationSets();
      gChainFishingDexNavStreak = 0;
@@ -1437,7 +1452,7 @@
      if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
          InitBattlePyramidMap(FALSE);
      else if (InTrainerHill())
-@@ -1659,6 +1682,9 @@
+@@ -1659,6 +1684,9 @@
  {
      struct FieldInput inputStruct;
  
@@ -1447,7 +1462,7 @@
      UpdatePlayerAvatarTransitionState();
      FieldClearPlayerInput(&inputStruct);
      FieldGetPlayerInput(&inputStruct, newKeys, heldKeys);
-@@ -1667,6 +1693,10 @@
+@@ -1667,6 +1695,10 @@
      {
          if (ProcessPlayerFieldInput(&inputStruct) == 1)
          {
@@ -1458,7 +1473,7 @@
              LockPlayerFieldControls();
              HideMapNamePopUpWindow();
          }
-@@ -1678,12 +1708,53 @@
+@@ -1678,12 +1710,53 @@
      // If stop running but keep holding B -> fix follower frame.
      if (PlayerHasFollowerNPC() && (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_ON_FOOT) && IsPlayerStandingStill())
          ObjectEventSetHeldMovement(&gObjectEvents[GetFollowerNPCObjectId()], GetFaceDirectionAnimNum(gObjectEvents[GetFollowerNPCObjectId()].facingDirection));
@@ -1513,7 +1528,7 @@
  }
  
  #define TINT_NIGHT Q_8_8(0.456) | Q_8_8(0.456) << 8 | Q_8_8(0.615) << 16
-@@ -1855,6 +1926,9 @@
+@@ -1855,6 +1928,9 @@
      RunTasks();
      AnimateSprites();
      CameraUpdate();
@@ -1523,7 +1538,7 @@
      UpdateCameraPanning();
      BuildOamBuffer();
      UpdatePaletteFade();
-@@ -1976,6 +2050,9 @@
+@@ -1976,6 +2052,9 @@
          state = 0;
          SetFollowerNPCData(FNPC_DATA_SURF_BLOB, FNPC_SURF_BLOB_NONE);
          DoMapLoadLoop(&state);
@@ -1533,7 +1548,7 @@
          SetFieldVBlankCallback();
          SetMainCallback1(CB1_Overworld);
          SetMainCallback2(CB2_Overworld);
-@@ -1995,6 +2072,13 @@
+@@ -1995,6 +2074,13 @@
  static void CB2_LoadMap2(void)
  {
      DoMapLoadLoop(&gMain.state);
@@ -1547,7 +1562,7 @@
      SetFieldVBlankCallback();
      SetMainCallback1(CB1_Overworld);
      SetMainCallback2(CB2_Overworld);
-@@ -2167,6 +2251,169 @@
+@@ -2167,6 +2253,169 @@
      }
  }
  
@@ -1717,7 +1732,7 @@
  static void FieldClearVBlankHBlankCallbacks(void)
  {
      if (UsedPokemonCenterWarp() == TRUE)
-@@ -2313,6 +2560,9 @@
+@@ -2313,6 +2562,9 @@
      case 1:
          ResetMirageTowerAndSaveBlockPtrs();
          ResetScreenForMapLoad();
@@ -1727,7 +1742,7 @@
          (*state)++;
          break;
      case 2:
-@@ -2320,8 +2570,19 @@
+@@ -2320,8 +2572,19 @@
          (*state)++;
          break;
      case 3:
@@ -1747,7 +1762,7 @@
          (*state)++;
          break;
      case 4:
-@@ -2602,6 +2863,9 @@
+@@ -2602,6 +2865,9 @@
      ResumePausedWeather();
      if (!a1)
          SetUpFieldTasks();
