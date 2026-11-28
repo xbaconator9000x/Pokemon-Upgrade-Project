@@ -1645,7 +1645,7 @@
              LockPlayerFieldControls();
              HideMapNamePopUpWindow();
          }
-@@ -1678,12 +1710,88 @@
+@@ -1678,12 +1710,97 @@
      // If stop running but keep holding B -> fix follower frame.
      if (PlayerHasFollowerNPC() && (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_ON_FOOT) && IsPlayerStandingStill())
          ObjectEventSetHeldMovement(&gObjectEvents[GetFollowerNPCObjectId()], GetFaceDirectionAnimNum(gObjectEvents[GetFollowerNPCObjectId()].facingDirection));
@@ -1699,9 +1699,14 @@
 +    gQLSelfTest[0]++;
 +    if (gQLSelfTest[0] == 300)
 +    {
-+        SetQuestLogEvent(QL_EVENT_USED_PKMN_CENTER, NULL);
++        {
++            u16 mapSec = gMapHeader.regionMapSectionId;
++            // party-action events like the Pokemon Center never start a scene; arriving somewhere does
++            SetQuestLogEvent(QL_EVENT_ARRIVED, &mapSec);
++        }
 +        gQLSelfTest[1] = gSaveBlock1Ptr->questLog[0].startType;
 +        gQLSelfTest[3] = gSaveBlock1Ptr->questLog[0].script[0];
++        gQLSelfTest[15] = 0;
 +        gQLSelfTest[2] = 1;
 +        gQLSelfTest[4] = gQuestLogPlaybackState;
 +        gQLSelfTest[5] = MenuHelpers_IsLinkActive();
@@ -1712,6 +1717,10 @@
 +        gQLSelfTest[10] = gQuestLogRecordingPointer != NULL;
 +        for (i = 0; i < QUEST_LOG_SCENE_COUNT; i++)
 +            gQLSelfTest[11 + i] = gSaveBlock1Ptr->questLog[i].startType;
++    }
++    else if (gQLSelfTest[0] == 600)
++    {
++        gQLSelfTest[15] = gQuestLogState;
 +    }
 +}
 +#define QL_SELFTEST_TICK() QL_SelfTestTick()
@@ -1735,7 +1744,7 @@
  }
  
  #define TINT_NIGHT Q_8_8(0.456) | Q_8_8(0.456) << 8 | Q_8_8(0.615) << 16
-@@ -1855,6 +1963,9 @@
+@@ -1855,6 +1972,9 @@
      RunTasks();
      AnimateSprites();
      CameraUpdate();
@@ -1745,7 +1754,7 @@
      UpdateCameraPanning();
      BuildOamBuffer();
      UpdatePaletteFade();
-@@ -1976,6 +2087,9 @@
+@@ -1976,6 +2096,9 @@
          state = 0;
          SetFollowerNPCData(FNPC_DATA_SURF_BLOB, FNPC_SURF_BLOB_NONE);
          DoMapLoadLoop(&state);
@@ -1755,7 +1764,7 @@
          SetFieldVBlankCallback();
          SetMainCallback1(CB1_Overworld);
          SetMainCallback2(CB2_Overworld);
-@@ -1995,6 +2109,13 @@
+@@ -1995,6 +2118,13 @@
  static void CB2_LoadMap2(void)
  {
      DoMapLoadLoop(&gMain.state);
@@ -1769,7 +1778,7 @@
      SetFieldVBlankCallback();
      SetMainCallback1(CB1_Overworld);
      SetMainCallback2(CB2_Overworld);
-@@ -2167,6 +2288,169 @@
+@@ -2167,6 +2297,169 @@
      }
  }
  
@@ -1939,7 +1948,7 @@
  static void FieldClearVBlankHBlankCallbacks(void)
  {
      if (UsedPokemonCenterWarp() == TRUE)
-@@ -2313,6 +2597,9 @@
+@@ -2313,6 +2606,9 @@
      case 1:
          ResetMirageTowerAndSaveBlockPtrs();
          ResetScreenForMapLoad();
@@ -1949,7 +1958,7 @@
          (*state)++;
          break;
      case 2:
-@@ -2320,8 +2607,19 @@
+@@ -2320,8 +2616,19 @@
          (*state)++;
          break;
      case 3:
@@ -1969,7 +1978,7 @@
          (*state)++;
          break;
      case 4:
-@@ -2602,6 +2900,9 @@
+@@ -2602,6 +2909,9 @@
      ResumePausedWeather();
      if (!a1)
          SetUpFieldTasks();

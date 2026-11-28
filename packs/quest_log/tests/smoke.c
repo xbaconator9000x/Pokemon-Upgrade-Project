@@ -58,7 +58,7 @@ int main(int argc, char **argv)
                    core->busRead32(core, selftest + 28), core->busRead32(core, selftest + 32), core->busRead32(core, selftest + 36),
                    core->busRead32(core, selftest + 40), core->busRead32(core, selftest + 44), core->busRead32(core, selftest + 48),
                    core->busRead32(core, selftest + 52), core->busRead32(core, selftest + 56));
-            return (fired == 1 && startType != 0 && script0 != 0) ? 0 : 1;
+            return (fired == 1 && startType != 0 && script0 != 0 && core->busRead32(core, selftest + 36) == 1 && core->busRead32(core, selftest + 60) == 1) ? 0 : 1;
         }
     }
     printf("RESULT overworld=no frames=%d cb2=%08X questLogState=%d\n", last,
