@@ -1,5 +1,6 @@
 data/specials.inc
 include/battle.h
+include/config/save.h
 include/event_object_movement.h
 include/field_control_avatar.h
 include/field_effect.h

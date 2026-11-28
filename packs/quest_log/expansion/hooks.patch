@@ -19,6 +19,32 @@
      struct BattlerState battlerState[MAX_BATTLERS_COUNT];
      struct PartyState partyState[MAX_BATTLE_TRAINERS][PARTY_SIZE];
      struct EventStates eventState;
+--- a/include/config/save.h
++++ b/include/config/save.h
+@@ -5,15 +5,15 @@
+ #define SKIP_SAVE_CONFIRMATION              FALSE   // If TRUE, skips the "There is already a saved file" confirmation when overwriting a save.
+ 
+ // SaveBlock1 configs
+-#define FREE_EXTRA_SEEN_FLAGS_SAVEBLOCK1    FALSE   // Free up unused Pokédex seen flags (52 bytes).
+-#define FREE_TRAINER_HILL                   FALSE   // Frees up Trainer Hill data (28 bytes).
++#define FREE_EXTRA_SEEN_FLAGS_SAVEBLOCK1    IS_FRLG /* Quest Log needs the room */   // Free up unused Pokédex seen flags (52 bytes).
++#define FREE_TRAINER_HILL                   IS_FRLG /* Quest Log needs the room */   // Frees up Trainer Hill data (28 bytes).
+ #define FREE_TRAINER_TOWER                  FALSE   // Frees up Trainer Tower data (x bytes).
+-#define FREE_MYSTERY_EVENT_BUFFERS          FALSE   // Frees up ramScript (1104 bytes).
+-#define FREE_MATCH_CALL                     FALSE   // Frees up match call and rematch / VS Seeker data. (104 bytes).
+-#define FREE_UNION_ROOM_CHAT                FALSE   // Frees up union room chat (212 bytes).
+-#define FREE_ENIGMA_BERRY                   FALSE   // Frees up E-Reader Enigma Berry data (52 bytes).
+-#define FREE_LINK_BATTLE_RECORDS            FALSE   // Frees up link battle record data (88 bytes).
+-#define FREE_MYSTERY_GIFT                   FALSE   // Frees up Mystery Gift data (876 bytes).
++#define FREE_MYSTERY_EVENT_BUFFERS          IS_FRLG /* Quest Log needs the room */   // Frees up ramScript (1104 bytes).
++#define FREE_MATCH_CALL                     IS_FRLG /* Quest Log needs the room */   // Frees up match call and rematch / VS Seeker data. (104 bytes).
++#define FREE_UNION_ROOM_CHAT                IS_FRLG /* Quest Log needs the room */   // Frees up union room chat (212 bytes).
++#define FREE_ENIGMA_BERRY                   IS_FRLG /* Quest Log needs the room */   // Frees up E-Reader Enigma Berry data (52 bytes).
++#define FREE_LINK_BATTLE_RECORDS            IS_FRLG /* Quest Log needs the room */   // Frees up link battle record data (88 bytes).
++#define FREE_MYSTERY_GIFT                   IS_FRLG /* Quest Log needs the room */   // Frees up Mystery Gift data (876 bytes).
+                                             // SaveBlock1 total: 2516 bytes
+ // SaveBlock2 configs
+ #define FREE_BATTLE_TOWER_E_READER          FALSE   // Frees up Battle Tower E-Reader data (188 bytes).
 --- a/include/event_object_movement.h
 +++ b/include/event_object_movement.h
 @@ -184,6 +184,9 @@
@@ -181,14 +207,54 @@
  struct SaveBlock1
  {
      /*0x00*/ struct Coords16 pos;
-@@ -1209,6 +1278,7 @@
- #if IS_FRLG
-     u8 rivalName[PLAYER_NAME_LENGTH + 1];
-     struct DaycareMon route5DayCareMon;
-+    struct QuestLogScene questLog[QUEST_LOG_SCENE_COUNT];
- #endif
-     // sizeof: 0x3???
- };
+@@ -1134,6 +1203,39 @@
+     /*0x139C*/ u16 vars[VARS_COUNT];
+     /*0x159C*/ u32 gameStats[NUM_GAME_STATS];
+     /*0x169C*/ struct BerryTree berryTrees[BERRY_TREES_COUNT];
++#if IS_FRLG
++    // FRLG never uses the Emerald-only data below, so the Quest Log scenes share its space.
++    union {
++        struct {
++    /*0x1A9C*/ struct SecretBase secretBases[SECRET_BASES_COUNT];
++    /*0x271C*/ u8 playerRoomDecorations[DECOR_MAX_PLAYERS_HOUSE];
++    /*0x2728*/ u8 playerRoomDecorationPositions[DECOR_MAX_PLAYERS_HOUSE];
++    /*0x2734*/ u8 decorationDesks[10];
++    /*0x273E*/ u8 decorationChairs[10];
++    /*0x2748*/ u8 decorationPlants[10];
++    /*0x2752*/ u8 decorationOrnaments[30];
++    /*0x2770*/ u8 decorationMats[30];
++    /*0x278E*/ u8 decorationPosters[10];
++    /*0x2798*/ u8 decorationDolls[40];
++    /*0x27C0*/ u8 decorationCushions[10];
++    /*0x27CC*/ TVShow tvShows[TV_SHOWS_COUNT];
++    /*0x27CA*/ //u8 padding4[2];
++    /*0x2B50*/ PokeNews pokeNews[POKE_NEWS_COUNT];
++    /*0x2B90*/ enum Species outbreakPokemonSpecies;
++    /*0x2B92*/ u8 outbreakLocationMapNum;
++    /*0x2B93*/ u8 outbreakLocationMapGroup;
++    /*0x2B94*/ u8 outbreakPokemonLevel;
++    /*0x2B95*/ u8 outbreakUnused1;
++    /*0x2B96*/ u16 outbreakUnused2;
++    /*0x2B98*/ u16 outbreakPokemonMoves[MAX_MON_MOVES];
++    /*0x2BA0*/ u8 outbreakUnused3;
++    /*0x2BA1*/ u8 outbreakPokemonProbability;
++    /*0x2BA2*/ u16 outbreakDaysLeft;
++    /*0x2BA4*/ struct GabbyAndTyData gabbyAndTyData;
++        };
++        struct QuestLogScene questLog[QUEST_LOG_SCENE_COUNT];
++    };
++#else
+     /*0x1A9C*/ struct SecretBase secretBases[SECRET_BASES_COUNT];
+     /*0x271C*/ u8 playerRoomDecorations[DECOR_MAX_PLAYERS_HOUSE];
+     /*0x2728*/ u8 playerRoomDecorationPositions[DECOR_MAX_PLAYERS_HOUSE];
+@@ -1159,6 +1261,7 @@
+     /*0x2BA1*/ u8 outbreakPokemonProbability;
+     /*0x2BA2*/ u16 outbreakDaysLeft;
+     /*0x2BA4*/ struct GabbyAndTyData gabbyAndTyData;
++#endif
+     /*0x2BB0*/ u16 easyChatProfile[EASY_CHAT_BATTLE_WORDS_COUNT];
+     /*0x2BBC*/ u16 easyChatBattleStart[EASY_CHAT_BATTLE_WORDS_COUNT];
+     /*0x2BC8*/ u16 easyChatBattleWon[EASY_CHAT_BATTLE_WORDS_COUNT];
 --- a/include/overworld.h
 +++ b/include/overworld.h
 @@ -202,4 +202,13 @@
