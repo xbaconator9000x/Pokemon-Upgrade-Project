@@ -6,9 +6,12 @@
 #include <mgba/gba/interface.h>
 #include <mgba-util/image.h>
 #include <mgba-util/vfs.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+enum { KEY_A = 0, KEY_B, KEY_SELECT, KEY_START, KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN };
 
 int main(int argc, char **argv)
 {
@@ -22,7 +25,8 @@ int main(int argc, char **argv)
     core->baseVideoSize(core, &w, &h);
     mColor *buf = calloc(w * h, sizeof(mColor));
     core->setVideoBuffer(core, buf, w);
-    if (!mCoreLoadFile(core, argv[1])) { puts("load failed"); return 2; }
+    struct VFile *rom = VFileOpen(argv[1], O_RDONLY);
+    if (!rom || !core->loadROM(core, rom)) { puts("load failed"); return 2; }
     core->reset(core);
 
     int reached = 0, walkFrom = 0, last = 0;
@@ -32,11 +36,11 @@ int main(int argc, char **argv)
         int ql = core->busRead8(core, qlState);
         if (!reached) {
             int ph = f % 40;
-            if (ph < 4) keys |= 1 << GBA_KEY_A;
-            if (ph == 20) keys |= 1 << GBA_KEY_START;
+            if (ph < 4) keys |= 1 << KEY_A;
+            if (ph == 20) keys |= 1 << KEY_START;
             if (cb2 == cb2Overworld + 1) { reached = f; walkFrom = f + 60; printf("overworld at frame %d\n", f); }
         } else if (f > walkFrom && f < walkFrom + 600) {
-            keys |= 1 << ((((f - walkFrom) / 40) % 2 == 0) ? GBA_KEY_DOWN : GBA_KEY_UP);
+            keys |= 1 << ((((f - walkFrom) / 40) % 2 == 0) ? KEY_DOWN : KEY_UP);
         }
         core->setKeys(core, keys);
         core->runFrame(core);
