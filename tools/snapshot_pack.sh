@@ -3,7 +3,7 @@
 # usage: tools/snapshot_pack.sh <working clone> <pristine clone at BASE_COMMIT>
 set -e
 W=$1; U=$2; P=$(dirname "$0")/../packs/quest_log/expansion
-NEW="graphics/quest_log graphics/text_window/quest_log.png include/constants/quest_log.h include/gflib.h include/help_system.h include/quest_log.h include/quest_log_battle.h include/quest_log_objects.h include/quest_log_player.h src/data/text/quest_log.h src/help_system_stub.c src/quest_log.c src/quest_log_battle.c src/quest_log_events.c src/quest_log_objects.c src/quest_log_player.c"
+NEW="graphics/quest_log graphics/text_window/quest_log.png include/constants/quest_log.h include/gflib.h include/help_system.h include/quest_log.h include/quest_log_battle.h include/quest_log_objects.h include/quest_log_player.h src/data/text/quest_log.h src/help_system_stub.c src/quest_log.c src/quest_log_battle.c src/quest_log_compat.c src/quest_log_events.c src/quest_log_objects.c src/quest_log_player.c"
 rm -rf "$P/new" "$P/hooks.patch"; mkdir -p "$P/new"; : > "$P/hooks.patch"
 for n in $NEW; do mkdir -p "$P/new/$(dirname $n)"; cp -r "$W/$n" "$P/new/$n"; done
 (cd "$U" && git ls-files) | while read f; do

@@ -1,13 +1,17 @@
 data/specials.inc
 include/battle.h
+include/event_object_movement.h
 include/field_control_avatar.h
 include/field_effect.h
+include/field_player_avatar.h
+include/field_weather.h
 include/fieldmap.h
 include/global.h
 include/overworld.h
 include/script.h
 include/strings.h
 include/text_window.h
+include/wild_encounter.h
 src/battle_util.c
 src/event_data.c
 src/event_object_movement.c

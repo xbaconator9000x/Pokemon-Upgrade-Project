@@ -2,6 +2,7 @@
 
 #if IS_FRLG
 #include "gflib.h"
+#include "random.h"
 #include "task.h"
 #include "menu.h"
 #include "menu_helpers.h"

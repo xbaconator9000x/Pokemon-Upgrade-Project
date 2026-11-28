@@ -19,6 +19,18 @@
      struct BattlerState battlerState[MAX_BATTLERS_COUNT];
      struct PartyState partyState[MAX_BATTLE_TRAINERS][PARTY_SIZE];
      struct EventStates eventState;
+--- a/include/event_object_movement.h
++++ b/include/event_object_movement.h
+@@ -184,6 +184,9 @@
+ void MoveObjectEventToMapCoords(struct ObjectEvent *objectEvent, s16 x, s16 y);
+ void TryOverrideObjectEventTemplateCoords(u8 localId, u8 mapNum, u8 mapGroup);
+ void InitObjectEventPalettes(u8 reflectionType);
++#if IS_FRLG
++void QL_UpdateObjectEventCurrentMovement(struct ObjectEvent *objectEvent, struct Sprite *sprite);
++#endif
+ void UpdateObjectEventCurrentMovement(struct ObjectEvent *objectEvent, struct Sprite *sprite, bool8 (*callback)(struct ObjectEvent *, struct Sprite *));
+ bool8 ObjectEventFaceOppositeDirection(struct ObjectEvent *objectEvent, enum Direction direction);
+ enum Direction GetOppositeDirection(enum Direction direction);
 --- a/include/field_control_avatar.h
 +++ b/include/field_control_avatar.h
 @@ -22,6 +22,10 @@
@@ -42,6 +54,31 @@
  void FieldEffectScript_LoadFadedPalette(u8 **script);
  void FieldEffect_LoadFadedPalette(struct SpritePalette *palette, enum ColorMapType colorMap);
  void FieldEffectScript_LoadPalette(u8 **script);
+--- a/include/field_player_avatar.h
++++ b/include/field_player_avatar.h
+@@ -36,6 +36,10 @@
+ void CancelPlayerForcedMovement(void);
+ void InitPlayerAvatar(s16 x, s16 y, enum Direction direction, enum Gender gender);
+ void PlayerFreeze(void);
++#if IS_FRLG
++void CreateStopSurfingTask_NoMusicChange(u8 direction);
++void HandleEnforcedLookDirectionOnPlayerStopMoving(void);
++#endif
+ void StopPlayerAvatar(void);
+ void SetSpinStartFacingDir(enum Direction direction);
+ void GetXYCoordsOneStepInFrontOfPlayer(s16 *xPtr, s16 *yPtr);
+--- a/include/field_weather.h
++++ b/include/field_weather.h
+@@ -143,6 +143,9 @@
+ extern const u8 gWeatherFogHorizontalTiles[];
+ 
+ void StartWeather(void);
++#if IS_FRLG
++void SlightlyDarkenPalsInWeather(u16 *palbuf, u16 *unused, u32 size);
++#endif
+ void SetNextWeather(u8 weather);
+ void SetCurrentAndNextWeather(u8 weather);
+ void SetCurrentAndNextWeatherNoDelay(u8 weather);
 --- a/include/fieldmap.h
 +++ b/include/fieldmap.h
 @@ -68,4 +68,8 @@
@@ -141,12 +178,13 @@
  };
 --- a/include/overworld.h
 +++ b/include/overworld.h
-@@ -202,4 +202,12 @@
+@@ -202,4 +202,13 @@
  void Overworld_CreditsMainCB(void);
  bool32 Overworld_DoScrollSceneForCredits(u8 *, const struct CreditsOverworldCmd *);
  
 +#if IS_FRLG
 +// Quest Log (ported from pokefirered)
++void Overworld_SetWarpDestinationFromWarp(struct WarpData *warp);
 +void CB2_SetUpOverworldForQLPlayback(void);
 +void CB2_SetUpOverworldForQLPlaybackWithWarpExit(void);
 +void CB2_EnterFieldFromQuestLog(void);
@@ -316,6 +354,17 @@
  void LoadDexNavWindowGfx(u8 windowId, u16 destOffset, u8 palOffset);
  
  #endif // GUARD_TEXT_WINDOW_H
+--- a/include/wild_encounter.h
++++ b/include/wild_encounter.h
+@@ -80,4 +80,8 @@
+ u8 GetLandEncounterSlotForMatchCall(void);
+ u8 GetWaterEncounterSlotForMatchCall(void);
+ 
++#if IS_FRLG
++void DisableWildEncounters(bool8 state);
++#endif
++
+ #endif // GUARD_WILD_ENCOUNTER_H
 --- a/src/battle_util.c
 +++ b/src/battle_util.c
 @@ -11237,6 +11237,9 @@
@@ -443,7 +492,38 @@
  }
  
  void PatchObjectPaletteRange(const u16 *paletteTags, u8 minSlot, u8 maxSlot)
-@@ -6935,6 +6937,10 @@
+@@ -6818,6 +6820,30 @@
+     ObjectEventUpdateSubpriority(objectEvent, sprite);
+ }
+ 
++#if IS_FRLG
++// Quest Log playback runs held movements without the idle-movement callback
++void QL_UpdateObjectEventCurrentMovement(struct ObjectEvent *objectEvent, struct Sprite *sprite)
++{
++    DoGroundEffects_OnSpawn(objectEvent, sprite);
++    TryEnableObjectEventAnim(objectEvent, sprite);
++
++    if (ObjectEventIsHeldMovementActive(objectEvent) && !sprite->animBeginning)
++        ObjectEventExecHeldMovementAction(objectEvent, sprite);
++
++    if (MetatileBehavior_IsIce_2(objectEvent->currentMetatileBehavior) == TRUE
++     || MetatileBehavior_IsTrickHouseSlipperyFloor(objectEvent->currentMetatileBehavior) == TRUE)
++        objectEvent->disableAnim = TRUE;
++    else
++        objectEvent->disableAnim = FALSE;
++
++    DoGroundEffects_OnBeginStep(objectEvent, sprite);
++    DoGroundEffects_OnFinishStep(objectEvent, sprite);
++    UpdateObjectEventSpriteAnimPause(objectEvent, sprite);
++    UpdateObjectEventVisibility(objectEvent, sprite);
++    ObjectEventUpdateSubpriority(objectEvent, sprite);
++}
++#endif
++
+ #define dirn_to_anim(name, table)\
+ u8 name(u32 idx)\
+ {\
+@@ -6935,6 +6961,10 @@
  {
      objectEvent->movementActionId = TryUpdateMovementActionOnStairs(objectEvent, animId);
      sprite->sActionFuncId = 0;
@@ -779,7 +859,7 @@
          CreateStopSurfingTask(direction);
          return TRUE;
      }
-@@ -1973,6 +1988,12 @@
+@@ -1973,9 +1988,37 @@
  
  void SeafoamIslandsB4F_CurrentDumpsPlayerOnLand(void)
  {
@@ -792,6 +872,31 @@
      CreateStopSurfingTask(DIR_NORTH);
  }
  
++#if IS_FRLG
++// Quest Log playback: dismount without touching the music
++void CreateStopSurfingTask_NoMusicChange(u8 direction)
++{
++    u8 taskId;
++
++    LockPlayerFieldControls();
++    FreezeObjectEvents();
++    gPlayerAvatar.flags &= ~PLAYER_AVATAR_FLAG_SURFING;
++    gPlayerAvatar.flags |= PLAYER_AVATAR_FLAG_ON_FOOT;
++    gPlayerAvatar.preventStep = TRUE;
++    taskId = CreateTask(Task_StopSurfingInit, 0xFF);
++    gTasks[taskId].data[0] = direction;
++    Task_StopSurfingInit(taskId);
++}
++
++void HandleEnforcedLookDirectionOnPlayerStopMoving(void)
++{
++    PlayerFreeze();
++}
++#endif
++
+ static void CreateStopSurfingTask(enum Direction direction)
+ {
+     u8 taskId;
 --- a/src/field_screen_effect.c
 +++ b/src/field_screen_effect.c
 @@ -1,4 +1,5 @@
@@ -1065,13 +1170,37 @@
              BlendPalettes(0x00000080, 16, RGB_BLACK);
 --- a/src/field_weather.c
 +++ b/src/field_weather.c
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,6 @@
  #include "global.h"
++#include "field_effect.h"
 +#include "quest_log.h"
  #include "constants/songs.h"
  #include "constants/weather.h"
  #include "constants/rgb.h"
-@@ -200,6 +201,7 @@
+@@ -194,12 +196,30 @@
+ 
+ const u16 ALIGNED(4) gFogPalette[] = INCGFX_U16("graphics/weather/fog.pal", ".gbapal");
+ 
++#if IS_FRLG
++// Quest Log playback: slightly darken palettes while it is raining or snowing
++void SlightlyDarkenPalsInWeather(u16 *palbuf, u16 *unused, u32 size)
++{
++    switch (gWeatherPtr->currWeather)
++    {
++    case WEATHER_RAIN:
++    case WEATHER_SNOW:
++    case WEATHER_RAIN_THUNDERSTORM:
++    case WEATHER_SHADE:
++    case WEATHER_DOWNPOUR:
++        BlendPalettesAt(palbuf, RGB_BLACK, 3, size);
++        break;
++    }
++}
++#endif
++
+ void StartWeather(void)
+ {
+     if (!FuncIsActiveTask(Task_WeatherMain))
      {
          u8 index = AllocSpritePalette(PALTAG_WEATHER);
          CpuCopy32(gFogPalette, &gPlttBufferUnfaded[OBJ_PLTT_ID(index)], PLTT_SIZE_4BPP);
@@ -1336,8 +1465,8 @@
 +#if IS_FRLG
 +    RunQuestLogCB();
 +#endif
-+}
-+
+ }
+ 
 +#if IS_FRLG
 +static void DoCB1_Overworld_QuestLogPlayback(void)
 +{
@@ -1366,9 +1495,9 @@
 +        RunQuestLogCB();
 +    }
 +    FieldClearPlayerInput(&gQuestLogFieldInput);
- }
++}
 +#endif
- 
++
  void CB1_Overworld(void)
  {
      if (gMain.callback2 == CB2_Overworld)
@@ -1418,13 +1547,18 @@
      SetFieldVBlankCallback();
      SetMainCallback1(CB1_Overworld);
      SetMainCallback2(CB2_Overworld);
-@@ -2167,6 +2251,164 @@
+@@ -2167,6 +2251,169 @@
      }
  }
  
 +#if IS_FRLG
 +
 +// ---- Quest Log playback (ported from pokefirered) ----
++
++void Overworld_SetWarpDestinationFromWarp(struct WarpData *warp)
++{
++    sWarpDestination = *warp;
++}
 +
 +static void QL_LoadMapNormal(void)
 +{
@@ -1583,7 +1717,7 @@
  static void FieldClearVBlankHBlankCallbacks(void)
  {
      if (UsedPokemonCenterWarp() == TRUE)
-@@ -2313,6 +2555,9 @@
+@@ -2313,6 +2560,9 @@
      case 1:
          ResetMirageTowerAndSaveBlockPtrs();
          ResetScreenForMapLoad();
@@ -1593,7 +1727,7 @@
          (*state)++;
          break;
      case 2:
-@@ -2320,8 +2565,19 @@
+@@ -2320,8 +2570,19 @@
          (*state)++;
          break;
      case 3:
@@ -1613,7 +1747,7 @@
          (*state)++;
          break;
      case 4:
-@@ -2602,6 +2858,9 @@
+@@ -2602,6 +2863,9 @@
      ResumePausedWeather();
      if (!a1)
          SetUpFieldTasks();
@@ -1704,7 +1838,7 @@
 +            {
 +                if (gQuestLogState != QL_STATE_PLAYBACK)
 +                {
-+                    ClearMsgBoxCancelableState();
++                    // FR also cleared the message box cancel state here; the expansion has no such state
 +                    if (qlogInput != QL_INPUT_A && qlogInput != QL_INPUT_B)
 +                        SetQuestLogInputIsDpadFlag();
 +                    else
@@ -1908,7 +2042,22 @@
  #include "battle_setup.h"
  #include "battle_pike.h"
  #include "battle_pyramid.h"
-@@ -1040,6 +1041,8 @@
+@@ -1030,6 +1031,14 @@
+     return SPECIES_NONE;
+ }
+ 
++#if IS_FRLG
++// Quest Log playback switches wild encounters off
++void DisableWildEncounters(bool8 state)
++{
++    sWildEncountersDisabled = state;
++}
++#endif
++
+ bool8 UpdateRepelCounter(void)
+ {
+     u16 repelLureVar = VarGet(VAR_REPEL_STEP_COUNT);
+@@ -1040,6 +1049,8 @@
          return FALSE;
      if (InUnionRoom() == TRUE)
          return FALSE;

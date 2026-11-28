@@ -251,4 +251,12 @@ bool8 QL_LoadEvent(const u16 *);
 bool8 QL_TryRepeatEvent(const u16 *);
 void QL_RecordWait(u16);
 
+// Helpers from quest_log_compat.c
+void BlendPalettesAt(u16 *palbuff, u16 blend_pal, u32 coefficient, s32 size);
+void CopyPaletteInvertedTint(const u16 *src, u16 *dst, u16 count, u8 tone);
+void ResetSpecialVars(void);
+void ClearPCItemSlots(void);
+void ClearPlayerHeldMovementAndUnfreezeObjectEvents(void);
+void QL_AlignFishingAnimationFrames(struct Sprite *playerSprite);
+
 #endif //GUARD_QUEST_LOG_H
