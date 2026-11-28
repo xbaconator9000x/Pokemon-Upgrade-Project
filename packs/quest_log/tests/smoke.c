@@ -95,7 +95,9 @@ int main(int argc, char **argv)
         printf("INFO help opened count=%u (after L press), overworld ticks stalled=%d\n", opened, ST(0) <= ticks0 + 310 ? 1 : 0);
         for (f = 0; f < 3000 && core->busRead8(core, closeAddr) == 0; f++) {
             uint32_t k = 0;
-            if (f % 30 < 4) k |= 1 << KEY_B;
+            // welcome screen waits for A (first open only); L closes the menu from any level
+            if (f % 120 < 4) k |= 1 << KEY_A;
+            else if (f % 120 >= 60 && f % 120 < 64) k |= 1 << 9;
             core->setKeys(core, k);
             core->runFrame(core);
         }
