@@ -83,8 +83,7 @@ jobs:
         run: |
           set -o pipefail
           make firered -k -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-firered.log"
-      - name: Runtime smoke test with libmgba (non-fatal)
-        continue-on-error: true
+      - name: Runtime smoke test with libmgba (record, save, reload, playback)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq cmake ninja-build zlib1g-dev libpng-dev libzip-dev gdb
@@ -98,6 +97,8 @@ jobs:
           ls /tmp/mgba/build/*.so* | tee emulator-probe.txt
           DEFS=$(ninja -C /tmp/mgba/build -t commands | grep "src/gba/core.c" | head -1 | grep -o " -D[^ ]*" | tr "\n" " "); echo "DEFS=$DEFS" | tee -a emulator-probe.txt; gcc -g -O0 $DEFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke 2>&1 | tee -a emulator-probe.txt
           LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) > ql-smoke.txt 2>&1; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
+          # gdb -batch always exits 0, so the harness verdict is read from its RESULT line
+          grep -aq "^RESULT PASS" ql-smoke.txt
       - name: Remove self-test define
         if: always()
         run: sed -i '/define QL_SELFTEST/d' src/include/quest_log.h
