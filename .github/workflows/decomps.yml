@@ -83,6 +83,11 @@ jobs:
         run: |
           set -o pipefail
           make firered -k -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-firered.log"
+      - name: Emulator probe (non-fatal)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mgba-sdl || true
+          { which mgba mgba-sdl; mgba --version || mgba-sdl --version; (mgba -h || mgba-sdl -h) 2>&1 | grep -iE "script|lua|bios|frames|savestate|-t" ; ls src/pokefirered.gba; } 2>&1 | tee emulator-probe.txt
       - name: Build Emerald mode
         if: always()
         working-directory: src
@@ -94,4 +99,6 @@ jobs:
         if: always()
         with:
           name: quest-log-build-logs
-          path: build-*.log
+          path: |
+            build-*.log
+            emulator-probe.txt
