@@ -83,11 +83,21 @@ jobs:
         run: |
           set -o pipefail
           make firered -k -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-firered.log"
-      - name: Emulator probe (non-fatal)
+      - name: Runtime smoke test in mGBA (non-fatal)
         continue-on-error: true
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq mgba-sdl || true
-          { which mgba mgba-sdl; mgba --version || mgba-sdl --version; (mgba -h || mgba-sdl -h) 2>&1 | grep -iE "script|lua|bios|frames|savestate|-t" ; ls src/pokefirered.gba; } 2>&1 | tee emulator-probe.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build libsdl2-dev liblua5.4-dev libzip-dev libpng-dev libedit-dev xvfb
+          git clone -q --depth 1 https://github.com/mgba-emu/mgba.git /tmp/mgba
+          cmake -S /tmp/mgba -B /tmp/mgba/build -G Ninja -DBUILD_QT=OFF -DBUILD_SDL=ON -DUSE_LUA=ON -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DUSE_FFMPEG=OFF -DUSE_DISCORD_RPC=OFF -DUSE_SQLITE3=OFF -DUSE_EPOXY=OFF -DBUILD_TEST=OFF -DBUILD_EXAMPLE=OFF -DBUILD_SUITE=OFF >/dev/null
+          cmake --build /tmp/mgba/build -j$(nproc) >/dev/null
+          MAP=$(ls src/pokefirered.map)
+          addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
+          { echo "ADDR = {"; for n in gMain gQuestLogState CB2_Overworld; do echo "  $n = $(addr $n),"; done; echo "}"; cat packs/quest_log/tests/smoke.lua; } > /tmp/smoke_full.lua
+          head -5 /tmp/smoke_full.lua | tee emulator-probe.txt
+          export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy QL_OUT=$PWD/ql-smoke.txt
+          timeout 600 xvfb-run -a /tmp/mgba/build/sdl/mgba -C logLevel=0 --script /tmp/smoke_full.lua src/pokefirered.gba >> emulator-probe.txt 2>&1 || true
+          cat ql-smoke.txt || true
       - name: Build Emerald mode
         if: always()
         working-directory: src
@@ -102,3 +112,4 @@ jobs:
           path: |
             build-*.log
             emulator-probe.txt
+            ql-smoke.txt
