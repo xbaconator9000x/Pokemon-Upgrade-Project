@@ -1,4 +1,6 @@
 #include "global.h"
+
+#if IS_FRLG
 #include "gflib.h"
 #include "task.h"
 #include "menu.h"
@@ -1765,3 +1767,9 @@ static void QuestLogResetFlagsOrVars(u8 state, struct FlagOrVarRecord * records,
         }
     }
 }
+#else // !IS_FRLG
+// The Quest Log only exists in FRLG mode. These stay defined so the shared specials table links.
+void GetQuestLogState(void) {}
+void QuestLog_CutRecording(void) {}
+void QuestLog_StartRecordingInputsAfterDeferredEvent(void) {}
+#endif // IS_FRLG

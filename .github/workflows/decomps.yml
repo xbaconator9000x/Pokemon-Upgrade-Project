@@ -57,3 +57,41 @@ jobs:
         with:
           name: expansion-firered-maps
           path: out/
+
+  quest-log-pack:
+    # Applies packs/quest_log/expansion onto the pinned expansion commit and builds both
+    # FireRed mode (feature enabled) and Emerald mode (feature must compile out cleanly).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+      - name: Fetch pinned expansion commit
+        run: |
+          base=$(cat packs/quest_log/expansion/BASE_COMMIT)
+          git init src
+          git -C src fetch --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+          git -C src checkout FETCH_HEAD
+      - name: Apply pack
+        run: |
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/quest_log/expansion/hooks.patch"
+          cp -r packs/quest_log/expansion/new/. src/
+      - name: Build FireRed mode
+        working-directory: src
+        run: |
+          set -o pipefail
+          make firered -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-firered.log"
+      - name: Build Emerald mode
+        if: always()
+        working-directory: src
+        run: |
+          set -o pipefail
+          make clean >/dev/null 2>&1 || true
+          make -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-emerald.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quest-log-build-logs
+          path: build-*.log

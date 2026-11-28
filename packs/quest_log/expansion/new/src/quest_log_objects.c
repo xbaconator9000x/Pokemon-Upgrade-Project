@@ -1,4 +1,6 @@
 #include "global.h"
+
+#if IS_FRLG
 #include "quest_log.h"
 #include "fieldmap.h"
 #include "field_player_avatar.h"
@@ -144,3 +146,4 @@ void QL_TryStopSurfing(void)
         }
     }
 }
+#endif // IS_FRLG

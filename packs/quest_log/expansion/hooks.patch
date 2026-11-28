@@ -1,3 +1,12 @@
+--- a/data/specials.inc
++++ b/data/specials.inc
+@@ -637,3 +637,6 @@
+ 	def_special UpdateTrainerCardPhotoIcons
+ 	def_special StickerManGetBragFlags
+ 	def_special CheckAddCoins
++	def_special GetQuestLogState
++	def_special QuestLog_CutRecording
++	def_special QuestLog_StartRecordingInputsAfterDeferredEvent
 --- a/include/battle.h
 +++ b/include/battle.h
 @@ -585,6 +585,9 @@
@@ -10,6 +19,19 @@
      struct BattlerState battlerState[MAX_BATTLERS_COUNT];
      struct PartyState partyState[MAX_BATTLE_TRAINERS][PARTY_SIZE];
      struct EventStates eventState;
+--- a/include/field_control_avatar.h
++++ b/include/field_control_avatar.h
+@@ -22,6 +22,10 @@
+     u8 dpadDirection;
+ };
+ 
++#if IS_FRLG
++extern struct FieldInput gFieldInputRecord;
++#endif
++
+ void GetPlayerPosition(struct MapPosition *);
+ void FieldClearPlayerInput(struct FieldInput *pStruct);
+ void FieldGetPlayerInput(struct FieldInput *pStruct, u16 keys, u16 heldKeys);
 --- a/include/field_effect.h
 +++ b/include/field_effect.h
 @@ -24,6 +24,7 @@
@@ -440,7 +462,112 @@
  #include "battle_setup.h"
  #include "bike.h"
  #include "coord_event_weather.h"
-@@ -749,6 +750,8 @@
+@@ -158,6 +159,17 @@
+     }
+ }
+ 
++// Quest Log: remember which input triggered the field action, so playback can replay it.
++#if IS_FRLG
++COMMON_DATA struct FieldInput gFieldInputRecord = {0};
++#define QL_RECORD_BEGIN(input) \
++    do { FieldClearPlayerInput(&gFieldInputRecord); gFieldInputRecord.dpadDirection = (input)->dpadDirection; } while (0)
++#define QL_RECORD(field) (gFieldInputRecord.field = TRUE)
++#else
++#define QL_RECORD_BEGIN(input) ((void)0)
++#define QL_RECORD(field) ((void)0)
++#endif
++
+ int ProcessPlayerFieldInput(struct FieldInput *input)
+ {
+     struct MapPosition position;
+@@ -172,6 +184,7 @@
+     GetPlayerPosition(&position);
+     metatileBehavior = MapGridGetMetatileBehaviorAt(position.x, position.y);
+ 
++    QL_RECORD_BEGIN(input);
+     if (CheckForTrainersWantingBattle() == TRUE)
+         return TRUE;
+ 
+@@ -186,7 +199,10 @@
+         IncrementBirthIslandRockStepCount();
+         DespawnAllOverworldWildEncounters(OWE_GENERATED, WILD_CHECK_REPEL);
+         if (FindTaskIdByFunc(Task_FollowerNPCOutOfDoor) == TASK_NONE && TryStartStepBasedScript(&position, metatileBehavior, playerDirection) == TRUE)
++        {
++            QL_RECORD(tookStep);
+             return TRUE;
++        }
+     }
+ 
+     if ((input->checkStandardWildEncounter) && ((input->dpadDirection == 0) || input->dpadDirection == playerDirection))
+@@ -194,37 +210,56 @@
+         GetInFrontOfPlayerPosition(&position);
+         metatileBehavior = MapGridGetMetatileBehaviorAt(position.x, position.y);
+         if (TrySetUpWalkIntoSignpostScript(&position, metatileBehavior, playerDirection) == TRUE)
++        {
++            QL_RECORD(checkStandardWildEncounter);
+             return TRUE;
++        }
+         GetPlayerPosition(&position);
+         metatileBehavior = MapGridGetMetatileBehaviorAt(position.x, position.y);
+     }
+ 
+     if (input->checkStandardWildEncounter && CheckStandardWildEncounter(metatileBehavior) == TRUE)
++    {
++        QL_RECORD(checkStandardWildEncounter);
+         return TRUE;
++    }
+     if (input->heldDirection && input->dpadDirection == playerDirection)
+     {
+         if (TryArrowWarp(&position, metatileBehavior, playerDirection) == TRUE)
++        {
++            QL_RECORD(heldDirection);
+             return TRUE;
++        }
+     }
+ 
+     GetInFrontOfPlayerPosition(&position);
+     metatileBehavior = MapGridGetMetatileBehaviorAt(position.x, position.y);
+ 
+     if (input->heldDirection && (input->dpadDirection == playerDirection) && (TrySetUpWalkIntoSignpostScript(&position, metatileBehavior, playerDirection) == TRUE))
++    {
++        QL_RECORD(heldDirection);
+         return TRUE;
++    }
+ 
+     if (input->pressedAButton && TryStartInteractionScript(&position, metatileBehavior, playerDirection) == TRUE)
++    {
++        QL_RECORD(pressedAButton);
+         return TRUE;
++    }
+ 
+     if (input->heldDirection2 && input->dpadDirection == playerDirection)
+     {
+         if (TryDoorWarp(&position, metatileBehavior, playerDirection) == TRUE)
++        {
++            QL_RECORD(heldDirection2);
+             return TRUE;
++        }
+     }
+     if (input->pressedAButton && TrySetupDiveDownScript() == TRUE)
+         return TRUE;
+     if (input->pressedStartButton)
+     {
++        QL_RECORD(pressedStartButton);
+         FlagSet(FLAG_OPENED_START_MENU);
+         PlaySE(SE_WIN_OPEN);
+         ShowStartMenu();
+@@ -235,7 +270,10 @@
+         return TRUE;
+ 
+     if (input->pressedSelectButton && UseRegisteredKeyItemOnField() == TRUE)
++    {
++        QL_RECORD(pressedSelectButton);
+         return TRUE;
++    }
+ 
+     if (input->pressedRButton && TryStartDexNavSearch())
+         return TRUE;
+@@ -749,6 +787,8 @@
      {
          return FALSE;
      }
@@ -449,7 +576,7 @@
  
      IncrementRematchStepCounter();
      IncrementDaycareSteps();
-@@ -1422,6 +1425,9 @@
+@@ -1422,6 +1462,9 @@
          {
              if (events[i].x + MAP_OFFSET == x && events[i].y + MAP_OFFSET == y)
              {
@@ -1116,6 +1243,386 @@
      DrawDialogFrameWithCustomTileAndPalette(windowId, copyToVram, DLG_WINDOW_BASE_TILE_NUM, DLG_WINDOW_PALETTE_NUM);
  }
  
+--- a/src/overworld.c
++++ b/src/overworld.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "overworld.h"
+ #include "battle_pyramid.h"
+ #include "battle_setup.h"
+@@ -139,6 +140,13 @@
+ static void SpawnLinkPlayers(void);
+ static void SetCameraToTrackGuestPlayer(void);
+ static void ResumeMap(bool32);
++static void InitCurrentFlashLevelScanlineEffect(void);
++#if IS_FRLG
++static void CB2_LoadMapForQLPlayback(void);
++static void DoLoadMap_QLPlayback(u8 *state);
++static bool32 LoadMap_QLPlayback(u8 *state);
++#endif
++
+ static void SetCameraToTrackPlayer(void);
+ static void InitObjectEventsReturnToField(void);
+ static void InitViewGraphics(void);
+@@ -411,6 +419,10 @@
+     VarSet(VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE, 0);
+     FlagClear(FLAG_SYS_USE_STRENGTH);
+     FlagClear(FLAG_SYS_USE_FLASH);
++#if IS_FRLG
++    FlagClear(FLAG_SYS_QL_DEPARTED);
++    VarSet(VAR_QL_ENTRANCE, 0);
++#endif
+ }
+ 
+ void Overworld_ResetStateAfterTeleport(void)
+@@ -423,6 +435,10 @@
+     FlagClear(FLAG_SYS_USE_STRENGTH);
+     FlagClear(FLAG_SYS_USE_FLASH);
+     RunScriptImmediately(EventScript_ResetMrBriney);
++#if IS_FRLG
++    FlagClear(FLAG_SYS_QL_DEPARTED);
++    VarSet(VAR_QL_ENTRANCE, 0);
++#endif
+ }
+ 
+ void Overworld_ResetStateAfterDigEscRope(void)
+@@ -434,6 +450,10 @@
+     VarSet(VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE, 0);
+     FlagClear(FLAG_SYS_USE_STRENGTH);
+     FlagClear(FLAG_SYS_USE_FLASH);
++#if IS_FRLG
++    FlagClear(FLAG_SYS_QL_DEPARTED);
++    VarSet(VAR_QL_ENTRANCE, 0);
++#endif
+ }
+ 
+ #if B_RESET_FLAGS_VARS_AFTER_WHITEOUT == TRUE
+@@ -975,6 +995,9 @@
+     UpdateLocationHistoryForRoamer();
+     MoveAllRoamersToOtherLocationSets();
+     gChainFishingDexNavStreak = 0;
++#if IS_FRLG
++    QL_ResetDefeatedWildMonRecord();
++#endif
+     if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
+         InitBattlePyramidMap(FALSE);
+     else if (InTrainerHill())
+@@ -1659,6 +1682,9 @@
+ {
+     struct FieldInput inputStruct;
+ 
++#if IS_FRLG
++    QL_TryRunActions();
++#endif
+     UpdatePlayerAvatarTransitionState();
+     FieldClearPlayerInput(&inputStruct);
+     FieldGetPlayerInput(&inputStruct, newKeys, heldKeys);
+@@ -1667,6 +1693,10 @@
+     {
+         if (ProcessPlayerFieldInput(&inputStruct) == 1)
+         {
++#if IS_FRLG
++            if (gQuestLogPlaybackState == QL_PLAYBACK_STATE_RECORDING)
++                QL_RecordFieldInput(&gFieldInputRecord);
++#endif
+             LockPlayerFieldControls();
+             HideMapNamePopUpWindow();
+         }
+@@ -1678,12 +1708,53 @@
+     // If stop running but keep holding B -> fix follower frame.
+     if (PlayerHasFollowerNPC() && (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_ON_FOOT) && IsPlayerStandingStill())
+         ObjectEventSetHeldMovement(&gObjectEvents[GetFollowerNPCObjectId()], GetFaceDirectionAnimNum(gObjectEvents[GetFollowerNPCObjectId()].facingDirection));
++#if IS_FRLG
++    RunQuestLogCB();
++#endif
++}
++
++#if IS_FRLG
++static void DoCB1_Overworld_QuestLogPlayback(void)
++{
++    struct FieldInput inputStruct;
++
++    QL_TryRunActions();
++    UpdatePlayerAvatarTransitionState();
++    QL_HandleInput();
++    FieldClearPlayerInput(&inputStruct);
++    inputStruct = gQuestLogFieldInput;
++    CancelSignPostMessageBox(&inputStruct);
++    if (!ArePlayerFieldControlsLocked())
++    {
++        if (ProcessPlayerFieldInput(&inputStruct) == 1)
++        {
++            LockPlayerFieldControls();
++            HideMapNamePopUpWindow();
++        }
++        else
++        {
++            RunQuestLogCB();
++        }
++    }
++    else if (QuestLogScenePlaybackIsEnding() == TRUE)
++    {
++        RunQuestLogCB();
++    }
++    FieldClearPlayerInput(&gQuestLogFieldInput);
+ }
++#endif
+ 
+ void CB1_Overworld(void)
+ {
+     if (gMain.callback2 == CB2_Overworld)
+-        DoCB1_Overworld(gMain.newKeys, gMain.heldKeys);
++    {
++#if IS_FRLG
++        if (QL_GetPlaybackState() == QL_PLAYBACK_STATE_RUNNING || gQuestLogState == QL_STATE_PLAYBACK)
++            DoCB1_Overworld_QuestLogPlayback();
++        else
++#endif
++            DoCB1_Overworld(gMain.newKeys, gMain.heldKeys);
++    }
+ }
+ 
+ #define TINT_NIGHT Q_8_8(0.456) | Q_8_8(0.456) << 8 | Q_8_8(0.615) << 16
+@@ -1855,6 +1926,9 @@
+     RunTasks();
+     AnimateSprites();
+     CameraUpdate();
++#if IS_FRLG
++    SetQuestLogEvent_Arrived();
++#endif
+     UpdateCameraPanning();
+     BuildOamBuffer();
+     UpdatePaletteFade();
+@@ -1976,6 +2050,9 @@
+         state = 0;
+         SetFollowerNPCData(FNPC_DATA_SURF_BLOB, FNPC_SURF_BLOB_NONE);
+         DoMapLoadLoop(&state);
++#if IS_FRLG
++        QuestLog_CutRecording();
++#endif
+         SetFieldVBlankCallback();
+         SetMainCallback1(CB1_Overworld);
+         SetMainCallback2(CB2_Overworld);
+@@ -1995,6 +2072,13 @@
+ static void CB2_LoadMap2(void)
+ {
+     DoMapLoadLoop(&gMain.state);
++#if IS_FRLG
++    if (QuestLog_ShouldEndSceneOnMapChange() == TRUE)
++    {
++        QuestLog_AdvancePlayhead_();
++        return;
++    }
++#endif
+     SetFieldVBlankCallback();
+     SetMainCallback1(CB1_Overworld);
+     SetMainCallback2(CB2_Overworld);
+@@ -2167,6 +2251,164 @@
+     }
+ }
+ 
++#if IS_FRLG
++
++// ---- Quest Log playback (ported from pokefirered) ----
++
++static void QL_LoadMapNormal(void)
++{
++    LoadCurrentMapData();
++    LoadObjEventTemplatesFromHeader();
++    TrySetMapSaveWarpStatus();
++    SetSavedWeatherFromCurrMapHeader();
++    ChooseAmbientCrySpecies();
++    SetDefaultFlashLevel();
++    QL_ResetDefeatedWildMonRecord();
++    QL_RestoreMapLayoutId();
++    LoadSaveblockMapHeader();
++    InitMap();
++}
++
++void CB2_SetUpOverworldForQLPlaybackWithWarpExit(void)
++{
++    FieldClearVBlankHBlankCallbacks();
++    gGlobalFieldTintMode = QL_TINT_GRAYSCALE;
++    ScriptContext_Init();
++    UnlockPlayerFieldControls();
++    SetMainCallback1(NULL);
++    SetMainCallback2(CB2_DoChangeMap);
++    gMain.savedCallback = CB2_LoadMapForQLPlayback;
++}
++
++void CB2_SetUpOverworldForQLPlayback(void)
++{
++    FieldClearVBlankHBlankCallbacks();
++    gGlobalFieldTintMode = QL_TINT_GRAYSCALE;
++    LoadSaveblockMapHeader();
++    ScriptContext_Init();
++    UnlockPlayerFieldControls();
++    SetMainCallback1(NULL);
++    SetMainCallback2(CB2_LoadMapForQLPlayback);
++}
++
++static void CB2_LoadMapForQLPlayback(void)
++{
++    DoLoadMap_QLPlayback(&gMain.state);
++    SetFieldVBlankCallback();
++    SetMainCallback1(CB1_Overworld);
++    SetMainCallback2(CB2_Overworld);
++}
++
++static void DoLoadMap_QLPlayback(u8 *state)
++{
++    while (!LoadMap_QLPlayback(state))
++        ;
++}
++
++static bool32 LoadMap_QLPlayback(u8 *state)
++{
++    switch (*state)
++    {
++    case 0:
++        InitOverworldBgs();
++        FieldClearVBlankHBlankCallbacks();
++        QuestLog_InitPalettesBackup();
++        QL_CopySaveState();
++        QL_ResetPartyAndPC();
++        if (GetQuestLogStartType() == QL_START_WARP)
++        {
++            gExitStairsMovementDisabled = FALSE;
++            LoadMapFromWarp(FALSE);
++        }
++        else
++        {
++            gExitStairsMovementDisabled = TRUE;
++            QL_LoadMapNormal();
++        }
++        (*state)++;
++        break;
++    case 1:
++        QL_InitSceneObjectsAndActions();
++        (*state)++;
++        break;
++    case 2:
++        ResumeMap(FALSE);
++        (*state)++;
++        break;
++    case 3:
++        InitObjectEventsReturnToField();
++        SetCameraToTrackPlayer();
++        (*state)++;
++        break;
++    case 4:
++        InitCurrentFlashLevelScanlineEffect();
++        InitOverworldGraphicsRegisters();
++        (*state)++;
++        break;
++    case 5:
++        ResetFieldCamera();
++        (*state)++;
++        break;
++    case 6:
++        CopyPrimaryTilesetToVram(gMapHeader.mapLayout);
++        (*state)++;
++        break;
++    case 7:
++        CopySecondaryTilesetToVram(gMapHeader.mapLayout);
++        (*state)++;
++        break;
++    case 8:
++        if (FreeTempTileDataBuffersIfPossible() != TRUE)
++        {
++            LoadMapTilesetPalettes(gMapHeader.mapLayout);
++            (*state)++;
++        }
++        break;
++    case 9:
++        DrawWholeMapView();
++        (*state)++;
++        break;
++    case 10:
++        InitTilesetAnimations();
++        QL_TryStopSurfing();
++        (*state)++;
++        break;
++    default:
++        if (RunFieldCallback())
++            return TRUE;
++        break;
++    }
++    return FALSE;
++}
++
++void CB2_EnterFieldFromQuestLog(void)
++{
++    FieldClearVBlankHBlankCallbacks();
++    StopMapMusic();
++    gGlobalFieldTintMode = QL_TINT_BACKUP_GRAYSCALE;
++    ResetSafariZoneFlag_();
++    LoadSaveblockMapHeader();
++    LoadSaveblockObjEventScripts();
++    UnfreezeObjectEvents();
++    InitMapFromSavedGame();
++    PlayTimeCounter_Start();
++    ScriptContext_Init();
++    gExitStairsMovementDisabled = TRUE;
++    if (UseContinueGameWarp() == TRUE)
++    {
++        ClearContinueGameWarpStatus();
++        SetWarpDestinationToContinueGameWarp();
++        WarpIntoMap();
++        SetMainCallback2(CB2_LoadMap);
++    }
++    else
++    {
++        SetMainCallback1(CB1_Overworld);
++        CB2_ReturnToField();
++    }
++}
++#endif
++
+ static void FieldClearVBlankHBlankCallbacks(void)
+ {
+     if (UsedPokemonCenterWarp() == TRUE)
+@@ -2313,6 +2555,9 @@
+     case 1:
+         ResetMirageTowerAndSaveBlockPtrs();
+         ResetScreenForMapLoad();
++#if IS_FRLG
++        QuestLog_InitPalettesBackup();
++#endif
+         (*state)++;
+         break;
+     case 2:
+@@ -2320,8 +2565,19 @@
+         (*state)++;
+         break;
+     case 3:
++#if IS_FRLG
++        if (QuestLog_ShouldEndSceneOnMapChange() == TRUE)
++            return TRUE;
++#endif
+         InitObjectEventsLocal();
+         SetCameraToTrackPlayer();
++#if IS_FRLG
++        if (gQuestLogState != QL_STATE_PLAYBACK)
++        {
++            QuestLog_CheckDepartingIndoorsMap();
++            QuestLog_TryRecordDepartedLocation();
++        }
++#endif
+         (*state)++;
+         break;
+     case 4:
+@@ -2602,6 +2858,9 @@
+     ResumePausedWeather();
+     if (!a1)
+         SetUpFieldTasks();
++#if IS_FRLG
++    QL_ResetDefeatedWildMonRecord();
++#endif
+     RunOnResumeMapScript();
+     TryStartMirageTowerPulseBlendEffect();
+ }
 --- a/src/scrcmd.c
 +++ b/src/scrcmd.c
 @@ -1,4 +1,5 @@

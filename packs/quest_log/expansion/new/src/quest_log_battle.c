@@ -1,4 +1,6 @@
 #include "global.h"
+
+#if IS_FRLG
 #include "gflib.h"
 #include "battle.h"
 #include "battle_anim.h"
@@ -150,3 +152,4 @@ static void GetLinkMultiBattlePlayerIndexes(s32 * partnerIdx, s32 * opponentIdxs
             opponentIdxs[numOpponentsFound++] = i;
     }
 }
+#endif // IS_FRLG

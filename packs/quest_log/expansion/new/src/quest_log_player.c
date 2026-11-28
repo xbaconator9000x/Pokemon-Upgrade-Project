@@ -1,4 +1,6 @@
 #include "global.h"
+
+#if IS_FRLG
 #include "bike.h"
 #include "script.h"
 #include "task.h"
@@ -202,3 +204,4 @@ static void QL_GfxTransition_StopSurfEast(void)
 {
     CreateStopSurfingTask_NoMusicChange(DIR_EAST);
 }
+#endif // IS_FRLG

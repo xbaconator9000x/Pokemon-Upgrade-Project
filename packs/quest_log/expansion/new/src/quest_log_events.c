@@ -1,4 +1,6 @@
 #include "global.h"
+
+#if IS_FRLG
 #include "gflib.h"
 #include "battle.h"
 #include "data.h"
@@ -2246,3 +2248,4 @@ static void TranslateLinkPartnersName(u8 *dest)
         *dest++ = EOS;
     }
 }
+#endif // IS_FRLG

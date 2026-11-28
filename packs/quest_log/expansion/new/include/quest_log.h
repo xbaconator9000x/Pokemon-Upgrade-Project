@@ -172,8 +172,13 @@ extern u8 gQuestLogState;
 extern u8 gQuestLogPlaybackState;
 
 // Compile-time false outside FRLG mode, so hook sites cost nothing in Emerald builds.
-#define QL_IN_PLAYBACK (IS_FRLG && gQuestLogState == QL_STATE_PLAYBACK)
-#define QL_IN_PLAYBACK_LAST (IS_FRLG && gQuestLogState == QL_STATE_PLAYBACK_LAST)
+#if IS_FRLG
+#define QL_IN_PLAYBACK (gQuestLogState == QL_STATE_PLAYBACK)
+#define QL_IN_PLAYBACK_LAST (gQuestLogState == QL_STATE_PLAYBACK_LAST)
+#else
+#define QL_IN_PLAYBACK 0
+#define QL_IN_PLAYBACK_LAST 0
+#endif
 extern u8 gQuestLogPlaybackState;
 extern struct FieldInput gQuestLogFieldInput;
 extern struct QuestLogRepeatEventTracker gQuestLogRepeatEventTracker;
