@@ -20,7 +20,7 @@ int main(int argc, char **argv)
     mCoreInitConfig(core, NULL);
     unsigned w, h;
     core->baseVideoSize(core, &w, &h);
-    color_t *buf = calloc(w * h, sizeof(color_t));
+    mColor *buf = calloc(w * h, sizeof(mColor));
     core->setVideoBuffer(core, buf, w);
     if (!mCoreLoadFile(core, argv[1])) { puts("load failed"); return 2; }
     core->reset(core);
