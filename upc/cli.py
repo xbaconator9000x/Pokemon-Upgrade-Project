@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import firered
+from .freespace import find_free_space, pointer_index
+from .rom import Rom, RomError
+
+
+def cmd_inspect(a: argparse.Namespace) -> int:
+    rom = Rom.load(a.rom)
+    print(f"file      : {rom.name} ({rom.size} bytes)")
+    print(f"header    : {rom.title!r} code={rom.game_code} maker={rom.maker} rev={rom.revision}")
+    print(f"sha1      : {rom.sha1}")
+    print(f"identified: {rom.known_name or 'unknown (hack or unlisted dump)'}")
+    return 0
+
+
+def cmd_extract(a: argparse.Namespace) -> int:
+    rom = Rom.load(a.rom)
+    if not rom.is_firered_family:
+        print(f"error: {rom.game_code} is not a FireRed/LeafGreen ROM (only FRLG is supported so far)", file=sys.stderr)
+        return 2
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    problems: list[str] = []
+
+    def dump(name: str, fn):
+        try:
+            data = fn(rom)
+        except RomError as e:
+            problems.append(f"{name}: {e}")
+            return None
+        (out / f"{name}.json").write_text(json.dumps(data, indent=1))
+        return data
+
+    species = dump("species", firered.read_species)
+    moves = dump("moves", firered.read_moves)
+    items = dump("items", firered.read_items)
+    trainers = dump("trainers", firered.read_trainers)
+    maps = dump("maps", firered.read_maps)
+
+    free = find_free_space(rom)
+    ptrs = pointer_index(rom)
+    (out / "free_space.json").write_text(json.dumps([{"offset": o, "length": n} for o, n in free]))
+    with open(out / "pointers.csv", "w") as f:
+        f.write("source,target\n")
+        f.writelines(f"{s},{t}\n" for s, t in ptrs)
+
+    led = rom.ledger
+    summary = {
+        "rom": {"name": rom.name, "sha1": rom.sha1, "identified": rom.known_name,
+                "game_code": rom.game_code, "revision": rom.revision, "size": rom.size},
+        "counts": {
+            "species": len(species or []), "moves": len(moves or []), "items": len(items or []),
+            "trainers": len(trainers or []),
+            "maps": len((maps or {}).get("maps", [])), "map_groups": (maps or {}).get("groups", 0),
+            "layouts": len((maps or {}).get("layouts", [])),
+            "pointers": len(ptrs), "free_space_runs": len(free),
+        },
+        "free_space_bytes": sum(n for _, n in free),
+        "understood_bytes": led.covered_bytes(),
+        "understood_percent": round(100 * led.covered_bytes() / rom.size, 2),
+        "understood_by_kind": led.by_kind(),
+        "problems": problems,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary["counts"], indent=1))
+    print(f"understood {summary['understood_percent']}% of ROM; free space {summary['free_space_bytes']} bytes")
+    for p in problems:
+        print("problem:", p, file=sys.stderr)
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="upc", description="Pokemon Upgrade Project")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("inspect", help="identify a ROM")
+    p.add_argument("rom")
+    p.set_defaults(fn=cmd_inspect)
+    p = sub.add_parser("extract", help="extract a FireRed ROM into JSON")
+    p.add_argument("rom")
+    p.add_argument("out")
+    p.set_defaults(fn=cmd_extract)
+    a = ap.parse_args(argv)
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

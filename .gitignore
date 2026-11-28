@@ -1,0 +1,11 @@
+# ROMs and saves are never committed
+*.gba
+*.sav
+*.ips
+*.ups
+*.bps
+out/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

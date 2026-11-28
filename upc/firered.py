@@ -1,0 +1,356 @@
+"""Vanilla-derived FireRed (BPRE/BPGE) table anchoring and readers.
+
+Tables are located by signature rather than hard-coded offsets, so the same code
+finds them in v1.0, v1.1, and unmodified-table hacks. A hack that edits the very
+first entries of a table will fail its anchor; that is reported, not guessed.
+"""
+
+from __future__ import annotations
+
+from . import text
+from .rom import Rom, RomError
+
+NUM_SPECIES = 412
+NUM_MOVES = 355
+NUM_ITEMS = 375
+NUM_TRAINERS = 743
+
+SPECIES_NAME_LEN = 11
+MOVE_NAME_LEN = 13
+ITEM_STRUCT = 44
+TRAINER_STRUCT = 40
+BASESTATS_STRUCT = 28
+MOVE_STRUCT = 12
+
+
+def _anchor(rom: Rom, sig: bytes, back: int, what: str) -> int:
+    i = rom.find(sig)
+    if i < 0 or i - back < 0:
+        raise RomError(f"could not anchor {what}")
+    return i - back
+
+
+# ---- anchors ---------------------------------------------------------------
+def anchor_base_stats(rom: Rom) -> int:
+    # Bulbasaur 45/49/49/45/65/65, Grass/Poison; Ivysaur must follow one struct later.
+    o = _anchor(rom, bytes([45, 49, 49, 45, 65, 65, 12, 3]), BASESTATS_STRUCT, "base stats")
+    if rom.raw(o + 2 * BASESTATS_STRUCT, 8) != bytes([60, 62, 63, 60, 80, 80, 12, 3]):
+        raise RomError("base stats anchor failed validation")
+    return o
+
+
+def anchor_moves(rom: Rom) -> int:
+    # Pound then Karate Chop (effect, power, type, accuracy, pp)
+    o = _anchor(rom, bytes([0, 40, 0, 100, 35]), MOVE_STRUCT, "moves")
+    if rom.raw(o + 2 * MOVE_STRUCT, 5) != bytes([43, 50, 1, 100, 25]):
+        raise RomError("move table anchor failed validation")
+    return o
+
+
+def anchor_species_names(rom: Rom) -> int:
+    return _anchor(rom, text.encode("BULBASAUR"), SPECIES_NAME_LEN, "species names")
+
+
+def anchor_move_names(rom: Rom) -> int:
+    return _anchor(rom, text.encode("POUND"), MOVE_NAME_LEN, "move names")
+
+
+def anchor_items(rom: Rom) -> int:
+    o = _anchor(rom, text.encode("MASTER BALL"), ITEM_STRUCT, "items")
+    # item 1's id field sits right after the 14-byte name
+    if rom.u16(o + ITEM_STRUCT + 14) != 1:
+        raise RomError("item table anchor failed validation")
+    return o
+
+
+def anchor_trainers(rom: Rom) -> int:
+    # Trainer 104 is SAMMY in vanilla FireRed; name field is at +4.
+    return _anchor(rom, text.encode("SAMMY"), 4 + 104 * TRAINER_STRUCT, "trainers")
+
+
+def _hdr_ok(rom: Rom, o: int | None) -> bool:
+    if o is None or o + 28 > rom.size:
+        return False
+    lay, ev, sc, con = (rom.ptr_at(o + 4 * i) for i in range(4))
+    music, lid = rom.u16(o + 16), rom.u16(o + 18)
+    if lay is None or ev is None or sc is None:
+        return False
+    if rom.u32(o + 12) != 0 and con is None:
+        return False
+    return (music < 0x1000 or music == 0xFFFF) and lid < 0x400
+
+
+def anchor_map_groups(rom: Rom) -> int:
+    """Find gMapGroups: a table of pointers to arrays of pointers to map headers."""
+    best_n, best_o = 0, -1
+    lo, hi = 0x200000, min(rom.size - 4, 0x600000)
+    for o in range(lo, hi, 4):
+        n = 0
+        while o + 4 * n + 4 <= rom.size and n < 64:
+            arr = rom.ptr_at(o + 4 * n)
+            if arr is None or not _hdr_ok(rom, rom.ptr_at(arr)):
+                break
+            n += 1
+        if n > best_n:
+            best_n, best_o = n, o
+    if best_n < 30:
+        raise RomError("could not anchor map groups")
+    return best_o
+
+
+# ---- readers ---------------------------------------------------------------
+def read_species(rom: Rom) -> list[dict]:
+    stats = anchor_base_stats(rom)
+    names = anchor_species_names(rom)
+    rom.ledger.claim(stats, NUM_SPECIES * BASESTATS_STRUCT, "base_stats")
+    rom.ledger.claim(names, NUM_SPECIES * SPECIES_NAME_LEN, "species_names")
+    out = []
+    for i in range(NUM_SPECIES):
+        o = stats + i * BASESTATS_STRUCT
+        r = rom.raw(o, BASESTATS_STRUCT)
+        out.append(
+            {
+                "id": i,
+                "name": text.decode(rom.raw(names + i * SPECIES_NAME_LEN, SPECIES_NAME_LEN)),
+                "offset": o,
+                "hp": r[0], "attack": r[1], "defense": r[2],
+                "speed": r[3], "sp_attack": r[4], "sp_defense": r[5],
+                "type1": r[6], "type2": r[7], "catch_rate": r[8], "exp_yield": r[9],
+                "ev_yield": rom.u16(o + 10),
+                "held_item1": rom.u16(o + 12), "held_item2": rom.u16(o + 14),
+                "gender_ratio": r[16], "egg_cycles": r[17], "friendship": r[18],
+                "growth_rate": r[19], "egg_group1": r[20], "egg_group2": r[21],
+                "ability1": r[22], "ability2": r[23], "safari_flee": r[24],
+                "color_flip": r[25],
+            }
+        )
+    return out
+
+
+def read_moves(rom: Rom) -> list[dict]:
+    mv = anchor_moves(rom)
+    names = anchor_move_names(rom)
+    rom.ledger.claim(mv, NUM_MOVES * MOVE_STRUCT, "moves")
+    rom.ledger.claim(names, NUM_MOVES * MOVE_NAME_LEN, "move_names")
+    out = []
+    for i in range(NUM_MOVES):
+        o = mv + i * MOVE_STRUCT
+        r = rom.raw(o, MOVE_STRUCT)
+        out.append(
+            {
+                "id": i,
+                "name": text.decode(rom.raw(names + i * MOVE_NAME_LEN, MOVE_NAME_LEN)),
+                "offset": o,
+                "effect": r[0], "power": r[1], "type": r[2], "accuracy": r[3],
+                "pp": r[4], "secondary_chance": r[5], "target": r[6],
+                "priority": rom.s8(o + 7), "flags": r[8],
+            }
+        )
+    return out
+
+
+def read_items(rom: Rom) -> list[dict]:
+    base = anchor_items(rom)
+    rom.ledger.claim(base, NUM_ITEMS * ITEM_STRUCT, "items")
+    out = []
+    for i in range(NUM_ITEMS):
+        o = base + i * ITEM_STRUCT
+        desc = rom.ptr_at(o + 20)
+        out.append(
+            {
+                "id": i,
+                "name": text.decode(rom.raw(o, 14)),
+                "offset": o,
+                "item_id_field": rom.u16(o + 14),
+                "price": rom.u16(o + 16),
+                "hold_effect": rom.u8(o + 18),
+                "hold_effect_param": rom.u8(o + 19),
+                "description_offset": desc,
+                "importance": rom.u8(o + 24),
+                "pocket": rom.u8(o + 26),
+                "type": rom.u8(o + 27),
+                "field_use_ptr": rom.u32(o + 28),
+                "battle_usage": rom.u8(o + 32),
+                "battle_use_ptr": rom.u32(o + 36),
+                "secondary_id": rom.u8(o + 40),
+            }
+        )
+    return out
+
+
+def _party_entry_size(flags: int) -> int:
+    # FireRed pads every party entry: 8 bytes (default moves) or 16 (custom moves).
+    # Layout: iv u16, level u16, species u16, then [held item u16 if flag 2],
+    # then moves[4] u16 if flag 1 (so moves sit at +6, or +8 when an item is present).
+    # Verified empirically against all 743 trainers in v1.0 and v1.1.
+    return 16 if flags & 1 else 8
+
+
+def read_trainers(rom: Rom) -> list[dict]:
+    base = anchor_trainers(rom)
+    rom.ledger.claim(base, NUM_TRAINERS * TRAINER_STRUCT, "trainers")
+    out = []
+    for i in range(NUM_TRAINERS):
+        o = base + i * TRAINER_STRUCT
+        flags = rom.u8(o)
+        count = rom.u32(o + 32)
+        party_off = rom.ptr_at(o + 36)
+        party = []
+        if party_off is not None and 0 < count <= 6:
+            sz = _party_entry_size(flags)
+            rom.ledger.claim(party_off, sz * count, "trainer_party", f"trainer {i}")
+            for k in range(count):
+                p = party_off + k * sz
+                mon = {"iv": rom.u16(p), "level": rom.u16(p + 2), "species": rom.u16(p + 4)}
+                q = p + 6
+                if flags & 2:
+                    mon["held_item"] = rom.u16(q)
+                    q += 2
+                if flags & 1:
+                    mon["moves"] = [rom.u16(q + 2 * m) for m in range(4)]
+                party.append(mon)
+        out.append(
+            {
+                "id": i,
+                "offset": o,
+                "party_flags": flags,
+                "trainer_class": rom.u8(o + 1),
+                "gender_music": rom.u8(o + 2),
+                "pic": rom.u8(o + 3),
+                "name": text.decode(rom.raw(o + 4, 12)),
+                "items": [rom.u16(o + 16 + 2 * k) for k in range(4)],
+                "double_battle": rom.u32(o + 24),
+                "ai_flags": rom.u32(o + 28),
+                "party_offset": party_off,
+                "party": party,
+            }
+        )
+    return out
+
+
+# ---- maps --------------------------------------------------------------------
+def _read_events(rom: Rom, ev: int) -> dict:
+    n_obj, n_warp, n_coord, n_bg = (rom.u8(ev + k) for k in range(4))
+    rom.ledger.claim(ev, 20, "map_events")
+    objs, warps, coords, bgs = [], [], [], []
+    p = rom.ptr_at(ev + 4)
+    if p is not None and n_obj:
+        rom.ledger.claim(p, 24 * n_obj, "object_events")
+        for k in range(n_obj):
+            o = p + 24 * k
+            objs.append(
+                {
+                    "local_id": rom.u8(o), "graphics_id": rom.u8(o + 1), "kind": rom.u8(o + 2),
+                    "x": rom.s16(o + 4), "y": rom.s16(o + 6), "elevation": rom.u8(o + 8),
+                    "movement_type": rom.u8(o + 9), "movement_range": rom.u8(o + 10),
+                    "trainer_type": rom.u16(o + 12), "trainer_range_or_berry": rom.u16(o + 14),
+                    "script_offset": rom.ptr_at(o + 16), "flag": rom.u16(o + 20),
+                }
+            )
+    p = rom.ptr_at(ev + 8)
+    if p is not None and n_warp:
+        rom.ledger.claim(p, 8 * n_warp, "warp_events")
+        for k in range(n_warp):
+            o = p + 8 * k
+            warps.append(
+                {
+                    "x": rom.s16(o), "y": rom.s16(o + 2), "elevation": rom.u8(o + 4),
+                    "warp_id": rom.u8(o + 5), "dest_map": rom.u8(o + 6), "dest_group": rom.u8(o + 7),
+                }
+            )
+    p = rom.ptr_at(ev + 12)
+    if p is not None and n_coord:
+        rom.ledger.claim(p, 16 * n_coord, "coord_events")
+        for k in range(n_coord):
+            o = p + 16 * k
+            coords.append(
+                {
+                    "x": rom.u16(o), "y": rom.u16(o + 2), "elevation": rom.u8(o + 4),
+                    "trigger_var": rom.u16(o + 6), "trigger_value": rom.u16(o + 8),
+                    "script_offset": rom.ptr_at(o + 12),
+                }
+            )
+    p = rom.ptr_at(ev + 16)
+    if p is not None and n_bg:
+        rom.ledger.claim(p, 12 * n_bg, "bg_events")
+        for k in range(n_bg):
+            o = p + 12 * k
+            bgs.append(
+                {
+                    "x": rom.u16(o), "y": rom.u16(o + 2), "elevation": rom.u8(o + 4),
+                    "kind": rom.u8(o + 5), "data": rom.raw(o + 8, 4).hex(),
+                    "script_offset": rom.ptr_at(o + 8) if rom.u8(o + 5) < 5 else None,
+                }
+            )
+    return {"objects": objs, "warps": warps, "coords": coords, "bgs": bgs}
+
+
+def read_maps(rom: Rom) -> dict:
+    groups_off = anchor_map_groups(rom)
+    # group count: walk until the table stops pointing at valid arrays
+    arrays = []
+    while True:
+        a = rom.ptr_at(groups_off + 4 * len(arrays))
+        if a is None or not _hdr_ok(rom, rom.ptr_at(a)):
+            break
+        arrays.append(a)
+    rom.ledger.claim(groups_off, 4 * len(arrays), "map_groups")
+    maps, layouts = [], {}
+    for g, arr in enumerate(arrays):
+        end = arrays[g + 1] if g + 1 < len(arrays) else None
+        n = 0
+        while True:
+            o = arr + 4 * n
+            if end is not None and o >= end:
+                break
+            h = rom.ptr_at(o)
+            if h is None or not _hdr_ok(rom, h):
+                break
+            n += 1
+        rom.ledger.claim(arr, 4 * n, "map_group_array", f"group {g}")
+        for m in range(n):
+            h = rom.ptr_at(arr + 4 * m)
+            rom.ledger.claim(h, 28, "map_header", f"{g}.{m}")
+            lay_off = rom.ptr_at(h)
+            ev_off = rom.ptr_at(h + 4)
+            scripts_off = rom.ptr_at(h + 8)
+            con_off = rom.ptr_at(h + 12)
+            if lay_off not in layouts:
+                w, ht = rom.s32(lay_off), rom.s32(lay_off + 4)
+                rom.ledger.claim(lay_off, 24, "map_layout")
+                layouts[lay_off] = {
+                    "offset": lay_off, "width": w, "height": ht,
+                    "border_offset": rom.ptr_at(lay_off + 8),
+                    "blockdata_offset": rom.ptr_at(lay_off + 12),
+                    "primary_tileset_offset": rom.ptr_at(lay_off + 16),
+                    "secondary_tileset_offset": rom.ptr_at(lay_off + 20),
+                }
+                if 0 < w <= 1024 and 0 < ht <= 1024 and layouts[lay_off]["blockdata_offset"] is not None:
+                    rom.ledger.claim(layouts[lay_off]["blockdata_offset"], 2 * w * ht, "map_blockdata")
+            entry = {
+                "group": g, "num": m, "header_offset": h, "layout_offset": lay_off,
+                "events_offset": ev_off, "scripts_offset": scripts_off,
+                "connections_offset": con_off,
+                "music": rom.u16(h + 16), "layout_id": rom.u16(h + 18),
+                "region_section": rom.u8(h + 20), "cave": rom.u8(h + 21),
+                "weather": rom.u8(h + 22), "map_type": rom.u8(h + 23),
+                "tail": rom.raw(h + 24, 4).hex(),
+            }
+            if con_off is not None:
+                cnt = rom.u32(con_off)
+                lst = rom.ptr_at(con_off + 4)
+                entry["connections"] = []
+                if lst is not None and 0 < cnt <= 16:
+                    rom.ledger.claim(con_off, 8, "map_connections")
+                    rom.ledger.claim(lst, 12 * cnt, "map_connection_list")
+                    for k in range(cnt):
+                        q = lst + 12 * k
+                        entry["connections"].append(
+                            {"direction": rom.u32(q), "offset": rom.s32(q + 4),
+                             "group": rom.u8(q + 8), "map": rom.u8(q + 9)}
+                        )
+            if ev_off is not None:
+                entry["events"] = _read_events(rom, ev_off)
+            maps.append(entry)
+    return {"group_table_offset": groups_off, "groups": len(arrays),
+            "maps": maps, "layouts": sorted(layouts.values(), key=lambda x: x["offset"])}

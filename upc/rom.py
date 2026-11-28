@@ -1,0 +1,115 @@
+"""ROM loading, identification, pointer helpers and a claimed-region ledger."""
+
+from __future__ import annotations
+
+import hashlib
+import struct
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROM_BASE = 0x08000000
+
+# Known clean dumps. Keyed by SHA-1.
+KNOWN_ROMS = {
+    "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc": "FireRed (USA) v1.0 [BPRE rev0]",
+    "dd5945db9b930750cb39d00c84da8571feebf417": "FireRed (USA) v1.1 [BPRE rev1]",
+}
+
+
+class RomError(Exception):
+    pass
+
+
+@dataclass
+class Ledger:
+    """Records every region the extractor understands: (offset, size, kind, label)."""
+
+    entries: list[tuple[int, int, str, str]] = field(default_factory=list)
+
+    def claim(self, offset: int, size: int, kind: str, label: str = "") -> None:
+        self.entries.append((offset, size, kind, label))
+
+    def covered_bytes(self) -> int:
+        spans = sorted((o, o + s) for o, s, _, _ in self.entries)
+        total, end = 0, -1
+        for a, b in spans:
+            if b <= end:
+                continue
+            total += b - max(a, end)
+            end = b
+        return total
+
+    def by_kind(self) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for _, s, k, _ in self.entries:
+            out[k] = out.get(k, 0) + s
+        return out
+
+
+class Rom:
+    def __init__(self, data: bytes, name: str = "") -> None:
+        if len(data) < 0xC0:
+            raise RomError("file too small to be a GBA ROM")
+        self.data = data
+        self.name = name
+        self.size = len(data)
+        self.sha1 = hashlib.sha1(data).hexdigest()
+        self.title = data[0xA0:0xAC].rstrip(b"\0").decode("ascii", "replace")
+        self.game_code = data[0xAC:0xB0].decode("ascii", "replace")
+        self.maker = data[0xB0:0xB2].decode("ascii", "replace")
+        self.revision = data[0xBC]
+        self.ledger = Ledger()
+
+    @classmethod
+    def load(cls, path: str | Path) -> "Rom":
+        p = Path(path)
+        return cls(p.read_bytes(), p.name)
+
+    # identification -------------------------------------------------------
+    @property
+    def known_name(self) -> str | None:
+        return KNOWN_ROMS.get(self.sha1)
+
+    @property
+    def is_firered_family(self) -> bool:
+        return self.game_code in ("BPRE", "BPGE")
+
+    # raw access -----------------------------------------------------------
+    def u8(self, o: int) -> int:
+        return self.data[o]
+
+    def s8(self, o: int) -> int:
+        return struct.unpack_from("<b", self.data, o)[0]
+
+    def u16(self, o: int) -> int:
+        return struct.unpack_from("<H", self.data, o)[0]
+
+    def s16(self, o: int) -> int:
+        return struct.unpack_from("<h", self.data, o)[0]
+
+    def u32(self, o: int) -> int:
+        return struct.unpack_from("<I", self.data, o)[0]
+
+    def s32(self, o: int) -> int:
+        return struct.unpack_from("<i", self.data, o)[0]
+
+    def raw(self, o: int, n: int) -> bytes:
+        return self.data[o : o + n]
+
+    # pointers -------------------------------------------------------------
+    def is_ptr(self, v: int) -> bool:
+        return ROM_BASE <= v < ROM_BASE + self.size
+
+    def off(self, ptr: int) -> int:
+        """Pointer value -> file offset."""
+        return ptr - ROM_BASE
+
+    def ptr_at(self, o: int) -> int | None:
+        """Read a pointer at file offset o; None if it is not a ROM pointer."""
+        if o < 0 or o + 4 > self.size:
+            return None
+        v = self.u32(o)
+        return v - ROM_BASE if self.is_ptr(v) else None
+
+    def find(self, needle: bytes, start: int = 0) -> int:
+        return self.data.find(needle, start)
