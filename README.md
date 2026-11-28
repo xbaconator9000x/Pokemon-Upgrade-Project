@@ -20,6 +20,7 @@ It is early days. Right now step 1 works for vanilla FireRed.
 | Free space scan and pointer index | working |
 | Event script decoding (3,979 scripts, no errors) | working, generated from the decomp source |
 | FireRed vs Emerald script command comparison | done, see [docs/SCRIPT_COMMANDS.md](docs/SCRIPT_COMMANDS.md) |
+| Script translation to the expansion's FRLG mode | working for vanilla FireRed, see docs/DESIGN.md |
 | Text and graphics | planned |
 | Export to the Emerald expansion's FireRed/LeafGreen mode | planned |
 | Identifying binary hacks (CFRU, DPE and custom code) | stretch goal |
@@ -33,7 +34,7 @@ python3 -m upc inspect path/to/rom.gba
 python3 -m upc extract path/to/rom.gba out/
 ```
 
-`extract` writes JSON files (`species`, `moves`, `items`, `trainers`, `maps`, `scripts`), `free_space.json`, `pointers.csv` and a `summary.json` that says how much of the ROM has been understood so far. Every record keeps its ROM offset.
+`extract` writes JSON files (`species`, `moves`, `items`, `trainers`, `maps`, `scripts`), `scripts_expansion.inc` and `translation_issues.json`, `free_space.json`, `pointers.csv` and a `summary.json` that says how much of the ROM has been understood so far. Every record keeps its ROM offset.
 
 ## Tests
 

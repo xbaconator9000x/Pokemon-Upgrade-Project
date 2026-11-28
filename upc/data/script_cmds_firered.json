@@ -1,6 +1,936 @@
 {
  "source": "pokefirered",
  "table_size": 214,
+ "all_macros": {
+  "nop": [],
+  "nop1": [],
+  "end": [],
+  "return": [],
+  "call": [
+   "destination"
+  ],
+  "goto": [
+   "destination"
+  ],
+  "goto_if": [
+   "condition",
+   "destination"
+  ],
+  "call_if": [
+   "condition",
+   "destination"
+  ],
+  "gotostd": [
+   "function"
+  ],
+  "callstd": [
+   "function"
+  ],
+  "gotostd_if": [
+   "condition",
+   "function"
+  ],
+  "callstd_if": [
+   "condition",
+   "function"
+  ],
+  "returnram": [],
+  "endram": [],
+  "setmysteryeventstatus": [
+   "value"
+  ],
+  "loadword": [
+   "destIndex",
+   "value"
+  ],
+  "loadbyte": [
+   "destIndex",
+   "value"
+  ],
+  "setptr": [
+   "value",
+   "ptr"
+  ],
+  "loadbytefromptr": [
+   "destIndex",
+   "source"
+  ],
+  "setptrbyte": [
+   "srcIndex",
+   "destination"
+  ],
+  "copylocal": [
+   "destIndex",
+   "srcIndex"
+  ],
+  "copybyte": [
+   "destination",
+   "source"
+  ],
+  "setvar": [
+   "destination",
+   "value"
+  ],
+  "addvar": [
+   "destination",
+   "value"
+  ],
+  "subvar": [
+   "destination",
+   "value"
+  ],
+  "copyvar": [
+   "destination",
+   "source"
+  ],
+  "setorcopyvar": [
+   "destination",
+   "source"
+  ],
+  "compare_local_to_local": [
+   "local1",
+   "local2"
+  ],
+  "compare_local_to_value": [
+   "local",
+   "value"
+  ],
+  "compare_local_to_ptr": [
+   "local",
+   "ptr"
+  ],
+  "compare_ptr_to_local": [
+   "ptr",
+   "local"
+  ],
+  "compare_ptr_to_value": [
+   "ptr",
+   "value"
+  ],
+  "compare_ptr_to_ptr": [
+   "ptr1",
+   "ptr2"
+  ],
+  "compare_var_to_value": [
+   "var",
+   "value"
+  ],
+  "compare_var_to_var": [
+   "var1",
+   "var2"
+  ],
+  "compare": [
+   "var",
+   "arg"
+  ],
+  "callnative": [
+   "func"
+  ],
+  "gotonative": [
+   "func"
+  ],
+  "special": [
+   "function"
+  ],
+  "specialvar": [
+   "output",
+   "function"
+  ],
+  "waitstate": [],
+  "delay": [
+   "frames"
+  ],
+  "setflag": [
+   "flag"
+  ],
+  "clearflag": [
+   "flag"
+  ],
+  "checkflag": [
+   "flag"
+  ],
+  "initclock": [
+   "hour",
+   "minute"
+  ],
+  "dotimebasedevents": [],
+  "gettime": [],
+  "playse": [
+   "song"
+  ],
+  "waitse": [],
+  "playfanfare": [
+   "song"
+  ],
+  "waitfanfare": [],
+  "playbgm": [
+   "song",
+   "save_song"
+  ],
+  "savebgm": [
+   "song"
+  ],
+  "fadedefaultbgm": [],
+  "fadenewbgm": [
+   "song"
+  ],
+  "fadeoutbgm": [
+   "speed"
+  ],
+  "fadeinbgm": [
+   "speed"
+  ],
+  "formatwarp": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "warp": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "warpsilent": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "warpdoor": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "warphole": [
+   "map"
+  ],
+  "warpteleport": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "setwarp": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "setdynamicwarp": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "setdivewarp": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "setholewarp": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "getplayerxy": [
+   "x",
+   "y"
+  ],
+  "getpartysize": [],
+  "additem": [
+   "itemId",
+   "quantity"
+  ],
+  "removeitem": [
+   "itemId",
+   "quantity"
+  ],
+  "checkitemspace": [
+   "itemId",
+   "quantity"
+  ],
+  "checkitem": [
+   "itemId",
+   "quantity"
+  ],
+  "checkitemtype": [
+   "itemId"
+  ],
+  "addpcitem": [
+   "itemId",
+   "quantity"
+  ],
+  "checkpcitem": [
+   "itemId",
+   "quantity"
+  ],
+  "adddecoration": [
+   "decoration"
+  ],
+  "removedecoration": [
+   "decoration"
+  ],
+  "checkdecor": [
+   "decoration"
+  ],
+  "checkdecorspace": [
+   "decoration"
+  ],
+  "applymovement": [
+   "localId",
+   "movements",
+   "map"
+  ],
+  "waitmovement": [
+   "localId",
+   "map"
+  ],
+  "removeobject": [
+   "localId",
+   "map"
+  ],
+  "addobject": [
+   "localId",
+   "map"
+  ],
+  "setobjectxy": [
+   "localId",
+   "x",
+   "y"
+  ],
+  "showobjectat": [
+   "localId",
+   "map"
+  ],
+  "hideobjectat": [
+   "localId",
+   "map"
+  ],
+  "faceplayer": [],
+  "turnobject": [
+   "localId",
+   "direction"
+  ],
+  "trainerbattle": [
+   "type",
+   "trainer",
+   "local_id",
+   "pointer1",
+   "pointer2",
+   "pointer3",
+   "pointer4"
+  ],
+  "trainerbattle_single": [
+   "trainer",
+   "intro_text",
+   "lose_text",
+   "event_script",
+   "music"
+  ],
+  "trainerbattle_double": [
+   "trainer",
+   "intro_text",
+   "lose_text",
+   "not_enough_pkmn_text",
+   "event_script",
+   "music"
+  ],
+  "trainerbattle_rematch": [
+   "trainer",
+   "intro_text",
+   "lose_text"
+  ],
+  "trainerbattle_rematch_double": [
+   "trainer",
+   "intro_text",
+   "lose_text",
+   "not_enough_pkmn_text"
+  ],
+  "trainerbattle_no_intro": [
+   "trainer",
+   "lose_text"
+  ],
+  "trainerbattle_earlyrival": [
+   "trainer",
+   "flags",
+   "defeat_text",
+   "victory_text"
+  ],
+  "dotrainerbattle": [],
+  "gotopostbattlescript": [],
+  "gotobeatenscript": [],
+  "checktrainerflag": [
+   "trainer"
+  ],
+  "settrainerflag": [
+   "trainer"
+  ],
+  "cleartrainerflag": [
+   "trainer"
+  ],
+  "setobjectxyperm": [
+   "localId",
+   "x",
+   "y"
+  ],
+  "copyobjectxytoperm": [
+   "localId"
+  ],
+  "setobjectmovementtype": [
+   "localId",
+   "movementType"
+  ],
+  "waitmessage": [],
+  "message": [
+   "text"
+  ],
+  "closemessage": [],
+  "lockall": [],
+  "lock": [],
+  "releaseall": [],
+  "release": [],
+  "waitbuttonpress": [],
+  "yesnobox": [
+   "x",
+   "y"
+  ],
+  "multichoice": [
+   "x",
+   "y",
+   "multichoiceId",
+   "ignoreBPress"
+  ],
+  "multichoicedefault": [
+   "x",
+   "y",
+   "multichoiceId",
+   "default",
+   "ignoreBPress"
+  ],
+  "multichoicegrid": [
+   "x",
+   "y",
+   "multichoiceId",
+   "per_row",
+   "ignoreBPress"
+  ],
+  "drawbox": [],
+  "erasebox": [
+   "left",
+   "top",
+   "right",
+   "bottom"
+  ],
+  "drawboxtext": [
+   "left",
+   "top",
+   "multichoiceId",
+   "ignoreBPress"
+  ],
+  "showmonpic": [
+   "species",
+   "x",
+   "y"
+  ],
+  "hidemonpic": [],
+  "showcontestpainting": [
+   "winnerId"
+  ],
+  "braillemessage": [
+   "text"
+  ],
+  "brailleformat": [
+   "winLeft",
+   "winTop",
+   "winRight",
+   "winBottom",
+   "textLeft",
+   "textTop"
+  ],
+  "givemon": [
+   "species",
+   "level",
+   "item"
+  ],
+  "giveegg": [
+   "species"
+  ],
+  "setmonmove": [
+   "partyIndex",
+   "slot",
+   "move"
+  ],
+  "checkpartymove": [
+   "move"
+  ],
+  "stringvar": [
+   "id"
+  ],
+  "bufferspeciesname": [
+   "stringVarId",
+   "species"
+  ],
+  "bufferleadmonspeciesname": [
+   "stringVarId"
+  ],
+  "bufferpartymonnick": [
+   "stringVarId",
+   "slot"
+  ],
+  "bufferitemname": [
+   "stringVarId",
+   "item"
+  ],
+  "bufferdecorationname": [
+   "stringVarId",
+   "decoration"
+  ],
+  "buffermovename": [
+   "stringVarId",
+   "move"
+  ],
+  "buffernumberstring": [
+   "stringVarId",
+   "input"
+  ],
+  "bufferstdstring": [
+   "stringVarId",
+   "index"
+  ],
+  "bufferstring": [
+   "stringVarId",
+   "text"
+  ],
+  "pokemart": [
+   "products"
+  ],
+  "pokemartdecoration": [
+   "products"
+  ],
+  "pokemartdecoration2": [
+   "products"
+  ],
+  "playslotmachine": [
+   "id"
+  ],
+  "setberrytree": [
+   "treeId",
+   "berry",
+   "growthStage"
+  ],
+  "choosecontestmon": [],
+  "startcontest": [],
+  "showcontestresults": [],
+  "contestlinktransfer": [],
+  "random": [
+   "limit"
+  ],
+  "addmoney": [
+   "value",
+   "disable"
+  ],
+  "removemoney": [
+   "value",
+   "disable"
+  ],
+  "checkmoney": [
+   "value",
+   "disable"
+  ],
+  "showmoneybox": [
+   "x",
+   "y",
+   "disable"
+  ],
+  "hidemoneybox": [],
+  "updatemoneybox": [
+   "disable"
+  ],
+  "getpokenewsactive": [
+   "newsKind"
+  ],
+  "fadescreen": [
+   "mode"
+  ],
+  "fadescreenspeed": [
+   "mode",
+   "speed"
+  ],
+  "setflashlevel": [
+   "level"
+  ],
+  "animateflash": [
+   "level"
+  ],
+  "messageautoscroll": [
+   "text"
+  ],
+  "dofieldeffect": [
+   "animation"
+  ],
+  "setfieldeffectargument": [
+   "argNum",
+   "value"
+  ],
+  "waitfieldeffect": [
+   "animation"
+  ],
+  "setrespawn": [
+   "heallocation"
+  ],
+  "checkplayergender": [],
+  "playmoncry": [
+   "species",
+   "mode"
+  ],
+  "setmetatile": [
+   "x",
+   "y",
+   "metatileId",
+   "impassable"
+  ],
+  "resetweather": [],
+  "setweather": [
+   "type"
+  ],
+  "doweather": [],
+  "setstepcallback": [
+   "stepCbId"
+  ],
+  "setmaplayoutindex": [
+   "index"
+  ],
+  "setobjectsubpriority": [
+   "localId",
+   "map",
+   "subpriority"
+  ],
+  "resetobjectsubpriority": [
+   "localId",
+   "map"
+  ],
+  "createvobject": [
+   "graphicsId",
+   "id",
+   "x",
+   "y",
+   "elevation",
+   "direction"
+  ],
+  "turnvobject": [
+   "id",
+   "direction"
+  ],
+  "opendoor": [
+   "x",
+   "y"
+  ],
+  "closedoor": [
+   "x",
+   "y"
+  ],
+  "waitdooranim": [],
+  "setdooropen": [
+   "x",
+   "y"
+  ],
+  "setdoorclosed": [
+   "x",
+   "y"
+  ],
+  "addelevmenuitem": [
+   "a",
+   "b",
+   "c",
+   "d"
+  ],
+  "showelevmenu": [],
+  "checkcoins": [
+   "out"
+  ],
+  "addcoins": [
+   "count"
+  ],
+  "removecoins": [
+   "count"
+  ],
+  "setwildbattle": [
+   "species",
+   "level",
+   "item"
+  ],
+  "dowildbattle": [],
+  "setvaddress": [
+   "pointer"
+  ],
+  "vgoto": [
+   "destination"
+  ],
+  "vcall": [
+   "destination"
+  ],
+  "vgoto_if": [
+   "condition",
+   "destination"
+  ],
+  "vcall_if": [
+   "condition",
+   "destination"
+  ],
+  "vmessage": [
+   "text"
+  ],
+  "vbuffermessage": [
+   "text"
+  ],
+  "vbufferstring": [
+   "stringVarIndex",
+   "text"
+  ],
+  "showcoinsbox": [
+   "x",
+   "y"
+  ],
+  "hidecoinsbox": [
+   "x",
+   "y"
+  ],
+  "updatecoinsbox": [
+   "x",
+   "y"
+  ],
+  "incrementgamestat": [
+   "stat"
+  ],
+  "setescapewarp": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "waitmoncry": [],
+  "bufferboxname": [
+   "stringVarId",
+   "box"
+  ],
+  "textcolor": [
+   "color"
+  ],
+  "loadhelp": [
+   "msg"
+  ],
+  "unloadhelp": [],
+  "signmsg": [],
+  "normalmsg": [],
+  "comparestat": [
+   "statId",
+   "value"
+  ],
+  "setmonmodernfatefulencounter": [
+   "slot"
+  ],
+  "checkmonmodernfatefulencounter": [
+   "slot"
+  ],
+  "trywondercardscript": [],
+  "setworldmapflag": [
+   "worldmapflag"
+  ],
+  "warpspinenter": [
+   "map",
+   "a",
+   "b",
+   "c"
+  ],
+  "setmonmetlocation": [
+   "slot",
+   "location"
+  ],
+  "getbraillestringwidth": [
+   "msg"
+  ],
+  "bufferitemnameplural": [
+   "stringVarId",
+   "item",
+   "quantity"
+  ],
+  "goto_if_unset": [
+   "flag",
+   "dest"
+  ],
+  "goto_if_set": [
+   "flag",
+   "dest"
+  ],
+  "trycompare": [
+   "jump",
+   "condition",
+   "a",
+   "b",
+   "c"
+  ],
+  "goto_if_lt": [
+   "a",
+   "b",
+   "c @ LESS THAN"
+  ],
+  "goto_if_eq": [
+   "a",
+   "b",
+   "c @ EQUAL"
+  ],
+  "goto_if_gt": [
+   "a",
+   "b",
+   "c @ GREATER THAN"
+  ],
+  "goto_if_le": [
+   "a",
+   "b",
+   "c @ LESS THAN OR EQUAL"
+  ],
+  "goto_if_ge": [
+   "a",
+   "b",
+   "c @ GREATER THAN OR EQUAL"
+  ],
+  "goto_if_ne": [
+   "a",
+   "b",
+   "c @ NOT EQUAL"
+  ],
+  "call_if_unset": [
+   "flag",
+   "dest"
+  ],
+  "call_if_set": [
+   "flag",
+   "dest"
+  ],
+  "call_if_lt": [
+   "a",
+   "b",
+   "c @ LESS THAN"
+  ],
+  "call_if_eq": [
+   "a",
+   "b",
+   "c @ EQUAL"
+  ],
+  "call_if_gt": [
+   "a",
+   "b",
+   "c @ GREATER THAN"
+  ],
+  "call_if_le": [
+   "a",
+   "b",
+   "c @ LESS THAN OR EQUAL"
+  ],
+  "call_if_ge": [
+   "a",
+   "b",
+   "c @ GREATER THAN OR EQUAL"
+  ],
+  "call_if_ne": [
+   "a",
+   "b",
+   "c @ NOT EQUAL"
+  ],
+  "vgoto_if_eq": [
+   "a",
+   "b",
+   "c"
+  ],
+  "vgoto_if_ne": [
+   "a",
+   "b",
+   "c"
+  ],
+  "vgoto_if_set": [
+   "flag",
+   "dest"
+  ],
+  "vgoto_if_unset": [
+   "flag",
+   "dest"
+  ],
+  "goto_if_defeated": [
+   "trainer",
+   "dest"
+  ],
+  "goto_if_not_defeated": [
+   "trainer",
+   "dest"
+  ],
+  "call_if_defeated": [
+   "trainer",
+   "dest"
+  ],
+  "call_if_not_defeated": [
+   "trainer",
+   "dest"
+  ],
+  "switch": [
+   "var"
+  ],
+  "case": [
+   "condition",
+   "dest"
+  ],
+  "msgbox": [
+   "text",
+   "type"
+  ],
+  "giveitem": [
+   "item",
+   "amount"
+  ],
+  "finditem": [
+   "item",
+   "amount"
+  ],
+  "putitemaway": [
+   "item",
+   "amount"
+  ],
+  "msgreceiveditem": [
+   "msg",
+   "item",
+   "amount",
+   "fanfare"
+  ],
+  "giveitem_msg": [
+   "msg",
+   "item",
+   "amount",
+   "fanfare"
+  ],
+  "famechecker": [
+   "person",
+   "index",
+   "function"
+  ],
+  "set_gym_trainers": [
+   "gym"
+  ],
+  "goto_if_questlog": [
+   "dest"
+  ],
+  "braillemessage_wait": [
+   "text"
+  ],
+  "seteventmon": [
+   "species",
+   "level",
+   "item"
+  ]
+ },
  "commands": [
   {
    "opcode": 0,

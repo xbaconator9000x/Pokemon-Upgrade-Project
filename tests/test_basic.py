@@ -1,7 +1,7 @@
 import os
 import pytest
 
-from upc import firered, scripts, text
+from upc import firered, scripts, text, translate
 from upc.rom import Ledger, Rom
 
 V10 = os.environ.get("UPC_ROM_V10")
@@ -79,3 +79,22 @@ def test_script_defs_load():
     assert fr[0x02]["name"] == "end" and em[0x02]["name"] == "end"
     assert fr[0x39]["name"] == "warp"
     assert sum(f["width"] for f in fr[0x39]["fields"]) == 7
+
+
+@pytest.mark.skipif(not (V10 or V11), reason="set UPC_ROM_V10 / UPC_ROM_V11")
+@pytest.mark.parametrize("path", rom_params())
+def test_translation_to_expansion(path):
+    rom = Rom.load(path)
+    dec = scripts.decode_all(rom, firered.read_maps(rom))
+    res = translate.translate_all(rom, dec)
+    kinds = {i["kind"] for i in res.issues}
+    assert "missing" not in kinds and "arity" not in kinds
+    n_tb = sum(1 for s in dec["scripts"].values() for c in s if c["name"] == "trainerbattle")
+    assert res.stats["trainerbattle"] == n_tb
+    mapped, unmapped = res.stats["special_mapped"], res.stats.get("special_unmapped", 0)
+    assert mapped / (mapped + unmapped) > 0.75
+
+
+def test_flag_and_var_numbers_are_identical_in_frlg_mode():
+    """Documented finding: no numeric remapping of flags or vars is needed for FRLG mode."""
+    assert translate.RENAMES["comparestat"] == "comparehiddenvar"

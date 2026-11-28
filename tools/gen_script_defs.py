@@ -152,7 +152,8 @@ def build(root: Path) -> dict:
         commands[u["opcode"]] = {"opcode": u["opcode"], "name": u["name"], "macro": None, "params": [], "fields": None}
     mismatch = [{"opcode": o, "table": table[o], "macro": c["macro"]}
                 for o, c in commands.items() if o in table and c["macro"] not in (None, table[o])]
-    return {"source": root.name, "table_size": len(table), "commands": [commands[k] for k in sorted(commands)],
+    all_macros = {n: m["params"] for n, m in macros.items()}
+    return {"source": root.name, "table_size": len(table), "all_macros": all_macros, "commands": [commands[k] for k in sorted(commands)],
             "unresolved_opcodes": unresolved, "name_mismatches": mismatch}
 
 

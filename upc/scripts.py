@@ -65,6 +65,8 @@ def decode_command(rom: Rom, o: int, defs: dict[int, dict]) -> tuple[dict, int]:
             v = read(f["width"])
             if f["kind"] == "arg":
                 args[f["name"]] = v
+            elif f["kind"] == "expr" and "SPECIAL_" in f["expr"]:
+                args["special_id"] = v
     if c.get("cases"):
         key = args.get(c["case_arg"])
         const = TRAINER_BATTLE_TYPES.get(key) if c["name"] == "trainerbattle" else None

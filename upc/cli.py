@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import firered, scripts
+from . import firered, scripts, translate
 from .freespace import find_free_space, pointer_index
 from .rom import Rom, RomError
 
@@ -53,6 +53,14 @@ def cmd_extract(a: argparse.Namespace) -> int:
         for e in script_result["errors"]:
             problems.append(f"script at 0x{e['offset']:x}: {e['error']}")
 
+    if script_result is not None:
+        tr = translate.translate_all(rom, script_result)
+        (out / "scripts_expansion.inc").write_text("\n".join(tr.lines))
+        (out / "translation_issues.json").write_text(json.dumps({"stats": tr.stats, "issues": tr.issues}, indent=1))
+        translation_stats = tr.stats
+    else:
+        translation_stats = {}
+
     free = find_free_space(rom)
     ptrs = pointer_index(rom)
     (out / "free_space.json").write_text(json.dumps([{"offset": o, "length": n} for o, n in free]))
@@ -73,6 +81,7 @@ def cmd_extract(a: argparse.Namespace) -> int:
             "script_commands": sum(len(v) for v in (script_result or {}).get("scripts", {}).values()),
             "pointers": len(ptrs), "free_space_runs": len(free),
         },
+        "translation": translation_stats,
         "free_space_bytes": sum(n for _, n in free),
         "understood_bytes": led.covered_bytes(),
         "understood_percent": round(100 * led.covered_bytes() / rom.size, 2),

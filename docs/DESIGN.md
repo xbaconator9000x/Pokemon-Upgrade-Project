@@ -46,15 +46,31 @@ No tool was found that converts a finished binary hack into a decomp project end
 
 FireRed and the Emerald expansion share almost all script commands: of 204 shared commands only 2 have a different opcode number. The real differences, listed in [SCRIPT_COMMANDS.md](SCRIPT_COMMANDS.md), are a handful of changed argument layouts, commands that exist in only one engine, and `trainerbattle`, which the expansion encodes in a new fixed-size format.
 
+## Translating scripts to the expansion (`upc/translate.py`)
+
+Output is macro text for the expansion's event scripts. On vanilla FireRed (both versions) the translator handles all 25,311 decoded commands:
+
+- **Same macro, same arguments:** 24,579 commands.
+- **Trainer battles:** all 729 re-encoded into the expansion's `trainerbattle_*` macros.
+- **Special calls:** FireRed and expansion special numbers differ for 126 of 444 entries, so specials are mapped by name. 798 uses map cleanly. 189 do not: 141 are the Quest Log and Help System, which the expansion's FRLG mode does not have. The rest are renamed or missing functions that need a person to decide.
+- **Flags and vars:** FireRed's flag and var numbers are identical in the expansion's FRLG constants (checked all 1,281 shared names), so no remapping is needed.
+- **Dropped arguments:** money, coin box and money box commands lose arguments the expansion no longer has. Non-zero values are reported (5 cases).
+- **Unsupported:** `checkpartymove` (3 uses) has no equivalent and is flagged.
+
+Every issue is written to `translation_issues.json`. Nothing is guessed: an unmapped special is emitted as `UNMAPPED_<name>`.
+
+Cross-check: the expansion already ships its own port of FireRed (419 `*_Frlg` maps). Diffing pokefirered's map scripts against those shows only a handful of command-level changes, which matches the rules above.
+
 ## Limits right now
 
 - There is no ARM toolchain in the development sandbox, so the decomps cannot be built here. Script and struct definitions come from reading their source, not from a built reference ROM or symbol map.
-- Flags, vars and specials still need a FireRed to Emerald mapping, and save layout is untouched.
+- Pointer targets are emitted as numeric labels (`L_08xxxxxx`), not real names, and text is not translated yet.
+- Save layout is untouched.
 
 ## Roadmap
 
-1. Script translator: opcode and layout changes, `trainerbattle` re-encoding, flag and var mapping.
-2. Text tables, tilesets and graphics.
+1. Text tables and labels, so translated scripts reference real text.
+2. Tilesets, tilesets and graphics.
 3. Exporter into the expansion's FRLG mode, tested on vanilla FireRed first.
 4. Source-built hacks (Emerald expansion) as input.
 5. Binary hacks as input, diffed against a clean build and recognising CFRU and DPE.
