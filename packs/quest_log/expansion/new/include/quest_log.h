@@ -259,4 +259,31 @@ void ClearPCItemSlots(void);
 void ClearPlayerHeldMovementAndUnfreezeObjectEvents(void);
 void QL_AlignFishingAnimationFrames(struct Sprite *playerSprite);
 
+
+// Item-use event recording. Compiles to nothing outside FRLG mode.
+#if IS_FRLG
+void ItemUse_SetQuestLogEvent(u8 eventId, struct Pokemon *pokemon, u16 itemId, u16 param);
+#define QL_ITEM_EVENT(eventId, mon, itemId, param) ItemUse_SetQuestLogEvent(eventId, mon, itemId, param)
+#else
+#define QL_ITEM_EVENT(eventId, mon, itemId, param) ((void)0)
+#endif
+
+#if IS_FRLG
+void RecordItemTransaction(u16 itemId, u16 quantity, u8 logEventId);
+void QL_ResetShopHistory(void);
+void QL_FlushShopHistory(void);
+#define QL_RECORD_SHOP_SALE(itemId, qty) RecordItemTransaction(itemId, qty, QL_EVENT_SOLD_ITEM - QL_EVENT_USED_POKEMART)
+#define QL_RECORD_SHOP_BUY(itemId, qty) RecordItemTransaction(itemId, qty, QL_EVENT_BOUGHT_ITEM - QL_EVENT_USED_POKEMART)
+void TrySetObtainedItemQuestLogEvent(u16 itemId);
+#define QL_STORY_ITEM(itemId) TrySetObtainedItemQuestLogEvent(itemId)
+#define QL_SHOP_RESET() QL_ResetShopHistory()
+#define QL_SHOP_FLUSH() QL_FlushShopHistory()
+#else
+#define QL_RECORD_SHOP_SALE(itemId, qty) ((void)0)
+#define QL_RECORD_SHOP_BUY(itemId, qty) ((void)0)
+#define QL_STORY_ITEM(itemId) ((void)0)
+#define QL_SHOP_RESET() ((void)0)
+#define QL_SHOP_FLUSH() ((void)0)
+#endif
+
 #endif //GUARD_QUEST_LOG_H

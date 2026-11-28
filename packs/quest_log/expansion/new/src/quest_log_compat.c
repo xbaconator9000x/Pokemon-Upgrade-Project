@@ -8,6 +8,10 @@
 #include "field_player_avatar.h"
 #include "gpu_regs.h"
 #include "item.h"
+#include "fieldmap.h"
+#include "constants/maps.h"
+#include "pokemon.h"
+#include "quest_log.h"
 #include "palette.h"
 #include "script_movement.h"
 #include "sprite.h"
@@ -142,4 +146,104 @@ void QL_AlignFishingAnimationFrames(struct Sprite *playerSprite)
     if (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_SURFING)
         SetSurfBlob_PlayerOffset(gObjectEvents[gPlayerAvatar.objectEventId].fieldEffectSpriteId, 1, playerSprite->y2);
 }
+void ItemUse_SetQuestLogEvent(u8 eventId, struct Pokemon *pokemon, u16 itemId, u16 param)
+{
+    struct QuestLogEvent_Item data;
+
+    data.itemId = itemId;
+    data.unused = 0;
+    data.itemParam = param;
+    data.species = pokemon != NULL ? GetMonData(pokemon, MON_DATA_SPECIES_OR_EGG) : 0xFFFF;
+    SetQuestLogEvent(eventId, (const u16 *)&data);
+}
+
+static EWRAM_DATA struct QuestLogEvent_Shop sHistory[2] = {0};
+
+// Records a transaction during a single shopping session; flushed to the Quest Log when the player leaves.
+void RecordItemTransaction(u16 itemId, u16 quantity, u8 logEventId)
+{
+    struct QuestLogEvent_Shop *history;
+
+    if (sHistory[0].logEventId == logEventId)
+        history = &sHistory[0];
+    else if (sHistory[1].logEventId == logEventId)
+        history = &sHistory[1];
+    else
+    {
+        history = sHistory[0].logEventId == 0 ? &sHistory[0] : &sHistory[1];
+        history->logEventId = logEventId;
+    }
+
+    if (history->lastItemId != ITEM_NONE)
+        history->hasMultipleTransactions = TRUE;
+    history->lastItemId = itemId;
+
+    if (history->itemQuantity < 999)
+    {
+        history->itemQuantity += quantity;
+        if (history->itemQuantity > 999)
+            history->itemQuantity = 999;
+    }
+
+    if (history->totalMoney < 999999)
+    {
+        // logEventId is 1 (bought) or 2 (sold): buying adds full price, selling half
+        history->totalMoney += (GetItemPrice(itemId) >> (logEventId - 1)) * quantity;
+        if (history->totalMoney > 999999)
+            history->totalMoney = 999999;
+    }
+}
+
+void QL_ResetShopHistory(void)
+{
+    memset(&sHistory, 0, sizeof(sHistory));
+    sHistory[0].mapSec = gMapHeader.regionMapSectionId;
+    sHistory[1].mapSec = gMapHeader.regionMapSectionId;
+}
+
+void QL_FlushShopHistory(void)
+{
+    u16 eventId = sHistory[0].logEventId;
+    if (eventId != 0)
+        SetQuestLogEvent(eventId + QL_EVENT_USED_POKEMART, (const u16 *)&sHistory[0]);
+    eventId = sHistory[1].logEventId;
+    if (eventId != 0)
+        SetQuestLogEvent(eventId + QL_EVENT_USED_POKEMART, (const u16 *)&sHistory[1]);
+}
+
+void TrySetObtainedItemQuestLogEvent(u16 itemId)
+{
+    // Only some key items trigger this event
+    if (itemId == ITEM_OAKS_PARCEL
+     || itemId == ITEM_POKE_FLUTE
+     || itemId == ITEM_SECRET_KEY
+     || itemId == ITEM_BIKE_VOUCHER
+     || itemId == ITEM_GOLD_TEETH
+     || itemId == ITEM_OLD_AMBER
+     || itemId == ITEM_CARD_KEY
+     || itemId == ITEM_LIFT_KEY
+     || itemId == ITEM_HELIX_FOSSIL
+     || itemId == ITEM_DOME_FOSSIL
+     || itemId == ITEM_SILPH_SCOPE
+     || itemId == ITEM_BICYCLE
+     || itemId == ITEM_TOWN_MAP
+     || itemId == ITEM_VS_SEEKER
+     || itemId == ITEM_TEACHY_TV
+     || itemId == ITEM_RAINBOW_PASS
+     || itemId == ITEM_TEA
+     || itemId == ITEM_POWDER_JAR
+     || itemId == ITEM_RUBY
+     || itemId == ITEM_SAPPHIRE)
+    {
+        if (itemId != ITEM_TOWN_MAP || (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_PALLET_TOWN_RIVALS_HOUSE) && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_PALLET_TOWN_RIVALS_HOUSE)))
+        {
+            struct QuestLogEvent_StoryItem data;
+
+            data.itemId = itemId;
+            data.mapSec = gMapHeader.regionMapSectionId;
+            SetQuestLogEvent(QL_EVENT_OBTAINED_STORY_ITEM, (const u16 *)&data);
+        }
+    }
+}
+
 #endif // IS_FRLG

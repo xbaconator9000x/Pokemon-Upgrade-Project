@@ -25,12 +25,16 @@ src/field_screen_effect.c
 src/field_specials.c
 src/field_weather.c
 src/fieldmap.c
+src/item_menu.c
+src/item_use.c
 src/main.c
 src/map_preview_screen.c
 src/menu.c
 src/overworld.c
+src/player_pc.c
 src/scrcmd.c
 src/script.c
+src/shop.c
 src/sound.c
 src/strings.c
 src/text.c

@@ -1355,6 +1355,92 @@
  }
  
  static void LoadTilesetPalette(struct Tileset const *tileset, u16 destOffset, u16 size, bool8 skipFaded, u32 numPalsInPrimary)
+--- a/src/item_menu.c
++++ b/src/item_menu.c
+@@ -1,5 +1,6 @@
+ #include "global.h"
+ #include "item_menu.h"
++#include "quest_log.h"
+ #include "battle.h"
+ #include "battle_controllers.h"
+ #include "battle_pyramid.h"
+@@ -2299,6 +2300,7 @@
+     PlaySE(SE_SHOP);
+     RemoveBagItem(gSpecialVar_ItemId, tItemCount);
+     AddMoney(&gSaveBlock1Ptr->money, GetItemSellPrice(gSpecialVar_ItemId) * tItemCount);
++    QL_RECORD_SHOP_SALE(gSpecialVar_ItemId, tItemCount);
+     DestroyListMenuTask(tListTaskId, scrollPos, cursorPos);
+     UpdatePocketItemList(gBagPosition.pocket);
+     UpdatePocketListPosition(gBagPosition.pocket);
+@@ -2378,6 +2380,7 @@
+     else if (AddPCItem(gSpecialVar_ItemId, tItemCount) == TRUE)
+     {
+         // Successfully deposited
++        QL_ITEM_EVENT(QL_EVENT_DEPOSITED_ITEM_PC, NULL, gSpecialVar_ItemId, 0xFFFF);
+         u8 *end = CopyItemNameHandlePlural(gSpecialVar_ItemId, gStringVar1, tItemCount);
+         WrapFontIdToFit(gStringVar1, end, FONT_NORMAL, WindowWidthPx(WIN_DESCRIPTION) - 10 - 6);
+         ConvertIntToDecimalStringN(gStringVar2, tItemCount, STR_CONV_MODE_LEFT_ALIGN, MAX_ITEM_DIGITS);
+--- a/src/item_use.c
++++ b/src/item_use.c
+@@ -23,6 +23,7 @@
+ #include "fldeff.h"
+ #include "follower_npc.h"
+ #include "item.h"
++#include "quest_log.h"
+ #include "item_menu.h"
+ #include "item_use.h"
+ #include "mail.h"
+@@ -748,6 +749,7 @@
+ 
+ void ItemUseOutOfBattle_CoinCase(u8 taskId)
+ {
++    QL_ITEM_EVENT(QL_EVENT_USED_ITEM, NULL, gSpecialVar_ItemId, 0xFFFF);
+     ConvertIntToDecimalStringN(gStringVar1, GetCoins(), STR_CONV_MODE_LEFT_ALIGN, 4);
+     StringExpandPlaceholders(gStringVar4, sText_CoinCase);
+ 
+@@ -993,6 +995,7 @@
+     #if VAR_LAST_REPEL_LURE_USED != 0
+         VarSet(VAR_LAST_REPEL_LURE_USED, gSpecialVar_ItemId);
+     #endif
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, NULL, gSpecialVar_ItemId, 0xFFFF);
+         RemoveUsedItem();
+         if (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE)
+             DisplayItemMessage(taskId, FONT_NORMAL, gStringVar4, CloseItemMessage);
+@@ -1053,6 +1056,7 @@
+ 
+ void ItemUseOutOfBattle_BlackWhiteFlute(u8 taskId)
+ {
++    QL_ITEM_EVENT(QL_EVENT_USED_ITEM, NULL, gSpecialVar_ItemId, 0xFFFF);
+     CopyItemName(gSpecialVar_ItemId, gStringVar2);
+     if (gSpecialVar_ItemId == ITEM_WHITE_FLUTE)
+     {
+@@ -1104,6 +1108,7 @@
+ {
+     if (CanUseDigOrEscapeRopeOnCurMap() == TRUE)
+     {
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, NULL, gSpecialVar_ItemId, gMapHeader.regionMapSectionId);
+         sItemUseOnFieldCB = ItemUseOnFieldCB_EscapeRope;
+         SetUpItemUseOnFieldCallback(taskId);
+     }
+@@ -1500,8 +1505,10 @@
+ 
+ void FieldUseFunc_VsSeeker(u8 taskId)
+ {
++    
+     if (IsValidLocationForVsSeeker())
+     {
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, NULL, gSpecialVar_ItemId, 0xFFFF);
+         sItemUseOnFieldCB = Task_InitVsSeekerAndCheckForTrainersOnScreen;
+         SetUpItemUseOnFieldCallback(taskId);
+     }
+@@ -1544,6 +1551,7 @@
+ 
+     if (wokeSomeoneUp)
+     {
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, NULL, gSpecialVar_ItemId, 0xFFFF);
+         if (!gTasks[taskId].tUsingRegisteredKeyItem)
+             DisplayItemMessage(taskId, FONT_NORMAL, sText_PlayedPokeFlute, Task_PlayPokeFlute);
+         else
 --- a/src/main.c
 +++ b/src/main.c
 @@ -1,4 +1,5 @@
@@ -1838,6 +1924,24 @@
      RunOnResumeMapScript();
      TryStartMirageTowerPulseBlendEffect();
  }
+--- a/src/player_pc.c
++++ b/src/player_pc.c
+@@ -21,6 +21,7 @@
+ #include "palette.h"
+ #include "party_menu.h"
+ #include "player_pc.h"
++#include "quest_log.h"
+ #include "script.h"
+ #include "sound.h"
+ #include "sprite.h"
+@@ -1391,6 +1392,7 @@
+     if (AddBagItem(gSaveBlock1Ptr->pcItems[pos].itemId, tQuantity) == TRUE)
+     {
+         // Item withdrawn
++        QL_ITEM_EVENT(QL_EVENT_WITHDREW_ITEM_PC, NULL, gSaveBlock1Ptr->pcItems[pos].itemId, 0xFFFF);
+         u8 *end = CopyItemNameHandlePlural(gSaveBlock1Ptr->pcItems[pos].itemId, gStringVar1, tQuantity);
+         WrapFontIdToFit(gStringVar1, end, FONT_NORMAL, WindowWidthPx(ITEMPC_WIN_MESSAGE) - 6);
+         ConvertIntToDecimalStringN(gStringVar2, tQuantity, STR_CONV_MODE_LEFT_ALIGN, 3);
 --- a/src/scrcmd.c
 +++ b/src/scrcmd.c
 @@ -1,4 +1,5 @@
@@ -1846,7 +1950,15 @@
  #include "frontier_util.h"
  #include "battle_setup.h"
  #include "battle_util.h"
-@@ -1762,8 +1763,96 @@
+@@ -623,6 +624,7 @@
+     Script_RequestEffects(SCREFF_V1 | SCREFF_SAVE);
+ 
+     gSpecialVar_Result = AddBagItem(itemId, quantity);
++    QL_STORY_ITEM(itemId);
+     return FALSE;
+ }
+ 
+@@ -1762,8 +1764,96 @@
      return FALSE;
  }
  
@@ -1943,7 +2055,7 @@
      if (JOY_NEW(A_BUTTON))
          return TRUE;
      if (JOY_NEW(B_BUTTON))
-@@ -1775,6 +1864,11 @@
+@@ -1775,6 +1865,11 @@
  {
      Script_RequestEffects(SCREFF_V1 | SCREFF_HARDWARE);
  
@@ -1955,7 +2067,7 @@
      SetupNativeScript(ctx, WaitForAorBPress);
      return TRUE;
  }
-@@ -3378,6 +3472,9 @@
+@@ -3378,6 +3473,9 @@
      u16 value = ScriptReadHalfword(ctx);
  
      Script_RequestEffects(SCREFF_V1 | SCREFF_SAVE);
@@ -2038,6 +2150,40 @@
  
      if (!ptr)
          return FALSE;
+--- a/src/shop.c
++++ b/src/shop.c
+@@ -28,6 +28,7 @@
+ #include "scanline_effect.h"
+ #include "script.h"
+ #include "shop.h"
++#include "quest_log.h"
+ #include "sound.h"
+ #include "sprite.h"
+ #include "string_util.h"
+@@ -451,6 +452,7 @@
+ 
+ static void Task_HandleShopMenuQuit(u8 taskId)
+ {
++    QL_SHOP_FLUSH();
+     ClearStdWindowAndFrameToTransparent(sMartInfo.windowId, 2); // Incorrect use, making it not copy it to vram.
+     RemoveWindow(sMartInfo.windowId);
+     TryPutSmartShopperOnAir();
+@@ -1151,6 +1153,7 @@
+         {
+             GetSetItemObtained(tItemId, FLAG_SET_ITEM_OBTAINED);
+             RecordItemPurchase(taskId);
++            QL_RECORD_SHOP_BUY(tItemId, tItemCount);
+             BuyMenuDisplayMessage(taskId, gText_HereYouGoThankYou, BuyMenuSubtractMoney);
+         }
+         else
+@@ -1316,6 +1319,7 @@
+     CreateShopMenu(MART_TYPE_NORMAL);
+     SetShopItemsForSale(itemsForSale);
+     ClearItemPurchases();
++    QL_SHOP_RESET();
+     SetShopMenuCallback(ScriptContext_Enable);
+ }
+ 
 --- a/src/sound.c
 +++ b/src/sound.c
 @@ -1,4 +1,5 @@
