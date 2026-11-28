@@ -1,0 +1,50 @@
+// Headless boot test using libmgba. Mashes A/Start through the intro, then walks, and reports
+// whether the overworld was reached and what gQuestLogState is. Usage: smoke ROM GMAIN QLSTATE CB2OVERWORLD
+#include <mgba/core/core.h>
+#include <mgba/gba/interface.h>
+#include <mgba-util/vfs.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv)
+{
+    if (argc < 5) return 2;
+    unsigned gMain = strtoul(argv[2], 0, 0), qlState = strtoul(argv[3], 0, 0), cb2Overworld = strtoul(argv[4], 0, 0);
+    struct mCore *core = mCoreFind(argv[1]);
+    if (!core) { puts("no core"); return 2; }
+    core->init(core);
+    mCoreInitConfig(core, NULL);
+    unsigned w, h;
+    core->baseVideoSize(core, &w, &h);
+    color_t *buf = calloc(w * h, sizeof(color_t));
+    core->setVideoBuffer(core, buf, w);
+    if (!mCoreLoadFile(core, argv[1])) { puts("load failed"); return 2; }
+    core->reset(core);
+
+    int reached = 0, walkFrom = 0, last = 0;
+    for (int f = 1; f <= 40000; f++) {
+        uint32_t keys = 0;
+        uint32_t cb2 = core->busRead32(core, gMain + 4);
+        int ql = core->busRead8(core, qlState);
+        if (!reached) {
+            int ph = f % 40;
+            if (ph < 4) keys |= 1 << GBA_KEY_A;
+            if (ph == 20) keys |= 1 << GBA_KEY_START;
+            if (cb2 == cb2Overworld + 1) { reached = f; walkFrom = f + 60; printf("overworld at frame %d\n", f); }
+        } else if (f > walkFrom && f < walkFrom + 600) {
+            keys |= 1 << ((((f - walkFrom) / 40) % 2 == 0) ? GBA_KEY_DOWN : GBA_KEY_UP);
+        }
+        core->setKeys(core, keys);
+        core->runFrame(core);
+        last = f;
+        if (f % 2000 == 0) printf("frame %d cb2=%08X questLogState=%d\n", f, cb2, ql);
+        if (reached && f == walkFrom + 700) {
+            printf("RESULT overworld=yes frame=%d questLogState=%d\n", reached, ql);
+            return 0;
+        }
+    }
+    printf("RESULT overworld=no frames=%d cb2=%08X questLogState=%d\n", last,
+           core->busRead32(core, gMain + 4), core->busRead8(core, qlState));
+    return 1;
+}
