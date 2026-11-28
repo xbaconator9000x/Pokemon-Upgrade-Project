@@ -1,7 +1,10 @@
 // Headless boot test using libmgba. Mashes A/Start through the intro, then walks, and reports
 // whether the overworld was reached and what gQuestLogState is. Usage: smoke ROM GMAIN QLSTATE CB2OVERWORLD
 #include <mgba/core/core.h>
+#include <mgba/core/config.h>
+#include <mgba/gba/core.h>
 #include <mgba/gba/interface.h>
+#include <mgba-util/image.h>
 #include <mgba-util/vfs.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +14,7 @@ int main(int argc, char **argv)
 {
     if (argc < 5) return 2;
     unsigned gMain = strtoul(argv[2], 0, 0), qlState = strtoul(argv[3], 0, 0), cb2Overworld = strtoul(argv[4], 0, 0);
-    struct mCore *core = mCoreFind(argv[1]);
+    struct mCore *core = GBACoreCreate();
     if (!core) { puts("no core"); return 2; }
     core->init(core);
     mCoreInitConfig(core, NULL);
