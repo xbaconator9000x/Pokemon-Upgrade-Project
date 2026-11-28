@@ -1,6 +1,8 @@
 #ifndef GUARD_QUEST_LOG_OBJECTS_H
 #define GUARD_QUEST_LOG_OBJECTS_H
 
+struct QuestLogScene;
+
 #include "global.h"
 
 void QL_RecordObjects(struct QuestLogScene *);
