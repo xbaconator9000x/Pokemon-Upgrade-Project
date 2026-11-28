@@ -1,0 +1,59 @@
+# Builds the two decomps we convert between, so scripts and feature packs can be
+# checked against a real compiler. Only symbol maps are kept as artifacts; no ROMs.
+name: decomps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/decomps.yml"
+      - "packs/**"
+
+env:
+  GAME_REVISION: 0
+  GAME_LANGUAGE: ENGLISH
+
+jobs:
+  pokefirered:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+      - name: Clone pret/pokefirered
+        run: git clone --depth 1 https://github.com/pret/pokefirered.git src
+      - name: Build (modern compiler, not byte-matching)
+        working-directory: src
+        run: make firered MODERN=1 -j$(nproc) -O
+      - name: Collect symbol maps
+        run: |
+          mkdir -p out
+          echo "pokefirered $(git -C src rev-parse HEAD)" > out/commit.txt
+          find src -maxdepth 2 -name '*.map' -exec cp {} out/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokefirered-maps
+          path: out/
+
+  expansion-firered:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+      - name: Clone rh-hideout/pokeemerald-expansion
+        run: git clone --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git src
+      - name: Build FireRed mode
+        working-directory: src
+        run: make firered -j$(nproc) -O
+      - name: Collect symbol maps
+        run: |
+          mkdir -p out
+          echo "pokeemerald-expansion $(git -C src rev-parse HEAD)" > out/commit.txt
+          find src -maxdepth 2 -name '*.map' -exec cp {} out/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expansion-firered-maps
+          path: out/
