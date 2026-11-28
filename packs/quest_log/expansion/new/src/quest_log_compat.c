@@ -12,6 +12,7 @@
 #include "field_move.h"
 #include "overworld.h"
 #include "constants/field_move.h"
+#include "constants/party_menu.h"
 #include "fieldmap.h"
 #include "constants/maps.h"
 #include "pokemon.h"
