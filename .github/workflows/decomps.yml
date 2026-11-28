@@ -95,7 +95,7 @@ jobs:
           addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
           ls /tmp/mgba/build/*.so* | tee emulator-probe.txt
           gcc -O1 -DENABLE_VFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke 2>&1 | tee -a emulator-probe.txt
-          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) 2>&1 | tee ql-smoke.txt
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) > ql-smoke.txt 2>&1; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
       - name: Build Emerald mode
         if: always()
         working-directory: src

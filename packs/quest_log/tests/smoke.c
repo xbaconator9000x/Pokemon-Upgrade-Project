@@ -15,7 +15,9 @@ enum { KEY_A = 0, KEY_B, KEY_SELECT, KEY_START, KEY_RIGHT, KEY_LEFT, KEY_UP, KEY
 
 int main(int argc, char **argv)
 {
-    if (argc < 5) return 2;
+    setvbuf(stdout, NULL, _IONBF, 0);
+    if (argc < 5) { puts("usage"); return 2; }
+    printf("args %s %s %s %s\n", argv[1], argv[2], argv[3], argv[4]);
     unsigned gMain = strtoul(argv[2], 0, 0), qlState = strtoul(argv[3], 0, 0), cb2Overworld = strtoul(argv[4], 0, 0);
     struct mCore *core = GBACoreCreate();
     if (!core) { puts("no core"); return 2; }
@@ -27,7 +29,9 @@ int main(int argc, char **argv)
     core->setVideoBuffer(core, buf, w);
     struct VFile *rom = VFileOpen(argv[1], O_RDONLY);
     if (!rom || !core->loadROM(core, rom)) { puts("load failed"); return 2; }
+    puts("rom loaded");
     core->reset(core);
+    puts("reset done");
 
     int reached = 0, walkFrom = 0, last = 0;
     for (int f = 1; f <= 40000; f++) {
