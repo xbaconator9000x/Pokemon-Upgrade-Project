@@ -1,0 +1,4089 @@
+{
+ "source": "pokefirered",
+ "table_size": 214,
+ "commands": [
+  {
+   "opcode": 0,
+   "name": "nop",
+   "macro": "nop",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 1,
+   "name": "nop1",
+   "macro": "nop1",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 2,
+   "name": "end",
+   "macro": "end",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 3,
+   "name": "return",
+   "macro": "return",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 4,
+   "name": "call",
+   "macro": "call",
+   "params": [
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 5,
+   "name": "goto",
+   "macro": "goto",
+   "params": [
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 6,
+   "name": "goto_if",
+   "macro": "goto_if",
+   "params": [
+    "condition",
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "condition"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 7,
+   "name": "call_if",
+   "macro": "call_if",
+   "params": [
+    "condition",
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "condition"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 8,
+   "name": "gotostd",
+   "macro": "gotostd",
+   "params": [
+    "function"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "function"
+    }
+   ]
+  },
+  {
+   "opcode": 9,
+   "name": "callstd",
+   "macro": "callstd",
+   "params": [
+    "function"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "function"
+    }
+   ]
+  },
+  {
+   "opcode": 10,
+   "name": "gotostd_if",
+   "macro": "gotostd_if",
+   "params": [
+    "condition",
+    "function"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "condition"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "function"
+    }
+   ]
+  },
+  {
+   "opcode": 11,
+   "name": "callstd_if",
+   "macro": "callstd_if",
+   "params": [
+    "condition",
+    "function"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "condition"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "function"
+    }
+   ]
+  },
+  {
+   "opcode": 12,
+   "name": "returnram",
+   "macro": "returnram",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 13,
+   "name": "endram",
+   "macro": "endram",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 14,
+   "name": "setmysteryeventstatus",
+   "macro": "setmysteryeventstatus",
+   "params": [
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 15,
+   "name": "loadword",
+   "macro": "loadword",
+   "params": [
+    "destIndex",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "destIndex"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 16,
+   "name": "loadbyte",
+   "macro": "loadbyte",
+   "params": [
+    "destIndex",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "destIndex"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 17,
+   "name": "setptr",
+   "macro": "setptr",
+   "params": [
+    "value",
+    "ptr"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "value"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "ptr"
+    }
+   ]
+  },
+  {
+   "opcode": 18,
+   "name": "loadbytefromptr",
+   "macro": "loadbytefromptr",
+   "params": [
+    "destIndex",
+    "source"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "destIndex"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "source"
+    }
+   ]
+  },
+  {
+   "opcode": 19,
+   "name": "setptrbyte",
+   "macro": "setptrbyte",
+   "params": [
+    "srcIndex",
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "srcIndex"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 20,
+   "name": "copylocal",
+   "macro": "copylocal",
+   "params": [
+    "destIndex",
+    "srcIndex"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "destIndex"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "srcIndex"
+    }
+   ]
+  },
+  {
+   "opcode": 21,
+   "name": "copybyte",
+   "macro": "copybyte",
+   "params": [
+    "destination",
+    "source"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "source"
+    }
+   ]
+  },
+  {
+   "opcode": 22,
+   "name": "setvar",
+   "macro": "setvar",
+   "params": [
+    "destination",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "destination"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 23,
+   "name": "addvar",
+   "macro": "addvar",
+   "params": [
+    "destination",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "destination"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 24,
+   "name": "subvar",
+   "macro": "subvar",
+   "params": [
+    "destination",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "destination"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 25,
+   "name": "copyvar",
+   "macro": "copyvar",
+   "params": [
+    "destination",
+    "source"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "destination"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "source"
+    }
+   ]
+  },
+  {
+   "opcode": 26,
+   "name": "setorcopyvar",
+   "macro": "setorcopyvar",
+   "params": [
+    "destination",
+    "source"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "destination"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "source"
+    }
+   ]
+  },
+  {
+   "opcode": 27,
+   "name": "compare_local_to_local",
+   "macro": "compare_local_to_local",
+   "params": [
+    "local1",
+    "local2"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "local1"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "local2"
+    }
+   ]
+  },
+  {
+   "opcode": 28,
+   "name": "compare_local_to_value",
+   "macro": "compare_local_to_value",
+   "params": [
+    "local",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "local"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 29,
+   "name": "compare_local_to_ptr",
+   "macro": "compare_local_to_ptr",
+   "params": [
+    "local",
+    "ptr"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "local"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "ptr"
+    }
+   ]
+  },
+  {
+   "opcode": 30,
+   "name": "compare_ptr_to_local",
+   "macro": "compare_ptr_to_local",
+   "params": [
+    "ptr",
+    "local"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "ptr"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "local"
+    }
+   ]
+  },
+  {
+   "opcode": 31,
+   "name": "compare_ptr_to_value",
+   "macro": "compare_ptr_to_value",
+   "params": [
+    "ptr",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "ptr"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 32,
+   "name": "compare_ptr_to_ptr",
+   "macro": "compare_ptr_to_ptr",
+   "params": [
+    "ptr1",
+    "ptr2"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "ptr1"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "ptr2"
+    }
+   ]
+  },
+  {
+   "opcode": 33,
+   "name": "compare_var_to_value",
+   "macro": "compare_var_to_value",
+   "params": [
+    "var",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 34,
+   "name": "compare_var_to_var",
+   "macro": "compare_var_to_var",
+   "params": [
+    "var1",
+    "var2"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "var1"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "var2"
+    }
+   ]
+  },
+  {
+   "opcode": 35,
+   "name": "callnative",
+   "macro": "callnative",
+   "params": [
+    "func"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "func"
+    }
+   ]
+  },
+  {
+   "opcode": 36,
+   "name": "gotonative",
+   "macro": "gotonative",
+   "params": [
+    "func"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "func"
+    }
+   ]
+  },
+  {
+   "opcode": 37,
+   "name": "special",
+   "macro": "special",
+   "params": [
+    "function"
+   ],
+   "fields": [
+    {
+     "kind": "expr",
+     "width": 2,
+     "expr": "SPECIAL_\\function"
+    }
+   ]
+  },
+  {
+   "opcode": 38,
+   "name": "specialvar",
+   "macro": "specialvar",
+   "params": [
+    "output",
+    "function"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "output"
+    },
+    {
+     "kind": "expr",
+     "width": 2,
+     "expr": "SPECIAL_\\function"
+    }
+   ]
+  },
+  {
+   "opcode": 39,
+   "name": "waitstate",
+   "macro": "waitstate",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 40,
+   "name": "delay",
+   "macro": "delay",
+   "params": [
+    "frames"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "frames"
+    }
+   ]
+  },
+  {
+   "opcode": 41,
+   "name": "setflag",
+   "macro": "setflag",
+   "params": [
+    "flag"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "flag"
+    }
+   ]
+  },
+  {
+   "opcode": 42,
+   "name": "clearflag",
+   "macro": "clearflag",
+   "params": [
+    "flag"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "flag"
+    }
+   ]
+  },
+  {
+   "opcode": 43,
+   "name": "checkflag",
+   "macro": "checkflag",
+   "params": [
+    "flag"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "flag"
+    }
+   ]
+  },
+  {
+   "opcode": 44,
+   "name": "initclock",
+   "macro": "initclock",
+   "params": [
+    "hour",
+    "minute"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "hour"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "minute"
+    }
+   ]
+  },
+  {
+   "opcode": 45,
+   "name": "dotimebasedevents",
+   "macro": "dotimebasedevents",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 46,
+   "name": "gettime",
+   "macro": "gettime",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 47,
+   "name": "playse",
+   "macro": "playse",
+   "params": [
+    "song"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "song"
+    }
+   ]
+  },
+  {
+   "opcode": 48,
+   "name": "waitse",
+   "macro": "waitse",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 49,
+   "name": "playfanfare",
+   "macro": "playfanfare",
+   "params": [
+    "song"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "song"
+    }
+   ]
+  },
+  {
+   "opcode": 50,
+   "name": "waitfanfare",
+   "macro": "waitfanfare",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 51,
+   "name": "playbgm",
+   "macro": "playbgm",
+   "params": [
+    "song",
+    "save_song"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "song"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "save_song"
+    }
+   ]
+  },
+  {
+   "opcode": 52,
+   "name": "savebgm",
+   "macro": "savebgm",
+   "params": [
+    "song"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "song"
+    }
+   ]
+  },
+  {
+   "opcode": 53,
+   "name": "fadedefaultbgm",
+   "macro": "fadedefaultbgm",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 54,
+   "name": "fadenewbgm",
+   "macro": "fadenewbgm",
+   "params": [
+    "song"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "song"
+    }
+   ]
+  },
+  {
+   "opcode": 55,
+   "name": "fadeoutbgm",
+   "macro": "fadeoutbgm",
+   "params": [
+    "speed"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "speed"
+    }
+   ]
+  },
+  {
+   "opcode": 56,
+   "name": "fadeinbgm",
+   "macro": "fadeinbgm",
+   "params": [
+    "speed"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "speed"
+    }
+   ]
+  },
+  {
+   "opcode": 57,
+   "name": "warp",
+   "macro": "warp",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 58,
+   "name": "warpsilent",
+   "macro": "warpsilent",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 59,
+   "name": "warpdoor",
+   "macro": "warpdoor",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 60,
+   "name": "warphole",
+   "macro": "warphole",
+   "params": [
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 61,
+   "name": "warpteleport",
+   "macro": "warpteleport",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 62,
+   "name": "setwarp",
+   "macro": "setwarp",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 63,
+   "name": "setdynamicwarp",
+   "macro": "setdynamicwarp",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 64,
+   "name": "setdivewarp",
+   "macro": "setdivewarp",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 65,
+   "name": "setholewarp",
+   "macro": "setholewarp",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 66,
+   "name": "getplayerxy",
+   "macro": "getplayerxy",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 67,
+   "name": "getpartysize",
+   "macro": "getpartysize",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 68,
+   "name": "additem",
+   "macro": "additem",
+   "params": [
+    "itemId",
+    "quantity"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "itemId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "quantity"
+    }
+   ]
+  },
+  {
+   "opcode": 69,
+   "name": "removeitem",
+   "macro": "removeitem",
+   "params": [
+    "itemId",
+    "quantity"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "itemId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "quantity"
+    }
+   ]
+  },
+  {
+   "opcode": 70,
+   "name": "checkitemspace",
+   "macro": "checkitemspace",
+   "params": [
+    "itemId",
+    "quantity"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "itemId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "quantity"
+    }
+   ]
+  },
+  {
+   "opcode": 71,
+   "name": "checkitem",
+   "macro": "checkitem",
+   "params": [
+    "itemId",
+    "quantity"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "itemId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "quantity"
+    }
+   ]
+  },
+  {
+   "opcode": 72,
+   "name": "checkitemtype",
+   "macro": "checkitemtype",
+   "params": [
+    "itemId"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "itemId"
+    }
+   ]
+  },
+  {
+   "opcode": 73,
+   "name": "addpcitem",
+   "macro": "addpcitem",
+   "params": [
+    "itemId",
+    "quantity"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "itemId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "quantity"
+    }
+   ]
+  },
+  {
+   "opcode": 74,
+   "name": "checkpcitem",
+   "macro": "checkpcitem",
+   "params": [
+    "itemId",
+    "quantity"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "itemId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "quantity"
+    }
+   ]
+  },
+  {
+   "opcode": 75,
+   "name": "adddecoration",
+   "macro": "adddecoration",
+   "params": [
+    "decoration"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "decoration"
+    }
+   ]
+  },
+  {
+   "opcode": 76,
+   "name": "removedecoration",
+   "macro": "removedecoration",
+   "params": [
+    "decoration"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "decoration"
+    }
+   ]
+  },
+  {
+   "opcode": 77,
+   "name": "checkdecor",
+   "macro": "checkdecor",
+   "params": [
+    "decoration"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "decoration"
+    }
+   ]
+  },
+  {
+   "opcode": 78,
+   "name": "checkdecorspace",
+   "macro": "checkdecorspace",
+   "params": [
+    "decoration"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "decoration"
+    }
+   ]
+  },
+  {
+   "opcode": 79,
+   "name": "applymovement",
+   "macro": "applymovement",
+   "params": [
+    "localId",
+    "movements",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "movements"
+    }
+   ]
+  },
+  {
+   "opcode": 80,
+   "name": "applymovementat",
+   "macro": "applymovement",
+   "params": [
+    "localId",
+    "movements",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "movements"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 81,
+   "name": "waitmovement",
+   "macro": "waitmovement",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    }
+   ]
+  },
+  {
+   "opcode": 82,
+   "name": "waitmovementat",
+   "macro": "waitmovement",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 83,
+   "name": "removeobject",
+   "macro": "removeobject",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    }
+   ]
+  },
+  {
+   "opcode": 84,
+   "name": "removeobjectat",
+   "macro": "removeobject",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 85,
+   "name": "addobject",
+   "macro": "addobject",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    }
+   ]
+  },
+  {
+   "opcode": 86,
+   "name": "addobjectat",
+   "macro": "addobject",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 87,
+   "name": "setobjectxy",
+   "macro": "setobjectxy",
+   "params": [
+    "localId",
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 88,
+   "name": "showobjectat",
+   "macro": "showobjectat",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 89,
+   "name": "hideobjectat",
+   "macro": "hideobjectat",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 90,
+   "name": "faceplayer",
+   "macro": "faceplayer",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 91,
+   "name": "turnobject",
+   "macro": "turnobject",
+   "params": [
+    "localId",
+    "direction"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "direction"
+    }
+   ]
+  },
+  {
+   "opcode": 92,
+   "name": "trainerbattle",
+   "macro": "trainerbattle",
+   "params": [
+    "type",
+    "trainer",
+    "local_id",
+    "pointer1",
+    "pointer2",
+    "pointer3",
+    "pointer4"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "type"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "trainer"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "local_id"
+    }
+   ],
+   "case_arg": "type",
+   "cases": {
+    "TRAINER_BATTLE_SINGLE": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     }
+    ],
+    "TRAINER_BATTLE_CONTINUE_SCRIPT_NO_MUSIC": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer3"
+     }
+    ],
+    "TRAINER_BATTLE_CONTINUE_SCRIPT": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer3"
+     }
+    ],
+    "TRAINER_BATTLE_SINGLE_NO_INTRO_TEXT": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     }
+    ],
+    "TRAINER_BATTLE_DOUBLE": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer3"
+     }
+    ],
+    "TRAINER_BATTLE_REMATCH": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     }
+    ],
+    "TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer3"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer4"
+     }
+    ],
+    "TRAINER_BATTLE_REMATCH_DOUBLE": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer3"
+     }
+    ],
+    "TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE_NO_MUSIC": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer3"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer4"
+     }
+    ],
+    "TRAINER_BATTLE_EARLY_RIVAL": [
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer1"
+     },
+     {
+      "kind": "arg",
+      "width": 4,
+      "name": "pointer2"
+     }
+    ]
+   }
+  },
+  {
+   "opcode": 93,
+   "name": "dotrainerbattle",
+   "macro": "dotrainerbattle",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 94,
+   "name": "gotopostbattlescript",
+   "macro": "gotopostbattlescript",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 95,
+   "name": "gotobeatenscript",
+   "macro": "gotobeatenscript",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 96,
+   "name": "checktrainerflag",
+   "macro": "checktrainerflag",
+   "params": [
+    "trainer"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "trainer"
+    }
+   ]
+  },
+  {
+   "opcode": 97,
+   "name": "settrainerflag",
+   "macro": "settrainerflag",
+   "params": [
+    "trainer"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "trainer"
+    }
+   ]
+  },
+  {
+   "opcode": 98,
+   "name": "cleartrainerflag",
+   "macro": "cleartrainerflag",
+   "params": [
+    "trainer"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "trainer"
+    }
+   ]
+  },
+  {
+   "opcode": 99,
+   "name": "setobjectxyperm",
+   "macro": "setobjectxyperm",
+   "params": [
+    "localId",
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 100,
+   "name": "copyobjectxytoperm",
+   "macro": "copyobjectxytoperm",
+   "params": [
+    "localId"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    }
+   ]
+  },
+  {
+   "opcode": 101,
+   "name": "setobjectmovementtype",
+   "macro": "setobjectmovementtype",
+   "params": [
+    "localId",
+    "movementType"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "movementType"
+    }
+   ]
+  },
+  {
+   "opcode": 102,
+   "name": "waitmessage",
+   "macro": "waitmessage",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 103,
+   "name": "message",
+   "macro": "message",
+   "params": [
+    "text"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "text"
+    }
+   ]
+  },
+  {
+   "opcode": 104,
+   "name": "closemessage",
+   "macro": "closemessage",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 105,
+   "name": "lockall",
+   "macro": "lockall",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 106,
+   "name": "lock",
+   "macro": "lock",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 107,
+   "name": "releaseall",
+   "macro": "releaseall",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 108,
+   "name": "release",
+   "macro": "release",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 109,
+   "name": "waitbuttonpress",
+   "macro": "waitbuttonpress",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 110,
+   "name": "yesnobox",
+   "macro": "yesnobox",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 111,
+   "name": "multichoice",
+   "macro": "multichoice",
+   "params": [
+    "x",
+    "y",
+    "multichoiceId",
+    "ignoreBPress"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "multichoiceId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "ignoreBPress"
+    }
+   ]
+  },
+  {
+   "opcode": 112,
+   "name": "multichoicedefault",
+   "macro": "multichoicedefault",
+   "params": [
+    "x",
+    "y",
+    "multichoiceId",
+    "default",
+    "ignoreBPress"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "multichoiceId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "default"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "ignoreBPress"
+    }
+   ]
+  },
+  {
+   "opcode": 113,
+   "name": "multichoicegrid",
+   "macro": "multichoicegrid",
+   "params": [
+    "x",
+    "y",
+    "multichoiceId",
+    "per_row",
+    "ignoreBPress"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "multichoiceId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "per_row"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "ignoreBPress"
+    }
+   ]
+  },
+  {
+   "opcode": 114,
+   "name": "drawbox",
+   "macro": "drawbox",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 115,
+   "name": "erasebox",
+   "macro": "erasebox",
+   "params": [
+    "left",
+    "top",
+    "right",
+    "bottom"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "left"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "top"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "right"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "bottom"
+    }
+   ]
+  },
+  {
+   "opcode": 116,
+   "name": "drawboxtext",
+   "macro": "drawboxtext",
+   "params": [
+    "left",
+    "top",
+    "multichoiceId",
+    "ignoreBPress"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "left"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "top"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "multichoiceId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "ignoreBPress"
+    }
+   ]
+  },
+  {
+   "opcode": 117,
+   "name": "showmonpic",
+   "macro": "showmonpic",
+   "params": [
+    "species",
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "species"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 118,
+   "name": "hidemonpic",
+   "macro": "hidemonpic",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 119,
+   "name": "showcontestpainting",
+   "macro": "showcontestpainting",
+   "params": [
+    "winnerId"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "winnerId"
+    }
+   ]
+  },
+  {
+   "opcode": 120,
+   "name": "braillemessage",
+   "macro": "braillemessage",
+   "params": [
+    "text"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "text"
+    }
+   ]
+  },
+  {
+   "opcode": 121,
+   "name": "givemon",
+   "macro": "givemon",
+   "params": [
+    "species",
+    "level",
+    "item"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "species"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "level"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "item"
+    },
+    {
+     "kind": "literal",
+     "width": 4,
+     "value": 0
+    },
+    {
+     "kind": "literal",
+     "width": 4,
+     "value": 0
+    }
+   ]
+  },
+  {
+   "opcode": 122,
+   "name": "giveegg",
+   "macro": "giveegg",
+   "params": [
+    "species"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "species"
+    }
+   ]
+  },
+  {
+   "opcode": 123,
+   "name": "setmonmove",
+   "macro": "setmonmove",
+   "params": [
+    "partyIndex",
+    "slot",
+    "move"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "partyIndex"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "slot"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "move"
+    }
+   ]
+  },
+  {
+   "opcode": 124,
+   "name": "checkpartymove",
+   "macro": "checkpartymove",
+   "params": [
+    "move"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "move"
+    }
+   ]
+  },
+  {
+   "opcode": 125,
+   "name": "bufferspeciesname",
+   "macro": "bufferspeciesname",
+   "params": [
+    "stringVarId",
+    "species"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "species"
+    }
+   ]
+  },
+  {
+   "opcode": 126,
+   "name": "bufferleadmonspeciesname",
+   "macro": "bufferleadmonspeciesname",
+   "params": [
+    "stringVarId"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    }
+   ]
+  },
+  {
+   "opcode": 127,
+   "name": "bufferpartymonnick",
+   "macro": "bufferpartymonnick",
+   "params": [
+    "stringVarId",
+    "slot"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "slot"
+    }
+   ]
+  },
+  {
+   "opcode": 128,
+   "name": "bufferitemname",
+   "macro": "bufferitemname",
+   "params": [
+    "stringVarId",
+    "item"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "item"
+    }
+   ]
+  },
+  {
+   "opcode": 129,
+   "name": "bufferdecorationname",
+   "macro": "bufferdecorationname",
+   "params": [
+    "stringVarId",
+    "decoration"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "decoration"
+    }
+   ]
+  },
+  {
+   "opcode": 130,
+   "name": "buffermovename",
+   "macro": "buffermovename",
+   "params": [
+    "stringVarId",
+    "move"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "move"
+    }
+   ]
+  },
+  {
+   "opcode": 131,
+   "name": "buffernumberstring",
+   "macro": "buffernumberstring",
+   "params": [
+    "stringVarId",
+    "input"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "input"
+    }
+   ]
+  },
+  {
+   "opcode": 132,
+   "name": "bufferstdstring",
+   "macro": "bufferstdstring",
+   "params": [
+    "stringVarId",
+    "index"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "index"
+    }
+   ]
+  },
+  {
+   "opcode": 133,
+   "name": "bufferstring",
+   "macro": "bufferstring",
+   "params": [
+    "stringVarId",
+    "text"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "text"
+    }
+   ]
+  },
+  {
+   "opcode": 134,
+   "name": "pokemart",
+   "macro": "pokemart",
+   "params": [
+    "products"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "products"
+    }
+   ]
+  },
+  {
+   "opcode": 135,
+   "name": "pokemartdecoration",
+   "macro": "pokemartdecoration",
+   "params": [
+    "products"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "products"
+    }
+   ]
+  },
+  {
+   "opcode": 136,
+   "name": "pokemartdecoration2",
+   "macro": "pokemartdecoration2",
+   "params": [
+    "products"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "products"
+    }
+   ]
+  },
+  {
+   "opcode": 137,
+   "name": "playslotmachine",
+   "macro": "playslotmachine",
+   "params": [
+    "id"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "id"
+    }
+   ]
+  },
+  {
+   "opcode": 138,
+   "name": "setberrytree",
+   "macro": "setberrytree",
+   "params": [
+    "treeId",
+    "berry",
+    "growthStage"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "treeId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "berry"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "growthStage"
+    }
+   ]
+  },
+  {
+   "opcode": 139,
+   "name": "choosecontestmon",
+   "macro": "choosecontestmon",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 140,
+   "name": "startcontest",
+   "macro": "startcontest",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 141,
+   "name": "showcontestresults",
+   "macro": "showcontestresults",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 142,
+   "name": "contestlinktransfer",
+   "macro": "contestlinktransfer",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 143,
+   "name": "random",
+   "macro": "random",
+   "params": [
+    "limit"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "limit"
+    }
+   ]
+  },
+  {
+   "opcode": 144,
+   "name": "addmoney",
+   "macro": "addmoney",
+   "params": [
+    "value",
+    "disable"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "value"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "disable"
+    }
+   ]
+  },
+  {
+   "opcode": 145,
+   "name": "removemoney",
+   "macro": "removemoney",
+   "params": [
+    "value",
+    "disable"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "value"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "disable"
+    }
+   ]
+  },
+  {
+   "opcode": 146,
+   "name": "checkmoney",
+   "macro": "checkmoney",
+   "params": [
+    "value",
+    "disable"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "value"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "disable"
+    }
+   ]
+  },
+  {
+   "opcode": 147,
+   "name": "showmoneybox",
+   "macro": "showmoneybox",
+   "params": [
+    "x",
+    "y",
+    "disable"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "disable"
+    }
+   ]
+  },
+  {
+   "opcode": 148,
+   "name": "hidemoneybox",
+   "macro": "hidemoneybox",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 149,
+   "name": "updatemoneybox",
+   "macro": "updatemoneybox",
+   "params": [
+    "disable"
+   ],
+   "fields": []
+  },
+  {
+   "opcode": 150,
+   "name": "getpokenewsactive",
+   "macro": "getpokenewsactive",
+   "params": [
+    "newsKind"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "newsKind"
+    }
+   ]
+  },
+  {
+   "opcode": 151,
+   "name": "fadescreen",
+   "macro": "fadescreen",
+   "params": [
+    "mode"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "mode"
+    }
+   ]
+  },
+  {
+   "opcode": 152,
+   "name": "fadescreenspeed",
+   "macro": "fadescreenspeed",
+   "params": [
+    "mode",
+    "speed"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "mode"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "speed"
+    }
+   ]
+  },
+  {
+   "opcode": 153,
+   "name": "setflashlevel",
+   "macro": "setflashlevel",
+   "params": [
+    "level"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "level"
+    }
+   ]
+  },
+  {
+   "opcode": 154,
+   "name": "animateflash",
+   "macro": "animateflash",
+   "params": [
+    "level"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "level"
+    }
+   ]
+  },
+  {
+   "opcode": 155,
+   "name": "messageautoscroll",
+   "macro": "messageautoscroll",
+   "params": [
+    "text"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "text"
+    }
+   ]
+  },
+  {
+   "opcode": 156,
+   "name": "dofieldeffect",
+   "macro": "dofieldeffect",
+   "params": [
+    "animation"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "animation"
+    }
+   ]
+  },
+  {
+   "opcode": 157,
+   "name": "setfieldeffectargument",
+   "macro": "setfieldeffectargument",
+   "params": [
+    "argNum",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "argNum"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 158,
+   "name": "waitfieldeffect",
+   "macro": "waitfieldeffect",
+   "params": [
+    "animation"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "animation"
+    }
+   ]
+  },
+  {
+   "opcode": 159,
+   "name": "setrespawn",
+   "macro": "setrespawn",
+   "params": [
+    "heallocation"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "heallocation"
+    }
+   ]
+  },
+  {
+   "opcode": 160,
+   "name": "checkplayergender",
+   "macro": "checkplayergender",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 161,
+   "name": "playmoncry",
+   "macro": "playmoncry",
+   "params": [
+    "species",
+    "mode"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "species"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "mode"
+    }
+   ]
+  },
+  {
+   "opcode": 162,
+   "name": "setmetatile",
+   "macro": "setmetatile",
+   "params": [
+    "x",
+    "y",
+    "metatileId",
+    "impassable"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "metatileId"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "impassable"
+    }
+   ]
+  },
+  {
+   "opcode": 163,
+   "name": "resetweather",
+   "macro": "resetweather",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 164,
+   "name": "setweather",
+   "macro": "setweather",
+   "params": [
+    "type"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "type"
+    }
+   ]
+  },
+  {
+   "opcode": 165,
+   "name": "doweather",
+   "macro": "doweather",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 166,
+   "name": "setstepcallback",
+   "macro": "setstepcallback",
+   "params": [
+    "stepCbId"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "stepCbId"
+    }
+   ]
+  },
+  {
+   "opcode": 167,
+   "name": "setmaplayoutindex",
+   "macro": "setmaplayoutindex",
+   "params": [
+    "index"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "index"
+    }
+   ]
+  },
+  {
+   "opcode": 168,
+   "name": "setobjectsubpriority",
+   "macro": "setobjectsubpriority",
+   "params": [
+    "localId",
+    "map",
+    "subpriority"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "subpriority"
+    }
+   ]
+  },
+  {
+   "opcode": 169,
+   "name": "resetobjectsubpriority",
+   "macro": "resetobjectsubpriority",
+   "params": [
+    "localId",
+    "map"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "localId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    }
+   ]
+  },
+  {
+   "opcode": 170,
+   "name": "createvobject",
+   "macro": "createvobject",
+   "params": [
+    "graphicsId",
+    "id",
+    "x",
+    "y",
+    "elevation",
+    "direction"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "graphicsId"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "elevation"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "direction"
+    }
+   ]
+  },
+  {
+   "opcode": 171,
+   "name": "turnvobject",
+   "macro": "turnvobject",
+   "params": [
+    "id",
+    "direction"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "id"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "direction"
+    }
+   ]
+  },
+  {
+   "opcode": 172,
+   "name": "opendoor",
+   "macro": "opendoor",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 173,
+   "name": "closedoor",
+   "macro": "closedoor",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 174,
+   "name": "waitdooranim",
+   "macro": "waitdooranim",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 175,
+   "name": "setdooropen",
+   "macro": "setdooropen",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 176,
+   "name": "setdoorclosed",
+   "macro": "setdoorclosed",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 177,
+   "name": "addelevmenuitem",
+   "macro": "addelevmenuitem",
+   "params": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "a"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "b"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "c"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "d"
+    }
+   ]
+  },
+  {
+   "opcode": 178,
+   "name": "showelevmenu",
+   "macro": "showelevmenu",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 179,
+   "name": "checkcoins",
+   "macro": "checkcoins",
+   "params": [
+    "out"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "out"
+    }
+   ]
+  },
+  {
+   "opcode": 180,
+   "name": "addcoins",
+   "macro": "addcoins",
+   "params": [
+    "count"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "count"
+    }
+   ]
+  },
+  {
+   "opcode": 181,
+   "name": "removecoins",
+   "macro": "removecoins",
+   "params": [
+    "count"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "count"
+    }
+   ]
+  },
+  {
+   "opcode": 182,
+   "name": "setwildbattle",
+   "macro": "setwildbattle",
+   "params": [
+    "species",
+    "level",
+    "item"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "species"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "level"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "item"
+    }
+   ]
+  },
+  {
+   "opcode": 183,
+   "name": "dowildbattle",
+   "macro": "dowildbattle",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 184,
+   "name": "setvaddress",
+   "macro": "setvaddress",
+   "params": [
+    "pointer"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "pointer"
+    }
+   ]
+  },
+  {
+   "opcode": 185,
+   "name": "vgoto",
+   "macro": "vgoto",
+   "params": [
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 186,
+   "name": "vcall",
+   "macro": "vcall",
+   "params": [
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 187,
+   "name": "vgoto_if",
+   "macro": "vgoto_if",
+   "params": [
+    "condition",
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "condition"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 188,
+   "name": "vcall_if",
+   "macro": "vcall_if",
+   "params": [
+    "condition",
+    "destination"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "condition"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "destination"
+    }
+   ]
+  },
+  {
+   "opcode": 189,
+   "name": "vmessage",
+   "macro": "vmessage",
+   "params": [
+    "text"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "text"
+    }
+   ]
+  },
+  {
+   "opcode": 190,
+   "name": "vbuffermessage",
+   "macro": "vbuffermessage",
+   "params": [
+    "text"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "text"
+    }
+   ]
+  },
+  {
+   "opcode": 191,
+   "name": "vbufferstring",
+   "macro": "vbufferstring",
+   "params": [
+    "stringVarIndex",
+    "text"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "text"
+    }
+   ]
+  },
+  {
+   "opcode": 192,
+   "name": "showcoinsbox",
+   "macro": "showcoinsbox",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 193,
+   "name": "hidecoinsbox",
+   "macro": "hidecoinsbox",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 194,
+   "name": "updatecoinsbox",
+   "macro": "updatecoinsbox",
+   "params": [
+    "x",
+    "y"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 195,
+   "name": "incrementgamestat",
+   "macro": "incrementgamestat",
+   "params": [
+    "stat"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "stat"
+    }
+   ]
+  },
+  {
+   "opcode": 196,
+   "name": "setescapewarp",
+   "macro": "setescapewarp",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 197,
+   "name": "waitmoncry",
+   "macro": "waitmoncry",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 198,
+   "name": "bufferboxname",
+   "macro": "bufferboxname",
+   "params": [
+    "stringVarId",
+    "box"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "box"
+    }
+   ]
+  },
+  {
+   "opcode": 199,
+   "name": "textcolor",
+   "macro": "textcolor",
+   "params": [
+    "color"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "color"
+    }
+   ]
+  },
+  {
+   "opcode": 200,
+   "name": "loadhelp",
+   "macro": "loadhelp",
+   "params": [
+    "msg"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "msg"
+    }
+   ]
+  },
+  {
+   "opcode": 201,
+   "name": "unloadhelp",
+   "macro": "unloadhelp",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 202,
+   "name": "signmsg",
+   "macro": "signmsg",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 203,
+   "name": "normalmsg",
+   "macro": "normalmsg",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 204,
+   "name": "comparestat",
+   "macro": "comparestat",
+   "params": [
+    "statId",
+    "value"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "statId"
+    },
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "value"
+    }
+   ]
+  },
+  {
+   "opcode": 205,
+   "name": "setmonmodernfatefulencounter",
+   "macro": "setmonmodernfatefulencounter",
+   "params": [
+    "slot"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "slot"
+    }
+   ]
+  },
+  {
+   "opcode": 206,
+   "name": "checkmonmodernfatefulencounter",
+   "macro": "checkmonmodernfatefulencounter",
+   "params": [
+    "slot"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "slot"
+    }
+   ]
+  },
+  {
+   "opcode": 207,
+   "name": "trywondercardscript",
+   "macro": "trywondercardscript",
+   "params": [],
+   "fields": []
+  },
+  {
+   "opcode": 208,
+   "name": "setworldmapflag",
+   "macro": "setworldmapflag",
+   "params": [
+    "worldmapflag"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "worldmapflag"
+    }
+   ]
+  },
+  {
+   "opcode": 209,
+   "name": "warpspinenter",
+   "macro": "warpspinenter",
+   "params": [
+    "map",
+    "a",
+    "b",
+    "c"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_group"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "map_num"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "warp_id"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "x"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "y"
+    }
+   ]
+  },
+  {
+   "opcode": 210,
+   "name": "setmonmetlocation",
+   "macro": "setmonmetlocation",
+   "params": [
+    "slot",
+    "location"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "slot"
+    },
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "location"
+    }
+   ]
+  },
+  {
+   "opcode": 211,
+   "name": "getbraillestringwidth",
+   "macro": "getbraillestringwidth",
+   "params": [
+    "msg"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 4,
+     "name": "msg"
+    }
+   ]
+  },
+  {
+   "opcode": 212,
+   "name": "bufferitemnameplural",
+   "macro": "bufferitemnameplural",
+   "params": [
+    "stringVarId",
+    "item",
+    "quantity"
+   ],
+   "fields": [
+    {
+     "kind": "arg",
+     "width": 1,
+     "name": "string_var"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "item"
+    },
+    {
+     "kind": "arg",
+     "width": 2,
+     "name": "quantity"
+    }
+   ]
+  },
+  {
+   "opcode": 213,
+   "name": "nop",
+   "macro": null,
+   "params": [],
+   "fields": null
+  }
+ ],
+ "unresolved_opcodes": [
+  {
+   "opcode": 213,
+   "name": "nop"
+  }
+ ],
+ "name_mismatches": [
+  {
+   "opcode": 80,
+   "table": "applymovementat",
+   "macro": "applymovement"
+  },
+  {
+   "opcode": 82,
+   "table": "waitmovementat",
+   "macro": "waitmovement"
+  },
+  {
+   "opcode": 84,
+   "table": "removeobjectat",
+   "macro": "removeobject"
+  },
+  {
+   "opcode": 86,
+   "table": "addobjectat",
+   "macro": "addobject"
+  }
+ ]
+}

@@ -1,0 +1,184 @@
+"""Event script decoder driven by command definitions generated from the decomp.
+
+The definitions in upc/data/script_cmds_*.json are produced by tools/gen_script_defs.py
+from the decomp's own macro and dispatch tables, so nothing here is hand-copied.
+"""
+
+from __future__ import annotations
+
+import json
+import struct
+from functools import lru_cache
+from importlib import resources
+
+from .rom import Rom
+
+# FireRed constants (include/constants/battle_setup.h)
+TRAINER_BATTLE_TYPES = {
+    0: "TRAINER_BATTLE_SINGLE", 1: "TRAINER_BATTLE_CONTINUE_SCRIPT_NO_MUSIC",
+    2: "TRAINER_BATTLE_CONTINUE_SCRIPT", 3: "TRAINER_BATTLE_SINGLE_NO_INTRO_TEXT",
+    4: "TRAINER_BATTLE_DOUBLE", 5: "TRAINER_BATTLE_REMATCH",
+    6: "TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE", 7: "TRAINER_BATTLE_REMATCH_DOUBLE",
+    8: "TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE_NO_MUSIC", 9: "TRAINER_BATTLE_EARLY_RIVAL",
+}
+
+# Commands that end a straight-line run, and commands that jump to a script pointer.
+TERMINATORS = {"end", "return", "goto", "gotostd", "endram", "returnram"}
+SCRIPT_JUMPS = {"goto": "destination", "call": "destination",
+                "goto_if": "destination", "call_if": "destination"}
+# map-script table entry types whose pointer is a table (not a script)
+MAP_SCRIPT_TABLE_TYPES = {2, 4}
+
+
+@lru_cache(maxsize=None)
+def load_defs(name: str = "firered") -> dict[int, dict]:
+    raw = json.loads(resources.files("upc.data").joinpath(f"script_cmds_{name}.json").read_text())
+    return {c["opcode"]: c for c in raw["commands"]}
+
+
+class ScriptError(Exception):
+    pass
+
+
+def decode_command(rom: Rom, o: int, defs: dict[int, dict]) -> tuple[dict, int]:
+    """Decode one command at file offset o. Returns (command, next_offset)."""
+    op = rom.u8(o)
+    c = defs.get(op)
+    if c is None or c["fields"] is None or c["name"] in ("nop1",) and op != 1:
+        raise ScriptError(f"unknown opcode 0x{op:02x} at 0x{o:x}")
+    p = o + 1
+    args: dict[str, int] = {}
+    pos = 0
+
+    def read(w: int) -> int:
+        nonlocal p
+        if p + w > rom.size:
+            raise ScriptError(f"script runs off the ROM at 0x{o:x}")
+        v = {1: rom.u8, 2: rom.u16, 4: rom.u32}[w](p)
+        p += w
+        return v
+
+    for f in c["fields"]:
+        if f["kind"] == "nested":
+            args["map_group"], args["map_num"] = read(1), read(1)
+        else:
+            v = read(f["width"])
+            if f["kind"] == "arg":
+                args[f["name"]] = v
+    if c.get("cases"):
+        key = args.get(c["case_arg"])
+        const = TRAINER_BATTLE_TYPES.get(key) if c["name"] == "trainerbattle" else None
+        case = c["cases"].get(const) if const else None
+        if case is None:
+            raise ScriptError(f"unknown {c['name']} variant {key} at 0x{o:x}")
+        for f in case:
+            v = read(f["width"])
+            if f["kind"] == "arg":
+                args[f["name"]] = v
+    cmd = {"offset": o, "opcode": op, "name": c["name"], "args": args}
+    return cmd, p
+
+
+def _is_script_ptr(rom: Rom, v: int) -> bool:
+    return rom.is_ptr(v)
+
+
+def decode_script(rom: Rom, start: int, defs: dict[int, dict], limit: int = 4000) -> tuple[list[dict], set[int]]:
+    """Decode a run of commands from `start` until a terminator.
+
+    Returns (commands, jump_targets) where jump_targets are file offsets of further scripts.
+    """
+    cmds: list[dict] = []
+    targets: set[int] = set()
+    o = start
+    for _ in range(limit):
+        cmd, nxt = decode_command(rom, o, defs)
+        cmds.append(cmd)
+        name, a = cmd["name"], cmd["args"]
+        if name in SCRIPT_JUMPS and _is_script_ptr(rom, a.get("destination", 0)):
+            targets.add(rom.off(a["destination"]))
+        if name == "trainerbattle":
+            t = a.get("type")
+            last = "pointer4" if t in (6, 8) else "pointer3" if t in (1, 2) else None
+            if last and rom.is_ptr(a.get(last, 0)):
+                targets.add(rom.off(a[last]))
+        if name in TERMINATORS:
+            break
+        o = nxt
+    else:
+        raise ScriptError(f"script at 0x{start:x} did not terminate")
+    return cmds, targets
+
+
+def map_script_roots(rom: Rom, scripts_off: int | None) -> list[int]:
+    """Script entry points from a map's script table (type 0 terminates)."""
+    roots: list[int] = []
+    if scripts_off is None:
+        return roots
+    o = scripts_off
+    for _ in range(32):
+        t = rom.u8(o)
+        if t == 0:
+            break
+        p = rom.ptr_at(o + 1)
+        if p is not None:
+            if t in MAP_SCRIPT_TABLE_TYPES:
+                q = p
+                for _ in range(64):
+                    if rom.u16(q) == 0:
+                        break
+                    s = rom.ptr_at(q + 4)
+                    if s is not None:
+                        roots.append(s)
+                    q += 8
+            else:
+                roots.append(p)
+        o += 5
+    return roots
+
+
+def collect_roots(rom: Rom, maps: dict) -> dict[int, list[str]]:
+    """All script entry offsets referenced by map data, with where they came from."""
+    roots: dict[int, list[str]] = {}
+
+    def add(off, why):
+        if off is not None:
+            roots.setdefault(off, []).append(why)
+
+    for m in maps["maps"]:
+        tag = f"{m['group']}.{m['num']}"
+        for r in map_script_roots(rom, m.get("scripts_offset")):
+            add(r, f"map_script {tag}")
+        ev = m.get("events", {})
+        for e in ev.get("objects", []):
+            add(e["script_offset"], f"object {tag}")
+        for e in ev.get("coords", []):
+            add(e["script_offset"], f"coord {tag}")
+        for e in ev.get("bgs", []):
+            add(e["script_offset"], f"bg {tag}")
+    return roots
+
+
+def decode_all(rom: Rom, maps: dict, defs: dict[int, dict] | None = None) -> dict:
+    """Decode every script reachable from map data. Never raises; failures are reported."""
+    defs = defs or load_defs("firered")
+    roots = collect_roots(rom, maps)
+    scripts: dict[int, list[dict]] = {}
+    errors: list[dict] = []
+    queue = list(roots)
+    while queue:
+        s = queue.pop()
+        if s in scripts:
+            continue
+        try:
+            cmds, targets = decode_script(rom, s, defs)
+        except (ScriptError, struct.error) as e:
+            errors.append({"offset": s, "error": str(e), "from": roots.get(s, ["jump"])[:2]})
+            scripts[s] = []
+            continue
+        scripts[s] = cmds
+        end = cmds[-1]["offset"] + 1
+        rom.ledger.claim(s, max(end - s, 1), "script", "")
+        queue.extend(t for t in targets if t not in scripts)
+    return {"roots": {hex(k): v for k, v in roots.items()}, "scripts": scripts, "errors": errors}
+

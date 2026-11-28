@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import firered
+from . import firered, scripts
 from .freespace import find_free_space, pointer_index
 from .rom import Rom, RomError
 
@@ -43,6 +43,16 @@ def cmd_extract(a: argparse.Namespace) -> int:
     trainers = dump("trainers", firered.read_trainers)
     maps = dump("maps", firered.read_maps)
 
+    script_result = None
+    if maps:
+        script_result = scripts.decode_all(rom, maps)
+        (out / "scripts.json").write_text(json.dumps(
+            {"roots": script_result["roots"],
+             "scripts": {hex(k): v for k, v in sorted(script_result["scripts"].items())},
+             "errors": script_result["errors"]}))
+        for e in script_result["errors"]:
+            problems.append(f"script at 0x{e['offset']:x}: {e['error']}")
+
     free = find_free_space(rom)
     ptrs = pointer_index(rom)
     (out / "free_space.json").write_text(json.dumps([{"offset": o, "length": n} for o, n in free]))
@@ -59,6 +69,8 @@ def cmd_extract(a: argparse.Namespace) -> int:
             "trainers": len(trainers or []),
             "maps": len((maps or {}).get("maps", [])), "map_groups": (maps or {}).get("groups", 0),
             "layouts": len((maps or {}).get("layouts", [])),
+            "scripts": len((script_result or {}).get("scripts", {})),
+            "script_commands": sum(len(v) for v in (script_result or {}).get("scripts", {}).values()),
             "pointers": len(ptrs), "free_space_runs": len(free),
         },
         "free_space_bytes": sum(n for _, n in free),

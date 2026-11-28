@@ -1,7 +1,7 @@
 import os
 import pytest
 
-from upc import firered, text
+from upc import firered, scripts, text
 from upc.rom import Ledger, Rom
 
 V10 = os.environ.get("UPC_ROM_V10")
@@ -59,3 +59,23 @@ def test_vanilla_firered(path):
             assert w["dest_map"] == 0x7F or (w["dest_group"], w["dest_map"]) in ids
         for c in m.get("connections", []):
             assert (c["group"], c["map"]) in ids
+
+
+@pytest.mark.skipif(not (V10 or V11), reason="set UPC_ROM_V10 / UPC_ROM_V11")
+@pytest.mark.parametrize("path", rom_params())
+def test_all_scripts_decode(path):
+    rom = Rom.load(path)
+    maps = firered.read_maps(rom)
+    res = scripts.decode_all(rom, maps)
+    assert res["errors"] == []
+    assert len(res["scripts"]) > 3500
+    names = {c["name"] for s in res["scripts"].values() for c in s}
+    assert {"msgbox", "trainerbattle", "setflag", "warp"} & names or "loadword" in names
+
+
+def test_script_defs_load():
+    fr = scripts.load_defs("firered")
+    em = scripts.load_defs("expansion")
+    assert fr[0x02]["name"] == "end" and em[0x02]["name"] == "end"
+    assert fr[0x39]["name"] == "warp"
+    assert sum(f["width"] for f in fr[0x39]["fields"]) == 7

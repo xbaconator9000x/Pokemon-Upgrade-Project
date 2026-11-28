@@ -40,9 +40,20 @@ Verified offsets in vanilla ROMs (for reference):
 
 No tool was found that converts a finished binary hack into a decomp project end to end.
 
+## Script commands (from the decomp source)
+
+`tools/gen_script_defs.py` reads a decomp's `asm/macros/event.inc` and `data/script_cmd_table.inc` and writes the command definitions to `upc/data/`. The decoder reads those, so nothing is typed in by hand. It decodes all 3,979 scripts reachable from FireRed's maps with no errors, on v1.0 and v1.1.
+
+FireRed and the Emerald expansion share almost all script commands: of 204 shared commands only 2 have a different opcode number. The real differences, listed in [SCRIPT_COMMANDS.md](SCRIPT_COMMANDS.md), are a handful of changed argument layouts, commands that exist in only one engine, and `trainerbattle`, which the expansion encodes in a new fixed-size format.
+
+## Limits right now
+
+- There is no ARM toolchain in the development sandbox, so the decomps cannot be built here. Script and struct definitions come from reading their source, not from a built reference ROM or symbol map.
+- Flags, vars and specials still need a FireRed to Emerald mapping, and save layout is untouched.
+
 ## Roadmap
 
-1. Event script decoder and the full script reference graph.
+1. Script translator: opcode and layout changes, `trainerbattle` re-encoding, flag and var mapping.
 2. Text tables, tilesets and graphics.
 3. Exporter into the expansion's FRLG mode, tested on vanilla FireRed first.
 4. Source-built hacks (Emerald expansion) as input.
