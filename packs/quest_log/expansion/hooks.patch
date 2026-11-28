@@ -444,6 +444,26 @@
 +#endif
 +
  #endif // GUARD_WILD_ENCOUNTER_H
+--- a/src/battle_setup.c
++++ b/src/battle_setup.c
+@@ -6,6 +6,7 @@
+ #include "battle_pike.h"
+ #include "battle_pyramid.h"
+ #include "battle_setup.h"
++#include "quest_log.h"
+ #include "battle_special.h"
+ #include "battle_partner.h"
+ #include "battle_tower.h"
+@@ -1729,6 +1730,9 @@
+ 
+ void PlayTrainerEncounterMusic(void)
+ {
++    if (QL_IN_PLAYBACK)
++        return;
++
+     u16 trainerId;
+     u16 music;
+ 
 --- a/src/battle_util.c
 +++ b/src/battle_util.c
 @@ -11237,6 +11237,9 @@
@@ -1924,6 +1944,112 @@
      RunOnResumeMapScript();
      TryStartMirageTowerPulseBlendEffect();
  }
+--- a/src/party_menu.c
++++ b/src/party_menu.c
+@@ -47,6 +47,7 @@
+ #include "overworld.h"
+ #include "palette.h"
+ #include "party_menu.h"
++#include "quest_log.h"
+ #include "player_pc.h"
+ #include "pokemon.h"
+ #include "pokemon_icon.h"
+@@ -2070,6 +2071,7 @@
+ 
+ static void DisplayGaveHeldItemMessage(struct Pokemon *mon, enum Item item, bool8 keepOpen, u8 unused)
+ {
++    QL_GAVE_HELD_ITEM(mon, item, unused);
+     GetMonNickname(mon, gStringVar1);
+     CopyItemName(item, gStringVar2);
+     StringExpandPlaceholders(gStringVar4, gText_PkmnWasGivenItem);
+@@ -2079,6 +2081,7 @@
+ 
+ static void DisplayTookHeldItemMessage(struct Pokemon *mon, enum Item item, bool8 keepOpen)
+ {
++    QL_TOOK_HELD_ITEM(mon, item);
+     GetMonNickname(mon, gStringVar1);
+     CopyItemName(item, gStringVar2);
+     StringExpandPlaceholders(gStringVar4, gText_ReceivedItemFromPkmn);
+@@ -2097,6 +2100,7 @@
+ 
+ static void DisplaySwitchedHeldItemMessage(enum Item item, enum Item item2, bool8 keepOpen)
+ {
++    QL_SWAPPED_HELD_ITEM(item, item2);
+     CopyItemName(item, gStringVar1);
+     CopyItemName(item2, gStringVar2);
+     StringExpandPlaceholders(gStringVar4, gText_SwitchedPkmnItem);
+@@ -3395,6 +3399,7 @@
+ 
+ static void SwitchPartyMon(void)
+ {
++    QL_SWITCHED_PARTY_ORDER();
+     struct PartyMenuBox *menuBoxes[2];
+     struct Pokemon *mon1, *mon2;
+     struct Pokemon *monBuffer;
+@@ -4110,6 +4115,7 @@
+     }
+     else if (SetUpFieldMove(fieldMove) == TRUE)
+     {
++        QL_USED_FIELD_MOVE(gPartyMenu.slotId, fieldMove);
+         switch (fieldMove)
+         {
+         case FIELD_MOVE_MILK_DRINK:
+@@ -4914,6 +4920,7 @@
+     else
+     {
+         gPartyMenuUseExitCallback = TRUE;
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, &gPlayerParty[gPartyMenu.slotId], gSpecialVar_ItemId, 0xFFFF);
+         if (!IsItemFlute(item))
+         {
+             PlaySE(SE_USE_ITEM);
+@@ -4975,6 +4982,7 @@
+             return;
+         }
+         gPartyMenuUseExitCallback = TRUE;
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, &gPlayerParty[gPartyMenu.slotId], gSpecialVar_ItemId, 0xFFFF);
+         GetMonNickname(&gParties[B_TRAINER_PLAYER][tMonId], gStringVar1);
+         StringCopy(gStringVar2, gAbilitiesInfo[GetAbilityBySpecies(tSpecies, tAbilityNum)].name);
+         StringExpandPlaceholders(gStringVar4, sText_askText);
+@@ -5474,6 +5482,7 @@
+             gBattleStruct->itemPartyIndex[gBattlerInMenuId] = GetPartyIdFromBattleSlot(gPartyMenu.slotId);
+             gBattleStruct->itemMoveIndex[gBattlerInMenuId] = ptr->data1;
+             gPartyMenuUseExitCallback = TRUE;
++            QL_ITEM_EVENT(QL_EVENT_USED_ITEM, &gPlayerParty[gPartyMenu.slotId], gSpecialVar_ItemId, 0xFFFF);
+             RemoveBagItem(gSpecialVar_ItemId, 1);
+             ScheduleBgCopyTilemapToVram(2);
+             gTasks[taskId].func = Task_ClosePartyMenuAfterText;
+@@ -5497,6 +5506,7 @@
+         else
+         {
+             gPartyMenuUseExitCallback = TRUE;
++            QL_ITEM_EVENT(QL_EVENT_USED_ITEM, &gPlayerParty[gPartyMenu.slotId], gSpecialVar_ItemId, 0xFFFF);
+             PlaySE(SE_USE_ITEM);
+             RemoveBagItem(item, 1);
+             move = GetMonData(mon, MON_DATA_MOVE1 + *moveSlot);
+@@ -5875,6 +5885,7 @@
+     {
+         sFinalLevel = GetMonData(mon, MON_DATA_LEVEL);
+         gPartyMenuUseExitCallback = TRUE;
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, &gPlayerParty[gPartyMenu.slotId], gSpecialVar_ItemId, 0xFFFF);
+         UpdateMonDisplayInfoAfterRareCandy(gPartyMenu.slotId, mon);
+         RemoveBagItem(gSpecialVar_ItemId, 1);
+         GetMonNickname(mon, gStringVar1);
+@@ -6223,6 +6234,7 @@
+             else
+             {
+                 gPartyMenuUseExitCallback = TRUE;
++                QL_ITEM_EVENT(QL_EVENT_USED_ITEM, &gPlayerParty[gPartyMenu.slotId], gSpecialVar_ItemId, 0xFFFF);
+                 RemoveBagItem(gSpecialVar_ItemId, 1);
+             }
+             gTasks[taskId].func = Task_ClosePartyMenuAfterText;
+@@ -6384,6 +6396,7 @@
+     if (targetSpecies != SPECIES_NONE)
+     {
+         gPartyMenuUseExitCallback = TRUE;
++        QL_ITEM_EVENT(QL_EVENT_USED_ITEM, &gPlayerParty[gPartyMenu.slotId], gSpecialVar_ItemId, 0xFFFF);
+         SetWordTaskArg(taskId, tNextFunc, (u32)task);
+         gTasks[taskId].func = Task_TryItemUseFusionChange;
+         gTasks[taskId].tState = 0;
 --- a/src/player_pc.c
 +++ b/src/player_pc.c
 @@ -21,6 +21,7 @@
@@ -1942,6 +2068,186 @@
          u8 *end = CopyItemNameHandlePlural(gSaveBlock1Ptr->pcItems[pos].itemId, gStringVar1, tQuantity);
          WrapFontIdToFit(gStringVar1, end, FONT_NORMAL, WindowWidthPx(ITEMPC_WIN_MESSAGE) - 6);
          ConvertIntToDecimalStringN(gStringVar2, tQuantity, STR_CONV_MODE_LEFT_ALIGN, 3);
+--- a/src/pokemon_storage_system.c
++++ b/src/pokemon_storage_system.c
+@@ -28,6 +28,7 @@
+ #include "pokemon_icon.h"
+ #include "pokemon_summary_screen.h"
+ #include "pokemon_storage_system.h"
++#include "quest_log.h"
+ #include "script.h"
+ #include "sound.h"
+ #include "string_util.h"
+@@ -560,6 +561,13 @@
+ EWRAM_DATA static bool8 sRefreshDisplayMonGfx = FALSE;
+ 
+ // Main tasks
++#if IS_FRLG
++static void SetPokeStorageQuestLogEvent(u8 action);
++#define QL_PSS_EVENT(action) SetPokeStorageQuestLogEvent(action)
++#else
++#define QL_PSS_EVENT(action) ((void)0)
++#endif
++
+ static void Task_InitPokeStorage(u8);
+ static void Task_PlaceMon(u8);
+ static void Task_ChangeScreen(u8);
+@@ -2411,6 +2419,7 @@
+             break;
+         case INPUT_MULTIMOVE_PLACE_MONS:
+             PlaySE(SE_SELECT);
++            QL_PSS_EVENT(3);
+             MultiMove_SetFunction(MULTIMOVE_PLACE_MONS);
+             sStorage->state = MSTATE_MULTIMOVE_RUN;
+             break;
+@@ -2761,11 +2770,104 @@
+     }
+ }
+ 
++#if IS_FRLG
++static void SetPokeStorageQuestLogEvent(u8 action)
++{
++    u16 event;
++    struct QuestLogEvent_MovedBoxMon questLogData;
++    u8 box1 = sMovingMonOrigBoxId;
++    u16 species1 = sStorage->displayMonSpecies;
++    u16 species2;
++    u8 box2;
++
++    if (sInPartyMenu)
++    {
++        box2 = TOTAL_BOXES_COUNT;
++        species2 = GetMonData(&gPlayerParty[sCursorPosition], MON_DATA_SPECIES_OR_EGG);
++    }
++    else
++    {
++        box2 = StorageGetCurrentBox();
++        species2 = GetCurrentBoxMonData(sCursorPosition, MON_DATA_SPECIES_OR_EGG);
++    }
++
++    switch (action)
++    {
++    default:
++        return;
++    case 0:
++        if (sInPartyMenu)
++        {
++            if (box1 == TOTAL_BOXES_COUNT)
++                return;
++            event = QL_EVENT_SWITCHED_PARTY_MON_FOR_PC_MON;
++        }
++        else
++        {
++            if (box1 == TOTAL_BOXES_COUNT)
++                event = QL_EVENT_SWITCHED_PARTY_MON_FOR_PC_MON;
++            else
++                event = box1 != box2 ? QL_EVENT_SWITCHED_MONS_BETWEEN_BOXES : QL_EVENT_SWITCHED_MONS_WITHIN_BOX;
++        }
++        questLogData.species1 = species1;
++        questLogData.species2 = species2;
++        questLogData.box1 = box1;
++        questLogData.box2 = box2;
++        break;
++    case 1:
++        questLogData.species1 = species1;
++        questLogData.species2 = SPECIES_NONE;
++        questLogData.box1 = box1;
++        questLogData.box2 = 0xFF;
++        if (sInPartyMenu)
++        {
++            if (box1 == TOTAL_BOXES_COUNT)
++                return;
++            event = QL_EVENT_WITHDREW_MON_PC;
++        }
++        else
++        {
++            if (box1 == TOTAL_BOXES_COUNT)
++            {
++                event = QL_EVENT_DEPOSITED_MON_PC;
++                questLogData.box1 = box2;
++            }
++            else if (box1 != box2)
++            {
++                event = QL_EVENT_MOVED_MON_BETWEEN_BOXES;
++                questLogData.box2 = box2;
++            }
++            else
++            {
++                event = QL_EVENT_MOVED_MON_WITHIN_BOX;
++            }
++        }
++        break;
++    case 2:
++        event = QL_EVENT_DEPOSITED_MON_PC;
++        questLogData.species1 = species1;
++        questLogData.species2 = SPECIES_NONE;
++        questLogData.box1 = sDepositBoxId;
++        questLogData.box2 = 0xFF;
++        break;
++    case 3:
++        event = QL_EVENT_SWITCHED_MULTIPLE_MONS;
++        questLogData.species1 = SPECIES_NONE;
++        questLogData.species2 = SPECIES_NONE;
++        questLogData.box1 = box1;
++        questLogData.box2 = box2;
++        break;
++    }
++    SetQuestLogEvent(event, (const u16 *)&questLogData);
++}
++#endif
++
+ static void Task_PlaceMon(u8 taskId)
+ {
+     switch (sStorage->state)
+     {
+     case 0:
++        QL_PSS_EVENT(1);
+         InitMonPlaceChange(CHANGE_PLACE);
+         sStorage->state++;
+         break;
+@@ -2786,6 +2888,7 @@
+     switch (sStorage->state)
+     {
+     case 0:
++        QL_PSS_EVENT(0);
+         InitMonPlaceChange(CHANGE_SHIFT);
+         sStorage->state++;
+         break;
+@@ -2834,6 +2937,7 @@
+     case 3:
+         if (!DoShowPartyMenu())
+         {
++            QL_PSS_EVENT(1);
+             InitMonPlaceChange(CHANGE_PLACE);
+             sStorage->state++;
+         }
+@@ -2879,6 +2983,7 @@
+             if (TryStorePartyMonInBox(boxId))
+             {
+                 sDepositBoxId = boxId;
++                QL_PSS_EVENT(2);
+                 ClearBottomWindow();
+                 DestroyChooseBoxMenuSprites();
+                 FreeChooseBoxMenu();
+--- a/src/region_map.c
++++ b/src/region_map.c
+@@ -21,6 +21,7 @@
+ #include "fldeff.h"
+ #include "regions.h"
+ #include "region_map.h"
++#include "quest_log.h"
+ #include "decompress.h"
+ #include "constants/region_map_sections.h"
+ #include "heal_location.h"
+@@ -2523,6 +2524,8 @@
+ {
+     u32 flyDestination = FilterFlyDestination(regionMap);
+ 
++    QL_USED_FLY(regionMap->mapSecId);
++
+     if (flyDestination != WARP_ID_NONE)
+         SetWarpDestinationToHealLocation(flyDestination);
+     else
 --- a/src/scrcmd.c
 +++ b/src/scrcmd.c
 @@ -1,4 +1,5 @@

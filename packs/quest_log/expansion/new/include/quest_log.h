@@ -276,12 +276,30 @@ void QL_FlushShopHistory(void);
 #define QL_RECORD_SHOP_BUY(itemId, qty) RecordItemTransaction(itemId, qty, QL_EVENT_BOUGHT_ITEM - QL_EVENT_USED_POKEMART)
 void TrySetObtainedItemQuestLogEvent(u16 itemId);
 #define QL_STORY_ITEM(itemId) TrySetObtainedItemQuestLogEvent(itemId)
+void QL_RecordGaveHeldItem(struct Pokemon *mon, u16 item, bool8 fromBagMenu);
+void QL_RecordTookHeldItem(struct Pokemon *mon, u16 item);
+void QL_RecordSwitchedPartyOrder(void);
+void QL_RecordSwappedHeldItem(u16 item, u16 item2);
+void QL_RecordUsedFieldMove(u8 slotId, u8 fieldMove);
+void QL_RecordUsedFly(u8 mapSec);
+#define QL_GAVE_HELD_ITEM(mon, item, fromBag) QL_RecordGaveHeldItem(mon, item, fromBag)
+#define QL_TOOK_HELD_ITEM(mon, item) QL_RecordTookHeldItem(mon, item)
+#define QL_SWITCHED_PARTY_ORDER() QL_RecordSwitchedPartyOrder()
+#define QL_SWAPPED_HELD_ITEM(a, b) QL_RecordSwappedHeldItem(a, b)
+#define QL_USED_FIELD_MOVE(slot, move) QL_RecordUsedFieldMove(slot, move)
+#define QL_USED_FLY(mapSec) QL_RecordUsedFly(mapSec)
 #define QL_SHOP_RESET() QL_ResetShopHistory()
 #define QL_SHOP_FLUSH() QL_FlushShopHistory()
 #else
 #define QL_RECORD_SHOP_SALE(itemId, qty) ((void)0)
 #define QL_RECORD_SHOP_BUY(itemId, qty) ((void)0)
 #define QL_STORY_ITEM(itemId) ((void)0)
+#define QL_GAVE_HELD_ITEM(mon, item, fromBag) ((void)0)
+#define QL_TOOK_HELD_ITEM(mon, item) ((void)0)
+#define QL_SWITCHED_PARTY_ORDER() ((void)0)
+#define QL_SWAPPED_HELD_ITEM(a, b) ((void)0)
+#define QL_USED_FIELD_MOVE(slot, move) ((void)0)
+#define QL_USED_FLY(mapSec) ((void)0)
 #define QL_SHOP_RESET() ((void)0)
 #define QL_SHOP_FLUSH() ((void)0)
 #endif

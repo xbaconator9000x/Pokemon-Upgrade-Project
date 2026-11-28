@@ -8,6 +8,10 @@
 #include "field_player_avatar.h"
 #include "gpu_regs.h"
 #include "item.h"
+#include "party_menu.h"
+#include "field_move.h"
+#include "overworld.h"
+#include "constants/field_move.h"
 #include "fieldmap.h"
 #include "constants/maps.h"
 #include "pokemon.h"
@@ -244,6 +248,85 @@ void TrySetObtainedItemQuestLogEvent(u16 itemId)
             SetQuestLogEvent(QL_EVENT_OBTAINED_STORY_ITEM, (const u16 *)&data);
         }
     }
+}
+
+void QL_RecordGaveHeldItem(struct Pokemon *mon, u16 item, bool8 fromBagMenu)
+{
+    if (!fromBagMenu)
+        ItemUse_SetQuestLogEvent(QL_EVENT_GAVE_HELD_ITEM, mon, item, 0xFFFF);
+    else if (gPartyMenu.action == PARTY_ACTION_GIVE_PC_ITEM)
+        ItemUse_SetQuestLogEvent(QL_EVENT_GAVE_HELD_ITEM_PC, mon, item, 0xFFFF);
+    else
+        ItemUse_SetQuestLogEvent(QL_EVENT_GAVE_HELD_ITEM_BAG, mon, item, 0xFFFF);
+}
+
+void QL_RecordTookHeldItem(struct Pokemon *mon, u16 item)
+{
+    ItemUse_SetQuestLogEvent(QL_EVENT_TOOK_HELD_ITEM, mon, item, 0xFFFF);
+}
+
+void QL_RecordSwitchedPartyOrder(void)
+{
+    struct QuestLogEvent_SwitchedPartyOrder data;
+
+    data.species1 = GetMonData(&gPlayerParty[gPartyMenu.slotId], MON_DATA_SPECIES_OR_EGG);
+    data.species2 = GetMonData(&gPlayerParty[gPartyMenu.slotId2], MON_DATA_SPECIES_OR_EGG);
+    SetQuestLogEvent(QL_EVENT_SWITCHED_PARTY_ORDER, (const u16 *)&data);
+}
+
+void QL_RecordSwappedHeldItem(u16 item, u16 item2)
+{
+    struct QuestLogEvent_SwappedHeldItem data;
+
+    data.species = GetMonData(&gPlayerParty[gPartyMenu.slotId], MON_DATA_SPECIES_OR_EGG);
+    data.takenItemId = item;
+    data.givenItemId = item2;
+    if (gPartyMenu.action == PARTY_ACTION_GIVE_PC_ITEM)
+        SetQuestLogEvent(QL_EVENT_SWAPPED_HELD_ITEM_PC, (const u16 *)&data);
+    else
+        SetQuestLogEvent(QL_EVENT_SWAPPED_HELD_ITEM, (const u16 *)&data);
+}
+
+void QL_RecordUsedFieldMove(u8 slotId, u8 fieldMove)
+{
+    struct QuestLogEvent_FieldMove data;
+
+    switch (fieldMove)
+    {
+    case FIELD_MOVE_DIVE:
+    case FIELD_MOVE_SECRET_POWER:
+    case FIELD_MOVE_ROCK_CLIMB:
+    case FIELD_MOVE_DEFOG:
+        return; // no Quest Log text for these
+    }
+    data.species = GetMonData(&gPlayerParty[slotId], MON_DATA_SPECIES_OR_EGG);
+    data.fieldMove = fieldMove;
+    switch (fieldMove)
+    {
+    case FIELD_MOVE_TELEPORT:
+        data.mapSec = Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->lastHealLocation.mapGroup, gSaveBlock1Ptr->lastHealLocation.mapNum)->regionMapSectionId;
+        break;
+    case FIELD_MOVE_DIG:
+        data.mapSec = gMapHeader.regionMapSectionId;
+        break;
+    default:
+        data.mapSec = 0xFF;
+        break;
+    }
+    SetQuestLogEvent(QL_EVENT_USED_FIELD_MOVE, (const u16 *)&data);
+}
+
+void QL_RecordUsedFly(u8 mapSec)
+{
+    struct QuestLogEvent_FieldMove data;
+    u8 slot = GetCursorSelectionMonId();
+
+    if (slot >= PARTY_SIZE)
+        return;
+    data.species = GetMonData(&gPlayerParty[slot], MON_DATA_SPECIES_OR_EGG);
+    data.fieldMove = FIELD_MOVE_FLY;
+    data.mapSec = mapSec;
+    SetQuestLogEvent(QL_EVENT_USED_FIELD_MOVE, (const u16 *)&data);
 }
 
 #endif // IS_FRLG

@@ -14,6 +14,7 @@ include/script.h
 include/strings.h
 include/text_window.h
 include/wild_encounter.h
+src/battle_setup.c
 src/battle_util.c
 src/event_data.c
 src/event_object_movement.c
@@ -31,7 +32,10 @@ src/main.c
 src/map_preview_screen.c
 src/menu.c
 src/overworld.c
+src/party_menu.c
 src/player_pc.c
+src/pokemon_storage_system.c
+src/region_map.c
 src/scrcmd.c
 src/script.c
 src/shop.c
