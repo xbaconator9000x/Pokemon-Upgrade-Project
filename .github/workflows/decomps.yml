@@ -87,15 +87,15 @@ jobs:
         continue-on-error: true
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake ninja-build zlib1g-dev libpng-dev libzip-dev
+          sudo apt-get install -y -qq cmake ninja-build zlib1g-dev libpng-dev libzip-dev gdb
           git clone -q --depth 1 https://github.com/mgba-emu/mgba.git /tmp/mgba
           cmake -S /tmp/mgba -B /tmp/mgba/build -G Ninja -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DUSE_FFMPEG=OFF -DUSE_DISCORD_RPC=OFF -DUSE_SQLITE3=OFF -DUSE_EPOXY=OFF -DUSE_LUA=OFF -DUSE_EDITLINE=OFF -DBUILD_TEST=OFF -DBUILD_EXAMPLE=OFF -DBUILD_SUITE=OFF -DBUILD_SHARED=ON >/dev/null
           cmake --build /tmp/mgba/build -j$(nproc) > mgba-build.txt 2>&1 || tail -20 mgba-build.txt
           MAP=$(ls src/pokefirered.map)
           addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
           ls /tmp/mgba/build/*.so* | tee emulator-probe.txt
-          gcc -O1 -DENABLE_VFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke 2>&1 | tee -a emulator-probe.txt
-          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) > ql-smoke.txt 2>&1; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
+          gcc -g -O0 -DENABLE_VFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke 2>&1 | tee -a emulator-probe.txt
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) > ql-smoke.txt 2>&1; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
       - name: Build Emerald mode
         if: always()
         working-directory: src
