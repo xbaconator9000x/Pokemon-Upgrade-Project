@@ -1,5 +1,5 @@
 // Headless boot test using libmgba. Mashes A/Start through the intro, then walks, and reports
-// whether the overworld was reached and what gQuestLogState is. Usage: smoke ROM GMAIN QLSTATE CB2OVERWORLD
+// whether the overworld was reached and what gQuestLogState is. Usage: smoke ROM GMAIN QLSTATE CB2OVERWORLD GQLSELFTEST
 #include <mgba/core/core.h>
 #include <mgba/core/config.h>
 #include <mgba/gba/core.h>
@@ -16,9 +16,9 @@ enum { KEY_A = 0, KEY_B, KEY_SELECT, KEY_START, KEY_RIGHT, KEY_LEFT, KEY_UP, KEY
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    if (argc < 5) { puts("usage"); return 2; }
+    if (argc < 6) { puts("usage"); return 2; }
     printf("args %s %s %s %s\n", argv[1], argv[2], argv[3], argv[4]);
-    unsigned gMain = strtoul(argv[2], 0, 0), qlState = strtoul(argv[3], 0, 0), cb2Overworld = strtoul(argv[4], 0, 0);
+    unsigned gMain = strtoul(argv[2], 0, 0), qlState = strtoul(argv[3], 0, 0), cb2Overworld = strtoul(argv[4], 0, 0), selftest = strtoul(argv[5], 0, 0);
     struct mCore *core = GBACoreCreate();
     if (!core) { puts("no core"); return 2; }
     core->init(core);
@@ -51,8 +51,9 @@ int main(int argc, char **argv)
         last = f;
         if (f % 2000 == 0) printf("frame %d cb2=%08X questLogState=%d\n", f, cb2, ql);
         if (reached && f == walkFrom + 700) {
-            printf("RESULT overworld=yes frame=%d questLogState=%d\n", reached, ql);
-            return 0;
+            unsigned fired = core->busRead32(core, selftest + 8), after = core->busRead32(core, selftest + 4), later = core->busRead32(core, selftest + 12);
+            printf("RESULT overworld=yes frame=%d questLogState=%d eventFired=%u stateAfterEvent=%u stateAfter300=%u\n", reached, ql, fired, after, later);
+            return (fired == 1 && after == 1 && later == 1 && ql == 1) ? 0 : 1;
         }
     }
     printf("RESULT overworld=no frames=%d cb2=%08X questLogState=%d\n", last,

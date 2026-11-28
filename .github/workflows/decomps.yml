@@ -91,11 +91,16 @@ jobs:
           git clone -q --depth 1 https://github.com/mgba-emu/mgba.git /tmp/mgba
           cmake -S /tmp/mgba -B /tmp/mgba/build -G Ninja -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DUSE_FFMPEG=OFF -DUSE_DISCORD_RPC=OFF -DUSE_SQLITE3=OFF -DUSE_EPOXY=OFF -DUSE_LUA=OFF -DUSE_EDITLINE=OFF -DBUILD_TEST=OFF -DBUILD_EXAMPLE=OFF -DBUILD_SUITE=OFF -DBUILD_SHARED=ON >/dev/null
           cmake --build /tmp/mgba/build -j$(nproc) > mgba-build.txt 2>&1 || tail -20 mgba-build.txt
+          echo '#define QL_SELFTEST 1' >> src/include/quest_log.h
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-selftest.log" 2>&1) || tail -20 build-selftest.log
           MAP=$(ls src/pokefirered.map)
           addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
           ls /tmp/mgba/build/*.so* | tee emulator-probe.txt
           DEFS=$(ninja -C /tmp/mgba/build -t commands | grep "src/gba/core.c" | head -1 | grep -o " -D[^ ]*" | tr "\n" " "); echo "DEFS=$DEFS" | tee -a emulator-probe.txt; gcc -g -O0 $DEFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke 2>&1 | tee -a emulator-probe.txt
-          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) > ql-smoke.txt 2>&1; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) > ql-smoke.txt 2>&1; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
+      - name: Remove self-test define
+        if: always()
+        run: sed -i '/define QL_SELFTEST/d' src/include/quest_log.h
       - name: Build Emerald mode
         if: always()
         working-directory: src
@@ -111,3 +116,4 @@ jobs:
             build-*.log
             emulator-probe.txt
             ql-smoke.txt
+            build-selftest.log

@@ -1645,7 +1645,7 @@
              LockPlayerFieldControls();
              HideMapNamePopUpWindow();
          }
-@@ -1678,12 +1710,53 @@
+@@ -1678,12 +1710,78 @@
      // If stop running but keep holding B -> fix follower frame.
      if (PlayerHasFollowerNPC() && (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_ON_FOOT) && IsPlayerStandingStill())
          ObjectEventSetHeldMovement(&gObjectEvents[GetFollowerNPCObjectId()], GetFaceDirectionAnimNum(gObjectEvents[GetFollowerNPCObjectId()].facingDirection));
@@ -1685,11 +1685,36 @@
 +}
 +#endif
 +
++#if IS_FRLG && defined(QL_SELFTEST)
++// CI-only: fires one Quest Log event so the headless test can check that recording starts.
++// gQLSelfTest: [0] frames in overworld, [1] state right after the event, [2] event fired flag, [3] state 300 frames later
++EWRAM_DATA u32 gQLSelfTest[4] = {0};
++
++static void QL_SelfTestTick(void)
++{
++    gQLSelfTest[0]++;
++    if (gQLSelfTest[0] == 300)
++    {
++        SetQuestLogEvent(QL_EVENT_USED_PKMN_CENTER, NULL);
++        gQLSelfTest[1] = gQuestLogState;
++        gQLSelfTest[2] = 1;
++    }
++    else if (gQLSelfTest[0] == 600)
++    {
++        gQLSelfTest[3] = gQuestLogState;
++    }
++}
++#define QL_SELFTEST_TICK() QL_SelfTestTick()
++#else
++#define QL_SELFTEST_TICK() ((void)0)
++#endif
++
  void CB1_Overworld(void)
  {
      if (gMain.callback2 == CB2_Overworld)
 -        DoCB1_Overworld(gMain.newKeys, gMain.heldKeys);
 +    {
++        QL_SELFTEST_TICK();
 +#if IS_FRLG
 +        if (QL_GetPlaybackState() == QL_PLAYBACK_STATE_RUNNING || gQuestLogState == QL_STATE_PLAYBACK)
 +            DoCB1_Overworld_QuestLogPlayback();
@@ -1700,7 +1725,7 @@
  }
  
  #define TINT_NIGHT Q_8_8(0.456) | Q_8_8(0.456) << 8 | Q_8_8(0.615) << 16
-@@ -1855,6 +1928,9 @@
+@@ -1855,6 +1953,9 @@
      RunTasks();
      AnimateSprites();
      CameraUpdate();
@@ -1710,7 +1735,7 @@
      UpdateCameraPanning();
      BuildOamBuffer();
      UpdatePaletteFade();
-@@ -1976,6 +2052,9 @@
+@@ -1976,6 +2077,9 @@
          state = 0;
          SetFollowerNPCData(FNPC_DATA_SURF_BLOB, FNPC_SURF_BLOB_NONE);
          DoMapLoadLoop(&state);
@@ -1720,7 +1745,7 @@
          SetFieldVBlankCallback();
          SetMainCallback1(CB1_Overworld);
          SetMainCallback2(CB2_Overworld);
-@@ -1995,6 +2074,13 @@
+@@ -1995,6 +2099,13 @@
  static void CB2_LoadMap2(void)
  {
      DoMapLoadLoop(&gMain.state);
@@ -1734,7 +1759,7 @@
      SetFieldVBlankCallback();
      SetMainCallback1(CB1_Overworld);
      SetMainCallback2(CB2_Overworld);
-@@ -2167,6 +2253,169 @@
+@@ -2167,6 +2278,169 @@
      }
  }
  
@@ -1904,7 +1929,7 @@
  static void FieldClearVBlankHBlankCallbacks(void)
  {
      if (UsedPokemonCenterWarp() == TRUE)
-@@ -2313,6 +2562,9 @@
+@@ -2313,6 +2587,9 @@
      case 1:
          ResetMirageTowerAndSaveBlockPtrs();
          ResetScreenForMapLoad();
@@ -1914,7 +1939,7 @@
          (*state)++;
          break;
      case 2:
-@@ -2320,8 +2572,19 @@
+@@ -2320,8 +2597,19 @@
          (*state)++;
          break;
      case 3:
@@ -1934,7 +1959,7 @@
          (*state)++;
          break;
      case 4:
-@@ -2602,6 +2865,9 @@
+@@ -2602,6 +2890,9 @@
      ResumePausedWeather();
      if (!a1)
          SetUpFieldTasks();
