@@ -29,6 +29,7 @@ src/fieldmap.c
 src/item_menu.c
 src/item_use.c
 src/main.c
+src/main_menu.c
 src/map_preview_screen.c
 src/menu.c
 src/overworld.c
