@@ -123,3 +123,74 @@ jobs:
             emulator-probe.txt
             ql-smoke.txt
             build-selftest.log
+
+  help-system-pack:
+    # Applies packs/quest_log then packs/help_system (in that order) onto the pinned expansion
+    # commit, builds FireRed mode and Emerald mode, and re-runs the Quest Log smoke test to prove
+    # the two packs compose and the game still boots.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+      - name: Fetch pinned expansion commit
+        run: |
+          base=$(cat packs/quest_log/expansion/BASE_COMMIT)
+          cmp packs/quest_log/expansion/BASE_COMMIT packs/help_system/expansion/BASE_COMMIT
+          git init src
+          git -C src fetch --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+          git -C src checkout FETCH_HEAD
+      - name: Apply pack
+        run: |
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/quest_log/expansion/hooks.patch"
+          cp -r packs/quest_log/expansion/new/. src/
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/help_system/expansion/hooks.patch"
+          cp -r packs/help_system/expansion/new/. src/
+          xargs -a packs/help_system/expansion/delete.txt -I{} rm -f "src/{}"
+      - name: Build FireRed mode
+        working-directory: src
+        run: |
+          set -o pipefail
+          make firered -k -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-firered.log"
+      - name: Runtime smoke test with libmgba (record, save, reload, playback)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build zlib1g-dev libpng-dev libzip-dev gdb
+          git clone -q --depth 1 https://github.com/mgba-emu/mgba.git /tmp/mgba
+          cmake -S /tmp/mgba -B /tmp/mgba/build -G Ninja -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DUSE_FFMPEG=OFF -DUSE_DISCORD_RPC=OFF -DUSE_SQLITE3=OFF -DUSE_EPOXY=OFF -DUSE_LUA=OFF -DUSE_EDITLINE=OFF -DBUILD_TEST=OFF -DBUILD_EXAMPLE=OFF -DBUILD_SUITE=OFF -DBUILD_SHARED=ON >/dev/null
+          cmake --build /tmp/mgba/build -j$(nproc) > mgba-build.txt 2>&1 || tail -20 mgba-build.txt
+          echo '#define QL_SELFTEST 1' >> src/include/quest_log.h
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-selftest.log" 2>&1) || tail -20 build-selftest.log
+          MAP=$(ls src/pokefirered.map)
+          addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
+          ls /tmp/mgba/build/*.so* | tee emulator-probe.txt
+          DEFS=$(ninja -C /tmp/mgba/build -t commands | grep "src/gba/core.c" | head -1 | grep -o " -D[^ ]*" | tr "\n" " "); echo "DEFS=$DEFS" | tee -a emulator-probe.txt; gcc -g -O0 $DEFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke 2>&1 | tee -a emulator-probe.txt
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) $(addr gHelpSystemOpenCount) $(addr gHelpSystemCloseCount) > ql-smoke.txt 2>&1; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
+          # gdb -batch always exits 0, so the harness verdict is read from its RESULT line
+          grep -aq "^RESULT PASS" ql-smoke.txt
+      - name: Remove self-test define
+        if: always()
+        run: sed -i '/define QL_SELFTEST/d' src/include/quest_log.h
+      - name: Build Emerald mode
+        if: always()
+        working-directory: src
+        run: |
+          set -o pipefail
+          make clean >/dev/null 2>&1 || true
+          make -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-emerald.log"
+      - name: Smoke summary (Quest Log with Help System applied)
+        if: always()
+        run: |
+          echo "==== Smoke summary (Quest Log with Help System applied) ===="
+          grep -aE "INFO|CHECK|phase[01]|playback|RESULT|exit=|overworld at|loaded|core reset|SIG|^#[0-9]|usage|failed" ql-smoke.txt | tail -50 || echo "no smoke output"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: help-system-build-logs
+          path: |
+            build-*.log
+            emulator-probe.txt
+            ql-smoke.txt
+            build-selftest.log

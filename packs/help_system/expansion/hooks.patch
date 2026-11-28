@@ -1,0 +1,434 @@
+--- a/include/save_location.h
++++ b/include/save_location.h
+@@ -15,4 +15,6 @@
+ void TrySetMapSaveWarpStatus(void);
+ void SetChampionSaveWarp(void);
+ 
++bool32 IsCurMapPokeCenter(void);
++
+ #endif // GUARD_SAVE_LOCATION_H
+--- a/include/text.h
++++ b/include/text.h
+@@ -238,4 +238,11 @@
+ u8 CreateTextCursorSprite(u8 sheetId, u16 x, u16 y, u8 priority, u8 subpriority);
+ void DestroyTextCursorSprite(u8 spriteId);
+ 
++#if IS_FRLG
++void HS_DecompressGlyph(u8 fontId, u16 glyphId, bool32 isJapanese);
++const u8 *HS_GetKeypadIconTiles(void);
++u8 HS_GetKeypadIconTileOffset(u8 keypadIconId);
++u8 HS_GetKeypadIconHeight(u8 keypadIconId);
++#endif
++
+ #endif // GUARD_TEXT_H
+--- a/src/battle_main.c
++++ b/src/battle_main.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "battle.h"
+ #include "battle_anim.h"
+ #include "battle_ai_main.h"
+@@ -502,6 +503,22 @@
+     else
+     {
+         CB2_InitBattleInternal();
++#if IS_FRLG
++        if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
++        {
++            if (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
++            {
++                if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
++                    SetHelpContext(HELPCONTEXT_TRAINER_BATTLE_DOUBLE);
++                else
++                    SetHelpContext(HELPCONTEXT_TRAINER_BATTLE_SINGLE);
++            }
++            else if (gBattleTypeFlags & BATTLE_TYPE_SAFARI)
++                SetHelpContext(HELPCONTEXT_SAFARI_BATTLE);
++            else
++                SetHelpContext(HELPCONTEXT_WILD_BATTLE);
++        }
++#endif
+     }
+ }
+ 
+--- a/src/field_effect.c
++++ b/src/field_effect.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "quest_log.h"
+ #include "data.h"
+ #include "decompress.h"
+@@ -1783,6 +1784,9 @@
+     {
+         VarSet(VAR_TEMP_1, 1);
+         SetPlayerAvatarTransitionFlags(PLAYER_AVATAR_FLAG_SURFING);
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_SURFING);
++#endif
+     }
+     DestroyTask(FindTaskIdByFunc(Task_FallWarpFieldEffect));
+     FollowerNPC_WarpSetEnd();
+@@ -3476,6 +3480,9 @@
+         UnfreezeObjectEvents();
+         UnlockPlayerFieldControls();
+         FieldEffectActiveListRemove(FLDEFF_USE_SURF);
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_SURFING);
++#endif
+         DestroyTask(FindTaskIdByFunc(Task_SurfFieldEffect));
+     }
+ }
+--- a/src/field_player_avatar.c
++++ b/src/field_player_avatar.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "quest_log.h"
+ #include "quest_log_player.h"
+ #include "main.h"
+@@ -2064,6 +2065,9 @@
+         // If this is not defined but the player steps into grass from surfing, they will appear over the grass instead of in the grass.
+         playerObjEvent->triggerGroundEffectsOnMove = TRUE;
+ #endif
++#if IS_FRLG
++        SetHelpContextForMap();
++#endif
+         DestroyTask(taskId);
+     }
+ }
+--- a/src/field_specials.c
++++ b/src/field_specials.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "quest_log.h"
+ #include "debug.h"
+ #include "malloc.h"
+@@ -5889,6 +5890,9 @@
+ 
+ void ForcePlayerToStartSurfing(void)
+ {
++#if IS_FRLG
++    SetHelpContext(HELPCONTEXT_SURFING);
++#endif
+     SetPlayerAvatarTransitionFlags(PLAYER_AVATAR_FLAG_SURFING);
+ }
+ 
+--- a/src/item_menu.c
++++ b/src/item_menu.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "item_menu.h"
+ #include "quest_log.h"
+ #include "battle.h"
+@@ -814,6 +815,12 @@
+         gMain.state++;
+         break;
+     case 19:
++#if IS_FRLG
++        if (gBagPosition.location == ITEMMENULOCATION_ITEMPC)
++            SetHelpContext(HELPCONTEXT_PLAYERS_PC_ITEMS);
++        else
++            SetHelpContext(HELPCONTEXT_BAG);
++#endif
+         BlendPalettes(PALETTES_ALL, 16, 0);
+         gMain.state++;
+         break;
+--- a/src/main.c
++++ b/src/main.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "quest_log.h"
+ #include "crt0.h"
+ #include "malloc.h"
+@@ -115,6 +116,9 @@
+     InitHeap(gHeap, HEAP_SIZE);
+ 
+     gSoftResetDisabled = FALSE;
++#if IS_FRLG
++    gHelpSystemEnabled = FALSE;
++#endif
+ 
+     if (gFlashMemoryPresent != TRUE)
+         SetMainCallback2(CB2_FlashNotDetectedScreen);
+@@ -196,6 +200,10 @@
+ 
+ static void CallCallbacks(void)
+ {
++#if IS_FRLG
++    if (RunHelpSystemCallback())
++        return;
++#endif
+     if (gMain.callback1)
+         gMain.callback1();
+ 
+--- a/src/naming_screen.c
++++ b/src/naming_screen.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "naming_screen.h"
+ #include "malloc.h"
+ #include "palette.h"
+@@ -546,6 +547,10 @@
+ {
+     CreateTask(Task_NamingScreen, 2);
+     SetMainCallback2(CB2_NamingScreen);
++#if IS_FRLG
++    BackupHelpContext();
++    SetHelpContext(HELPCONTEXT_NAMING_SCREEN);
++#endif
+ }
+ 
+ static void Task_NamingScreen(u8 taskId)
+--- a/src/oak_speech.c
++++ b/src/oak_speech.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "bg.h"
+ #include "data.h"
+ #include "decompress.h"
+@@ -725,6 +726,9 @@
+         ResetSpriteData();
+         FreeAllSpritePalettes();
+         ResetTempTileDataBuffers();
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_NEW_GAME);
++#endif
+         break;
+     case 1:
+         sOakSpeechResources = AllocZeroed(sizeof(*sOakSpeechResources));
+--- a/src/option_menu.c
++++ b/src/option_menu.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "option_menu.h"
+ #include "bg.h"
+ #include "gpu_regs.h"
+@@ -266,6 +267,9 @@
+     case 11:
+         BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+         SetVBlankCallback(VBlankCB);
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_OPTIONS);
++#endif
+         SetMainCallback2(MainCB2);
+         return;
+     }
+--- a/src/overworld.c
++++ b/src/overworld.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "quest_log.h"
+ #include "quest_log_objects.h"
+ #include "field_specials.h"
+@@ -2572,6 +2573,9 @@
+         InitObjectEventsLink();
+         SpawnLinkPlayers();
+         SetCameraToTrackGuestPlayer();
++#if IS_FRLG
++        SetHelpContextForMap();
++#endif
+         (*state)++;
+         break;
+     case 4:
+@@ -2660,6 +2664,7 @@
+             QuestLog_CheckDepartingIndoorsMap();
+             QuestLog_TryRecordDepartedLocation();
+         }
++        SetHelpContextForMap();
+ #endif
+         (*state)++;
+         break;
+@@ -2735,6 +2740,9 @@
+         break;
+     case 1:
+         InitViewGraphics();
++#if IS_FRLG
++        SetHelpContextForMap();
++#endif
+         TryLoadTrainerHillEReaderPalette();
+         FollowerNPC_BindToSurfBlobOnReloadScreen();
+         ResumeORASDowseFieldEffect();
+@@ -2769,6 +2777,9 @@
+         CreateLinkPlayerSprites();
+         InitObjectEventsReturnToField();
+         SetCameraToTrackGuestPlayer_2();
++#if IS_FRLG
++        SetHelpContextForMap();
++#endif
+         (*state)++;
+         break;
+     case 3:
+--- a/src/party_menu.c
++++ b/src/party_menu.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "malloc.h"
+ #include "battle.h"
+ #include "battle_anim.h"
+@@ -731,6 +732,9 @@
+         gMain.state++;
+         break;
+     case 19:
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_PARTY_MENU);
++#endif
+         gMain.state++;
+         break;
+     case 20:
+--- a/src/save_location.c
++++ b/src/save_location.c
+@@ -60,7 +60,7 @@
+     LIST_END,
+ };
+ 
+-static bool32 IsCurMapPokeCenter(void)
++bool32 IsCurMapPokeCenter(void)
+ {
+     return IsCurMapInLocationList(sSaveLocationPokeCenterList);
+ }
+--- a/src/start_menu.c
++++ b/src/start_menu.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "config/save.h"
+ #include "battle_pike.h"
+ #include "battle_pyramid.h"
+@@ -867,6 +868,10 @@
+ 
+ static bool8 SaveStartCallback(void)
+ {
++#if IS_FRLG
++    BackupHelpContext();
++    SetHelpContext(HELPCONTEXT_SAVE);
++#endif
+     InitSave();
+     gMenuCallback = SaveCallback;
+ 
+@@ -882,6 +887,9 @@
+     case SAVE_CANCELED: // Back to start menu
+         ClearDialogWindowAndFrameToTransparent(0, FALSE);
+         InitStartMenu();
++#if IS_FRLG
++        RestoreHelpContext();
++#endif
+         gMenuCallback = HandleStartMenuInput;
+         return FALSE;
+     case SAVE_SUCCESS:
+@@ -889,6 +897,9 @@
+         ClearDialogWindowAndFrameToTransparent(0, TRUE);
+         ScriptUnfreezeObjectEvents();
+         UnlockPlayerFieldControls();
++#if IS_FRLG
++        RestoreHelpContext();
++#endif
+         SoftResetInBattlePyramid();
+         return TRUE;
+     }
+--- a/src/text.c
++++ b/src/text.c
+@@ -2875,3 +2875,34 @@
+     if (foundPrinter)
+         FreeFinishedTextPrinters();
+ }
++
++#if IS_FRLG
++// Help System support: expose the static glyph decoders and keypad icon data (pack: help_system)
++void HS_DecompressGlyph(u8 fontId, u16 glyphId, bool32 isJapanese)
++{
++    switch (fontId)
++    {
++    case FONT_SMALL:
++        DecompressGlyph_Small(glyphId, isJapanese);
++        break;
++    default:
++        DecompressGlyph_Normal(glyphId, isJapanese);
++        break;
++    }
++}
++
++const u8 *HS_GetKeypadIconTiles(void)
++{
++    return sKeypadIconTiles;
++}
++
++u8 HS_GetKeypadIconTileOffset(u8 keypadIconId)
++{
++    return sKeypadIcons[keypadIconId].tileOffset;
++}
++
++u8 HS_GetKeypadIconHeight(u8 keypadIconId)
++{
++    return sKeypadIcons[keypadIconId].height;
++}
++#endif
+--- a/src/title_screen_frlg.c
++++ b/src/title_screen_frlg.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "berry_fix_program.h"
+ #include "bg.h"
+ #include "clear_save_data_menu.h"
+@@ -657,6 +658,7 @@
+     case 0:
+         if (QUICKSTART && QUICKSTART_HUD)
+             CreateQuickstartHud();
++        SetHelpContext(HELPCONTEXT_TITLE_SCREEN);
+         CreateTask(Task_TitleScreen_BlinkPressStart, 0);
+ #if defined(FIRERED)
+         CreateTask(Task_FlameSpawner, 5);
+@@ -665,6 +667,7 @@
+ #endif
+         SetGpuRegsForTitleScreenRun();
+         tSlashSpriteId = CreateSlashSprite();
++        HelpSystem_Enable();
+         tState++;
+         // fallthrough
+     case 1:
+@@ -753,6 +756,7 @@
+         }
+         break;
+     case 4:
++        HelpSystem_Disable();
+         DestroyTask(FindTaskIdByFunc(Task_TitleScreenMain));
+         SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen);
+         break;
+--- a/src/trainer_card.c
++++ b/src/trainer_card.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "scanline_effect.h"
+ #include "palette.h"
+ #include "task.h"
+@@ -445,6 +446,9 @@
+         }
+         if (JOY_NEW(A_BUTTON))
+         {
++#if IS_FRLG
++            SetHelpContext(HELPCONTEXT_TRAINER_CARD_BACK);
++#endif
+             FlipTrainerCard();
+             PlaySE(SE_RG_CARD_FLIP);
+             sData->mainState = STATE_WAIT_FLIP_TO_BACK;
+@@ -483,6 +487,9 @@
+             }
+             else
+             {
++#if IS_FRLG
++                SetHelpContext(HELPCONTEXT_TRAINER_CARD_FRONT);
++#endif
+                 FlipTrainerCard();
+                 sData->mainState = STATE_WAIT_FLIP_TO_FRONT;
+                 PlaySE(SE_RG_CARD_FLIP);

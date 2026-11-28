@@ -2,7 +2,9 @@
 // Phase 0: boot a new game to the overworld; the self-test build fires QL_EVENT_ARRIVED, cuts the scene and saves in game.
 // Phase 1: reset the core with the save kept, mash through title and main menu, press Continue, and expect the Quest Log
 // playback (gQuestLogState 2) to start, finish (back to 0) and the overworld to resume without a hang.
-// Usage: smoke ROM GMAIN QLSTATE CB2OVERWORLD GQLSELFTEST
+// Usage: smoke ROM GMAIN QLSTATE CB2OVERWORLD GQLSELFTEST [GHELPOPENCOUNT GHELPCLOSECOUNT]
+// With the two optional Help System counters the harness also opens the help menu with L after the save and closes it
+// again (reported as INFO lines, not yet gating).
 // Exit: 0 pass, 1 check failed, 2 usage/setup, 3 timeout or hang
 #include <mgba/core/core.h>
 #include <mgba/core/config.h>
@@ -80,6 +82,29 @@ int main(int argc, char **argv)
     CHECK("in-game save succeeded (SAVE_STATUS_OK)", ST(20) == 1);
     unsigned savedType = ST(18), savedScript0 = ST(19), savedScript1 = ST(31);
     if (fails) return 1;
+
+    // ---- optional: Help System open and close (INFO only) ----
+    if (argc >= 8) {
+        unsigned openAddr = strtoul(argv[6], 0, 0), closeAddr = strtoul(argv[7], 0, 0);
+        unsigned ticks0 = ST(0);
+        for (f = 0; f < 300; f++) { core->setKeys(core, 0); core->runFrame(core); }
+        for (f = 0; f < 4; f++) { core->setKeys(core, 1 << 9); core->runFrame(core); } // L button is bit 9
+        core->setKeys(core, 0);
+        for (f = 0; f < 600; f++) core->runFrame(core);
+        unsigned opened = core->busRead8(core, openAddr);
+        printf("INFO help opened count=%u (after L press), overworld ticks stalled=%d\n", opened, ST(0) <= ticks0 + 310 ? 1 : 0);
+        for (f = 0; f < 3000 && core->busRead8(core, closeAddr) == 0; f++) {
+            uint32_t k = 0;
+            if (f % 30 < 4) k |= 1 << KEY_B;
+            core->setKeys(core, k);
+            core->runFrame(core);
+        }
+        core->setKeys(core, 0);
+        for (f = 0; f < 120; f++) core->runFrame(core);
+        unsigned t1 = ST(0);
+        for (f = 0; f < 120; f++) core->runFrame(core);
+        printf("INFO help closed count=%u, overworld ticking again=%d\n", core->busRead8(core, closeAddr), ST(0) > t1 ? 1 : 0);
+    }
 
     // ---- phase 1: reset with the save kept, Continue, playback ----
     core->reset(core);

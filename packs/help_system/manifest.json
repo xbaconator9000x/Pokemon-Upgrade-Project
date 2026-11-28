@@ -1,0 +1,18 @@
+{
+ "feature": "help_system",
+ "source": "pokefirered",
+ "requires": ["quest_log"],
+ "apply_order": "quest_log, then help_system (hooks.patch is relative to the Quest Log applied tree)",
+ "files": [
+  "src/help_system.c",
+  "src/help_system_util.c",
+  "src/help_message.c",
+  "include/help_system.h",
+  "include/help_message.h",
+  "include/constants/help_system.h",
+  "data/text/help_system.inc (converted to src/data/text/help_system.h by tools/inc_text_to_c.py)",
+  "graphics/help_system"
+ ],
+ "replaces": ["src/help_system_stub.c (Quest Log stub, removed via delete.txt)"],
+ "mode": "FRLG only; every new source file is wrapped in IS_FRLG so Emerald mode compiles it out"
+}
