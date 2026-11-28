@@ -10,6 +10,27 @@
      struct BattlerState battlerState[MAX_BATTLERS_COUNT];
      struct PartyState partyState[MAX_BATTLE_TRAINERS][PARTY_SIZE];
      struct EventStates eventState;
+--- a/include/field_effect.h
++++ b/include/field_effect.h
+@@ -24,6 +24,7 @@
+ void MultiplyInvertedPaletteRGBComponents(u16 i, u8 r, u8 g, u8 b);
+ void FieldEffectActiveListAdd(u8 id);
+ void FieldEffectScript_LoadTiles(u8 **script);
++void ApplyGlobalFieldPaletteTint(u8 paletteIdx);
+ void FieldEffectScript_LoadFadedPalette(u8 **script);
+ void FieldEffect_LoadFadedPalette(struct SpritePalette *palette, enum ColorMapType colorMap);
+ void FieldEffectScript_LoadPalette(u8 **script);
+--- a/include/fieldmap.h
++++ b/include/fieldmap.h
+@@ -68,4 +68,8 @@
+ // field_region_map.c
+ void FieldInitRegionMap(MainCallback callback);
+ 
++#if IS_FRLG
++void ApplyGlobalTintToPaletteSlot(u8 slot, u8 count);
++#endif
++
+ #endif //GUARD_FIELDMAP_H
 --- a/include/global.h
 +++ b/include/global.h
 @@ -1092,6 +1092,75 @@
@@ -384,6 +405,195 @@
  #if TESTING
      else if (id >= TESTING_FLAGS_START)
          return &sTestFlags[(id - TESTING_FLAGS_START) / 8];
+--- a/src/event_object_movement.c
++++ b/src/event_object_movement.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "malloc.h"
+ #include "battle_anim.h"
+ #include "battle_pyramid.h"
+@@ -3346,6 +3347,7 @@
+     u8 paletteIndex = FindObjectEventPaletteIndexByTag(paletteTag);
+ 
+     LoadPalette(sObjectEventSpritePalettes[paletteIndex].data, OBJ_PLTT_ID(paletteSlot), PLTT_SIZE_4BPP);
++    ApplyGlobalFieldPaletteTint(paletteSlot);
+ }
+ 
+ void PatchObjectPaletteRange(const u16 *paletteTags, u8 minSlot, u8 maxSlot)
+@@ -6935,6 +6937,10 @@
+ {
+     objectEvent->movementActionId = TryUpdateMovementActionOnStairs(objectEvent, animId);
+     sprite->sActionFuncId = 0;
++#if IS_FRLG
++    if (gQuestLogPlaybackState == QL_PLAYBACK_STATE_RECORDING)
++        QuestLogRecordNPCStep(objectEvent->localId, objectEvent->mapNum, objectEvent->mapGroup, objectEvent->movementActionId);
++#endif
+ }
+ 
+ static void FaceDirection(struct ObjectEvent *objectEvent, struct Sprite *sprite, enum Direction direction)
+--- a/src/field_control_avatar.c
++++ b/src/field_control_avatar.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "battle_setup.h"
+ #include "bike.h"
+ #include "coord_event_weather.h"
+@@ -749,6 +750,8 @@
+     {
+         return FALSE;
+     }
++    if (QL_IN_PLAYBACK)
++        return FALSE;
+ 
+     IncrementRematchStepCounter();
+     IncrementDaycareSteps();
+@@ -1422,6 +1425,9 @@
+         {
+             if (events[i].x + MAP_OFFSET == x && events[i].y + MAP_OFFSET == y)
+             {
++#if IS_FRLG
++                QuestLog_CutRecording();
++#endif
+                 ScriptContext_SetupScript(events[i].script);
+                 LockPlayerFieldControls();
+             }
+--- a/src/field_effect.c
++++ b/src/field_effect.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "data.h"
+ #include "decompress.h"
+ #include "event_data.h"
+@@ -867,10 +868,36 @@
+     return TRUE;
+ }
+ 
++// Applies the Quest Log tint (if any) to a sprite palette slot
++void ApplyGlobalFieldPaletteTint(u8 paletteIdx)
++{
++#if IS_FRLG
++    switch (gGlobalFieldTintMode)
++    {
++    case QL_TINT_NONE:
++        return;
++    case QL_TINT_GRAYSCALE:
++        TintPalette_GrayScale(&gPlttBufferUnfaded[OBJ_PLTT_ID2(paletteIdx)], 16);
++        break;
++    case QL_TINT_SEPIA:
++        TintPalette_SepiaTone(&gPlttBufferUnfaded[OBJ_PLTT_ID2(paletteIdx)], 16);
++        break;
++    case QL_TINT_BACKUP_GRAYSCALE:
++        QuestLog_BackUpPalette(OBJ_PLTT_ID2(paletteIdx), 16);
++        TintPalette_GrayScale(&gPlttBufferUnfaded[OBJ_PLTT_ID2(paletteIdx)], 16);
++        break;
++    default:
++        return;
++    }
++    CpuFastCopy(&gPlttBufferUnfaded[OBJ_PLTT_ID2(paletteIdx)], &gPlttBufferFaded[OBJ_PLTT_ID2(paletteIdx)], PLTT_SIZE_4BPP);
++#endif
++}
++
+ void FieldEffectScript_LoadFadedPalette(u8 **script)
+ {
+     struct SpritePalette *palette = (struct SpritePalette *)FieldEffectScript_ReadWord(script);
+     u32 paletteSlot = LoadSpritePalette(palette);
++    ApplyGlobalFieldPaletteTint(paletteSlot);
+     (*script) += 4;
+     SetPaletteColorMapType(paletteSlot + 16, T1_READ_8(*script));
+     (*script)++;
+@@ -887,7 +914,7 @@
+ void FieldEffectScript_LoadPalette(u8 **script)
+ {
+     struct SpritePalette *palette = (struct SpritePalette *)FieldEffectScript_ReadWord(script);
+-    LoadSpritePalette(palette);
++    ApplyGlobalFieldPaletteTint(LoadSpritePalette(palette));
+     (*script) += 4;
+ }
+ 
+@@ -1629,6 +1656,9 @@
+ {
+     Overworld_PlaySpecialMapMusic();
+     WarpFadeInScreen();
++#if IS_FRLG
++    QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode();
++#endif
+     LockPlayerFieldControls();
+     FreezeObjectEvents();
+     CreateTask(Task_FallWarpFieldEffect, 0);
+@@ -1804,6 +1834,9 @@
+     FreezeObjectEvents();
+     CameraObjectFreeze();
+     StartEscalator(task->tGoingUp);
++#if IS_FRLG
++    QuestLog_OnEscalatorWarp(QL_ESCALATOR_OUT);
++#endif
+     HideFollowerForFieldEffect(); // Hide follower before warping
+     task->tState++;
+     return FALSE;
+@@ -1918,6 +1951,9 @@
+ {
+     Overworld_PlaySpecialMapMusic();
+     WarpFadeInScreen();
++#if IS_FRLG
++    QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode();
++#endif
+     LockPlayerFieldControls();
+     CreateTask(Task_EscalatorWarpIn, 0);
+     gFieldCallback = NULL;
+@@ -2045,6 +2081,9 @@
+         UnlockPlayerFieldControls();
+         ObjectEventSetHeldMovement(objectEvent, GetWalkNormalMovementAction(DIR_EAST));
+         DestroyTask(FindTaskIdByFunc(Task_EscalatorWarpIn));
++#if IS_FRLG
++        QuestLog_OnEscalatorWarp(QL_ESCALATOR_IN);
++#endif
+     }
+     return FALSE;
+ }
+@@ -2306,6 +2345,9 @@
+ {
+     Overworld_PlaySpecialMapMusic();
+     WarpFadeInScreen();
++#if IS_FRLG
++    QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode();
++#endif
+     LockPlayerFieldControls();
+     gFieldCallback = NULL;
+     CreateTask(Task_LavaridgeGymB1FWarpExit, 0);
+@@ -2593,6 +2635,9 @@
+ {
+     Overworld_PlaySpecialMapMusic();
+     WarpFadeInScreen();
++#if IS_FRLG
++    QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode();
++#endif
+     LockPlayerFieldControls();
+     FreezeObjectEvents();
+     gFieldCallback = NULL;
+@@ -2781,6 +2826,9 @@
+ {
+     Overworld_PlaySpecialMapMusic();
+     WarpFadeInScreen();
++#if IS_FRLG
++    QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode();
++#endif
+     LockPlayerFieldControls();
+     FreezeObjectEvents();
+     gFieldCallback = NULL;
+@@ -4559,6 +4607,10 @@
+ 
+ u32 FldEff_UseVsSeeker(void)
+ {
++#if IS_FRLG
++    if (gQuestLogState == QL_STATE_RECORDING)
++        QuestLogRecordPlayerAvatarGfxTransitionWithDuration(8, 89);
++#endif
+     CreateTask(Task_FldEffUseVsSeeker, 0xFF);
+     return 0;
+ }
 --- a/src/field_message_box.c
 +++ b/src/field_message_box.c
 @@ -1,4 +1,5 @@
@@ -406,6 +616,410 @@
              LoadSignPostWindowFrameGfx();
          else
              LoadMessageBoxAndBorderGfx();
+--- a/src/field_player_avatar.c
++++ b/src/field_player_avatar.c
+@@ -1,4 +1,6 @@
+ #include "global.h"
++#include "quest_log.h"
++#include "quest_log_player.h"
+ #include "main.h"
+ #include "bike.h"
+ #include "event_data.h"
+@@ -104,6 +106,16 @@
+ static enum Collision CheckForPlayerAvatarCollision(enum Direction);
+ static enum Collision CheckForPlayerAvatarStaticCollision(enum Direction);
+ static enum Collision CheckForObjectEventStaticCollision(struct ObjectEvent *, s16, s16, enum Direction, u8);
++#if IS_FRLG
++static const u8 sQuestLogSurfDismountActionIds[] = {
++    QL_PLAYER_GFX_STOP_SURF_S,
++    QL_PLAYER_GFX_STOP_SURF_S,
++    QL_PLAYER_GFX_STOP_SURF_N,
++    QL_PLAYER_GFX_STOP_SURF_W,
++    QL_PLAYER_GFX_STOP_SURF_E
++};
++#endif
++
+ static bool8 CanStopSurfing(s16, s16, enum Direction);
+ static bool8 ShouldJumpLedge(s16, s16, enum Direction);
+ static bool8 TryPushBoulder(s16, s16, enum Direction);
+@@ -1008,6 +1020,9 @@
+      || GetObjectEventIdByPosition(x, y, ELEVATION_DEFAULT) == GetFollowerNPCObjectId()
+      ))
+     {
++#if IS_FRLG
++        QuestLogRecordPlayerAvatarGfxTransitionWithDuration(sQuestLogSurfDismountActionIds[direction], 16);
++#endif
+         CreateStopSurfingTask(direction);
+         return TRUE;
+     }
+@@ -1973,6 +1988,12 @@
+ 
+ void SeafoamIslandsB4F_CurrentDumpsPlayerOnLand(void)
+ {
++#if IS_FRLG
++    if (gQuestLogPlaybackState == QL_PLAYBACK_STATE_RUNNING || gQuestLogPlaybackState == QL_PLAYBACK_STATE_ACTION_END)
++        return;
++
++    QuestLogRecordPlayerAvatarGfxTransitionWithDuration(sQuestLogSurfDismountActionIds[DIR_NORTH], 16);
++#endif
+     CreateStopSurfingTask(DIR_NORTH);
+ }
+ 
+--- a/src/field_screen_effect.c
++++ b/src/field_screen_effect.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "cable_club.h"
+ #include "event_data.h"
+ #include "fieldmap.h"
+@@ -298,6 +299,9 @@
+ {
+     Overworld_PlaySpecialMapMusic();
+     WarpFadeInScreen();
++#if IS_FRLG
++    QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode();
++#endif
+     SetUpWarpExitTask();
+     FollowerNPC_WarpSetEnd();
+     LockPlayerFieldControls();
+@@ -316,6 +320,9 @@
+     if (!OnTrainerHillEReaderChallengeFloor()) // always false
+         Overworld_PlaySpecialMapMusic();
+     FadeInFromBlack();
++#if IS_FRLG
++    QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode();
++#endif
+     SetUpWarpExitTask();
+     LockPlayerFieldControls();
+ }
+--- a/src/field_specials.c
++++ b/src/field_specials.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "debug.h"
+ #include "malloc.h"
+ #include "battle.h"
+@@ -188,8 +189,167 @@
+ static const u8 sText_Phoebe[] = _("PHOEBE");
+ static const u8 sText_Glacia[] = _("GLACIA");
+ 
++#if IS_FRLG
++// ---- Quest Log (ported from pokefirered) ----
++#define MAP(map) MAP_GROUP(map), MAP_NUM(map)
++
++void SetUsedPkmnCenterQuestLogEvent(void)
++{
++    SetQuestLogEvent(QL_EVENT_USED_PKMN_CENTER, NULL);
++}
++
++static const struct {
++    u16 inside_grp;
++    u16 inside_num;
++    u16 outside_grp;
++    u16 outside_num;
++} sInsideOutsidePairs[] = {
++    [QL_LOCATION_HOME]               = {MAP(MAP_PALLET_TOWN_PLAYERS_HOUSE_1F),          MAP(MAP_PALLET_TOWN)},
++    [QL_LOCATION_OAKS_LAB]           = {MAP(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB),        MAP(MAP_PALLET_TOWN)},
++    [QL_LOCATION_VIRIDIAN_GYM]       = {MAP(MAP_VIRIDIAN_CITY_GYM),                     MAP(MAP_VIRIDIAN_CITY)},
++    [QL_LOCATION_LEAGUE_GATE_1]      = {MAP(MAP_ROUTE22_NORTH_ENTRANCE),                MAP(MAP_ROUTE22)},
++    [QL_LOCATION_LEAGUE_GATE_2]      = {MAP(MAP_ROUTE22_NORTH_ENTRANCE),                MAP(MAP_ROUTE23)},
++    [QL_LOCATION_VIRIDIAN_FOREST_1]  = {MAP(MAP_VIRIDIAN_FOREST),                       MAP(MAP_ROUTE2_VIRIDIAN_FOREST_SOUTH_ENTRANCE)},
++    [QL_LOCATION_VIRIDIAN_FOREST_2]  = {MAP(MAP_VIRIDIAN_FOREST),                       MAP(MAP_ROUTE2_VIRIDIAN_FOREST_NORTH_ENTRANCE)},
++    [QL_LOCATION_PEWTER_MUSEUM]      = {MAP(MAP_PEWTER_CITY_MUSEUM_1F),                 MAP(MAP_PEWTER_CITY)},
++    [QL_LOCATION_PEWTER_GYM]         = {MAP(MAP_PEWTER_CITY_GYM),                       MAP(MAP_PEWTER_CITY)},
++    [QL_LOCATION_MT_MOON_1]          = {MAP(MAP_MT_MOON_1F),                            MAP(MAP_ROUTE4)},
++    [QL_LOCATION_MT_MOON_2]          = {MAP(MAP_MT_MOON_B1F),                           MAP(MAP_ROUTE4)},
++    [QL_LOCATION_CERULEAN_GYM]       = {MAP(MAP_CERULEAN_CITY_GYM),                     MAP(MAP_CERULEAN_CITY)},
++    [QL_LOCATION_BIKE_SHOP]          = {MAP(MAP_CERULEAN_CITY_BIKE_SHOP),               MAP(MAP_CERULEAN_CITY)},
++    [QL_LOCATION_BILLS_HOUSE]        = {MAP(MAP_ROUTE25_SEA_COTTAGE),                   MAP(MAP_ROUTE25)},
++    [QL_LOCATION_DAY_CARE]           = {MAP(MAP_ROUTE5_POKEMON_DAY_CARE),               MAP(MAP_ROUTE5)},
++    [QL_LOCATION_UNDERGROUND_PATH_1] = {MAP(MAP_UNDERGROUND_PATH_NORTH_ENTRANCE),       MAP(MAP_ROUTE5)},
++    [QL_LOCATION_UNDERGROUND_PATH_2] = {MAP(MAP_UNDERGROUND_PATH_SOUTH_ENTRANCE),       MAP(MAP_ROUTE6)},
++    [QL_LOCATION_PKMN_FAN_CLUB]      = {MAP(MAP_VERMILION_CITY_POKEMON_FAN_CLUB),       MAP(MAP_VERMILION_CITY)},
++    [QL_LOCATION_VERMILION_GYM]      = {MAP(MAP_VERMILION_CITY_GYM),                    MAP(MAP_VERMILION_CITY)},
++    [QL_LOCATION_SS_ANNE]            = {MAP(MAP_SSANNE_1F_CORRIDOR),                    MAP(MAP_VERMILION_CITY)},
++    [QL_LOCATION_DIGLETTS_CAVE_1]    = {MAP(MAP_DIGLETTS_CAVE_NORTH_ENTRANCE),          MAP(MAP_ROUTE2)},
++    [QL_LOCATION_DIGLETTS_CAVE_2]    = {MAP(MAP_DIGLETTS_CAVE_SOUTH_ENTRANCE),          MAP(MAP_ROUTE11)},
++    [QL_LOCATION_ROCK_TUNNEL_1]      = {MAP(MAP_ROCK_TUNNEL_1F),                        MAP(MAP_ROUTE10)},
++    [QL_LOCATION_ROCK_TUNNEL_2]      = {MAP(MAP_ROCK_TUNNEL_1F),                        MAP(MAP_ROUTE10)},
++    [QL_LOCATION_POWER_PLANT]        = {MAP(MAP_POWER_PLANT),                           MAP(MAP_ROUTE10)},
++    [QL_LOCATION_PKMN_TOWER]         = {MAP(MAP_POKEMON_TOWER_1F),                      MAP(MAP_LAVENDER_TOWN)},
++    [QL_LOCATION_VOLUNTEER_HOUSE]    = {MAP(MAP_LAVENDER_TOWN_VOLUNTEER_POKEMON_HOUSE), MAP(MAP_LAVENDER_TOWN)},
++    [QL_LOCATION_NAME_RATERS_HOUSE]  = {MAP(MAP_LAVENDER_TOWN_HOUSE2),                  MAP(MAP_LAVENDER_TOWN)},
++    [QL_LOCATION_UNDERGROUND_PATH_3] = {MAP(MAP_UNDERGROUND_PATH_EAST_ENTRANCE),        MAP(MAP_ROUTE8)},
++    [QL_LOCATION_UNDERGROUND_PATH_4] = {MAP(MAP_UNDERGROUND_PATH_WEST_ENTRANCE),        MAP(MAP_ROUTE7)},
++    [QL_LOCATION_CELADON_DEPT_STORE] = {MAP(MAP_CELADON_CITY_DEPARTMENT_STORE_1F),      MAP(MAP_CELADON_CITY)},
++    [QL_LOCATION_CELADON_MANSION]    = {MAP(MAP_CELADON_CITY_CONDOMINIUMS_1F),          MAP(MAP_CELADON_CITY)},
++    [QL_LOCATION_GAME_CORNER]        = {MAP(MAP_CELADON_CITY_GAME_CORNER),              MAP(MAP_CELADON_CITY)},
++    [QL_LOCATION_CELADON_GYM]        = {MAP(MAP_CELADON_CITY_GYM),                      MAP(MAP_CELADON_CITY)},
++    [QL_LOCATION_CELADON_RESTAURANT] = {MAP(MAP_CELADON_CITY_RESTAURANT),               MAP(MAP_CELADON_CITY)},
++    [QL_LOCATION_ROCKET_HIDEOUT]     = {MAP(MAP_ROCKET_HIDEOUT_B1F),                    MAP(MAP_CELADON_CITY_GAME_CORNER)},
++    [QL_LOCATION_SAFARI_ZONE]        = {MAP(MAP_SAFARI_ZONE_CENTER),                    MAP(MAP_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE)},
++    [QL_LOCATION_FUCHSIA_GYM]        = {MAP(MAP_FUCHSIA_CITY_GYM),                      MAP(MAP_FUCHSIA_CITY)},
++    [QL_LOCATION_WARDENS_HOME]       = {MAP(MAP_FUCHSIA_CITY_WARDENS_HOUSE),            MAP(MAP_FUCHSIA_CITY)},
++    [QL_LOCATION_FIGHTING_DOJO]      = {MAP(MAP_SAFFRON_CITY_DOJO),                     MAP(MAP_SAFFRON_CITY)},
++    [QL_LOCATION_SAFFRON_GYM]        = {MAP(MAP_SAFFRON_CITY_GYM),                      MAP(MAP_SAFFRON_CITY)},
++    [QL_LOCATION_SILPH_CO]           = {MAP(MAP_SILPH_CO_1F),                           MAP(MAP_SAFFRON_CITY)},
++    [QL_LOCATION_SEAFOAM_ISLANDS_1]  = {MAP(MAP_SEAFOAM_ISLANDS_1F),                    MAP(MAP_ROUTE20)},
++    [QL_LOCATION_SEAFOAM_ISLANDS_2]  = {MAP(MAP_SEAFOAM_ISLANDS_1F),                    MAP(MAP_ROUTE20)},
++    [QL_LOCATION_PKMN_MANSION]       = {MAP(MAP_POKEMON_MANSION_1F),                    MAP(MAP_CINNABAR_ISLAND)},
++    [QL_LOCATION_CINNABAR_GYM]       = {MAP(MAP_CINNABAR_ISLAND_GYM),                   MAP(MAP_CINNABAR_ISLAND)},
++    [QL_LOCATION_CINNABAR_LAB]       = {MAP(MAP_CINNABAR_ISLAND_POKEMON_LAB_ENTRANCE),  MAP(MAP_CINNABAR_ISLAND)},
++    [QL_LOCATION_VICTORY_ROAD_1]     = {MAP(MAP_VICTORY_ROAD_1F),                       MAP(MAP_ROUTE23)},
++    [QL_LOCATION_VICTORY_ROAD_2]     = {MAP(MAP_VICTORY_ROAD_2F),                       MAP(MAP_ROUTE23)},
++    [QL_LOCATION_PKMN_LEAGUE]        = {MAP(MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F),      MAP(MAP_INDIGO_PLATEAU_EXTERIOR)},
++    [QL_LOCATION_CERULEAN_CAVE]      = {MAP(MAP_CERULEAN_CAVE_1F),                      MAP(MAP_CERULEAN_CITY)}
++};
++
++void QuestLog_CheckDepartingIndoorsMap(void)
++{
++    u8 i;
++    for (i = 0; i < NELEMS(sInsideOutsidePairs); i++)
++    {
++        if (gSaveBlock1Ptr->location.mapGroup == sInsideOutsidePairs[i].inside_grp && gSaveBlock1Ptr->location.mapNum == sInsideOutsidePairs[i].inside_num)
++        {
++            if (VarGet(VAR_QL_ENTRANCE) != QL_LOCATION_ROCKET_HIDEOUT || i != QL_LOCATION_GAME_CORNER)
++            {
++                VarSet(VAR_QL_ENTRANCE, i);
++                FlagSet(FLAG_SYS_QL_DEPARTED);
++            }
++            break;
++        }
++    }
++}
++
++void QuestLog_TryRecordDepartedLocation(void)
++{
++    s16 x, y;
++    struct QuestLogEvent_Departed data;
++    u16 locationId = VarGet(VAR_QL_ENTRANCE);
++    data.mapSec = 0;
++    data.locationId = 0;
++    if (FlagGet(FLAG_SYS_QL_DEPARTED))
++    {
++        if (locationId == QL_LOCATION_VIRIDIAN_FOREST_1)
++        {
++            if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE2_VIRIDIAN_FOREST_SOUTH_ENTRANCE)
++              && (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE2_VIRIDIAN_FOREST_SOUTH_ENTRANCE)
++               || gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE2_VIRIDIAN_FOREST_NORTH_ENTRANCE)))
++            {
++                data.mapSec = MAPSEC_ROUTE_2;
++                if (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE2_VIRIDIAN_FOREST_SOUTH_ENTRANCE))
++                    data.locationId = locationId;
++                else
++                    data.locationId = locationId + 1;
++                SetQuestLogEvent(QL_EVENT_DEPARTED, (const u16 *)&data);
++                FlagClear(FLAG_SYS_QL_DEPARTED);
++                return;
++            }
++        }
++        else if (locationId == QL_LOCATION_LEAGUE_GATE_1)
++        {
++            if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE22) &&
++                (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE22)
++              || gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE23)))
++            {
++                data.mapSec = Overworld_GetMapHeaderByGroupAndId(sInsideOutsidePairs[locationId].inside_grp, sInsideOutsidePairs[locationId].inside_num)->regionMapSectionId;
++                if (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE22))
++                    data.locationId = locationId;
++                else
++                    data.locationId = locationId + 1;
++                SetQuestLogEvent(QL_EVENT_DEPARTED, (const u16 *)&data);
++                FlagClear(FLAG_SYS_QL_DEPARTED);
++                return;
++            }
++        }
++        if (gSaveBlock1Ptr->location.mapGroup == sInsideOutsidePairs[locationId].outside_grp
++           && gSaveBlock1Ptr->location.mapNum == sInsideOutsidePairs[locationId].outside_num)
++        {
++            data.mapSec = Overworld_GetMapHeaderByGroupAndId(sInsideOutsidePairs[locationId].inside_grp, sInsideOutsidePairs[locationId].inside_num)->regionMapSectionId;
++            data.locationId = locationId;
++            if (locationId == QL_LOCATION_ROCK_TUNNEL_1)
++            {
++                PlayerGetDestCoords(&x, &y);
++                if (x != 15 || y != 26)
++                    data.locationId++;
++            }
++            else if (locationId == QL_LOCATION_SEAFOAM_ISLANDS_1)
++            {
++                PlayerGetDestCoords(&x, &y);
++                if (x != 67 || y != 15)
++                    data.locationId++;
++            }
++            SetQuestLogEvent(QL_EVENT_DEPARTED, (const u16 *)&data);
++            FlagClear(FLAG_SYS_QL_DEPARTED);
++            if (locationId == QL_LOCATION_ROCKET_HIDEOUT)
++            {
++                VarSet(VAR_QL_ENTRANCE, QL_LOCATION_GAME_CORNER);
++                FlagSet(FLAG_SYS_QL_DEPARTED);
++            }
++        }
++    }
++}
++#undef MAP
++#endif // IS_FRLG
++
+ void Special_ShowDiploma(void)
+ {
++#if IS_FRLG
++    QuestLog_CutRecording();
++#endif
+     SetMainCallback2(CB2_ShowDiploma);
+     LockPlayerFieldControls();
+ }
+@@ -1013,6 +1173,9 @@
+ 
+ void FieldShowRegionMap(void)
+ {
++#if IS_FRLG
++    QuestLog_CutRecording();
++#endif
+     SetMainCallback2(CB2_FieldShowRegionMap);
+ }
+ 
+@@ -5413,8 +5576,12 @@
+     // 8004 = x - 27
+     // 8005 = y
+     // 8006 = action (0 = create, 1 = delete)
+-    u16 x = gSpecialVar_0x8004 + 27;
++    u16 x;
++
++    if (QL_IN_PLAYBACK)
++        return;
+ 
++    x = gSpecialVar_0x8004 + 27;
+     if (gSpecialVar_0x8006 == 0)
+         sBrailleTextCursorSpriteID = CreateTextCursorSprite(0, x, gSpecialVar_0x8005, 0, 0);
+     else
+@@ -5496,7 +5663,9 @@
+             LoadPalette(sEliteFourLightingPalettes[0], BG_PLTT_ID(7), PLTT_SIZE_4BPP);
+         }
+         data[1] = 0;
+-        // ApplyGlobalTintToPaletteSlot(7, 1);
++#if IS_FRLG
++        ApplyGlobalTintToPaletteSlot(7, 1);
++#endif
+     }
+ }
+ 
+@@ -5506,6 +5675,9 @@
+     if (!gPaletteFade.active
+      && FlagGet(FLAG_TEMP_2) != FALSE
+      && FlagGet(FLAG_TEMP_5) != TRUE
++#if IS_FRLG
++     && gGlobalFieldTintMode != QL_TINT_BACKUP_GRAYSCALE
++#endif
+      && --data[0] == 0
+     )
+     {
+@@ -5522,7 +5694,9 @@
+             data[0] = sEliteFourLightingTimers[data[1]];
+             LoadPalette(sEliteFourLightingPalettes[data[1]], BG_PLTT_ID(7), PLTT_SIZE_4BPP);
+         }
+-        // ApplyGlobalTintToPaletteSlot(7, 1);
++#if IS_FRLG
++        ApplyGlobalTintToPaletteSlot(7, 1);
++#endif
+     }
+ }
+ 
+@@ -5534,7 +5708,9 @@
+             LoadPalette(sChampionRoomLightingPalettes[8], BG_PLTT_ID(7), PLTT_SIZE_4BPP);
+         else
+             LoadPalette(sEliteFourLightingPalettes[11], BG_PLTT_ID(7), PLTT_SIZE_4BPP);
+-        // ApplyGlobalTintToPaletteSlot(7, 1);
++#if IS_FRLG
++        ApplyGlobalTintToPaletteSlot(7, 1);
++#endif
+         if (gPaletteFade.active)
+         {
+             BlendPalettes(0x00000080, 16, RGB_BLACK);
+--- a/src/field_weather.c
++++ b/src/field_weather.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "constants/songs.h"
+ #include "constants/weather.h"
+ #include "constants/rgb.h"
+@@ -200,6 +201,7 @@
+     {
+         u8 index = AllocSpritePalette(PALTAG_WEATHER);
+         CpuCopy32(gFogPalette, &gPlttBufferUnfaded[OBJ_PLTT_ID(index)], PLTT_SIZE_4BPP);
++        ApplyGlobalFieldPaletteTint(index);
+ 
+         sPaletteColorMapTypes = sBasePaletteColorMapTypes;
+ 
+--- a/src/fieldmap.c
++++ b/src/fieldmap.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "battle_pyramid.h"
+ #include "bg.h"
+ #include "fieldmap.h"
+@@ -966,15 +967,55 @@
+     }
+ }
+ 
+-// Below two are dummied functions from FRLG, used to tint the overworld palettes for the Quest Log
++// Tints the overworld palettes for the Quest Log (gGlobalFieldTintMode is only non-zero in FRLG mode)
++EWRAM_DATA u8 gGlobalFieldTintMode = QL_TINT_NONE;
++
+ static void ApplyGlobalTintToPaletteEntries(u16 offset, u16 size)
+ {
+-
++#if IS_FRLG
++    switch (gGlobalFieldTintMode)
++    {
++    case QL_TINT_NONE:
++        return;
++    case QL_TINT_GRAYSCALE:
++        TintPalette_GrayScale(&gPlttBufferUnfaded[offset], size);
++        break;
++    case QL_TINT_SEPIA:
++        TintPalette_SepiaTone(&gPlttBufferUnfaded[offset], size);
++        break;
++    case QL_TINT_BACKUP_GRAYSCALE:
++        QuestLog_BackUpPalette(offset, size);
++        TintPalette_GrayScale(&gPlttBufferUnfaded[offset], size);
++        break;
++    default:
++        return;
++    }
++    CpuCopy16(&gPlttBufferUnfaded[offset], &gPlttBufferFaded[offset], PLTT_SIZEOF(size));
++#endif
+ }
+ 
+-static void UNUSED ApplyGlobalTintToPaletteSlot(u8 slot, u8 count)
++void ApplyGlobalTintToPaletteSlot(u8 slot, u8 count)
+ {
+-
++#if IS_FRLG
++    switch (gGlobalFieldTintMode)
++    {
++    case QL_TINT_NONE:
++        return;
++    case QL_TINT_GRAYSCALE:
++        TintPalette_GrayScale(&gPlttBufferUnfaded[BG_PLTT_ID(slot)], count * 16);
++        break;
++    case QL_TINT_SEPIA:
++        TintPalette_SepiaTone(&gPlttBufferUnfaded[BG_PLTT_ID(slot)], count * 16);
++        break;
++    case QL_TINT_BACKUP_GRAYSCALE:
++        QuestLog_BackUpPalette(BG_PLTT_ID(slot), count * 16);
++        TintPalette_GrayScale(&gPlttBufferUnfaded[BG_PLTT_ID(slot)], count * 16);
++        break;
++    default:
++        return;
++    }
++    CpuCopy16(&gPlttBufferUnfaded[BG_PLTT_ID(slot)], &gPlttBufferFaded[BG_PLTT_ID(slot)], PLTT_SIZEOF(count * 16));
++#endif
+ }
+ 
+ static void LoadTilesetPalette(struct Tileset const *tileset, u16 destOffset, u16 size, bool8 skipFaded, u32 numPalsInPrimary)
 --- a/src/main.c
 +++ b/src/main.c
 @@ -1,4 +1,5 @@
