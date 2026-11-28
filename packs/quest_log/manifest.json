@@ -1,0 +1,413 @@
+{
+ "feature": "quest_log",
+ "source": "pokefirered",
+ "files": [
+  "src/quest_log.c",
+  "src/quest_log_battle.c",
+  "src/quest_log_events.c",
+  "src/quest_log_objects.c",
+  "src/quest_log_player.c",
+  "include/quest_log.h",
+  "include/quest_log_battle.h",
+  "include/quest_log_objects.h",
+  "include/quest_log_player.h",
+  "include/constants/quest_log.h",
+  "graphics/text_window/quest_log.png",
+  "graphics/quest_log"
+ ],
+ "own_line_count": 4507,
+ "hook_sites": [
+  {
+   "file": "src/event_data.c",
+   "function": "GetVarPointer",
+   "symbol": "gQuestLogPlaybackState",
+   "line": 193
+  },
+  {
+   "file": "src/event_data.c",
+   "function": "GetFlagAddr",
+   "symbol": "gQuestLogPlaybackState",
+   "line": 264
+  },
+  {
+   "file": "src/event_object_movement.c",
+   "function": "ObjectEventSetSingleMovement",
+   "symbol": "gQuestLogPlaybackState",
+   "line": 5272
+  },
+  {
+   "file": "src/field_control_avatar.c",
+   "function": "TryStartStepCountScript",
+   "symbol": "gQuestLogState",
+   "line": 653
+  },
+  {
+   "file": "src/field_control_avatar.c",
+   "function": "HandleBoulderActivateVictoryRoadSwitch",
+   "symbol": "QuestLog_CutRecording",
+   "line": 1088
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "ApplyGlobalFieldPaletteTint",
+   "symbol": "QuestLog_BackUpPalette",
+   "line": 451
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "FieldCB_FallWarpExit",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 1159
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "EscalatorWarpEffect_1",
+   "symbol": "QuestLog_OnEscalatorWarp",
+   "line": 1343
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "FieldCB_EscalatorWarpIn",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 1462
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "EscalatorWarpInEffect_7",
+   "symbol": "QuestLog_OnEscalatorWarp",
+   "line": 1584
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "FieldCB_LavaridgeGymB1FWarpExit",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 1872
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "FieldCallback_EscapeRopeExit",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 2273
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "FieldCallback_TeleportIn",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 2450
+  },
+  {
+   "file": "src/field_effect.c",
+   "function": "FldEff_UseVsSeeker",
+   "symbol": "gQuestLogState",
+   "line": 3082
+  },
+  {
+   "file": "src/field_fadetransition.c",
+   "function": "FieldCB_DefaultWarpExit",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 294
+  },
+  {
+   "file": "src/field_fadetransition.c",
+   "function": "FieldCB_WarpExitFadeFromBlack",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 302
+  },
+  {
+   "file": "src/field_fadetransition.c",
+   "function": "FieldCB_TeleportWarpIn",
+   "symbol": "QuestLog_DrawPreviouslyOnQuestHeaderIfInPlaybackMode",
+   "line": 311
+  },
+  {
+   "file": "src/field_message_box.c",
+   "function": "Task_DrawFieldMessageBox",
+   "symbol": "gQuestLogState",
+   "line": 28
+  },
+  {
+   "file": "src/field_player_avatar.c",
+   "function": "SeafoamIslandsB4F_CurrentDumpsPlayerOnLand",
+   "symbol": "gQuestLogPlaybackState",
+   "line": 1605
+  },
+  {
+   "file": "src/field_player_avatar.c",
+   "function": "SeafoamIslandsB4F_CurrentDumpsPlayerOnLand",
+   "symbol": "gQuestLogPlaybackState",
+   "line": 1605
+  },
+  {
+   "file": "src/field_specials.c",
+   "function": "ShowDiploma",
+   "symbol": "QuestLog_CutRecording",
+   "line": 92
+  },
+  {
+   "file": "src/field_specials.c",
+   "function": "ShowTownMap",
+   "symbol": "QuestLog_CutRecording",
+   "line": 184
+  },
+  {
+   "file": "src/field_specials.c",
+   "function": "QuestLog_CheckDepartingIndoorsMap",
+   "symbol": "QuestLog_CheckDepartingIndoorsMap",
+   "line": 1869
+  },
+  {
+   "file": "src/field_specials.c",
+   "function": "QuestLog_TryRecordDepartedLocation",
+   "symbol": "QuestLog_TryRecordDepartedLocation",
+   "line": 1886
+  },
+  {
+   "file": "src/field_specials.c",
+   "function": "BrailleCursorToggle",
+   "symbol": "gQuestLogState",
+   "line": 2484
+  },
+  {
+   "file": "src/fieldmap.c",
+   "function": "ApplyGlobalTintToPaletteEntries",
+   "symbol": "QuestLog_BackUpPalette",
+   "line": 854
+  },
+  {
+   "file": "src/fieldmap.c",
+   "function": "ApplyGlobalTintToPaletteSlot",
+   "symbol": "QuestLog_BackUpPalette",
+   "line": 876
+  },
+  {
+   "file": "src/main.c",
+   "function": "InitMainCallbacks",
+   "symbol": "gQuestLogPlaybackState",
+   "line": 235
+  },
+  {
+   "file": "src/map_preview_screen.c",
+   "function": "MapHasPreviewScreen_HandleQLState2",
+   "symbol": "gQuestLogState",
+   "line": 365
+  },
+  {
+   "file": "src/new_menu_helpers.c",
+   "function": "LoadStdWindowFrameGfx",
+   "symbol": "gQuestLogState",
+   "line": 452
+  },
+  {
+   "file": "src/new_menu_helpers.c",
+   "function": "ClearDialogWindowAndFrame",
+   "symbol": "gQuestLogState",
+   "line": 490
+  },
+  {
+   "file": "src/new_menu_helpers.c",
+   "function": "WindowFunc_DrawDialogueFrame",
+   "symbol": "gQuestLogState",
+   "line": 522
+  },
+  {
+   "file": "src/new_menu_helpers.c",
+   "function": "LoadMessageBoxAndFrameGfx",
+   "symbol": "gQuestLogState",
+   "line": 606
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "DoCB1_Overworld",
+   "symbol": "gQuestLogPlaybackState",
+   "line": 1407
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "DoCB1_Overworld_QuestLogPlayback",
+   "symbol": "gQuestLogFieldInput",
+   "line": 1428
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "DoCB1_Overworld_QuestLogPlayback",
+   "symbol": "gQuestLogFieldInput",
+   "line": 1446
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "CB1_Overworld",
+   "symbol": "gQuestLogState",
+   "line": 1453
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "CB2_WhiteOut",
+   "symbol": "QuestLog_CutRecording",
+   "line": 1561
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "CB2_LoadMap2",
+   "symbol": "QuestLog_ShouldEndSceneOnMapChange",
+   "line": 1581
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "CB2_LoadMap2",
+   "symbol": "QuestLog_AdvancePlayhead_",
+   "line": 1583
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "LoadMapInStepsLocal",
+   "symbol": "QuestLog_InitPalettesBackup",
+   "line": 1859
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "LoadMapInStepsLocal",
+   "symbol": "QuestLog_ShouldEndSceneOnMapChange",
+   "line": 1867
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "LoadMapInStepsLocal",
+   "symbol": "gQuestLogState",
+   "line": 1874
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "LoadMapInStepsLocal",
+   "symbol": "QuestLog_CheckDepartingIndoorsMap",
+   "line": 1876
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "LoadMapInStepsLocal",
+   "symbol": "QuestLog_TryRecordDepartedLocation",
+   "line": 1877
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "ReturnToFieldLocal",
+   "symbol": "QuestLog_InitPalettesBackup",
+   "line": 1942
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "ReturnToFieldLink",
+   "symbol": "QuestLog_InitPalettesBackup",
+   "line": 1976
+  },
+  {
+   "file": "src/overworld.c",
+   "function": "LoadMap_QLPlayback",
+   "symbol": "QuestLog_InitPalettesBackup",
+   "line": 2253
+  },
+  {
+   "file": "src/scrcmd.c",
+   "function": "ScrCmd_setworldmapflag",
+   "symbol": "QuestLog_RecordEnteredMap",
+   "line": 600
+  },
+  {
+   "file": "src/scrcmd.c",
+   "function": "WaitForAorBPress",
+   "symbol": "gQuestLogState",
+   "line": 1326
+  },
+  {
+   "file": "src/scrcmd.c",
+   "function": "WaitForAorBPress",
+   "symbol": "gQuestLogState",
+   "line": 1340
+  },
+  {
+   "file": "src/scrcmd.c",
+   "function": "ScrCmd_waitbuttonpress",
+   "symbol": "gQuestLogState",
+   "line": 1405
+  },
+  {
+   "file": "src/script.c",
+   "function": "TryRunOnFrameMapScript",
+   "symbol": "gQuestLogState",
+   "line": 467
+  },
+  {
+   "file": "src/sound.c",
+   "function": "PlayFanfareByFanfareNum",
+   "symbol": "gQuestLogState",
+   "line": 193
+  },
+  {
+   "file": "src/sound.c",
+   "function": "PlaySE",
+   "symbol": "gQuestLogState",
+   "line": 579
+  },
+  {
+   "file": "src/text.c",
+   "function": "TextPrinterWaitAutoMode",
+   "symbol": "gQuestLogState",
+   "line": 537
+  },
+  {
+   "file": "src/text_window.c",
+   "function": "LoadQuestLogWindowTilesOnBg",
+   "symbol": "gQuestLogWindow_Gfx",
+   "line": 45
+  },
+  {
+   "file": "src/text_window.c",
+   "function": "LoadQuestLogWindowTiles",
+   "symbol": "gQuestLogWindow_Gfx",
+   "line": 93
+  },
+  {
+   "file": "src/text_window_graphics.c",
+   "function": null,
+   "symbol": "gQuestLogWindow_Gfx",
+   "line": 32
+  },
+  {
+   "file": "src/wild_encounter.c",
+   "function": "UpdateRepelCounter",
+   "symbol": "gQuestLogState",
+   "line": 583
+  }
+ ],
+ "hook_files": [
+  "src/event_data.c",
+  "src/event_object_movement.c",
+  "src/field_control_avatar.c",
+  "src/field_effect.c",
+  "src/field_fadetransition.c",
+  "src/field_message_box.c",
+  "src/field_player_avatar.c",
+  "src/field_specials.c",
+  "src/fieldmap.c",
+  "src/main.c",
+  "src/map_preview_screen.c",
+  "src/new_menu_helpers.c",
+  "src/overworld.c",
+  "src/scrcmd.c",
+  "src/script.c",
+  "src/sound.c",
+  "src/text.c",
+  "src/text_window.c",
+  "src/text_window_graphics.c",
+  "src/wild_encounter.c"
+ ],
+ "save_fields": [
+  "struct QuestLogScene questLog[QUEST_LOG_SCENE_COUNT]"
+ ],
+ "scene_count": 4,
+ "scene_size_bytes": 1640,
+ "script_specials": [
+  "GetQuestLogState",
+  "QuestLog_CutRecording",
+  "QuestLog_StartRecordingInputsAfterDeferredEvent"
+ ]
+}
