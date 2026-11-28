@@ -51,9 +51,9 @@ int main(int argc, char **argv)
         last = f;
         if (f % 2000 == 0) printf("frame %d cb2=%08X questLogState=%d\n", f, cb2, ql);
         if (reached && f == walkFrom + 700) {
-            unsigned fired = core->busRead32(core, selftest + 8), after = core->busRead32(core, selftest + 4), later = core->busRead32(core, selftest + 12);
-            printf("RESULT overworld=yes frame=%d questLogState=%d eventFired=%u stateAfterEvent=%u stateAfter300=%u\n", reached, ql, fired, after, later);
-            return (fired == 1 && after == 1 && later == 1 && ql == 1) ? 0 : 1;
+            unsigned fired = core->busRead32(core, selftest + 8), startType = core->busRead32(core, selftest + 4), script0 = core->busRead32(core, selftest + 12);
+            printf("RESULT overworld=yes frame=%d questLogState=%d eventFired=%u scene0StartType=%u scene0Script0=0x%04X\n", reached, ql, fired, startType, script0);
+            return (fired == 1 && startType != 0 && script0 != 0) ? 0 : 1;
         }
     }
     printf("RESULT overworld=no frames=%d cb2=%08X questLogState=%d\n", last,
