@@ -53,6 +53,11 @@ int main(int argc, char **argv)
         if (reached && f == walkFrom + 700) {
             unsigned fired = core->busRead32(core, selftest + 8), startType = core->busRead32(core, selftest + 4), script0 = core->busRead32(core, selftest + 12);
             printf("RESULT overworld=yes frame=%d questLogState=%d eventFired=%u scene0StartType=%u scene0Script0=0x%04X\n", reached, ql, fired, startType, script0);
+            printf("DIAG pbState=%u link=%u union=%u map=%04X curSceneStart=%u stateInEvent=%u recPtr=%u scenes=%u,%u,%u,%u\n",
+                   core->busRead32(core, selftest + 16), core->busRead32(core, selftest + 20), core->busRead32(core, selftest + 24),
+                   core->busRead32(core, selftest + 28), core->busRead32(core, selftest + 32), core->busRead32(core, selftest + 36),
+                   core->busRead32(core, selftest + 40), core->busRead32(core, selftest + 44), core->busRead32(core, selftest + 48),
+                   core->busRead32(core, selftest + 52), core->busRead32(core, selftest + 56));
             return (fired == 1 && startType != 0 && script0 != 0) ? 0 : 1;
         }
     }

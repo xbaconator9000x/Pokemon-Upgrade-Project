@@ -1645,15 +1645,15 @@
              LockPlayerFieldControls();
              HideMapNamePopUpWindow();
          }
-@@ -1678,12 +1710,76 @@
+@@ -1678,12 +1710,86 @@
      // If stop running but keep holding B -> fix follower frame.
      if (PlayerHasFollowerNPC() && (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_ON_FOOT) && IsPlayerStandingStill())
          ObjectEventSetHeldMovement(&gObjectEvents[GetFollowerNPCObjectId()], GetFaceDirectionAnimNum(gObjectEvents[GetFollowerNPCObjectId()].facingDirection));
 +#if IS_FRLG
 +    RunQuestLogCB();
 +#endif
-+}
-+
+ }
+ 
 +#if IS_FRLG
 +static void DoCB1_Overworld_QuestLogPlayback(void)
 +{
@@ -1682,17 +1682,18 @@
 +        RunQuestLogCB();
 +    }
 +    FieldClearPlayerInput(&gQuestLogFieldInput);
- }
++}
 +#endif
 +
 +#if IS_FRLG && defined(QL_SELFTEST)
 +// CI-only: fires one Quest Log event so the headless test can check that recording starts.
 +// gQLSelfTest: [0] frames in overworld, [1] scene 0 startType after the event, [2] event fired flag, [3] scene 0 first script halfword
 +// (a one-event scene ends immediately, so gQuestLogState is already back to 0 by the time SetQuestLogEvent returns)
-+EWRAM_DATA u32 gQLSelfTest[4] = {0};
++EWRAM_DATA u32 gQLSelfTest[16] = {0};
 +
 +static void QL_SelfTestTick(void)
 +{
++    u32 i;
 +    gQLSelfTest[0]++;
 +    if (gQLSelfTest[0] == 300)
 +    {
@@ -1700,13 +1701,22 @@
 +        gQLSelfTest[1] = gSaveBlock1Ptr->questLog[0].startType;
 +        gQLSelfTest[3] = gSaveBlock1Ptr->questLog[0].script[0];
 +        gQLSelfTest[2] = 1;
++        gQLSelfTest[4] = gQuestLogPlaybackState;
++        gQLSelfTest[5] = MenuHelpers_IsLinkActive();
++        gQLSelfTest[6] = InUnionRoom();
++        gQLSelfTest[7] = (gSaveBlock1Ptr->location.mapGroup << 8) | gSaveBlock1Ptr->location.mapNum;
++        gQLSelfTest[8] = GetQuestLogStartType();
++        gQLSelfTest[9] = gQuestLogState;
++        gQLSelfTest[10] = gQuestLogRecordingPointer != NULL;
++        for (i = 0; i < QUEST_LOG_SCENE_COUNT; i++)
++            gQLSelfTest[11 + i] = gSaveBlock1Ptr->questLog[i].startType;
 +    }
 +}
 +#define QL_SELFTEST_TICK() QL_SelfTestTick()
 +#else
 +#define QL_SELFTEST_TICK() ((void)0)
 +#endif
- 
++
  void CB1_Overworld(void)
  {
      if (gMain.callback2 == CB2_Overworld)
@@ -1723,7 +1733,7 @@
  }
  
  #define TINT_NIGHT Q_8_8(0.456) | Q_8_8(0.456) << 8 | Q_8_8(0.615) << 16
-@@ -1855,6 +1951,9 @@
+@@ -1855,6 +1961,9 @@
      RunTasks();
      AnimateSprites();
      CameraUpdate();
@@ -1733,7 +1743,7 @@
      UpdateCameraPanning();
      BuildOamBuffer();
      UpdatePaletteFade();
-@@ -1976,6 +2075,9 @@
+@@ -1976,6 +2085,9 @@
          state = 0;
          SetFollowerNPCData(FNPC_DATA_SURF_BLOB, FNPC_SURF_BLOB_NONE);
          DoMapLoadLoop(&state);
@@ -1743,7 +1753,7 @@
          SetFieldVBlankCallback();
          SetMainCallback1(CB1_Overworld);
          SetMainCallback2(CB2_Overworld);
-@@ -1995,6 +2097,13 @@
+@@ -1995,6 +2107,13 @@
  static void CB2_LoadMap2(void)
  {
      DoMapLoadLoop(&gMain.state);
@@ -1757,7 +1767,7 @@
      SetFieldVBlankCallback();
      SetMainCallback1(CB1_Overworld);
      SetMainCallback2(CB2_Overworld);
-@@ -2167,6 +2276,169 @@
+@@ -2167,6 +2286,169 @@
      }
  }
  
@@ -1927,7 +1937,7 @@
  static void FieldClearVBlankHBlankCallbacks(void)
  {
      if (UsedPokemonCenterWarp() == TRUE)
-@@ -2313,6 +2585,9 @@
+@@ -2313,6 +2595,9 @@
      case 1:
          ResetMirageTowerAndSaveBlockPtrs();
          ResetScreenForMapLoad();
@@ -1937,7 +1947,7 @@
          (*state)++;
          break;
      case 2:
-@@ -2320,8 +2595,19 @@
+@@ -2320,8 +2605,19 @@
          (*state)++;
          break;
      case 3:
@@ -1957,7 +1967,7 @@
          (*state)++;
          break;
      case 4:
-@@ -2602,6 +2888,9 @@
+@@ -2602,6 +2898,9 @@
      ResumePausedWeather();
      if (!a1)
          SetUpFieldTasks();
