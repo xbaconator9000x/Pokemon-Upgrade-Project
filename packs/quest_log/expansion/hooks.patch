@@ -1,0 +1,798 @@
+--- a/include/battle.h
++++ b/include/battle.h
+@@ -585,6 +585,9 @@
+ // Cleared at the beginning of the battle. Fields need to be cleared when needed manually otherwise.
+ struct BattleStruct
+ {
++#if IS_FRLG
++    u8 lastAttackerToFaintOpponent; // used by the Quest Log
++#endif
+     struct BattlerState battlerState[MAX_BATTLERS_COUNT];
+     struct PartyState partyState[MAX_BATTLE_TRAINERS][PARTY_SIZE];
+     struct EventStates eventState;
+--- a/include/global.h
++++ b/include/global.h
+@@ -1092,6 +1092,75 @@
+     struct ItemSlot berries[BAG_BERRIES_COUNT];
+ };
+ 
++#if IS_FRLG
++#define QUEST_LOG_SCENE_COUNT 4
++
++struct QuestLogObjectEventTemplate
++{
++    u32 x:8;
++    u32 negx:1;
++    u32 y:8;
++    u32 negy:1;
++    u32 elevation:6;
++    u32 movementType:8;
++};
++
++struct QuestLogObjectEvent
++{
++    /*0x00*/ u8 active:1;
++    /*0x00*/ u8 triggerGroundEffectsOnStop:1;
++    /*0x00*/ u8 disableCoveringGroundEffects:1;
++    /*0x00*/ u8 landingJump:1;
++    /*0x00*/ u8 frozen:1;
++    /*0x00*/ u8 facingDirectionLocked:1;
++    /*0x00*/ u8 disableAnim:1;
++    /*0x00*/ u8 enableAnim:1;
++    /*0x01*/ u8 inanimate:1;
++    /*0x01*/ u8 invisible:1;
++    /*0x01*/ u8 offScreen:1;
++    /*0x01*/ u8 trackedByCamera:1;
++    /*0x01*/ u8 isPlayer:1;
++    /*0x01*/ u8 spriteAnimPausedBackup:1;
++    /*0x01*/ u8 spriteAffineAnimPausedBackup:1;
++    /*0x01*/ u8 disableJumpLandingGroundEffect:1;
++    /*0x02*/ u8 fixedPriority:1;
++    /*0x02*/ u8 facingDirection:4;
++    /*0x02*/ u8 unused:3;
++    /*0x03*/ u8 currentElevation:4;
++    /*0x03*/ u8 previousElevation:4;
++    /*0x04*/ u8 graphicsId;
++    /*0x05*/ u8 movementType;
++    /*0x06*/ u8 trainerType;
++    /*0x07*/ u8 localId;
++    /*0x08*/ u8 mapNum;
++    /*0x09*/ u8 mapGroup;
++    /*0x0a*/ s16 x;
++    /*0x0c*/ s16 y;
++    /*0x0e*/ u8 trainerRange_berryTreeId;
++    /*0x0f*/ u8 previousMetatileBehavior;
++    /*0x10*/ u8 directionSequenceIndex;
++    /*0x11*/ u8 animId;
++};
++
++// This represents all the data needed to display a single scene for the "Quest Log" when the player resumes playing.
++//
++struct QuestLogScene
++{
++    /*0x0000*/ u8 startType; // QL_START_NORMAL / QL_START_WARP
++    /*0x0001*/ u8 mapGroup;
++    /*0x0002*/ u8 mapNum;
++    /*0x0003*/ u8 warpId;
++    /*0x0004*/ s16 x;
++    /*0x0006*/ s16 y;
++    /*0x0008*/ struct QuestLogObjectEvent objectEvents[OBJECT_EVENTS_COUNT];
++    /*0x0148*/ u8 flags[NUM_FLAG_BYTES];
++    /*0x02c8*/ u16 vars[VARS_COUNT];
++    /*0x0468*/ struct QuestLogObjectEventTemplate objectEventTemplates[OBJECT_EVENT_TEMPLATES_COUNT];
++    /*0x0568*/ u16 script[128];
++    /*0x0668*/ u16 end[0];
++};
++#endif // IS_FRLG
++
+ struct SaveBlock1
+ {
+     /*0x00*/ struct Coords16 pos;
+@@ -1209,6 +1278,7 @@
+ #if IS_FRLG
+     u8 rivalName[PLAYER_NAME_LENGTH + 1];
+     struct DaycareMon route5DayCareMon;
++    struct QuestLogScene questLog[QUEST_LOG_SCENE_COUNT];
+ #endif
+     // sizeof: 0x3???
+ };
+--- a/include/overworld.h
++++ b/include/overworld.h
+@@ -202,4 +202,12 @@
+ void Overworld_CreditsMainCB(void);
+ bool32 Overworld_DoScrollSceneForCredits(u8 *, const struct CreditsOverworldCmd *);
+ 
++#if IS_FRLG
++// Quest Log (ported from pokefirered)
++void CB2_SetUpOverworldForQLPlayback(void);
++void CB2_SetUpOverworldForQLPlaybackWithWarpExit(void);
++void CB2_EnterFieldFromQuestLog(void);
++extern u8 gGlobalFieldTintMode;
++#endif
++
+ #endif // GUARD_OVERWORLD_H
+--- a/include/script.h
++++ b/include/script.h
+@@ -213,4 +213,14 @@
+         Script_GotoBreak_Internal();
+ }
+ 
++#if IS_FRLG
++// Quest Log input registration
++void RegisterQuestLogInput(u8 var);
++void SetQuestLogInputIsDpadFlag(void);
++void ClearQuestLogInput(void);
++void ClearQuestLogInputIsDpadFlag(void);
++bool8 IsQuestLogInputDpad(void);
++u8 GetRegisteredQuestLogInput(void);
++#endif
++
+ #endif // GUARD_SCRIPT_H
+--- a/include/strings.h
++++ b/include/strings.h
+@@ -2097,4 +2097,132 @@
+ extern const u8 gText_Girl[];
+ 
+ 
++#if IS_FRLG
++extern const u8 gText_QuestLog_PreviouslyOnYourQuest[];
++extern const u8 gText_QuestLog_SwitchMon1WithMon2[];
++extern const u8 gText_QuestLog_SwappedHeldItemsOnMon[];
++extern const u8 gText_QuestLog_TookHeldItemFromMon[];
++extern const u8 gText_QuestLog_UsedItemOnMonAtThisLocation[];
++extern const u8 gText_QuestLog_UsedTheItem[];
++extern const u8 gText_QuestLog_UsedTheKeyItem[];
++extern const u8 gText_QuestLog_MonLearnedMoveFromTM[];
++extern const u8 gText_QuestLog_MonReplacedMoveWithTM[];
++extern const u8 gText_QuestLog_MonsWereFullyRestoredAtCenter[];
++extern const u8 gText_QuestLog_PlayerBattledChampionRival[];
++extern const u8 gText_QuestLog_PlayerSentOutMon1RivalSentOutMon2[];
++extern const u8 gText_QuestLog_WonTheMatchAsAResult[];
++extern const u8 gText_QuestLog_StoredItemInPC[];
++extern const u8 gText_QuestLog_WithdrewItemFromPC[];
++extern const u8 gText_QuestLog_TradedMon1ForPersonsMon2[];
++extern const u8 gText_QuestLog_SingleBattleWithPersonResultedInOutcome[];
++extern const u8 gText_QuestLog_DoubleBattleWithPersonResultedInOutcome[];
++extern const u8 gText_QuestLog_MultiBattleWithPeopleResultedInOutcome[];
++extern const u8 gText_QuestLog_Win[];
++extern const u8 gText_QuestLog_Loss[];
++extern const u8 gText_QuestLog_MingledInUnionRoom[];
++extern const u8 gText_QuestLog_DepartedPlaceInTownForNextDestination[];
++extern const u8 gText_QuestLog_SwitchedMonsBetweenBoxes[];
++extern const u8 gText_QuestLog_MovedMonToNewBox[];
++extern const u8 gText_QuestLog_SwitchedMonsWithinBox[];
++extern const u8 gText_QuestLog_MovedMonWithinBox[];
++extern const u8 gText_QuestLog_SwitchedPartyMonForPCMon[];
++extern const u8 gText_QuestLog_WithdrewMonFromPC[];
++extern const u8 gText_QuestLog_DepositedMonInPC[];
++extern const u8 gText_QuestLog_SwitchedMultipleMons[];
++extern const u8 gText_QuestLog_ADifferentSpot[];
++extern const u8 gText_QuestLog_GaveMonHeldItemFromPC[];
++extern const u8 gText_QuestLog_SwappedHeldItemFromPC[];
++extern const u8 gText_QuestLog_ChattedWithManyTrainers[];
++extern const u8 gText_QuestLog_Handily[];
++extern const u8 gText_QuestLog_Tenaciously[];
++extern const u8 gText_QuestLog_Somehow[];
++extern const u8 gText_QuestLog_TradedMon1ForTrainersMon2[];
++extern const u8 gText_QuestLog_BattledTrainerEndedInOutcome[];
++extern const u8 gText_QuestLog_BoughtItem[];
++extern const u8 gText_QuestLog_BoughtItemsIncludingItem[];
++extern const u8 gText_QuestLog_SoldNumOfItem[];
++extern const u8 gText_QuestLog_SoldItemsIncludingItem[];
++extern const u8 gText_QuestLog_JustOne[];
++extern const u8 gText_QuestLog_Num[];
++extern const u8 gText_QuestLog_UsedSoftboiled[];
++extern const u8 gText_QuestLog_UsedMilkDrink[];
++extern const u8 gText_QuestLog_MonLearnedMoveFromHM[];
++extern const u8 gText_QuestLog_MonReplacedMoveWithHM[];
++extern const u8 gText_QuestLog_DefeatedWildMon[];
++extern const u8 gText_QuestLog_DefeatedWildMons[];
++extern const u8 gText_QuestLog_CaughtWildMon[];
++extern const u8 gText_QuestLog_CaughtWildMons[];
++extern const u8 gText_QuestLog_DefeatedWildMonAndCaughtWildMon[];
++extern const u8 gText_QuestLog_DefeatedWildMonAndCaughtWildMons[];
++extern const u8 gText_QuestLog_DefeatedWildMonsAndCaughtWildMon[];
++extern const u8 gText_QuestLog_DefeatedWildMonsAndCaughtWildMons[];
++extern const u8 gText_QuestLog_GaveMonHeldItem[];
++extern const u8 gText_QuestLog_GaveMonHeldItem2[];
++extern const u8 gText_QuestLog_UsedCut[];
++extern const u8 gText_QuestLog_UsedFly[];
++extern const u8 gText_QuestLog_UsedSurf[];
++extern const u8 gText_QuestLog_UsedStrength[];
++extern const u8 gText_QuestLog_UsedFlash[];
++extern const u8 gText_QuestLog_UsedRockSmash[];
++extern const u8 gText_QuestLog_UsedWaterfall[];
++extern const u8 gText_QuestLog_UsedDive[];
++extern const u8 gText_QuestLog_UsedDigInLocation[];
++extern const u8 gText_QuestLog_UsedSweetScent[];
++extern const u8 gText_QuestLog_UsedTeleportToLocation[];
++extern const u8 gText_QuestLog_LeftTownsLocationForNextDestination[];
++extern const u8 gText_QuestLog_PlayedGamesAtGameCorner[];
++extern const u8 gText_QuestLog_RestedAtHome[];
++extern const u8 gText_QuestLog_LeftOaksLab[];
++extern const u8 gText_QuestLog_GymWasFullOfToughTrainers[];
++extern const u8 gText_QuestLog_DepartedGym[];
++extern const u8 gText_QuestLog_HadGreatTimeInSafariZone[];
++extern const u8 gText_QuestLog_ManagedToGetOutOfLocation[];
++extern const u8 gText_QuestLog_TookOnGymLeadersMonWithMonAndWon[];
++extern const u8 gText_QuestLog_TookOnEliteFoursMonWithMonAndWon[];
++extern const u8 gText_QuestLog_TookOnTrainersMonWithMonAndWon[];
++extern const u8 gText_QuestLog_Coolly[];
++extern const u8 gText_QuestLog_Barely[];
++extern const u8 gText_QuestLog_UsedEscapeRope[];
++extern const u8 gText_QuestLog_Draw[];
++extern const u8 gText_QuestLog_DepartedTheLocationForNextDestination[];
++extern const u8 gText_QuestLog_DepartedFromLocationToNextDestination[];
++extern const u8 gText_QuestLog_ObtainedItemInLocation[];
++extern const u8 gText_QuestLog_ArrivedInLocation[];
++extern const u8 gText_QuestLog_SavedGameAtLocation[];
++extern const u8 gText_QuestLog_Home[];
++extern const u8 gText_QuestLog_OakResearchLab[];
++extern const u8 gText_QuestLog_Gym[];
++extern const u8 gText_QuestLog_PokemonLeagueGate[];
++extern const u8 gText_QuestLog_ViridianForest[];
++extern const u8 gText_QuestLog_PewterMuseumOfScience[];
++extern const u8 gText_QuestLog_MtMoon[];
++extern const u8 gText_QuestLog_BikeShop[];
++extern const u8 gText_QuestLog_BillsHouse[];
++extern const u8 gText_QuestLog_DayCare[];
++extern const u8 gText_QuestLog_UndergroundPath[];
++extern const u8 gText_QuestLog_PokemonFanClub[];
++extern const u8 gText_QuestLog_SSAnne[];
++extern const u8 gText_QuestLog_DiglettsCave[];
++extern const u8 gText_QuestLog_RockTunnel[];
++extern const u8 gText_QuestLog_PowerPlant[];
++extern const u8 gText_QuestLog_PokemonTower[];
++extern const u8 gText_QuestLog_VolunteerHouse[];
++extern const u8 gText_QuestLog_NameRatersHouse[];
++extern const u8 gText_QuestLog_CeladonDeptStore[];
++extern const u8 gText_QuestLog_CeladonMansion[];
++extern const u8 gText_QuestLog_RocketGameCorner[];
++extern const u8 gText_QuestLog_Restaurant[];
++extern const u8 gText_QuestLog_RocketHideout[];
++extern const u8 gText_QuestLog_SafariZone[];
++extern const u8 gText_QuestLog_WardensHome[];
++extern const u8 gText_QuestLog_FightingDojo[];
++extern const u8 gText_QuestLog_SilphCo[];
++extern const u8 gText_QuestLog_SeafoamIslands[];
++extern const u8 gText_QuestLog_PokemonMansion[];
++extern const u8 gText_QuestLog_PokemonResearchLab[];
++extern const u8 gText_QuestLog_VictoryRoad[];
++extern const u8 gText_QuestLog_PokemonLeague[];
++extern const u8 gText_QuestLog_CeruleanCave[];
++#endif
++
+ #endif // GUARD_STRINGS_H
+--- a/include/text_window.h
++++ b/include/text_window.h
+@@ -26,6 +26,7 @@
+ const u16 *GetTextWindowPalette(u8 id);
+ const u16 *GetOverworldTextboxPalettePtr(void);
+ void LoadSignPostWindowFrameGfx(void);
++void LoadQuestLogWindowTiles(u8 windowId, u16 destOffset);
+ void LoadDexNavWindowGfx(u8 windowId, u16 destOffset, u8 palOffset);
+ 
+ #endif // GUARD_TEXT_WINDOW_H
+--- a/src/battle_util.c
++++ b/src/battle_util.c
+@@ -11237,6 +11237,9 @@
+         if (gBattleResults.opponentFaintCounter < 255)
+             gBattleResults.opponentFaintCounter++;
+         gBattleResults.lastOpponentSpecies = GetMonData(GetBattlerMon(battler), MON_DATA_SPECIES);
++#if IS_FRLG
++        gBattleStruct->lastAttackerToFaintOpponent = gBattlerAttacker; // Quest Log
++#endif
+         gSideTimers[B_SIDE_OPPONENT].retaliateTimer = 2;
+     }
+ }
+--- a/src/event_data.c
++++ b/src/event_data.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "event_data.h"
+ #include "pokedex.h"
+ 
+@@ -160,12 +161,59 @@
+         return FALSE;
+ }
+ 
++#if IS_FRLG
++COMMON_DATA u16 gLastQuestLogStoredFlagOrVarIdx = 0;
++
++// Quest Log: decides which flags and vars are recorded into / restored from scenes
++static bool8 IsFlagOrVarStoredInQuestLog(u16 idx, bool8 isVar)
++{
++    if (!isVar)
++    {
++        if (idx < STORY_FLAGS_START)
++            return FALSE;
++        if (idx >= SYS_FLAGS && idx < PERMA_SYS_FLAGS_START)
++            return FALSE;
++    }
++    else
++    {
++        if (idx < VAR_ICE_STEP_COUNT - VARS_START)
++            return FALSE;
++        if (idx >= VAR_MAP_SCENE_PALLET_TOWN_OAK - VARS_START && idx < VAR_PORTHOLE - VARS_START)
++            return FALSE;
++    }
++    return TRUE;
++}
++#endif // IS_FRLG
++
+ u16 *GetVarPointer(u16 id)
+ {
+     if (id < VARS_START)
+         return NULL;
+     else if (id < SPECIAL_VARS_START)
++    {
++#if IS_FRLG
++        u16 *ptr;
++        switch (gQuestLogPlaybackState)
++        {
++        case QL_PLAYBACK_STATE_STOPPED:
++        default:
++            break;
++        case QL_PLAYBACK_STATE_RUNNING:
++            ptr = QuestLogGetFlagOrVarPtr(FALSE, id);
++            if (ptr != NULL)
++                gSaveBlock1Ptr->vars[id - VARS_START] = *ptr;
++            break;
++        case QL_PLAYBACK_STATE_RECORDING:
++            if (IsFlagOrVarStoredInQuestLog(id - VARS_START, TRUE) == TRUE)
++            {
++                gLastQuestLogStoredFlagOrVarIdx = id - VARS_START;
++                QuestLogSetFlagOrVar(FALSE, id, gSaveBlock1Ptr->vars[id - VARS_START]);
++            }
++            break;
++        }
++#endif
+         return &gSaveBlock1Ptr->vars[id - VARS_START];
++    }
+ #if TESTING
+     else if (id >= TESTING_VARS_START)
+         return &sTestVars[id - TESTING_VARS_START];
+@@ -209,7 +257,30 @@
+     if (id == 0)
+         return NULL;
+     else if (id < SPECIAL_FLAGS_START)
++    {
++#if IS_FRLG
++        u8 *ptr;
++        switch (gQuestLogPlaybackState)
++        {
++        case QL_PLAYBACK_STATE_STOPPED:
++        default:
++            break;
++        case QL_PLAYBACK_STATE_RUNNING:
++            ptr = QuestLogGetFlagOrVarPtr(TRUE, id);
++            if (ptr != NULL)
++                gSaveBlock1Ptr->flags[id / 8] = *ptr;
++            break;
++        case QL_PLAYBACK_STATE_RECORDING:
++            if (IsFlagOrVarStoredInQuestLog(id, FALSE) == TRUE)
++            {
++                gLastQuestLogStoredFlagOrVarIdx = id;
++                QuestLogSetFlagOrVar(TRUE, id, gSaveBlock1Ptr->flags[id / 8]);
++            }
++            break;
++        }
++#endif
+         return &gSaveBlock1Ptr->flags[id / 8];
++    }
+ #if TESTING
+     else if (id >= TESTING_FLAGS_START)
+         return &sTestFlags[(id - TESTING_FLAGS_START) / 8];
+--- a/src/field_message_box.c
++++ b/src/field_message_box.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "menu.h"
+ #include "string_util.h"
+ #include "task.h"
+@@ -33,7 +34,12 @@
+     switch (task->tState)
+     {
+     case 0:
+-        if (gMsgIsSignPost)
++        if (QL_IN_PLAYBACK)
++        {
++            gTextFlags.autoScroll = TRUE;
++            LoadQuestLogWindowTiles(0, 0x200);
++        }
++        else if (gMsgIsSignPost)
+             LoadSignPostWindowFrameGfx();
+         else
+             LoadMessageBoxAndBorderGfx();
+--- a/src/main.c
++++ b/src/main.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "crt0.h"
+ #include "malloc.h"
+ #include "link.h"
+@@ -185,6 +186,9 @@
+     gTrainerHillVBlankCounter = NULL;
+     gMain.vblankCounter2 = 0;
+     gMain.callback1 = NULL;
++#if IS_FRLG
++    gQuestLogPlaybackState = QL_PLAYBACK_STATE_STOPPED;
++#endif
+     SetMainCallback2(gInitialMainCB2);
+     gSaveBlock2Ptr = &gSaveblock2.block;
+     gPokemonStoragePtr = &gPokemonStorage.block;
+--- a/src/map_preview_screen.c
++++ b/src/map_preview_screen.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "event_data.h"
+ #include "field_screen_effect.h"
+ #include "field_weather.h"
+@@ -365,6 +366,9 @@
+ {
+     u8 idx;
+ 
++    if (QL_IN_PLAYBACK)
++        return FALSE;
++
+     idx = GetMapPreviewScreenIdx(gMapHeader.regionMapSectionId);
+     if (idx != MPS_COUNT)
+     {
+--- a/src/menu.c
++++ b/src/menu.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "bg.h"
+ #include "blit.h"
+ #include "decompress.h"
+@@ -204,7 +205,15 @@
+ 
+ void LoadMessageBoxAndBorderGfx(void)
+ {
+-    LoadMessageBoxGfx(0, DLG_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(DLG_WINDOW_PALETTE_NUM));
++    if (QL_IN_PLAYBACK)
++    {
++        gTextFlags.autoScroll = TRUE;
++        LoadQuestLogWindowTiles(0, DLG_WINDOW_BASE_TILE_NUM);
++    }
++    else
++    {
++        LoadMessageBoxGfx(0, DLG_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(DLG_WINDOW_PALETTE_NUM));
++    }
+     LoadUserWindowBorderGfx(0, STD_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(STD_WINDOW_PALETTE_NUM));
+ }
+ 
+@@ -240,7 +249,7 @@
+ 
+ static inline void *GetWindowFunc_DialogueFrame(void)
+ {
+-    return (gMsgIsSignPost ? WindowFunc_DrawSignFrame : WindowFunc_DrawDialogueFrame);
++    return ((gMsgIsSignPost && !QL_IN_PLAYBACK) ? WindowFunc_DrawSignFrame : WindowFunc_DrawDialogueFrame);
+ }
+ 
+ void DrawDialogueFrame(u8 windowId, bool8 copyToVram)
+@@ -290,6 +299,8 @@
+     ClearWindowTilemap(windowId);
+     if (copyToVram == TRUE)
+         CopyWindowToVram(windowId, COPYWIN_FULL);
++    if (QL_IN_PLAYBACK)
++        CommitQuestLogWindow1();
+ }
+ 
+ void ClearStdWindowAndFrame(u8 windowId, bool8 copyToVram)
+@@ -347,7 +358,15 @@
+ 
+ void LoadMessageBoxAndFrameGfx(u8 windowId, bool8 copyToVram)
+ {
+-    LoadMessageBoxGfx(windowId, DLG_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(DLG_WINDOW_PALETTE_NUM));
++    if (QL_IN_PLAYBACK)
++    {
++        gTextFlags.autoScroll = TRUE;
++        LoadQuestLogWindowTiles(0, DLG_WINDOW_BASE_TILE_NUM);
++    }
++    else
++    {
++        LoadMessageBoxGfx(windowId, DLG_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(DLG_WINDOW_PALETTE_NUM));
++    }
+     DrawDialogFrameWithCustomTileAndPalette(windowId, copyToVram, DLG_WINDOW_BASE_TILE_NUM, DLG_WINDOW_PALETTE_NUM);
+ }
+ 
+--- a/src/scrcmd.c
++++ b/src/scrcmd.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "frontier_util.h"
+ #include "battle_setup.h"
+ #include "battle_util.h"
+@@ -1762,8 +1763,96 @@
+     return FALSE;
+ }
+ 
++#if IS_FRLG
++// Quest Log: the script context currently waiting on a button press
++COMMON_DATA struct ScriptContext *sQuestLogScriptContextPtr = NULL;
++static EWRAM_DATA u8 sQuestLogWaitButtonPressTimer = 0;
++
++static bool8 ScriptContext_NextCommandEndsScript(struct ScriptContext * ctx)
++{
++    const u8 * script = ctx->scriptPtr;
++    u8 nextCmd = *script;
++    if (nextCmd == 3) // return
++    {
++        script = ctx->stack[ctx->stackDepth - 1];
++        nextCmd = *script;
++    }
++    if (nextCmd < 0x6B || nextCmd > 0x6C) // releaseall or release
++        return FALSE;
++    else
++        return TRUE;
++}
++
++static u8 ScriptContext_GetQuestLogInput(struct ScriptContext * ctx)
++{
++    if (JOY_HELD(DPAD_UP) && gSpecialVar_Facing != DIR_NORTH)
++        return QL_INPUT_UP;
++
++    if (JOY_HELD(DPAD_DOWN) && gSpecialVar_Facing != DIR_SOUTH)
++        return QL_INPUT_DOWN;
++
++    if (JOY_HELD(DPAD_LEFT) && gSpecialVar_Facing != DIR_WEST)
++        return QL_INPUT_LEFT;
++
++    if (JOY_HELD(DPAD_RIGHT) && gSpecialVar_Facing != DIR_EAST)
++        return QL_INPUT_RIGHT;
++
++    if (JOY_NEW(L_BUTTON))
++        return QL_INPUT_L;
++
++    if (JOY_HELD(R_BUTTON))
++        return QL_INPUT_R;
++
++    if (JOY_HELD(START_BUTTON))
++        return QL_INPUT_START;
++
++    if (JOY_HELD(SELECT_BUTTON))
++        return QL_INPUT_SELECT;
++
++    if (JOY_NEW(A_BUTTON))
++        return QL_INPUT_A;
++
++    if (JOY_NEW(B_BUTTON))
++        return QL_INPUT_B;
++
++    return QL_INPUT_OFF;
++}
++#endif // IS_FRLG
++
+ static bool8 WaitForAorBPress(void)
+ {
++#if IS_FRLG
++    if (sQuestLogScriptContextPtr != NULL)
++    {
++        if (ScriptContext_NextCommandEndsScript(sQuestLogScriptContextPtr) == TRUE)
++        {
++            u8 qlogInput = ScriptContext_GetQuestLogInput(sQuestLogScriptContextPtr);
++            RegisterQuestLogInput(qlogInput);
++            if (qlogInput != QL_INPUT_OFF)
++            {
++                if (gQuestLogState != QL_STATE_PLAYBACK)
++                {
++                    ClearMsgBoxCancelableState();
++                    if (qlogInput != QL_INPUT_A && qlogInput != QL_INPUT_B)
++                        SetQuestLogInputIsDpadFlag();
++                    else
++                    {
++                        ClearQuestLogInput();
++                        ClearQuestLogInputIsDpadFlag();
++                    }
++                    return TRUE;
++                }
++            }
++        }
++        if (QL_GetPlaybackState() == QL_PLAYBACK_STATE_RUNNING || gQuestLogState == QL_STATE_PLAYBACK)
++        {
++            if (sQuestLogWaitButtonPressTimer == 120)
++                return TRUE;
++            else
++                sQuestLogWaitButtonPressTimer++;
++        }
++    }
++#endif
+     if (JOY_NEW(A_BUTTON))
+         return TRUE;
+     if (JOY_NEW(B_BUTTON))
+@@ -1775,6 +1864,11 @@
+ {
+     Script_RequestEffects(SCREFF_V1 | SCREFF_HARDWARE);
+ 
++#if IS_FRLG
++    sQuestLogScriptContextPtr = ctx;
++    if (QL_GetPlaybackState() == QL_PLAYBACK_STATE_RUNNING || gQuestLogState == QL_STATE_PLAYBACK)
++        sQuestLogWaitButtonPressTimer = 0;
++#endif
+     SetupNativeScript(ctx, WaitForAorBPress);
+     return TRUE;
+ }
+@@ -3378,6 +3472,9 @@
+     u16 value = ScriptReadHalfword(ctx);
+ 
+     Script_RequestEffects(SCREFF_V1 | SCREFF_SAVE);
++#if IS_FRLG
++    QuestLog_RecordEnteredMap(value);
++#endif
+     MapPreview_SetFlag(value);
+     return FALSE;
+ }
+--- a/src/script.c
++++ b/src/script.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "script.h"
+ #include "event_data.h"
+ #include "field_screen_effect.h"
+@@ -301,9 +302,50 @@
+     return TRUE;
+ }
+ 
++#if IS_FRLG
++static u8 sQuestLogInput;
++static u8 sQuestLogInputIsDpad;
++
++void SetQuestLogInputIsDpadFlag(void)
++{
++    sQuestLogInputIsDpad = TRUE;
++}
++
++void ClearQuestLogInputIsDpadFlag(void)
++{
++    sQuestLogInputIsDpad = FALSE;
++}
++
++bool8 IsQuestLogInputDpad(void)
++{
++    if(sQuestLogInputIsDpad == TRUE)
++        return TRUE;
++    else
++        return FALSE;
++}
++
++void RegisterQuestLogInput(u8 var)
++{
++    sQuestLogInput = var;
++}
++
++void ClearQuestLogInput(void)
++{
++    sQuestLogInput = 0;
++}
++
++u8 GetRegisteredQuestLogInput(void)
++{
++    return sQuestLogInput;
++}
++#endif // IS_FRLG
++
+ // Sets up a new script in the global context and enables the context
+ void ScriptContext_SetupScript(const u8 *ptr)
+ {
++#if IS_FRLG
++    ClearQuestLogInputIsDpadFlag();
++#endif
+     InitScriptContext(&sGlobalScriptContext, gScriptCmdTable, gScriptCmdTableEnd);
+     SetupBytecodeScript(&sGlobalScriptContext, ptr);
+     LockPlayerFieldControls();
+@@ -454,7 +496,12 @@
+ 
+ bool8 TryRunOnFrameMapScript(void)
+ {
+-    const u8 *ptr = MapHeaderCheckScriptTable(MAP_SCRIPT_ON_FRAME_TABLE);
++    const u8 *ptr;
++
++    if (QL_IN_PLAYBACK_LAST)
++        return FALSE;
++
++    ptr = MapHeaderCheckScriptTable(MAP_SCRIPT_ON_FRAME_TABLE);
+ 
+     if (!ptr)
+         return FALSE;
+--- a/src/sound.c
++++ b/src/sound.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "gba/m4a_internal.h"
+ #include "sound.h"
+ #include "battle.h"
+@@ -184,6 +185,11 @@
+ void PlayFanfareByFanfareNum(u8 fanfareNum)
+ {
+     u16 songNum;
++    if (QL_IN_PLAYBACK)
++    {
++        sFanfareCounter = 0xFF;
++        return;
++    }
+     m4aMPlayStop(&gMPlayInfo_BGM);
+     songNum = sFanfares[fanfareNum].songNum;
+     sFanfareCounter = sFanfares[fanfareNum].duration;
+@@ -560,7 +566,7 @@
+ 
+ void PlaySE(u16 songNum)
+ {
+-    if (gDisableMapMusicChangeOnMapLoad == MUSIC_DISABLE_OFF)
++    if (gDisableMapMusicChangeOnMapLoad == MUSIC_DISABLE_OFF && !QL_IN_PLAYBACK)
+         m4aSongNumStart(songNum);
+ }
+ 
+--- a/src/strings.c
++++ b/src/strings.c
+@@ -1116,3 +1116,7 @@
+ const u8 gText_Earthbadge[] = _("EARTHBADGE");
+ const u8 gText_OakImportantToGetToKnowPokemonThroughly[] = _("OAK: It's important to get to know\nyour POKéMON thoroughly.\p");
+ const u8 gText_OakThisIsListOfPokemon[] = _("This is a list of your POKéMON,\n{PLAYER}.\pOpen this to check the skills\nand moves of your POKéMON.\pYou also choose POKéMON here if\nyou want to use an item on one.{PAUSE_UNTIL_PRESS}");
++
++#if IS_FRLG
++#include "data/text/quest_log.h"
++#endif
+--- a/src/text.c
++++ b/src/text.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "battle.h"
+ #include "blit.h"
+ #include "dynamic_placeholder_text_util.h"
+@@ -1238,7 +1239,9 @@
+ 
+ bool32 TextPrinterWaitAutoMode(struct TextPrinter *textPrinter)
+ {
+-    if (textPrinter->autoScrollDelay == NUM_FRAMES_AUTO_SCROLL_DELAY)
++    u8 delay = QL_IN_PLAYBACK ? 50 : NUM_FRAMES_AUTO_SCROLL_DELAY;
++
++    if (textPrinter->autoScrollDelay == delay)
+     {
+         textPrinter->autoScrollDelay = 0;
+         return TRUE;
+--- a/src/text_window.c
++++ b/src/text_window.c
+@@ -9,6 +9,16 @@
+ 
+ static const u16 sStdTextWindow_Gfx[]  = INCGFX_U16("graphics/text_window/std.png", ".4bpp");
+ 
++#if IS_FRLG
++static const u16 sQuestLogWindow_Gfx[] = INCGFX_U16("graphics/text_window/quest_log.png", ".4bpp");
++
++// Quest Log playback text box frame
++void LoadQuestLogWindowTiles(u8 windowId, u16 destOffset)
++{
++    LoadBgTiles(GetWindowAttribute(windowId, WINDOW_BG), sQuestLogWindow_Gfx, 0x280, destOffset);
++}
++#endif
++
+ const u8 gTextWindowFrame1_Gfx[] = INCGFX_U8("graphics/text_window/1.png", ".4bpp");
+ static const u8 sTextWindowFrame2_Gfx[] = INCGFX_U8("graphics/text_window/2.png", ".4bpp");
+ static const u8 sTextWindowFrame3_Gfx[] = INCGFX_U8("graphics/text_window/3.png", ".4bpp");
+--- a/src/wild_encounter.c
++++ b/src/wild_encounter.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "quest_log.h"
+ #include "battle_setup.h"
+ #include "battle_pike.h"
+ #include "battle_pyramid.h"
+@@ -1040,6 +1041,8 @@
+         return FALSE;
+     if (InUnionRoom() == TRUE)
+         return FALSE;
++    if (QL_IN_PLAYBACK)
++        return FALSE;
+ 
+     if (steps != 0)
+     {
