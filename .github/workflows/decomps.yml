@@ -78,11 +78,19 @@ jobs:
         run: |
           git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/quest_log/expansion/hooks.patch"
           cp -r packs/quest_log/expansion/new/. src/
+      - name: Add size probe (CI only)
+        run: cp packs/quest_log/tools/ql_sizeprobe.c src/src/ql_sizeprobe.c
       - name: Build FireRed mode
         working-directory: src
         run: |
           set -o pipefail
           make firered -k -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-firered.log"
+      - name: Collect probe results
+        if: always()
+        run: |
+          grep "ql_sizeprobe" build-firered.log | grep -E "error|note" | cut -c1-240 > probe.txt || true
+          cat probe.txt
+          rm -f src/src/ql_sizeprobe.c src/build/*/src/ql_sizeprobe.* || true
       - name: Build Emerald mode
         if: always()
         working-directory: src
@@ -94,4 +102,6 @@ jobs:
         if: always()
         with:
           name: quest-log-build-logs
-          path: build-*.log
+          path: |
+            build-*.log
+            probe.txt

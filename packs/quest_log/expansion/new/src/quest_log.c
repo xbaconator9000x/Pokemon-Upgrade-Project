@@ -373,8 +373,8 @@ static void SetGameStateAtScene(u8 sceneNum)
 {
     struct QuestLogScene * questLog = &gSaveBlock1Ptr->questLog[sceneNum];
 
-    CpuCopy16(gSaveBlock1Ptr->flags, questLog->flags, sizeof(gSaveBlock1Ptr->flags));
-    CpuCopy16(gSaveBlock1Ptr->vars, questLog->vars, sizeof(gSaveBlock1Ptr->vars));
+    memcpy(questLog->flags, gSaveBlock1Ptr->flags, sizeof(gSaveBlock1Ptr->flags));
+    memcpy(questLog->vars, gSaveBlock1Ptr->vars, sizeof(gSaveBlock1Ptr->vars));
 }
 
 static void BackUpTrainerRematches(void)
@@ -614,8 +614,8 @@ void QL_CopySaveState(void)
 {
     struct QuestLogScene * questLog = &gSaveBlock1Ptr->questLog[sCurrentSceneNum];
 
-    CpuCopy16(questLog->flags, gSaveBlock1Ptr->flags, sizeof(gSaveBlock1Ptr->flags));
-    CpuCopy16(questLog->vars, gSaveBlock1Ptr->vars, sizeof(gSaveBlock1Ptr->vars));
+    memcpy(gSaveBlock1Ptr->flags, questLog->flags, sizeof(gSaveBlock1Ptr->flags));
+    memcpy(gSaveBlock1Ptr->vars, questLog->vars, sizeof(gSaveBlock1Ptr->vars));
     RestoreTrainerRematches();
 }
 
@@ -1578,6 +1578,9 @@ static void ResetActions(u8 kind, struct QuestLogAction *actions, u16 size)
             break;
         case DIR_WEST:
             sCurSceneActions[gQuestLogCurActionIdx].data.a.movementActionId = MOVEMENT_ACTION_FACE_LEFT;
+            break;
+        default: // diagonals do not occur for the player's facing direction in FRLG
+            sCurSceneActions[gQuestLogCurActionIdx].data.a.movementActionId = MOVEMENT_ACTION_FACE_DOWN;
             break;
         }
         sLastQuestLogCursor = 0;
