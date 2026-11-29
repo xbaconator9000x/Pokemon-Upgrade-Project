@@ -31,15 +31,22 @@ Pack: `packs/help_system/expansion` (apply after `packs/quest_log`). Built by th
 
 main.c (run callback, disable at boot), overworld.c (`SetHelpContextForMap` at the four map load paths), title_screen_frlg.c (enable, disable, title context), oak_speech.c, naming_screen.c, option_menu.c, trainer_card.c (front and back), start_menu.c (save context backup and restore), party_menu.c, item_menu.c (bag and PC), battle_main.c (trainer, safari, wild), field_effect.c, field_specials.c, field_player_avatar.c (surfing), pokemon_summary_screen.c (context follows the page), reshow_battle_screen.c, battle_setup.c (disable during the transition, enable after) and evolution_scene.c (disable, enable at the learn-move step), plus the supporting changes in text.c, text.h, save_location.c/h.
 
-## Not yet hooked
+## Hooked 2026-11-29 (batch 2, all under `#if IS_FRLG`)
 
-These pokefirered sites have no clear counterpart yet or live in code the expansion has reworked. Until they are hooked the help menu opens with the overworld context, or stays enabled, on those screens:
+- Pokedex: `CB2_OpenPokedex` (pokedex.c) sets `HELPCONTEXT_POKEDEX`; pokedex_plus_hgss.c has no entry point of its own, so one hook covers both.
+- Bill's PC: `Task_PCMainMenu` load state and both `Task_InitPokeStorage` creation sites set `HELPCONTEXT_BILLS_PC`.
+- Player PC: item storage enter and reshow after bag, mailbox open and both mailbox reshow paths, and the read-mail screen (`mail.c`, as pokefirered does for any mail) set the bedroom or player context. The expansion has no `notInRoom` flag, so `PlayerPC_GetMailboxHelpContext` and `PlayerPC_GetItemsHelpContext` compare the option order table with the bedroom one.
+- Enable/Disable pairs: egg hatch (disable at start, enable at both exits; pokefirered keeps these in daycare.c), seagallop, in-game trade (disable at start, enable at both ends), mystery gift (disable from the main menu, enable at exit), e-reader exit, link error screen (both A press paths), union room chat (R toggle off and on), hall of fame induction and berry fix (help disabled).
+- Trade evolution goes through `evolution_scene.c`, which was already hooked.
 
-- Pokedex (`pokedex.c` / `pokedex_plus_hgss.c` replace pokefirered's `pokedex_screen.c`)
-- `player_pc.c`, `item_pc.c`, `mail.c`, `pokemon_storage_system*` (PC contexts)
-- `HelpSystem_Enable` / `HelpSystem_Disable` pairs in `daycare.c`, `trade_scene.c` (trade evolution too), `seagallop.c`, `link.c`, `link_rfu_2.c`, `ereader_screen.c`, `mystery_gift_menu.c`, `union_room_chat.c`, `hall_of_fame.c`, `berry_fix_program.c`, `teachy_tv.c`
-- `Field_AskSaveTheGame` context (script-triggered save prompt)
-- quest_log.c already toggles `gHelpSystemEnabled` around playback.
+## Not hooked, with reasons
+
+- `teachy_tv.c`: the expansion has no Teachy TV.
+- `link_rfu_2.c` `RfuReloadCommon`: only exists in pokefirered REVISION >= 0xA and the expansion has no equivalent.
+- `Field_AskSaveTheGame` context (script-triggered save prompt).
+- Hall of Fame PC viewer (second init in hall_of_fame_frlg.c): pokefirered does not touch help there either.
+- Jingles: still borrowed (see above); porting the three songs needs new song table entries, voicegroup data and `.mid` conversion in the expansion's sound build, which is invasive and unverifiable headlessly.
+- Rendering of `{CIRCLE_n}` and `{TRIANGLE}`: not yet spot checked.
 
 ## Verification
 

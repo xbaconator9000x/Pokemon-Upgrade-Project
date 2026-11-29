@@ -1,3 +1,14 @@
+--- a/include/player_pc.h
++++ b/include/player_pc.h
+@@ -20,6 +20,8 @@
+ void CB2_PlayerPCExitBagMenu(void);
+ void Mailbox_ReturnToMailListAfterDeposit(void);
+ void NewGameInitPCItems(void);
++u8 PlayerPC_GetMailboxHelpContext(void);
++u8 PlayerPC_GetItemsHelpContext(void);
+ 
+ 
+ #endif //GUARD_PLAYER_PC_H
 --- a/include/save_location.h
 +++ b/include/save_location.h
 @@ -15,4 +15,6 @@
@@ -80,6 +91,80 @@
              PrepareForFollowerNPCBattle();
              CleanupOverworldWindowsAndTilemaps();
              SetMainCallback2(CB2_InitBattle);
+--- a/src/berry_fix_program.c
++++ b/src/berry_fix_program.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "gpu_regs.h"
+ #include "multiboot.h"
+ #include "malloc.h"
+@@ -201,6 +202,9 @@
+     ResetSpriteData();
+     ResetTasks();
+     ScanlineEffect_Stop();
++#if IS_FRLG
++    gHelpSystemEnabled = FALSE;
++#endif
+     SetGpuReg(REG_OFFSET_DISPCNT, 0);
+     sBerryFix = AllocZeroed(sizeof(*sBerryFix));
+     sBerryFix->state = MAINSTATE_INIT;
+--- a/src/egg_hatch.c
++++ b/src/egg_hatch.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "pokemon.h"
+ #include "egg_hatch.h"
+ #include "pokedex.h"
+@@ -411,6 +412,9 @@
+     LockPlayerFieldControls();
+     CreateTask(Task_EggHatch, 10);
+     FadeScreen(FADE_TO_BLACK, 0);
++#if IS_FRLG
++    HelpSystem_Disable();
++#endif
+ }
+ 
+ static void Task_EggHatch(u8 taskId)
+@@ -547,6 +551,9 @@
+ {
+     SetMonData(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004], MON_DATA_NICKNAME, gStringVar3);
+     FreeMonSpritesGfx();
++#if IS_FRLG
++    HelpSystem_Enable();
++#endif
+     Free(sEggHatchData);
+     SetMainCallback2(CB2_ReturnToField);
+ }
+@@ -680,6 +687,9 @@
+             RemoveWindow(sEggHatchData->windowId);
+             UnsetBgTilemapBuffer(0);
+             UnsetBgTilemapBuffer(1);
++#if IS_FRLG
++            HelpSystem_Enable();
++#endif
+             Free(sEggHatchData);
+             SetMainCallback2(CB2_ReturnToField);
+         }
+--- a/src/ereader_screen.c
++++ b/src/ereader_screen.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "malloc.h"
+ #include "decompress.h"
+ #include "ereader_helpers.h"
+@@ -510,6 +511,9 @@
+             data->state = ER_STATE_START;
+         break;
+     case ER_STATE_END:
++#if IS_FRLG
++        HelpSystem_Enable();
++#endif
+         Free(data->buffer);
+         DestroyTask(taskId);
+         SetMainCallback2(MainCB_FreeAllBuffersAndReturnToInitTitleScreen);
 --- a/src/evolution_scene.c
 +++ b/src/evolution_scene.c
 @@ -1,4 +1,5 @@
@@ -172,6 +257,24 @@
      SetPlayerAvatarTransitionFlags(PLAYER_AVATAR_FLAG_SURFING);
  }
  
+--- a/src/hall_of_fame_frlg.c
++++ b/src/hall_of_fame_frlg.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "bg.h"
+ #include "credits_frlg.h"
+ #include "data.h"
+@@ -311,6 +312,9 @@
+     switch (gMain.state)
+     {
+     case 0:
++#if IS_FRLG
++        gHelpSystemEnabled = FALSE;
++#endif
+         SetVBlankCallback(NULL);
+         ClearVramOamPltt_LoadHofPal();
+         sHofGfxPtr = AllocZeroed(sizeof(struct HofGfx));
 --- a/src/item_menu.c
 +++ b/src/item_menu.c
 @@ -1,4 +1,5 @@
@@ -193,6 +296,53 @@
          BlendPalettes(PALETTES_ALL, 16, 0);
          gMain.state++;
          break;
+--- a/src/link.c
++++ b/src/link.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "m4a.h"
+ #include "malloc.h"
+ #include "reload_save.h"
+@@ -1655,6 +1656,9 @@
+         {
+             if (JOY_NEW(A_BUTTON))
+             {
++#if IS_FRLG
++                HelpSystem_Enable();
++#endif
+                 PlaySE(SE_PIN);
+                 gWirelessCommType = 0;
+                 sLinkErrorBuffer.disconnected = FALSE;
+@@ -1665,6 +1669,9 @@
+         {
+             if (JOY_NEW(A_BUTTON))
+             {
++#if IS_FRLG
++                HelpSystem_Enable();
++#endif
+                 rfu_REQ_stopMode();
+                 rfu_waitREQComplete();
+                 DoSoftReset();
+--- a/src/mail.c
++++ b/src/mail.c
+@@ -1,4 +1,6 @@
+ #include "global.h"
++#include "help_system.h"
++#include "player_pc.h"
+ #include "mail.h"
+ #include "constants/items.h"
+ #include "overworld.h"
+@@ -510,6 +512,9 @@
+         SetVBlankCallback(NULL);
+         ScanlineEffect_Stop();
+         SetGpuReg(REG_OFFSET_DISPCNT, 0);
++#if IS_FRLG
++        SetHelpContext(PlayerPC_GetMailboxHelpContext());
++#endif
+         break;
+     case 1:
+         CpuFill16(0, (void *)OAM, OAM_SIZE);
 --- a/src/main.c
 +++ b/src/main.c
 @@ -1,4 +1,5 @@
@@ -222,6 +372,42 @@
      if (gMain.callback1)
          gMain.callback1();
  
+--- a/src/main_menu.c
++++ b/src/main_menu.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "trainer_pokemon_sprites.h"
+ #include "bg.h"
+ #include "constants/rgb.h"
+@@ -1112,6 +1113,9 @@
+             DestroyTask(taskId);
+             break;
+         case ACTION_MYSTERY_GIFT:
++#if IS_FRLG
++            HelpSystem_Disable();
++#endif
+             SetMainCallback2(CB2_InitMysteryGift);
+             DestroyTask(taskId);
+             break;
+--- a/src/mystery_gift_menu.c
++++ b/src/mystery_gift_menu.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "main.h"
+ #include "text.h"
+ #include "task.h"
+@@ -1606,6 +1607,9 @@
+         break;
+     case MG_STATE_EXIT:
+         CloseLink();
++#if IS_FRLG
++    HelpSystem_Enable();
++#endif
+         Free(data->clientMsg);
+         DestroyTask(taskId);
+         SetMainCallback2(MainCB_FreeAllBuffersAndReturnToInitTitleScreen);
 --- a/src/naming_screen.c
 +++ b/src/naming_screen.c
 @@ -1,4 +1,5 @@
@@ -341,6 +527,140 @@
          gMain.state++;
          break;
      case 20:
+--- a/src/player_pc.c
++++ b/src/player_pc.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "constants/songs.h"
+ #include "bg.h"
+ #include "decoration.h"
+@@ -369,6 +370,19 @@
+     }
+ }
+ 
++#if IS_FRLG
++// The expansion has no notInRoom flag; the bedroom PC is the one using the bedroom option order
++u8 PlayerPC_GetMailboxHelpContext(void)
++{
++    return sTopMenuOptionOrder == sBedroomPC_OptionOrder ? HELPCONTEXT_BEDROOM_PC_MAILBOX : HELPCONTEXT_PLAYERS_PC_MAILBOX;
++}
++
++u8 PlayerPC_GetItemsHelpContext(void)
++{
++    return sTopMenuOptionOrder == sBedroomPC_OptionOrder ? HELPCONTEXT_BEDROOM_PC_ITEMS : HELPCONTEXT_PLAYERS_PC_ITEMS;
++}
++#endif
++
+ void BedroomPC(void)
+ {
+     sTopMenuOptionOrder = sBedroomPC_OptionOrder;
+@@ -469,6 +483,9 @@
+         gPlayerPCItemPageInfo.scrollIndicatorTaskId = TASK_NONE;
+         Mailbox_CompactMailList();
+         SetPlayerPCListCount(taskId);
++#if IS_FRLG
++        SetHelpContext(PlayerPC_GetMailboxHelpContext());
++#endif
+         if (MailboxMenu_Alloc(gPlayerPCItemPageInfo.count) == TRUE)
+         {
+             ClearDialogWindowAndFrame(0, FALSE);
+@@ -577,6 +594,9 @@
+ 
+ static void ItemStorage_ReshowAfterBagMenu(void)
+ {
++#if IS_FRLG
++    SetHelpContext(PlayerPC_GetItemsHelpContext());
++#endif
+     LoadMessageBoxAndBorderGfx();
+     DrawDialogueFrame(0, TRUE);
+     InitItemStorageMenu(CreateTask(ItemStorage_HandleReturnToProcessInput, 0), 1);
+@@ -629,6 +649,9 @@
+     s16 *data = gTasks[taskId].data;
+ 
+     tInTossMenu = toss;
++#if IS_FRLG
++    SetHelpContext(PlayerPC_GetItemsHelpContext());
++#endif
+     ItemStorage_EraseMainMenu(taskId);
+     gPlayerPCItemPageInfo.cursorPos = 0;
+     gPlayerPCItemPageInfo.itemsAbove = 0;
+@@ -810,6 +833,9 @@
+ {
+     u8 taskId;
+ 
++#if IS_FRLG
++    SetHelpContext(PlayerPC_GetMailboxHelpContext());
++#endif
+     LoadMessageBoxAndBorderGfx();
+     taskId = CreateTask(Mailbox_HandleReturnToProcessInput, 0);
+     if (MailboxMenu_Alloc(gPlayerPCItemPageInfo.count) == TRUE)
+@@ -920,6 +946,9 @@
+        && gPlayerPCItemPageInfo.itemsAbove != 0)
+         gPlayerPCItemPageInfo.itemsAbove--;
+     SetPlayerPCListCount(taskId);
++#if IS_FRLG
++    SetHelpContext(PlayerPC_GetMailboxHelpContext());
++#endif
+     LoadMessageBoxAndBorderGfx();
+     if (MailboxMenu_Alloc(gPlayerPCItemPageInfo.count) == TRUE)
+         Mailbox_DrawMailboxMenu(taskId);
+--- a/src/pokedex.c
++++ b/src/pokedex.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "battle_main.h"
+ #include "battle_script_commands.h"
+ #include "bg.h"
+@@ -1492,6 +1493,9 @@
+         SetVBlankCallback(VBlankCB_Pokedex);
+         SetMainCallback2(CB2_Pokedex);
+         CreatePokedexList(sPokedexView->dexMode, sPokedexView->dexOrder);
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_POKEDEX);
++#endif
+         m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 0x80);
+         break;
+     }
+--- a/src/pokemon_storage_system.c
++++ b/src/pokemon_storage_system.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "malloc.h"
+ #include "bg.h"
+ #include "data.h"
+@@ -1524,6 +1525,9 @@
+     switch (task->tState)
+     {
+     case STATE_LOAD:
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_BILLS_PC);
++#endif
+         CreateMainMenu(task->tSelectedOption, &task->tWindowId);
+         LoadMessageBoxAndBorderGfx();
+         DrawDialogueFrame(0, FALSE);
+@@ -1998,6 +2002,9 @@
+         sMovingItemId = ITEM_NONE;
+         sStorage->state = 0;
+         sStorage->taskId = CreateTask(Task_InitPokeStorage, 3);
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_BILLS_PC);
++#endif
+         sLastUsedBox = StorageGetCurrentBox();
+         SetMainCallback2(CB2_PokeStorage);
+     }
+@@ -2020,6 +2027,9 @@
+         sStorage->isReopening = TRUE;
+         sStorage->state = 0;
+         sStorage->taskId = CreateTask(Task_InitPokeStorage, 3);
++#if IS_FRLG
++        SetHelpContext(HELPCONTEXT_BILLS_PC);
++#endif
+         SetMainCallback2(CB2_PokeStorage);
+     }
+ }
 --- a/src/pokemon_summary_screen.c
 +++ b/src/pokemon_summary_screen.c
 @@ -1,4 +1,5 @@
@@ -444,6 +764,34 @@
  {
      return IsCurMapInLocationList(sSaveLocationPokeCenterList);
  }
+--- a/src/seagallop.c
++++ b/src/seagallop.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "bg.h"
+ #include "event_data.h"
+ #include "field_screen_effect.h"
+@@ -178,6 +179,9 @@
+ 
+ void DoSeagallopFerryScene(void)
+ {
++#if IS_FRLG
++    HelpSystem_Disable();
++#endif
+     SetVBlankCallback(NULL);
+     SetMainCallback2(CB2_SetUpSeagallopScene);
+ }
+@@ -300,6 +304,9 @@
+     ScrollBG();
+     if (BGMusicStopped() && !gPaletteFade.active)
+     {
++#if IS_FRLG
++        HelpSystem_Enable();
++#endif
+         Task_Seagallop_3();
+         DestroyTask(taskId);
+     }
 --- a/src/start_menu.c
 +++ b/src/start_menu.c
 @@ -1,4 +1,5 @@
@@ -552,6 +900,44 @@
          DestroyTask(FindTaskIdByFunc(Task_TitleScreenMain));
          SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen);
          break;
+--- a/src/trade.c
++++ b/src/trade.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "malloc.h"
+ #include "battle_anim.h"
+ #include "battle_interface.h"
+@@ -3899,6 +3900,9 @@
+             }
+             SetMainCallback2(CB2_ReturnToField);
+             BufferInGameTradeMonName();
++#if IS_FRLG
++            HelpSystem_Enable();
++#endif
+         }
+         break;
+     }
+@@ -4404,6 +4408,9 @@
+             }
+             SetMainCallback2(CB2_ReturnToField);
+             BufferInGameTradeMonName();
++#if IS_FRLG
++            HelpSystem_Enable();
++#endif
+         }
+         break;
+     }
+@@ -4864,6 +4871,9 @@
+     LockPlayerFieldControls();
+     CreateTask(Task_InGameTrade, 10);
+     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
++#if IS_FRLG
++    HelpSystem_Disable();
++#endif
+ }
+ 
+ static void Task_InGameTrade(u8 taskId)
 --- a/src/trainer_card.c
 +++ b/src/trainer_card.c
 @@ -1,4 +1,5 @@
@@ -580,3 +966,31 @@
                  FlipTrainerCard();
                  sData->mainState = STATE_WAIT_FLIP_TO_FRONT;
                  PlaySE(SE_RG_CARD_FLIP);
+--- a/src/union_room_chat.c
++++ b/src/union_room_chat.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "malloc.h"
+ #include "bg.h"
+ #include "decompress.h"
+@@ -891,6 +892,9 @@
+     sChat = Alloc(sizeof(*sChat));
+     InitUnionRoomChat(sChat);
+     gKeyRepeatStartDelay = 20;
++#if IS_FRLG
++    HelpSystem_DisableToggleWithRButton();
++#endif
+     SetVBlankCallback(NULL);
+     SetMainCallback2(CB2_LoadInterface);
+ }
+@@ -1588,6 +1592,9 @@
+     case 13:
+         if (!gPaletteFade.active)
+         {
++#if IS_FRLG
++            HelpSystem_EnableToggleWithRButton();
++#endif
+             FreeDisplay();
+             FreeUnionRoomChat();
+             SetMainCallback2(CB2_ReturnToField);
