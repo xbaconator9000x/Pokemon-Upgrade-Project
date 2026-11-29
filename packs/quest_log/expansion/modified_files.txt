@@ -14,6 +14,7 @@ include/script.h
 include/strings.h
 include/text_window.h
 include/wild_encounter.h
+src/battle_main.c
 src/battle_setup.c
 src/battle_util.c
 src/event_data.c

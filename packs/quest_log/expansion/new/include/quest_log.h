@@ -290,6 +290,9 @@ void QL_RecordUsedFly(u8 mapSec);
 #define QL_USED_FLY(mapSec) QL_RecordUsedFly(mapSec)
 #define QL_SHOP_RESET() QL_ResetShopHistory()
 #define QL_SHOP_FLUSH() QL_FlushShopHistory()
+void TrySetQuestLogBattleEvent(void);
+#define QL_BATTLE_EVENT() TrySetQuestLogBattleEvent()
+#define QL_END_TRAINER_BATTLE() QuestLogEvents_HandleEndTrainerBattle()
 #else
 #define QL_RECORD_SHOP_SALE(itemId, qty) ((void)0)
 #define QL_RECORD_SHOP_BUY(itemId, qty) ((void)0)
@@ -302,6 +305,8 @@ void QL_RecordUsedFly(u8 mapSec);
 #define QL_USED_FLY(mapSec) ((void)0)
 #define QL_SHOP_RESET() ((void)0)
 #define QL_SHOP_FLUSH() ((void)0)
+#define QL_BATTLE_EVENT() ((void)0)
+#define QL_END_TRAINER_BATTLE() ((void)0)
 #endif
 
 #endif //GUARD_QUEST_LOG_H

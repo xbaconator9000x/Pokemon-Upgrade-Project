@@ -133,6 +133,22 @@ static bool8 ShouldRegisterEvent_HandleDeparted(u16, const u16 *);
 static bool8 ShouldRegisterEvent_DepartedGameCorner(u16, const u16 *);
 static void TranslateLinkPartnersName(u8 *);
 
+
+#if IS_FRLG && defined(QL_SELFTEST)
+// CI-only: count accepted events and keep their first four data halfwords (read by the headless harness).
+extern u32 gQLSelfTest[];
+static void QL_SelfTestNote(u16 id, const u16 *d)
+{
+    u32 k;
+    gQLSelfTest[64 + id]++;
+    for (k = 0; k < 4; k++)
+        gQLSelfTest[128 + id * 4 + k] = d[k];
+}
+#define QL_SELFTEST_NOTE(id, d) QL_SelfTestNote(id, d)
+#else
+#define QL_SELFTEST_NOTE(id, d) ((void)0)
+#endif
+
 typedef u16 *(*RecordEventFunc)(u16 *, const u16 *);
 
 static const RecordEventFunc sRecordEventFuncs[] = {
@@ -546,6 +562,7 @@ void SetQuestLogEvent(u16 eventId, const u16 * data)
     }
 
     gQuestLogRecordingPointer = r1;
+    QL_SELFTEST_NOTE(eventId, data);
     if (sStepRecordingMode == STEP_RECORDING_MODE_ENABLED)
         return;
     QL_FinishRecordingScene();
@@ -741,6 +758,7 @@ void QuestLogEvents_HandleEndTrainerBattle(void)
         UpdateRepeatEventCounter(sDeferredEvent.id);
         resp = sRecordEventFuncs[sDeferredEvent.id](gQuestLogRecordingPointer, sDeferredEvent.data);
         gQuestLogRecordingPointer = resp;
+        QL_SELFTEST_NOTE(sDeferredEvent.id, (const u16 *)sDeferredEvent.data);
         QL_RecordWait(1);
         ResetDeferredLinkEvent();
         QL_FinishRecordingScene();

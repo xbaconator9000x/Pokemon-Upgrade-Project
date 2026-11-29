@@ -1,6 +1,6 @@
 # Quest Log pack status
 
-Last verified: CI run 31 (main), both builds link and the headless test passes.
+Last verified: local build and headless run on 2026-11-29 (phase 2 added); CI result recorded in docs/progress_2026-11-29.md.
 
 ## What the headless test proves (packs/quest_log/tests/smoke.c)
 
@@ -19,19 +19,28 @@ Phase 1, reload:
 
 The step fails the job: the harness prints `RESULT PASS` and the workflow greps for it. Exit codes: 0 pass, 1 check failed, 2 setup, 3 timeout.
 
+## Item, shop, PC, held item and battle events (phase 2, added 2026-11-29)
+
+Method: no scripted button sequences. The self-test build (`QL_SELFTEST`, never in the shipped build) calls the same entry points the menus call (`ItemUse_SetQuestLogEvent`, `QL_RECORD_SHOP_BUY/SALE` then `QL_SHOP_FLUSH`, `QL_GAVE_HELD_ITEM`, `QL_TOOK_HELD_ITEM`, `QL_SWAPPED_HELD_ITEM`, `QL_SWITCHED_PARTY_ORDER`, `QL_BATTLE_EVENT`, `QL_END_TRAINER_BATTLE`) from `QL_SelfTestEvents` in overworld.c. `SetQuestLogEvent` counts every event it accepts into `gQLSelfTest[64 + eventId]` and copies the first four data halfwords to `gQLSelfTest[128 + eventId * 4 + k]`; smoke.c reads these and asserts on them.
+
+| Area | Event | Result |
+| --- | --- | --- |
+| Bag item use (scene active) | `QL_EVENT_USED_ITEM`, item id in record | pass |
+| Bag item use (no scene, before game clear) | dropped, no scene started (oracle: `ShouldRegisterEvent_HandlePartyActions`) | pass |
+| Shop | two buys and one sale are nothing until the flush; flush records one `BOUGHT_ITEM` (last item, qty 3, total money) and one `SOLD_ITEM` (qty 1, half price) | pass |
+| PC items | `DEPOSITED_ITEM_PC`, `WITHDREW_ITEM_PC` with item ids | pass |
+| Party held items | `GAVE_HELD_ITEM`, `TOOK_HELD_ITEM`, `SWAPPED_HELD_ITEM`, `SWITCHED_PARTY_ORDER` in an active scene | pass |
+| Battle, before game clear | gym leader recorded (class mapping); ordinary wild win and ordinary trainer win dropped, as in pokefirered | pass |
+| Battle, after game clear | wild win recorded; trainer win deferred by `QL_BATTLE_EVENT` and recorded by `QL_END_TRAINER_BATTLE` | pass |
+
+Still untested (the hook lines are checked against pokefirered by reading, not executed): the actual button flows through the Bag, Mart, PC and party menus (including the `item_use.c` sites for each item type), real wild and trainer battles ending through `HandleEndTurn_FinishBattle` / `CB2_EndTrainerBattle`, E4 and champion class mapping, link and union room suppression, playback of event scenes (only the arrival scene is played back), and Emerald mode (the hooks compile to nothing there, which CI proves by building).
+
 ## Port bugs found
 
 1. **Continue never started playback.** The expansion's main menu `ACTION_CONTINUE` went straight to `CB2_ContinueSavedGame`. pokefirered `main_menu.c` calls `TryStartQuestLogPlayback(taskId)` there. Fixed in the pack's main_menu.c hook (FRLG only; Emerald mode keeps the original path). The test fails without it because state 2 is never reached.
+2. **Battle events were never recorded.** `quest_log_battle.c` was ported but nothing called `TrySetQuestLogBattleEvent` or `QuestLogEvents_HandleEndTrainerBattle`, so no wild, trainer, gym leader, E4 or champion win ever reached a Quest Log scene. Fixed with `QL_BATTLE_EVENT()` in `HandleEndTurn_FinishBattle` (before the fade, as in pokefirered `battle_main.c`) and `QL_END_TRAINER_BATTLE()` after the "battled" flags in `CB2_EndTrainerBattle` (early rival and normal branches) and `CB2_EndRematchBattle`. Both macros are empty outside FRLG mode.
 
-## Hooks not exercised headlessly
+## Notes on pokefirered behaviour that look like bugs but are not
 
-Reaching these needs scripted menu navigation (Start menu, Bag, Mart, PC, party menu) with fragile frame timing, so they are recorded as untested rather than faked:
-
-- item use from the Bag (`QL_EVENT_USED_ITEM`)
-- shop purchase and the recording flush on leaving the mart
-- PC item deposit (`QL_EVENT_DEPOSITED_ITEM_PC`)
-- party menu give held item (`QL_EVENT_GAVE_HELD_ITEM_PARTY`)
-
-Also untested: battle events, link and union room suppression, and playback of more than one scene.
-
-Suggested way in: add a self-test hook that opens the menu screen's task directly (for example `CB2_BagMenuFromStartMenu`) and then drives it with scripted keys, one hook per screen.
+- Before `FLAG_SYS_GAME_CLEAR`, party-action events (item use, held items, party order, wild wins, ordinary trainer wins) are dropped unless a scene is already being recorded. A test that expects them to start a scene will fail.
+- `QuestLogEvent_Shop` stores `totalMoney` first, then `lastItemId`, then `itemQuantity`; the record written to the script uses a different order.

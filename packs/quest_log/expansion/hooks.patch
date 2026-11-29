@@ -444,6 +444,24 @@
 +#endif
 +
  #endif // GUARD_WILD_ENCOUNTER_H
+--- a/src/battle_main.c
++++ b/src/battle_main.c
+@@ -9,6 +9,7 @@
+ #include "battle_hold_effects.h"
+ #include "battle_interface.h"
+ #include "battle_main.h"
++#include "quest_log.h"
+ #include "battle_message.h"
+ #include "battle_pyramid.h"
+ #include "battle_scripts.h"
+@@ -5278,6 +5279,7 @@
+             TryPutBreakingNewsOnAir();
+         }
+ 
++        QL_BATTLE_EVENT();
+         BeginFastPaletteFade(3);
+         FadeOutMapMusic(5);
+         TryRestoreHeldItems();
 --- a/src/battle_setup.c
 +++ b/src/battle_setup.c
 @@ -6,6 +6,7 @@
@@ -454,7 +472,31 @@
  #include "battle_special.h"
  #include "battle_partner.h"
  #include "battle_tower.h"
-@@ -1729,6 +1730,9 @@
+@@ -1608,6 +1609,7 @@
+         DowngradeBadPoison();
+         SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
+         SetBattledTrainerFlag();
++        QL_END_TRAINER_BATTLE();
+     }
+     else if (TRAINER_BATTLE_PARAM.opponentA == TRAINER_SECRET_BASE)
+     {
+@@ -1630,6 +1632,7 @@
+             RegisterTrainerInMatchCall();
+             SetBattledTrainersFlags();
+         }
++        QL_END_TRAINER_BATTLE();
+     }
+ }
+ 
+@@ -1650,6 +1653,7 @@
+         RegisterTrainerInMatchCall();
+         SetBattledTrainersFlags();
+         HandleRematchVarsOnBattleEnd();
++        QL_END_TRAINER_BATTLE();
+         DowngradeBadPoison();
+     }
+ }
+@@ -1729,6 +1733,9 @@
  
  void PlayTrainerEncounterMusic(void)
  {
@@ -1670,7 +1712,7 @@
              LockPlayerFieldControls();
              HideMapNamePopUpWindow();
          }
-@@ -1678,12 +1710,129 @@
+@@ -1678,12 +1710,253 @@
      // If stop running but keep holding B -> fix follower frame.
      if (PlayerHasFollowerNPC() && (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_ON_FOOT) && IsPlayerStandingStill())
          ObjectEventSetHeldMovement(&gObjectEvents[GetFollowerNPCObjectId()], GetFaceDirectionAnimNum(gObjectEvents[GetFollowerNPCObjectId()].facingDirection));
@@ -1713,17 +1755,141 @@
 +#if IS_FRLG && defined(QL_SELFTEST)
 +#include "menu_helpers.h"
 +#include "link.h"
++#include "battle.h"
++#include "constants/opponents.h"
 +// CI-only self-test. Phase 0 (harness sets gQLSelfTest[16]=0): record a scene, end it, save.
 +// Phase 1 (harness sets [16]=1 after resetting the core with the save kept): observe reload and playback.
 +// gQLSelfTest: [0] ticks [1] scene0 startType after event [2] fired [3] scene0 script[0] [4..14] diagnostics
 +// [15] state at tick 600 [16] phase [17] state after cut [18] startType after cut [19] script0 after cut
 +// [20] TrySavingData result [21] save done [24] reload seen [25] startType after reload [26] script0 after reload
 +// [27] scenes after reload [30] ticks since reload [31] script[1] before save [32] script[1] after reload
-+EWRAM_DATA u32 gQLSelfTest[64] = {0};
++// [40..63] event battery (phase 2); [64+id] accepted event counts; [128+id*4..+3] first data halfwords of that event
++EWRAM_DATA u32 gQLSelfTest[320] = {0};
++
++
++#define QLT_CNT(id) gQLSelfTest[64 + (id)]
++#define QLT_DAT(id, k) gQLSelfTest[128 + (id) * 4 + (k)]
++// Phase 2 (harness sets [16]=2 after phase 0 saved): drive each event source directly through the same entry points the
++// menus call. [40] tick, [41] step. Results: [44..] see smoke.c. Ends by setting [16]=0 and [60]=1.
++static void QL_SelfTestEvents(void)
++{
++    u32 t = gQLSelfTest[40]++;
++    u16 mapSec = gMapHeader.regionMapSectionId;
++    if (t == 5)
++    {
++        // party and enemy mon for the item and battle events
++        CreateMon(&gPlayerParty[0], SPECIES_PIKACHU, 5, 0x1234, OTID_STRUCT_PLAYER_ID);
++        gPartiesCount[B_TRAINER_PLAYER] = 1;
++        CreateMon(&gEnemyParty[0], SPECIES_RATTATA, 3, 0x4321, OTID_STRUCT_PLAYER_ID);
++        gQLSelfTest[44] = gQuestLogState;
++    }
++    else if (t == 10)
++    {
++        // A: no scene active. Party-action events must be discarded before game clear (oracle behaviour).
++        ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, NULL, ITEM_POTION, 0xFFFF);
++        gQLSelfTest[45] = QLT_CNT(QL_EVENT_USED_ITEM);       // expect 0
++        gQLSelfTest[46] = gQuestLogState;                    // expect 0
++    }
++    else if (t == 20)
++    {
++        // (b) shop: two buys and one sale in one visit, flushed on leaving the mart; no scene active so it starts one
++        QL_SHOP_RESET();
++        QL_RECORD_SHOP_BUY(ITEM_POTION, 2);
++        QL_RECORD_SHOP_BUY(ITEM_ANTIDOTE, 1);
++        QL_RECORD_SHOP_SALE(ITEM_POTION, 1);
++        gQLSelfTest[47] = QLT_CNT(QL_EVENT_BOUGHT_ITEM) + QLT_CNT(QL_EVENT_SOLD_ITEM); // expect 0 before the flush
++        QL_SHOP_FLUSH();
++        gQLSelfTest[48] = QLT_CNT(QL_EVENT_BOUGHT_ITEM);     // expect 1
++        gQLSelfTest[49] = QLT_CNT(QL_EVENT_SOLD_ITEM);       // expect 1
++        gQLSelfTest[50] = (GetItemPrice(ITEM_POTION) * 2 + GetItemPrice(ITEM_ANTIDOTE)); // expected money bought
++        gQLSelfTest[51] = GetItemPrice(ITEM_POTION) >> 1;    // expected money sold
++        gQLSelfTest[52] = gQuestLogState;
++    }
++    else if (t == 30)
++    {
++        QuestLog_CutRecording();
++        // (c) PC item deposit and withdraw (both start their own scene)
++        ItemUse_SetQuestLogEvent(QL_EVENT_DEPOSITED_ITEM_PC, NULL, ITEM_POTION, 0xFFFF);
++        gQLSelfTest[53] = QLT_CNT(QL_EVENT_DEPOSITED_ITEM_PC);
++        QuestLog_CutRecording();
++        ItemUse_SetQuestLogEvent(QL_EVENT_WITHDREW_ITEM_PC, NULL, ITEM_ANTIDOTE, 0xFFFF);
++        gQLSelfTest[54] = QLT_CNT(QL_EVENT_WITHDREW_ITEM_PC);
++        QuestLog_CutRecording();
++    }
++    else if (t == 40)
++    {
++        // (e) battles before game clear: the oracle only logs gym and story trainers, ordinary wild and trainer wins are dropped
++        gBattleTypeFlags = 0;
++        gBattleOutcome = B_OUTCOME_WON;
++        gBattleMons[0].species = SPECIES_PIKACHU; gBattleMons[0].hp = 20; gBattleMons[0].maxHP = 20;
++        QL_BATTLE_EVENT();
++        gQLSelfTest[55] = QLT_CNT(QL_EVENT_DEFEATED_WILD_MON);   // expect 0
++        gBattleTypeFlags = BATTLE_TYPE_TRAINER;
++        TRAINER_BATTLE_PARAM.opponentA = TRAINER_YOUNGSTER_BEN;
++        gBattleResults.lastOpponentSpecies = SPECIES_RATTATA;
++        QL_BATTLE_EVENT();
++        QL_END_TRAINER_BATTLE();
++        gQLSelfTest[56] = QLT_CNT(QL_EVENT_DEFEATED_TRAINER);    // expect 0
++        TRAINER_BATTLE_PARAM.opponentA = TRAINER_LEADER_BROCK;
++        QL_BATTLE_EVENT();
++        QL_END_TRAINER_BATTLE();
++        gQLSelfTest[33] = QLT_CNT(QL_EVENT_DEFEATED_GYM_LEADER); // expect 1 (class mapping, recorded before game clear)
++        gBattleTypeFlags = 0;
++        QuestLog_CutRecording();
++    }
++    else if (t == 45)
++    {
++        // after game clear ordinary wild and trainer wins are recorded; trainer events are deferred until the battle ends
++        FlagSet(FLAG_SYS_GAME_CLEAR);
++        gBattleTypeFlags = 0;
++        QL_BATTLE_EVENT();
++        gQLSelfTest[36] = QLT_CNT(QL_EVENT_DEFEATED_WILD_MON);   // expect 1
++        QuestLog_CutRecording();
++        gBattleTypeFlags = BATTLE_TYPE_TRAINER;
++        TRAINER_BATTLE_PARAM.opponentA = TRAINER_YOUNGSTER_BEN;
++        QL_BATTLE_EVENT();
++        gQLSelfTest[37] = QLT_CNT(QL_EVENT_DEFEATED_TRAINER);    // expect 0 (deferred)
++        QL_END_TRAINER_BATTLE();
++        gQLSelfTest[57] = QLT_CNT(QL_EVENT_DEFEATED_TRAINER);    // expect 1
++        gBattleTypeFlags = 0;
++        QuestLog_CutRecording();
++        FlagClear(FLAG_SYS_GAME_CLEAR);
++    }
++    else if (t == 50)
++    {
++        // B: scene active (an arrival starts one and keeps recording), so party-action events now append
++        SetQuestLogEvent(QL_EVENT_ARRIVED, &mapSec);
++        gQLSelfTest[58] = gQuestLogState;                    // expect 1
++        // (a) item use
++        ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, &gPlayerParty[0], ITEM_POTION, 0xFFFF);
++        gQLSelfTest[59] = QLT_CNT(QL_EVENT_USED_ITEM);       // expect 1
++        // (d) held items through the helpers the party menu calls
++        QL_GAVE_HELD_ITEM(&gPlayerParty[0], ITEM_ORAN_BERRY, FALSE);
++        QL_TOOK_HELD_ITEM(&gPlayerParty[0], ITEM_ORAN_BERRY);
++        QL_SWAPPED_HELD_ITEM(ITEM_ORAN_BERRY, ITEM_POTION);
++        QL_SWITCHED_PARTY_ORDER();
++    }
++    else if (t == 60)
++    {
++        gQLSelfTest[61] = QLT_CNT(QL_EVENT_GAVE_HELD_ITEM);
++        gQLSelfTest[62] = QLT_CNT(QL_EVENT_TOOK_HELD_ITEM);
++        gQLSelfTest[63] = QLT_CNT(QL_EVENT_SWAPPED_HELD_ITEM);
++        gQLSelfTest[41] = QLT_CNT(QL_EVENT_SWITCHED_PARTY_ORDER);
++        QuestLog_CutRecording();
++        gQLSelfTest[42] = gQuestLogState;
++        gQLSelfTest[16] = 0;
++        gQLSelfTest[43] = 1; // done
++    }
++}
 +
 +static void QL_SelfTestTick(void)
 +{
 +    u32 i;
++    if (gQLSelfTest[16] == 2)
++    {
++        QL_SelfTestEvents();
++        return;
++    }
 +    if (gQLSelfTest[16] == 1)
 +    {
 +        if (gQLSelfTest[24] == 0)
@@ -1801,7 +1967,7 @@
  }
  
  #define TINT_NIGHT Q_8_8(0.456) | Q_8_8(0.456) << 8 | Q_8_8(0.615) << 16
-@@ -1855,6 +2004,9 @@
+@@ -1855,6 +2128,9 @@
      RunTasks();
      AnimateSprites();
      CameraUpdate();
@@ -1811,7 +1977,7 @@
      UpdateCameraPanning();
      BuildOamBuffer();
      UpdatePaletteFade();
-@@ -1976,6 +2128,9 @@
+@@ -1976,6 +2252,9 @@
          state = 0;
          SetFollowerNPCData(FNPC_DATA_SURF_BLOB, FNPC_SURF_BLOB_NONE);
          DoMapLoadLoop(&state);
@@ -1821,7 +1987,7 @@
          SetFieldVBlankCallback();
          SetMainCallback1(CB1_Overworld);
          SetMainCallback2(CB2_Overworld);
-@@ -1995,6 +2150,13 @@
+@@ -1995,6 +2274,13 @@
  static void CB2_LoadMap2(void)
  {
      DoMapLoadLoop(&gMain.state);
@@ -1835,7 +2001,7 @@
      SetFieldVBlankCallback();
      SetMainCallback1(CB1_Overworld);
      SetMainCallback2(CB2_Overworld);
-@@ -2167,6 +2329,169 @@
+@@ -2167,6 +2453,169 @@
      }
  }
  
@@ -2005,7 +2171,7 @@
  static void FieldClearVBlankHBlankCallbacks(void)
  {
      if (UsedPokemonCenterWarp() == TRUE)
-@@ -2313,6 +2638,9 @@
+@@ -2313,6 +2762,9 @@
      case 1:
          ResetMirageTowerAndSaveBlockPtrs();
          ResetScreenForMapLoad();
@@ -2015,7 +2181,7 @@
          (*state)++;
          break;
      case 2:
-@@ -2320,8 +2648,19 @@
+@@ -2320,8 +2772,19 @@
          (*state)++;
          break;
      case 3:
@@ -2035,7 +2201,7 @@
          (*state)++;
          break;
      case 4:
-@@ -2602,6 +2941,9 @@
+@@ -2602,6 +3065,9 @@
      ResumePausedWeather();
      if (!a1)
          SetUpFieldTasks();

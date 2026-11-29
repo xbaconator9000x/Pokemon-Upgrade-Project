@@ -83,6 +83,44 @@ int main(int argc, char **argv)
     unsigned savedType = ST(18), savedScript0 = ST(19), savedScript1 = ST(31);
     if (fails) return 1;
 
+    // ---- phase 2: item, shop, PC, held item and battle events (self-test hooks call the menus' entry points) ----
+    {
+        core->busWrite32(core, st + 4 * 16, 2);
+        for (f = 0; f < 3000 && ST(43) == 0; f++) { core->setKeys(core, 0); core->runFrame(core); }
+        printf("phase2: done=%u usedItemDiscarded=%u stateA=%u shopPreFlush=%u bought=%u sold=%u pcDeposit=%u pcWithdraw=%u wildPre=%u trainerPre=%u trainerPost=%u gym=%u wildPost=%u trainerDeferredPost=%u\n",
+               ST(43), ST(45), ST(46), ST(47), ST(48), ST(49), ST(53), ST(54), ST(55), ST(56), ST(57), ST(33), ST(36), ST(37));
+        printf("phase2: arrivedState=%u usedItem=%u gave=%u took=%u swapped=%u switched=%u stateAfter=%u\n",
+               ST(58), ST(59), ST(61), ST(62), ST(63), ST(41), ST(42));
+        // event data words: 64+id counts, 128+id*4+k data
+        #define EVT(id, k) ST(128 + (id) * 4 + (k))
+        printf("phase2: boughtData item=%u qty=%u money=0x%04X%04X soldData item=%u qty=%u money=0x%04X%04X\n",
+               EVT(37, 2), EVT(37, 3), EVT(37, 1), EVT(37, 0), EVT(38, 2), EVT(38, 3), EVT(38, 1), EVT(38, 0));
+        CHECK("events: harness battery completed", ST(43) == 1);
+        CHECK("events: item use discarded with no scene (before game clear)", ST(45) == 0 && ST(46) == 0);
+        CHECK("shop: nothing recorded before the flush", ST(47) == 0);
+        CHECK("shop: purchase event recorded on flush", ST(48) == 1);
+        CHECK("shop: sale event recorded on flush", ST(49) == 1);
+        CHECK("shop: purchase data (last item antidote, qty 3)", EVT(37, 2) == 43 && EVT(37, 3) == 3);
+        CHECK("shop: purchase total money", ((EVT(37, 1) << 16) | EVT(37, 0)) == ST(50));
+        CHECK("shop: sale data (item potion, qty 1, half price)", EVT(38, 2) == 28 && EVT(38, 3) == 1 && ((EVT(38, 1) << 16) | EVT(38, 0)) == ST(51));
+        CHECK("PC: item deposit event recorded", ST(53) == 1 && EVT(28, 0) == 28);
+        CHECK("PC: item withdraw event recorded", ST(54) == 1 && EVT(29, 0) == 43);
+        CHECK("battle: wild win dropped before game clear", ST(55) == 0);
+        CHECK("battle: ordinary trainer win dropped before game clear", ST(56) == 0);
+        CHECK("battle: gym leader recorded before game clear", ST(33) == 1);
+        CHECK("battle: wild win recorded after game clear", ST(36) == 1);
+        CHECK("battle: trainer win deferred until battle end", ST(37) == 0);
+        CHECK("battle: trainer win recorded at battle end", ST(57) == 1);
+        CHECK("scene active: arrival keeps recording", ST(58) == 1);
+        CHECK("bag: item use recorded in an active scene", ST(59) == 1 && EVT(4, 0) == 28);
+        CHECK("party: give held item recorded", ST(61) == 1);
+        CHECK("party: take held item recorded", ST(62) == 1);
+        CHECK("party: swap held item recorded", ST(63) == 1);
+        CHECK("party: switched party order recorded", ST(41) == 1);
+        CHECK("scene cut at the end of the battery", ST(42) == 0);
+        if (fails) return 1;
+    }
+
     // ---- optional: Help System open and close (gating when the counters are passed) ----
     if (argc >= 8) {
         unsigned openAddr = strtoul(argv[6], 0, 0), closeAddr = strtoul(argv[7], 0, 0);
@@ -113,7 +151,7 @@ int main(int argc, char **argv)
     core->reset(core);
     core->setKeys(core, 0);
     for (f = 0; f < 10; f++) core->runFrame(core);
-    for (int i = 0; i < 64; i++) core->busWrite32(core, st + 4 * i, 0);
+    for (int i = 0; i < 320; i++) core->busWrite32(core, st + 4 * i, 0);
     core->busWrite32(core, st + 4 * 16, 1);
     puts("core reset with save kept; waiting for Continue and playback");
 
