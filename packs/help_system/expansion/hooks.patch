@@ -52,6 +52,62 @@
      }
  }
  
+--- a/src/battle_setup.c
++++ b/src/battle_setup.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "data.h"
+ #include "main.h"
+ #include "battle.h"
+@@ -253,6 +254,9 @@
+     case 0:
+         if (!FldEffPoison_IsActive()) // is poison not active?
+         {
++#if IS_FRLG
++            HelpSystem_Disable();
++#endif
+             BattleTransition_StartOnField(tTransition);
+             ClearMirageTowerPulseBlendEffect();
+             tState++; // go to case 1.
+@@ -261,6 +265,9 @@
+     case 1:
+         if (IsBattleTransitionDone() == TRUE)
+         {
++#if IS_FRLG
++            HelpSystem_Enable();
++#endif
+             PrepareForFollowerNPCBattle();
+             CleanupOverworldWindowsAndTilemaps();
+             SetMainCallback2(CB2_InitBattle);
+--- a/src/evolution_scene.c
++++ b/src/evolution_scene.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "malloc.h"
+ #include "battle.h"
+ #include "battle_message.h"
+@@ -306,6 +307,9 @@
+     SetHBlankCallback(EvoDummyFunc);
+     SetVBlankCallback(VBlankCB_EvolutionScene);
+     m4aMPlayAllStop();
++#if IS_FRLG
++    HelpSystem_Disable();
++#endif
+     SetMainCallback2(CB2_EvolutionSceneUpdate);
+ }
+ 
+@@ -796,6 +800,9 @@
+     case EVOSTATE_TRY_LEARN_MOVE:
+         if (!IsTextPrinterActiveOnWindow(0))
+         {
++#if IS_FRLG
++            HelpSystem_Enable();
++#endif
+             var = MonTryLearningNewMoveEvolution(mon, gTasks[taskId].tLearnsFirstMove);
+             if (var != MOVE_NONE && !gTasks[taskId].tEvoWasStopped)
+             {
 --- a/src/field_effect.c
 +++ b/src/field_effect.c
 @@ -1,4 +1,5 @@
@@ -285,6 +341,98 @@
          gMain.state++;
          break;
      case 20:
+--- a/src/pokemon_summary_screen.c
++++ b/src/pokemon_summary_screen.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "main.h"
+ #include "battle.h"
+ #include "battle_anim.h"
+@@ -211,6 +212,9 @@
+ static s8 AdvanceMultiBattleMonIndex(s8);
+ static bool8 IsValidToViewInMulti(struct Pokemon *);
+ static void ChangePage(u8, s8);
++#if IS_FRLG
++static void PokeSum_SetHelpContext(void);
++#endif
+ static void PssScrollRight(u8);
+ static void PssScrollRightEnd(u8);
+ static void PssScrollLeft(u8);
+@@ -1243,6 +1247,9 @@
+         sMonSummaryScreen->currPageIndex = PSS_PAGE_CONTEST_MOVES;
+     else
+         sMonSummaryScreen->currPageIndex = sMonSummaryScreen->minPageIndex;
++#if IS_FRLG
++    PokeSum_SetHelpContext();
++#endif
+ 
+     sMonSummaryScreen->categoryIconSpriteId = 0xFF;
+     SummaryScreen_SetAnimDelayTaskId(TASK_NONE);
+@@ -2156,6 +2163,9 @@
+     PlaySE(SE_SELECT);
+     ClearPageWindowTilemaps(sMonSummaryScreen->currPageIndex);
+     currPageIndex = sMonSummaryScreen->currPageIndex += delta;
++#if IS_FRLG
++    PokeSum_SetHelpContext();
++#endif
+     data[0] = 0;
+     if (delta == 1)
+         SetTaskFuncWithFollowupFunc(taskId, PssScrollRight, gTasks[taskId].func);
+@@ -4862,3 +4872,22 @@
+ {
+     ChangePokemonNicknameWithCallback(CB2_ReturnToSummaryScreenFromNamingScreen);
+ }
++
++#if IS_FRLG
++// Help System context follows the summary page (pokefirered PokeSum_SetHelpContext)
++static void PokeSum_SetHelpContext(void)
++{
++    switch (sMonSummaryScreen->currPageIndex)
++    {
++    case PSS_PAGE_INFO:
++        SetHelpContext(HELPCONTEXT_POKEMON_INFO);
++        break;
++    case PSS_PAGE_SKILLS:
++        SetHelpContext(HELPCONTEXT_POKEMON_SKILLS);
++        break;
++    default:
++        SetHelpContext(HELPCONTEXT_POKEMON_MOVES);
++        break;
++    }
++}
++#endif
+--- a/src/reshow_battle_screen.c
++++ b/src/reshow_battle_screen.c
+@@ -1,4 +1,5 @@
+ #include "global.h"
++#include "help_system.h"
+ #include "reshow_battle_screen.h"
+ #include "battle.h"
+ #include "palette.h"
+@@ -40,6 +41,22 @@
+     SetGpuReg(REG_OFFSET_MOSAIC, 0);
+     gBattleScripting.reshowMainState = 0;
+     gBattleScripting.reshowHelperState = 0;
++#if IS_FRLG
++    if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
++    {
++        if (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
++        {
++            if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
++                SetHelpContext(HELPCONTEXT_TRAINER_BATTLE_DOUBLE);
++            else
++                SetHelpContext(HELPCONTEXT_TRAINER_BATTLE_SINGLE);
++        }
++        else if (gBattleTypeFlags & BATTLE_TYPE_SAFARI)
++            SetHelpContext(HELPCONTEXT_SAFARI_BATTLE);
++        else
++            SetHelpContext(HELPCONTEXT_WILD_BATTLE);
++    }
++#endif
+     SetMainCallback2(CB2_ReshowBattleScreenAfterMenu);
+ }
+ 
 --- a/src/save_location.c
 +++ b/src/save_location.c
 @@ -60,7 +60,7 @@

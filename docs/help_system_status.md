@@ -27,22 +27,20 @@ Pack: `packs/help_system/expansion` (apply after `packs/quest_log`). Built by th
 | `SE_HELP_OPEN`, `SE_HELP_CLOSE`, `SE_HELP_ERROR` | mapped to `SE_WIN_OPEN`, `SE_WIN_OPEN`, `SE_FAILURE` until the three jingles are added to the expansion sound tables |
 | `{LEFT_PAREN}`, `{RIGHT_PAREN}` text tokens | `{ROUND_LEFT_PAREN}`, `{ROUND_RIGHT_PAREN}` |
 
-## Hook sites applied (19 files)
+## Hook sites applied (22 files)
 
-main.c (run callback, disable at boot), overworld.c (`SetHelpContextForMap` at the four map load paths), title_screen_frlg.c (enable, disable, title context), oak_speech.c, naming_screen.c, option_menu.c, trainer_card.c (front and back), start_menu.c (save context backup and restore), party_menu.c, item_menu.c (bag and PC), battle_main.c (trainer, safari, wild), field_effect.c, field_specials.c, field_player_avatar.c (surfing), plus the supporting changes in text.c, text.h, save_location.c/h.
+main.c (run callback, disable at boot), overworld.c (`SetHelpContextForMap` at the four map load paths), title_screen_frlg.c (enable, disable, title context), oak_speech.c, naming_screen.c, option_menu.c, trainer_card.c (front and back), start_menu.c (save context backup and restore), party_menu.c, item_menu.c (bag and PC), battle_main.c (trainer, safari, wild), field_effect.c, field_specials.c, field_player_avatar.c (surfing), pokemon_summary_screen.c (context follows the page), reshow_battle_screen.c, battle_setup.c (disable during the transition, enable after) and evolution_scene.c (disable, enable at the learn-move step), plus the supporting changes in text.c, text.h, save_location.c/h.
 
 ## Not yet hooked
 
 These pokefirered sites have no clear counterpart yet or live in code the expansion has reworked. Until they are hooked the help menu opens with the overworld context, or stays enabled, on those screens:
 
-- `pokemon_summary_screen.c` (info, skills and moves contexts)
 - Pokedex (`pokedex.c` / `pokedex_plus_hgss.c` replace pokefirered's `pokedex_screen.c`)
 - `player_pc.c`, `item_pc.c`, `mail.c`, `pokemon_storage_system*` (PC contexts)
-- `reshow_battle_screen.c` (battle context after returning from the bag or party)
-- `HelpSystem_Enable` / `HelpSystem_Disable` pairs in `daycare.c`, `evolution_scene.c`, `trade_scene.c`, `seagallop.c`, `link.c`, `link_rfu_2.c`, `ereader_screen.c`, `mystery_gift_menu.c`, `battle_setup.c`, `union_room_chat.c`, `hall_of_fame.c`, `berry_fix_program.c`, `teachy_tv.c`
+- `HelpSystem_Enable` / `HelpSystem_Disable` pairs in `daycare.c`, `trade_scene.c` (trade evolution too), `seagallop.c`, `link.c`, `link_rfu_2.c`, `ereader_screen.c`, `mystery_gift_menu.c`, `union_room_chat.c`, `hall_of_fame.c`, `berry_fix_program.c`, `teachy_tv.c`
 - `Field_AskSaveTheGame` context (script-triggered save prompt)
 - quest_log.c already toggles `gHelpSystemEnabled` around playback.
 
 ## Verification
 
-CI proves the pack applies, compiles and links in both modes and that the game still boots to the overworld and passes the Quest Log record, save, reload and playback test with the Help System applied. Opening the help menu at runtime is not yet tested.
+CI proves the pack applies, compiles and links in both modes and that the game still boots to the overworld and passes the Quest Log record, save, reload and playback test with the Help System applied. The smoke test also presses L in the overworld, checks the help menu opens (`gHelpSystemOpenCount`, overworld ticks stall), presses A then L and checks it closes (`gHelpSystemCloseCount`, ticks resume). Menu contents and per-screen contexts are not inspected.
