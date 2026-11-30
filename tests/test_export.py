@@ -53,3 +53,14 @@ def test_export_trainers(tmp_path):
 
 def test_text_accent():
     assert text.decode(bytes([0xBB + 15, 0x1B, 0xFF])) == "Pé"
+
+
+def test_to_source_codes():
+    # "Hi" newline-paragraph "{PLAYER}!"
+    data = bytes([0xC2, 0xDD, 0xFB, 0xFD, 0x01, 0xAB, 0xFE, 0xFF])
+    s, problems = text.to_source(data)
+    assert s == "Hi\\p{PLAYER}!\\n" and not problems
+
+
+def test_trainer_name_ampersand():
+    assert text.decode(bytes([0xBB, 0x2D, 0xBC, 0xFF])) == "A&B"

@@ -83,7 +83,7 @@ def _hdr_ok(rom: Rom, o: int | None) -> bool:
 def anchor_map_groups(rom: Rom) -> int:
     """Find gMapGroups: a table of pointers to arrays of pointers to map headers."""
     best_n, best_o = 0, -1
-    lo, hi = 0x200000, min(rom.size - 4, 0x600000)
+    lo, hi = 0x100000, rom.size - 4  # modern-compiler builds place data elsewhere, so scan the whole ROM
     for o in range(lo, hi, 4):
         n = 0
         while o + 4 * n + 4 <= rom.size and n < 64:
