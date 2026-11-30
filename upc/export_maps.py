@@ -32,15 +32,28 @@ def _flag(v: int, rep: dict) -> str:
     return "0" if v == 0 else _name("flags", v, rep, hex(v))
 
 
+class _queues(dict):
+    """Stock events by position. Several events can share a position, so each lookup consumes the next one."""
+
+    def __init__(self, items, key):
+        super().__init__()
+        for it in items:
+            self.setdefault(key(it), []).append(it)
+
+    def take(self, key):
+        q = self.get(key)
+        return q.pop(0) if q else None
+
+
 def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
     exp = ent["exp"]
-    stock_obj = {(o["x"], o["y"]): o for o in exp["objects"]}
-    stock_coord = {(o["x"], o["y"]): o for o in exp["coords"]}
-    stock_bg = {(o["x"], o["y"]): o for o in exp["bgs"]}
+    stock_obj = _queues(exp["objects"], lambda o: (o["x"], o["y"]))
+    stock_coord = _queues(exp["coords"], lambda o: (o["x"], o["y"], o.get("var_value")))
+    stock_bg = _queues(exp["bgs"], lambda o: (o["x"], o["y"]))
     tail = bytes.fromhex(m["tail"])
     out = {
         "id": ent["const"], "name": exp["name"],
-        "layout": T["layouts"].get(str(m["layout_id"]), {}).get("id", "LAYOUT_UNKNOWN_%d" % m["layout_id"]),
+        "layout": T["layouts"].get(str(m["layout_id"]), {}).get("exp_id", "LAYOUT_UNKNOWN_%d" % m["layout_id"]),
         "music": _name("music", m["music"], rep) if m["music"] != 0xFFFF else "MUS_DUMMY",
         "region": "REGION_KANTO",
         "region_map_section": _name("mapsec", m["region_section"], rep),
@@ -54,7 +67,9 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
         "floor_number": tail[2] - 256 if tail[2] > 127 else tail[2],
         "battle_scene": _name("battle_scene", tail[3], rep),
     }
-    if m.get("connections") is not None:
+    if m.get("connections_offset") is None:
+        out["connections"] = 0  # the expansion writes no connection table as a literal 0
+    elif m.get("connections") is not None:
         out["connections"] = []
         for c in m["connections"]:
             tgt = T["maps"].get(f"{c['group']}.{c['map']}")
@@ -63,14 +78,21 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
     ev = m.get("events", {"objects": [], "warps": [], "coords": [], "bgs": []})
     objs = []
     for i, o in enumerate(ev["objects"]):
-        st = stock_obj.get((o["x"], o["y"]))
+        if o["kind"] == 255:  # FRLG clone object: target local id at +8, map num at +12, map group at +14
+            st = stock_obj.take((o["x"], o["y"]))
+            tgt = T["maps"].get(f"{o['trainer_range_or_berry']}.{o['trainer_type']}")
+            objs.append({"type": "clone", "graphics_id": _name("gfx", o["graphics_id"], rep), "x": o["x"], "y": o["y"],
+                         "target_local_id": (st or {}).get("target_local_id") or str(o["elevation"]),
+                         "target_map": tgt["const"] if tgt else "MAP_UNKNOWN"})
+            continue
+        st = stock_obj.take((o["x"], o["y"]))
         d = {}
         if st and st.get("local_id"):
             d["local_id"] = st["local_id"]
         elif o["local_id"] != i + 1:
             rep.setdefault("object_local_id_not_sequential", []).append(f"{ent['const']}#{i}")
         if o["kind"] != 0:
-            rep.setdefault("object_kind_not_normal", []).append(f"{ent['const']}#{i}")
+            rep.setdefault("object_kind_unknown", []).append(f"{ent['const']}#{i}")
         d.update({
             "type": "object", "graphics_id": _name("gfx", o["graphics_id"], rep),
             "x": o["x"], "y": o["y"], "elevation": o["elevation"],
@@ -92,11 +114,13 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
     out["warp_events"] = []
     for w in ev["warps"]:
         tgt = T["maps"].get(f"{w['dest_group']}.{w['dest_map']}")
+        dyn = w["dest_group"] == 0x7F and w["dest_map"] == 0x7F
         out["warp_events"].append({"x": w["x"], "y": w["y"], "elevation": w["elevation"],
-                                   "dest_map": tgt["const"] if tgt else "MAP_UNKNOWN", "dest_warp_id": str(w["warp_id"])})
+                                   "dest_map": "MAP_DYNAMIC" if dyn else (tgt["const"] if tgt else "MAP_UNKNOWN"),
+                                   "dest_warp_id": "WARP_ID_DYNAMIC" if dyn and w["warp_id"] == 0x7F else str(w["warp_id"])})
     out["coord_events"] = []
     for c in ev["coords"]:
-        st = stock_coord.get((c["x"], c["y"]))
+        st = stock_coord.take((c["x"], c["y"], str(c["trigger_value"])))
         label = (st or {}).get("script") or (f"{exp['name']}_EventScript_{c['script_offset']:06X}" if c["script_offset"] else "0x0")
         if not st:
             rep.setdefault("generated_script_labels", []).append(label)
@@ -113,7 +137,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
                                      "item": FRTABLES["items"].get(str(item), f"ITEM_{item}"),
                                      "flag": _flag(1000 + flag_idx, rep), "quantity": qu & 0x7F, "underfoot": bool(qu >> 7)})
         elif b["kind"] <= 4:
-            st = stock_bg.get((b["x"], b["y"]))
+            st = stock_bg.take((b["x"], b["y"]))
             label = (st or {}).get("script") or f"{exp['name']}_EventScript_{b['script_offset']:06X}"
             if not st:
                 rep.setdefault("generated_script_labels", []).append(label)
@@ -132,6 +156,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) 
     by_id = {l["id"]: l for l in layouts["layouts"]}
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
     done = skipped = 0
+    written: list[str] = []
     for m in maps["maps"]:
         ent = T["maps"].get(f"{m['group']}.{m['num']}")
         if not ent or ent["exp"] is None:
@@ -145,16 +170,17 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) 
         (d / "map.json").write_text(json.dumps(mj, indent=2) + "\n")
         # layout: block data and border from the ROM, tileset names from the expansion's own entry
         lid = T["layouts"].get(str(m["layout_id"]))
+        written.append(ent["exp"]["name"])
         lay = lay_by_off.get(m["layout_offset"])
         if lid and lid["exp"] and lay and lay["blockdata_offset"] is not None:
-            e = by_id.get(lid["id"], lid["exp"])
+            e = by_id.get(lid["exp_id"], lid["exp"])
             w, h = lay["width"], lay["height"]
             (tree / e["blockdata_filepath"]).parent.mkdir(parents=True, exist_ok=True)
             (tree / e["blockdata_filepath"]).write_bytes(rom.raw(lay["blockdata_offset"], 2 * w * h))
             if lay["border_offset"] is not None:
                 (tree / e["border_filepath"]).write_bytes(rom.raw(lay["border_offset"], 2 * e.get("border_width", 2) * e.get("border_height", 2)))
             e["width"], e["height"] = w, h
-            if lid["id"] not in by_id:
+            if lid["exp_id"] not in by_id:
                 layouts["layouts"].append(e)
         else:
             rep.setdefault("layout_not_exported", []).append(ent["const"])
@@ -164,5 +190,5 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) 
     for k in list(out):
         if isinstance(out[k], list) and k not in ("unmapped",) and not k.startswith("unmapped_"):
             out[k] = {"count": len(out[k]), "sample": out[k][:8]}
-    out.update({"maps_written": done, "maps_without_expansion_counterpart": skipped})
+    out.update({"written_maps": written, "maps_written": done, "maps_without_expansion_counterpart": skipped})
     return out

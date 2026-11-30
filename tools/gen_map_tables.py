@@ -18,12 +18,25 @@ fr, ex = Path(sys.argv[1]), Path(sys.argv[2])
 C = fr / "include/constants"
 
 
+PREFER = set()  # constant names the pokefirered maps actually use; chosen over aliases of the same value
+
+
 def table(path, prefix, skip=()):
     out = {}
     for n, v in defines(path).items():
         if n.startswith(prefix) and not n.endswith(("_COUNT", "_START", "_END", "_NONE_")) and n not in skip:
-            out.setdefault(v, n)
+            if v not in out or (n in PREFER and out[v] not in PREFER):
+                out[v] = n
     return out
+
+
+_groups = json.loads((fr / "data/maps/map_groups.json").read_text())
+for _g in _groups["group_order"]:
+    for _n in _groups[_g]:
+        _m = json.loads((fr / f"data/maps/{_n}/map.json").read_text())
+        PREFER.update(x for x in (_m.get("music"), _m.get("weather"), _m.get("map_type"), _m.get("battle_scene")) if x)
+        for _o in _m.get("object_events", []):
+            PREFER.update(x for x in (_o.get("graphics_id"), _o.get("movement_type"), _o.get("trainer_type")) if x)
 
 
 gfx = table(C / "event_objects.h", "OBJ_EVENT_GFX_")
@@ -52,6 +65,7 @@ ex_layouts = {l["id"]: l for l in json.loads((ex / "data/layouts/layouts.json").
 learn = {k: {} for k in ("gfx", "movement", "music", "mapsec", "weather", "map_type", "battle_scene", "trainer_type")}
 bad = []
 counts = {}
+counts_l = {}
 
 
 def pair(kind, a, b):
@@ -82,10 +96,14 @@ for (g, n), m in fr_maps.items():
                     pair("gfx", o.get("graphics_id"), e.get("graphics_id"))
                     pair("movement", o.get("movement_type"), e.get("movement_type"))
                     pair("trainer_type", o.get("trainer_type"), e.get("trainer_type"))
+            fl = m["layout"]
+            counts_l.setdefault(fl, {})
+            counts_l[fl][em["layout"]] = counts_l[fl].get(em["layout"], 0) + 1
             ent["exp"] = {
                 "name": em["name"],
-                "objects": [{"x": o["x"], "y": o["y"], "local_id": o.get("local_id"), "script": o.get("script")} for o in em.get("object_events", [])],
-                "coords": [{"x": o["x"], "y": o["y"], "script": o["script"]} for o in em.get("coord_events", []) if o["type"] == "trigger"],
+                "objects": [{"x": o["x"], "y": o["y"], "local_id": o.get("local_id"), "script": o.get("script"),
+                             "target_local_id": o.get("target_local_id"), "target_map": o.get("target_map")} for o in em.get("object_events", [])],
+                "coords": [{"x": o["x"], "y": o["y"], "var_value": o.get("var_value"), "script": o["script"]} for o in em.get("coord_events", []) if o["type"] == "trigger"],
                 "bgs": [{"x": o["x"], "y": o["y"], "script": o["script"]} for o in em.get("bg_events", []) if o["type"] == "sign"],
                 "layout": em["layout"],
             }
@@ -113,9 +131,15 @@ for p in (ex / "data/maps").glob("*_Frlg/map.json"):
 prefer(flags, [x for x in used_f if x and x != "0"])
 prefer(vrs, [x for x in used_v if x])
 
+def exp_lid(fid):
+    c = counts_l.get(fid)
+    return max(c, key=lambda k: c[k]) if c else fid
+
+
 out = {
     "maps": maps,
-    "layouts": {str(i + 1): {"id": l["id"], "exp": ex_layouts.get(l["id"])} for i, l in enumerate(fr_layouts) if "id" in l},
+    "layouts": {str(i + 1): {"id": l["id"], "exp_id": exp_lid(l["id"]), "exp": ex_layouts.get(exp_lid(l["id"]))}
+                for i, l in enumerate(fr_layouts) if "id" in l},
     "gfx": {str(k): learn["gfx"].get(v, v) for k, v in gfx.items()},
     "movement": {str(k): learn["movement"].get(v, v) for k, v in move.items()},
     "music": {str(k): learn["music"].get(v, v) for k, v in music.items()},

@@ -12,6 +12,7 @@ from pathlib import Path
 stock, new = Path(sys.argv[1]), Path(sys.argv[2])
 args = sys.argv[3:]
 out = args[args.index("--out") + 1] if "--out" in args else None
+only = set(json.loads(Path(args[args.index("--only-from") + 1]).read_text())["maps"]["written_maps"]) if "--only-from" in args else None
 mx = int(args[args.index("--max-differing-maps") + 1]) if "--max-differing-maps" in args else 10**9
 
 fields = Counter()
@@ -19,7 +20,7 @@ examples = {}
 differing, total = [], 0
 for p in sorted((new / "data/maps").glob("*/map.json")):
     s = stock / "data/maps" / p.parent.name / "map.json"
-    if not s.exists():
+    if not s.exists() or (only is not None and p.parent.name not in only):
         continue
     total += 1
     a, b = json.loads(s.read_text()), json.loads(p.read_text())
@@ -33,17 +34,22 @@ for p in sorted((new / "data/maps").glob("*/map.json")):
                     for kk in sorted(set(x) | set(y)):
                         if x.get(kk) != y.get(kk):
                             fields[f"{k}.{kk}"] += 1
-                            examples.setdefault(f"{k}.{kk}", f"{p.parent.name}#{i}: stock={x.get(kk)!r} export={y.get(kk)!r}")
+                            ex = examples.setdefault(f"{k}.{kk}", [])
+                            if len(ex) < 5:
+                                ex.append(f"{p.parent.name}#{i}: stock={x.get(kk)!r} export={y.get(kk)!r}")
                             bad = True
         else:
             fields[k] += 1
-            examples.setdefault(k, f"{p.parent.name}: stock={str(a.get(k))[:100]!r} export={str(b.get(k))[:100]!r}")
+            ex = examples.setdefault(k, [])
+            if len(ex) < 5:
+                ex.append(f"{p.parent.name}: stock={str(a.get(k))[:300]!r} export={str(b.get(k))[:300]!r}")
             bad = True
     if bad:
         differing.append(p.parent.name)
 sl = {l["id"]: l for l in json.loads((stock / "data/layouts/layouts.json").read_text())["layouts"]}
 nl = {l["id"]: l for l in json.loads((new / "data/layouts/layouts.json").read_text())["layouts"]}
 bin_diff, bin_total, dims = [], 0, []
+written = {l for l in (only or set())}
 for i, l in nl.items():
     if i in sl and (sl[i]["width"], sl[i]["height"]) != (l["width"], l["height"]):
         dims.append(i)

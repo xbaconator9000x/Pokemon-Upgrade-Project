@@ -64,3 +64,23 @@ def test_to_source_codes():
 
 def test_trainer_name_ampersand():
     assert text.decode(bytes([0xBB, 0x2D, 0xBC, 0xFF])) == "A&B"
+
+
+def test_map_json_from_synthetic_header():
+    from upc import export_maps as em
+    ent = em.T["maps"]["3.0"]  # Pallet Town in the vanilla group order
+    assert ent["const"] == "MAP_PALLET_TOWN" and ent["exp"]["name"] == "PalletTown_Frlg"
+    lay = next(k for k, v in em.T["layouts"].items() if v["id"] == "LAYOUT_PALLET_TOWN")
+    m = {"group": 3, "num": 0, "layout_id": int(lay), "music": 300, "region_section": 88, "cave": 0, "weather": 2,
+         "map_type": 1, "tail": "01010000", "connections_offset": 1, "connections": [{"direction": 2, "offset": 0, "group": 3, "map": 19}],
+         "events": {"objects": [{"local_id": 1, "graphics_id": 23, "kind": 0, "x": 3, "y": 10, "elevation": 3,
+                                 "movement_type": 2, "movement_range": 0x41, "trainer_type": 0, "trainer_range_or_berry": 0,
+                                 "script_offset": 0x1000, "flag": 0}],
+                    "warps": [], "coords": [], "bgs": []}}
+    rep = {}
+    out = em.map_json(m, ent, None, rep)
+    assert out["music"] == "MUS_RG_PALLET" and out["region_map_section"] == "MAPSEC_PALLET_TOWN"
+    assert out["connections"][0]["direction"] == "up"
+    o = out["object_events"][0]
+    assert o["graphics_id"] == "OBJ_EVENT_GFX_WOMAN_1_FRLG" and o["movement_range_x"] == 1 and o["movement_range_y"] == 4
+    assert o["script"] == "PalletTown_EventScript_SignLady" and o["local_id"] == "LOCALID_PALLET_SIGN_LADY"

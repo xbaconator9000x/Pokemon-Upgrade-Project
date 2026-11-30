@@ -211,14 +211,24 @@ int main(int argc, char **argv)
             shot(dir, "help_00_open");
             press(KEY_A, 30); waitFrames(120);
             shot(dir, "help_01_menu");
-            for (int r = 0; r < 6; r++) {
-                for (int d = 0; d < r; d++) { press(KEY_DOWN, 30); waitFrames(20); }
-                for (int lvl = 0; lvl < 3; lvl++) {
+            // top menu: "What should I do in this situation?" is the second entry; its categories hold the pages with
+            // numbered steps ({CIRCLE_n}) and the {TRIANGLE} marker.
+            press(KEY_DOWN, 30); waitFrames(20);
+            press(KEY_A, 30); waitFrames(60);
+            shot(dir, "help_02_situations");
+            for (int k = 0; k < 6; k++) {
+                if (k > 0) { press(KEY_DOWN, 30); waitFrames(20); }
+                press(KEY_A, 30); waitFrames(60);
+                snprintf(nm, sizeof nm, "help_c%d_topics", k);
+                shot(dir, nm);
+                for (int t = 0; t < 4; t++) {
+                    if (t > 0) { press(KEY_DOWN, 30); waitFrames(20); }
                     press(KEY_A, 30); waitFrames(60);
-                    snprintf(nm, sizeof nm, "help_r%d_l%d", r + 2, lvl + 1);
+                    snprintf(nm, sizeof nm, "help_c%d_t%d_page", k, t);
                     shot(dir, nm);
+                    press(KEY_B, 30); waitFrames(40);
                 }
-                for (int lvl = 0; lvl < 3; lvl++) { press(KEY_B, 30); waitFrames(40); }
+                press(KEY_B, 30); waitFrames(40);
             }
         }
         for (f = 0; f < 3000 && core->busRead8(core, closeAddr) == 0; f++) {

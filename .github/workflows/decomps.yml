@@ -243,9 +243,10 @@ jobs:
         run: |
           python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5
       - name: Compare exported maps with the expansion's own FRLG data
+        continue-on-error: true
         run: |
-          python3 tools/diff_maps.py stock_tree scratch --out map-diff.json || true
-          python3 tools/diff_maps.py stock_tree src --out map-diff-built.json --max-differing-maps 0 || true
+          python3 tools/diff_maps.py stock_tree scratch --only-from export-report-all-maps.json --out map-diff.json || true
+          python3 tools/diff_maps.py stock_tree src --only-from export-report.json --out map-diff-built.json --max-differing-maps 0
       - name: Build FireRed mode with exported data
         working-directory: src
         run: |
