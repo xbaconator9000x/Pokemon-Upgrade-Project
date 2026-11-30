@@ -217,7 +217,7 @@ jobs:
         run: |
           git clone -q --depth 1 https://github.com/pret/pokefirered.git fr
           make -C fr firered MODERN=1 -j$(nproc) -O > build-fr.log 2>&1 || { tail -30 build-fr.log; exit 1; }
-          cp fr/pokefirered.gba "$RUNNER_TEMP/vanilla.gba"
+          ls fr/*.gba; cp fr/pokefirered_modern.gba "$RUNNER_TEMP/vanilla.gba"
           python3 -m upc inspect "$RUNNER_TEMP/vanilla.gba"
       - name: Fetch pinned expansion commit and apply packs
         run: |
