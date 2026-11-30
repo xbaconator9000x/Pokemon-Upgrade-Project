@@ -15,6 +15,14 @@ import json as _json
 from pathlib import Path as _Path
 
 _TRAINER_NAMES = _json.loads((_Path(__file__).parent / "data" / "frlg_tables.json").read_text())["trainers"]
+_MAP_NAMES = {k: v["const"] for k, v in _json.loads((_Path(__file__).parent / "data" / "frlg_maps.json").read_text())["maps"].items()}
+
+
+def _map_ref(group: int, num: int) -> str:
+    """The expansion renumbers its FRLG map groups, so refer to maps by constant, not by FireRed's group and number."""
+    if group == 0x7F and num == 0x7F:
+        return "MAP_DYNAMIC"
+    return _MAP_NAMES.get(f"{group}.{num}") or f"0x{(group << 8) | num:04X}"
 from .scripts import TRAINER_BATTLE_TYPES, load_defs
 
 # FireRed command -> expansion macro of the same job (same opcode, compatible layout).
@@ -153,7 +161,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     out_args: list[str] = []
     if name in WARP_COMMANDS and {"map_group", "map_num", "warp_id", "x", "y"} <= {k for k, _ in items}:
         d = dict(items)
-        mapv = f"0x{(d['map_group'] << 8) | d['map_num']:04X}"
+        mapv = _map_ref(d["map_group"], d["map_num"])
         wid, x, y = d["warp_id"], d["x"], d["y"]
         dummy_xy = x == 0xFFFF and y == 0xFFFF
         if dummy_xy and wid == 0xFF:
@@ -169,7 +177,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
         while i < len(items):
             k, v = items[i]
             if k == "map_group" and i + 1 < len(items) and items[i + 1][0] == "map_num":
-                out_args.append(f"0x{(v << 8) | items[i + 1][1]:04X}")
+                out_args.append(_map_ref(v, items[i + 1][1]))
                 i += 2
                 continue
             if k == "special_id":

@@ -84,3 +84,10 @@ def test_map_json_from_synthetic_header():
     o = out["object_events"][0]
     assert o["graphics_id"] == "OBJ_EVENT_GFX_WOMAN_1_FRLG" and o["movement_range_x"] == 1 and o["movement_range_y"] == 4
     assert o["script"] == "PalletTown_EventScript_SignLady" and o["local_id"] == "LOCALID_PALLET_SIGN_LADY"
+
+
+def test_translator_refers_to_maps_by_name():
+    from upc import translate
+    assert translate._map_ref(3, 0) == "MAP_PALLET_TOWN"
+    assert translate._map_ref(0x7F, 0x7F) == "MAP_DYNAMIC"
+    assert translate._map_ref(200, 5) == "0xC805"
