@@ -8,6 +8,11 @@
 #include "script.h"
 #include "overworld.h"
 #include "upc_selftest_label.h"
+#ifdef UPC_SELFTEST_WARP_MAP
+#include "constants/maps.h"
+#include "field_screen_effect.h"
+#include "field_player_avatar.h"
+#endif
 
 extern const u8 UPC_SELFTEST_SCRIPT[];
 volatile u32 gUpcSelfTest[4];
@@ -23,7 +28,15 @@ void UpcSelfTestTick(void)
             if (++gUpcSelfTest[0] > 180)
             {
                 gUpcSelfTest[1] = 1;
+#ifdef UPC_SELFTEST_WARP_MAP
+                // map picture mode (tools/selftest/map_smoke.c): go to the exported map instead of running a script
+                SetWarpDestination(MAP_GROUP(UPC_SELFTEST_WARP_MAP), MAP_NUM(UPC_SELFTEST_WARP_MAP), WARP_ID_NONE, UPC_SELFTEST_WARP_X, UPC_SELFTEST_WARP_Y);
+                DoWarp();
+                ResetInitialPlayerAvatarState();
+                gUpcSelfTest[2] = 1;
+#else
                 ScriptContext_SetupScript(UPC_SELFTEST_SCRIPT);
+#endif
             }
         }
         else

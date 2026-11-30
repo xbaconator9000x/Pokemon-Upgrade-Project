@@ -135,10 +135,12 @@ def compare_script(a, b, where):
             return False
         for k in sorted(set(x["args"]) | set(y["args"])):
             va, vb = x["args"].get(k), y["args"].get(k)
-            if va is not None and vb is not None and A.is_ptr(va) and B.is_ptr(vb):
+            if x["name"] in ("callnative", "gotonative") and k == "func":
+                stats["native_calls_not_compared"] += 1  # code addresses differ by build; the callee is not compared
+            elif va is not None and vb is not None and A.is_ptr(va) and B.is_ptr(vb):
                 kd = ptr_kind(x, k)
                 if x["name"] == "trainerbattle":
-                    kd = "text" if "text" in k or k in ("lose_text", "intro_text", "victory_text", "not_enough_pkmn_text") else "script"
+                    kd = "script" if "script" in k else "text"  # the other trainerbattle pointers are texts (intro, defeat, cannot battle)
                 if kd == "unknown" and x["name"] != "trainerbattle":
                     kd = "script" if "script" in k or k == "destination" else "text"
                 push(kd, A.off(va), B.off(vb), f"{where}#{i}.{x['name']}.{k}")
@@ -183,7 +185,8 @@ while queue:
     except Exception as e:  # report, never hide
         note("error", where, repr(e))
 rep = {"entry_labels": len(roots), "scripts_compared": total, "scripts_identical": ident,
-       "scripts_different": total - ident, "difference_categories": dict(stats.most_common()), "quest_log_calls_ignored": dict(dropped), "examples": examples}
+       "scripts_different": total - ident, "difference_categories": {k: v for k, v in stats.most_common() if k != "native_calls_not_compared"},
+       "native_calls_not_compared": stats["native_calls_not_compared"], "quest_log_calls_ignored": dict(dropped), "examples": examples}
 if opt("--out"):
     Path(opt("--out")).write_text(json.dumps(rep, indent=1))
 print(json.dumps({k: v for k, v in rep.items() if k != "examples"}, indent=1))

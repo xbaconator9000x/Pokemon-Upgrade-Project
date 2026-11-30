@@ -121,7 +121,7 @@ class Plan:
         self.used_labels: set[str] = set()
         self.values = json.loads((Path(__file__).parent / "data" / "script_values.json").read_text())
         self.value_fn = self._value
-        self.ctx_hint = type("Hint", (), {"item": False})()
+        self.ctx_hint = type("Hint", (), {"item": False, "setvar": None})()
         from .export import expansion_constants
         self.valid = {"vars": expansion_constants(self.tree, "vars.h", "VAR_") | expansion_constants(self.tree, "vars_frlg.h", "VAR_"),
                       "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_")}
@@ -340,6 +340,9 @@ class Plan:
             return next((a for a in self.T["flag_aliases"].get(str(v), []) if a in self.valid["flags"]), None)
         if arg == "trainer" and cmd in ("settrainerflag", "cleartrainerflag", "checktrainerflag"):
             return FRTABLES["trainers"].get(str(v))
+        fam = getattr(self.ctx_hint, "setvar", None)
+        if fam and cmd == "setvar" and arg == "value" and v < len(translate.SETVAR_FAMILIES[fam]):
+            return translate.SETVAR_FAMILIES[fam][v]
         if cmd == "setorcopyvar" and arg == "source" and getattr(self.ctx_hint, "item", None) and v < 0x4000:
             cmd, arg = ("additem", "itemId") if self.ctx_hint.item == "item" else ("playbgm", "song")
         for cat, spec in self.values["decoded_args"].items():

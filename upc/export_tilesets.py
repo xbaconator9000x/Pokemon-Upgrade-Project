@@ -1,0 +1,333 @@
+"""Slice 2 exporter: tilesets (graphics, palettes, metatiles, metatile attributes) from a FireRed ROM.
+
+A map layout in the ROM points at two `struct Tileset` records (primary, secondary). Each record points at
+LZ77 (or raw) 4bpp tiles, sixteen 16-colour palettes, metatile definitions (16 bytes each) and metatile attributes
+(4 bytes each in FireRed). The expansion keeps the same things as files under data/tilesets/<primary|secondary>/<name>/
+(tiles.png, palettes/NN.pal, metatiles.bin, metatile_attributes.bin) that its C headers include by path, so a
+tileset is exported by overwriting those files. Which expansion tileset a ROM tileset corresponds to comes from the
+layouts: the expansion's layout entry (already chosen by the map export) names its two tilesets.
+
+What is not read: animation frames (the callback is machine code), so the expansion's own animation callbacks and
+frames stay. Tilesets that no exported layout reaches are not touched. A tileset that has no expansion counterpart
+is reported, not invented.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import struct
+import zlib
+from pathlib import Path
+
+from .rom import Rom
+
+BEHAVIORS = json.loads((Path(__file__).parent / "data" / "metatile_behaviors.json").read_text()) \
+    if (Path(__file__).parent / "data" / "metatile_behaviors.json").exists() else {"map": {}}
+PRIMARY_METATILES = 640  # NUM_METATILES_IN_PRIMARY in FireRed
+TOTAL_METATILES = 1024
+MAX_TILES = 1024
+
+
+def lz77_decompress(data: bytes, off: int = 0) -> bytes:
+    """GBA BIOS LZ77 (type 0x10). Raises ValueError on a malformed stream."""
+    if off + 4 > len(data) or data[off] != 0x10:
+        raise ValueError("not an LZ77 stream")
+    size = data[off + 1] | data[off + 2] << 8 | data[off + 3] << 16
+    out = bytearray()
+    p = off + 4
+    while len(out) < size:
+        if p >= len(data):
+            raise ValueError("LZ77 stream ends early")
+        flags = data[p]
+        p += 1
+        for bit in range(8):
+            if len(out) >= size:
+                break
+            if flags & (0x80 >> bit):
+                if p + 2 > len(data):
+                    raise ValueError("LZ77 stream ends early")
+                b0, b1 = data[p], data[p + 1]
+                p += 2
+                n = (b0 >> 4) + 3
+                disp = ((b0 & 15) << 8 | b1) + 1
+                if disp > len(out):
+                    raise ValueError("LZ77 back reference before start")
+                for _ in range(n):
+                    out.append(out[-disp])
+            else:
+                out.append(data[p])
+                p += 1
+    return bytes(out[:size])
+
+
+def lz77_compress(data: bytes) -> bytes:
+    """Literal-only LZ77 stream (valid, not small). Used by tests to make fixtures."""
+    out = bytearray([0x10, len(data) & 255, len(data) >> 8 & 255, len(data) >> 16 & 255])
+    for i in range(0, len(data), 8):
+        chunk = data[i:i + 8]
+        out.append(0)
+        out += chunk
+    return bytes(out)
+
+
+def read_tileset(rom: Rom, off: int) -> dict | None:
+    """Parse a FireRed `struct Tileset` at file offset `off`; None if it does not look like one."""
+    if off is None or off + 24 > rom.size:
+        return None
+    comp, sec = rom.u8(off), rom.u8(off + 1)
+    if comp > 1 or sec > 1:
+        return None
+    t = {"offset": off, "compressed": bool(comp), "secondary": bool(sec)}
+    for key, o in (("tiles", 4), ("palettes", 8), ("metatiles", 12), ("attributes", 20)):
+        p = rom.ptr_at(off + o)
+        if p is None:
+            return None
+        t[key] = p
+    t["callback"] = rom.u32(off + 16)
+    return t
+
+
+def decode_tiles(rom: Rom, t: dict) -> bytes:
+    if t["compressed"]:
+        return lz77_decompress(rom.data, t["tiles"])
+    return rom.raw(t["tiles"], 32 * (PRIMARY_METATILES if not t["secondary"] else MAX_TILES - PRIMARY_METATILES))
+
+
+def gba_pal_to_jasc(raw: bytes) -> str:
+    """16 little-endian BGR555 colours to a JASC-PAL file the way gbagfx writes it (CRLF, 5 to 8 bit by *255/31)."""
+    lines = ["JASC-PAL", "0100", "16"]
+    for i in range(16):
+        v = raw[2 * i] | raw[2 * i + 1] << 8
+        lines.append(" ".join(str(c * 255 // 31) for c in (v & 31, v >> 5 & 31, v >> 10 & 31)))
+    return "\r\n".join(lines) + "\r\n"
+
+
+def jasc_to_gba_pal(text: str) -> bytes:
+    vals = text.replace("\r", "").split("\n")[3:19]
+    out = bytearray()
+    for ln in vals:
+        r, g, b = (int(x) // 8 for x in ln.split())
+        out += struct.pack("<H", r | g << 5 | b << 10)
+    return bytes(out)
+
+
+def tile_columns(count: int) -> int:
+    """Image width in tiles: 16 when the count allows it, else the largest divisor of the count up to 16."""
+    for w in (16, 8, 4, 2):
+        if count % w == 0:
+            return w
+    return 1
+
+
+def _chunk(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+
+def tiles_to_png(tiles: bytes, palette: bytes | None = None) -> bytes:
+    """4bpp tile data to a 4-bit indexed PNG: tiles left to right, top to bottom. The palette is cosmetic; the
+    build reads the pixel values, which are the palette indexes."""
+    count = len(tiles) // 32
+    cols = tile_columns(count)
+    rows = count // cols
+    w, h = cols * 8, rows * 8
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        ty, py = divmod(y, 8)
+        row = bytearray(w // 2)
+        for tx in range(cols):
+            base = (ty * cols + tx) * 32 + py * 4
+            for k in range(4):
+                b = tiles[base + k]  # low nibble is the left pixel in GBA 4bpp
+                row[tx * 4 + k] = (b & 15) << 4 | b >> 4
+        raw += row
+    pal = bytearray()
+    for i in range(16):
+        if palette and len(palette) >= 32:
+            v = palette[2 * i] | palette[2 * i + 1] << 8
+            pal += bytes((c * 255 // 31) for c in (v & 31, v >> 5 & 31, v >> 10 & 31))
+        else:
+            pal += bytes([i * 17] * 3)
+    return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 4, 3, 0, 0, 0))
+            + _chunk(b"PLTE", bytes(pal)) + _chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + _chunk(b"IEND", b""))
+
+
+def png_to_tiles(png: bytes) -> bytes:
+    """Inverse of tiles_to_png for non-interlaced 4-bit and 8-bit indexed PNGs (as the expansion's tiles are)."""
+    if png[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    p, idat, hdr = 8, b"", None
+    while p < len(png):
+        n, kind = struct.unpack(">I4s", png[p:p + 8])
+        body = png[p + 8:p + 8 + n]
+        if kind == b"IHDR":
+            hdr = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        p += 12 + n
+    w, h, depth, ctype, _, _, interlace = hdr
+    if ctype != 3 or depth not in (4, 8) or interlace:
+        raise ValueError("only non-interlaced indexed PNGs are supported")
+    stride = (w * depth + 7) // 8
+    raw = zlib.decompress(idat)
+    rows, prev = [], bytearray(stride)
+    bpp = 1
+    q = 0
+    for _ in range(h):
+        f = raw[q]
+        line = bytearray(raw[q + 1:q + 1 + stride])
+        q += 1 + stride
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 255
+        rows.append(bytes(line))
+        prev = line
+    px = []
+    for line in rows:
+        if depth == 8:
+            px.append([v & 15 for v in line])
+        else:
+            r = []
+            for v in line:
+                r += [v >> 4, v & 15]
+            px.append(r[:w])
+    cols, trows = w // 8, h // 8
+    out = bytearray()
+    for ty in range(trows):
+        for tx in range(cols):
+            for py in range(8):
+                row = px[ty * 8 + py]
+                for k in range(4):
+                    out.append(row[tx * 8 + 2 * k] | row[tx * 8 + 2 * k + 1] << 4)
+    return bytes(out)
+
+
+# --- what the target tree calls things -------------------------------------------------------------------------
+
+def parse_tree(tree: Path) -> dict:
+    """tileset C name -> {tiles, palettes[16], metatiles, attributes} file paths (relative to the tree), read from the
+    expansion's own headers.h, graphics.h and metatiles.h."""
+    base = tree / "src/data/tilesets"
+    tiles, pals, metas, attrs = {}, {}, {}, {}
+    gt = (base / "graphics.h").read_text() if (base / "graphics.h").exists() else ""
+    for m in re.finditer(r"gTilesetTiles_(\w+)\[\]\s*=\s*INCGFX_U32\(\"([^\"]+)\"", gt):
+        tiles[m[1]] = m[2]
+    for m in re.finditer(r"gTilesetPalettes_(\w+)\[\]\[16\]\s*=\s*\{(.*?)\};", gt, re.S):
+        pals[m[1]] = re.findall(r"\"([^\"]+\.pal)\"", m[2])
+    mt = (base / "metatiles.h").read_text() if (base / "metatiles.h").exists() else ""
+    for m in re.finditer(r"gMetatiles_(\w+)\[\]\s*=\s*INCBIN_U16\(\"([^\"]+)\"", mt):
+        metas[m[1]] = m[2]
+    for m in re.finditer(r"gMetatileAttributes_(\w+)\[\]\s*=\s*INCBIN_U16\(\"([^\"]+)\"", mt):
+        attrs[m[1]] = m[2]
+    out = {}
+    hd = (base / "headers.h").read_text() if (base / "headers.h").exists() else ""
+    for m in re.finditer(r"const struct Tileset (gTileset_\w+)\s*=\s*\{(.*?)\};", hd, re.S):
+        body = m[2]
+        def key(field, prefix):
+            r = re.search(r"\." + field + r"\s*=\s*" + prefix + r"(\w+)\s*,", body)
+            return r[1] if r else None
+        kt, kp, km, ka = key("tiles", "gTilesetTiles_"), key("palettes", "gTilesetPalettes_"), \
+            key("metatiles", "gMetatiles_"), key("metatileAttributes", "gMetatileAttributes_")
+        if kt in tiles and kp in pals and km in metas and ka in attrs:
+            out[m[1]] = {"tiles": tiles[kt], "palettes": pals[kp], "metatiles": metas[km], "attributes": attrs[ka],
+                         "symbols": {"palettes": "gTilesetPalettes_" + kp, "metatiles": "gMetatiles_" + km,
+                                     "attributes": "gMetatileAttributes_" + ka},
+                         "secondary": "TRUE" in re.search(r"\.isSecondary\s*=\s*(\w+)", body)[1] if re.search(r"\.isSecondary\s*=\s*(\w+)", body) else None}
+    return out
+
+
+def metatile_counts(layouts: list[dict], rom: Rom) -> dict:
+    """Highest metatile id used per ROM tileset offset, from the block data of every layout that uses it."""
+    best: dict[int, int] = {}
+    for lay in layouts:
+        bd, w, h = lay.get("blockdata_offset"), lay["width"], lay["height"]
+        if bd is None or not (0 < w <= 1024 and 0 < h <= 1024):
+            continue
+        ids = [rom.u16(bd + 2 * i) & 0x3FF for i in range(w * h)]
+        hi_p = max([i for i in ids if i < PRIMARY_METATILES], default=-1) + 1
+        hi_s = max([i - PRIMARY_METATILES for i in ids if i >= PRIMARY_METATILES], default=-1) + 1
+        for key, hi in (("primary_tileset_offset", hi_p), ("secondary_tileset_offset", hi_s)):
+            o = lay.get(key)
+            if o is not None:
+                best[o] = max(best.get(o, 0), hi)
+    return best
+
+
+def remap_attributes(raw: bytes, table: dict | None = None) -> bytes:
+    """FireRed metatile attributes (u32 each): the 9-bit behavior id is renumbered to the expansion's FRLG id, the
+    terrain, encounter and layer bits are the same in both and stay."""
+    table = BEHAVIORS["map"] if table is None else table
+    out = bytearray(raw)
+    for i in range(0, len(raw) - 3, 4):
+        v = struct.unpack_from("<I", raw, i)[0]
+        b = v & 0x1FF
+        struct.pack_into("<I", out, i, (v & ~0x1FF) | table.get(str(b), b))
+    return bytes(out)
+
+
+def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layouts: list[dict], remap_behaviors: bool = True) -> dict:
+    """pairs: (ROM layout dict, expansion layout entry) for every exported map. Writes the tileset files into `tree`."""
+    tree = Path(tree)
+    known = parse_tree(tree)
+    used = metatile_counts(layouts, rom)
+    plan: dict[str, int] = {}  # expansion tileset name -> ROM offset
+    conflicts, unnamed = [], set()
+    for lay, ent in pairs:
+        for rkey, ekey in (("primary_tileset_offset", "primary_tileset"), ("secondary_tileset_offset", "secondary_tileset")):
+            off, name = lay.get(rkey), ent.get(ekey)
+            if off is None or not name:
+                continue
+            if name not in known:
+                unnamed.add(name)
+                continue
+            if plan.setdefault(name, off) != off:
+                conflicts.append({"tileset": name, "offsets": [hex(plan[name]), hex(off)]})
+    written, errors, hints = [], [], 0
+    for name, off in sorted(plan.items()):
+        t = read_tileset(rom, off)
+        files = known[name]
+        if t is None:
+            errors.append({"tileset": name, "error": "no struct Tileset at ROM offset " + hex(off)})
+            continue
+        try:
+            tiles = decode_tiles(rom, t)
+        except ValueError as e:
+            errors.append({"tileset": name, "error": str(e)})
+            continue
+        pal_raw = rom.raw(t["palettes"], 16 * 32)
+        stock = tree / files["metatiles"]
+        if stock.exists():
+            n = stock.stat().st_size // 16  # the expansion's own count, so unused trailing metatiles are kept
+            hints += 1
+        else:
+            n = used.get(off, 0)
+        cap = PRIMARY_METATILES if not t["secondary"] else TOTAL_METATILES - PRIMARY_METATILES
+        n = min(n, cap)
+        for rel in files["palettes"]:
+            (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tree / files["tiles"]).parent.mkdir(parents=True, exist_ok=True)
+        (tree / files["tiles"]).write_bytes(tiles_to_png(tiles, pal_raw[:32]))
+        for i, rel in enumerate(files["palettes"][:16]):
+            with open(tree / rel, "w", newline="") as f:
+                f.write(gba_pal_to_jasc(pal_raw[32 * i:32 * i + 32]))
+        (tree / files["metatiles"]).parent.mkdir(parents=True, exist_ok=True)
+        (tree / files["metatiles"]).write_bytes(rom.raw(t["metatiles"], 16 * n))
+        attrs = rom.raw(t["attributes"], 4 * n)
+        (tree / files["attributes"]).write_bytes(remap_attributes(attrs) if remap_behaviors else attrs)
+        written.append({"tileset": name, "tiles": len(tiles) // 32, "metatiles": n, "rom_offset": hex(off)})
+    return {"tilesets_written": len(written), "tilesets": written, "conflicts": conflicts,
+            "layout_tilesets_unknown_to_tree": sorted(unnamed), "errors": errors,
+            "metatile_count_from_tree": hints,
+            "animations": "not exported: the expansion's own animation callbacks and frames are kept"}

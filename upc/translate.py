@@ -298,11 +298,68 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     return (f"\t{target} " + ", ".join(out_args) if out_args else f"\t{target}") + trailer
 
 
+# Constant families that a plain `setvar` hides. FireRed numbers them from 0, the expansion offsets them (in-game
+# trades start after the Emerald ones, fan club members after other field specials), so the value is written as the
+# name. Only recognised by what consumes the variable right after, otherwise the number is left alone.
+SETVAR_FAMILIES = {
+    "trade": ["INGAME_TRADE_MR_MIME", "INGAME_TRADE_JYNX", "INGAME_TRADE_NIDORAN", "INGAME_TRADE_FARFETCHD",
+              "INGAME_TRADE_NIDORINOA", "INGAME_TRADE_LICKITUNG", "INGAME_TRADE_ELECTRODE", "INGAME_TRADE_TANGELA",
+              "INGAME_TRADE_SEEL"],
+    "fanclub": [f"FANCLUB_MEMBER{n}" for n in range(1, 9)],
+    # FireRed counts its tutor moves from 0 (MOVETUTOR_*); the expansion's FRLG scripts pass the move itself.
+    "tutor": ["MOVE_" + n for n in ("MEGA_PUNCH", "SWORDS_DANCE", "MEGA_KICK", "BODY_SLAM", "DOUBLE_EDGE", "COUNTER",
+                                    "SEISMIC_TOSS", "MIMIC", "METRONOME", "SOFT_BOILED", "DREAM_EATER", "THUNDER_WAVE",
+                                    "EXPLOSION", "ROCK_SLIDE", "SUBSTITUTE", "FRENZY_PLANT", "BLAST_BURN", "HYDRO_CANNON")],
+}
+
+
+_FR_DEFS: dict = {}
+
+
+def _calls_special(rom: Rom, ptr: int, special: str, depth: int = 3) -> bool:
+    """Does the script at `ptr` run the named FireRed special within its first few commands?"""
+    from .scripts import decode_command
+    if not _FR_DEFS:
+        _FR_DEFS.update(load_defs("firered"))
+    if not rom.is_ptr(ptr):
+        return False
+    o = rom.off(ptr)
+    for _ in range(depth):
+        try:
+            cmd, o = decode_command(rom, o, _FR_DEFS)
+        except Exception:
+            return False
+        if cmd["name"] in ("special", "specialvar") and specials.fr_name(cmd["args"].get("special_id", -1)) == special:
+            return True
+        if cmd["name"] in ("end", "return", "goto"):
+            return False
+    return False
+
+
+def _setvar_family(cmds: list[dict], i: int, rom: Rom | None = None) -> str | None:
+    c = cmds[i]
+    if c["name"] != "setvar" or i + 1 >= len(cmds):
+        return None
+    var, nxt = c["args"].get("destination"), cmds[i + 1]
+    if var == 0x8008 and nxt["name"] == "call" and c["args"]["value"] < len(SETVAR_FAMILIES["trade"]) and rom is not None \
+            and _calls_special(rom, nxt["args"]["destination"], "GetInGameTradeSpeciesInfo"):
+        return "trade"  # call EventScript_GetInGameTradeSpeciesInfo
+    if var == 0x8005 and nxt["name"] == "call" and c["args"]["value"] < len(SETVAR_FAMILIES["tutor"]) and rom is not None \
+            and _calls_special(rom, nxt["args"]["destination"], "ChooseMonForMoveTutor"):
+        return "tutor"
+    if var == 0x8004 and nxt["name"] in ("special", "specialvar") and c["args"]["value"] < 8:
+        nm = specials.fr_name(nxt["args"].get("special_id", -1))
+        if nm and "FanClub" in nm:
+            return "fanclub"
+    return None
+
+
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
     """Translate a decoded run of commands (no label line). With a Ctx, `loadword 0, text` followed by a
     msgbox-family `callstd` is written as the expansion's `msgbox` macro."""
     out: list[str] = []
     i = 0
+    braille_open = False
     if ctx:
         ctx.cond_mode = "cmp"
     while i < len(cmds):
@@ -315,6 +372,7 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             i += 2
             continue
         if ctx and hasattr(ctx, "hint"):
+            ctx.hint.setvar = _setvar_family(cmds, i, rom)
             # giveitem idiom: setorcopyvar 0x8000, <item> ... callstd STD_OBTAIN_ITEM / STD_FIND_ITEM
             ctx.hint.item = None
             if c["name"] == "setorcopyvar" and any(x["name"] == "callstd" and x["args"]["function"] in (0, 1, 8, 9)
@@ -327,6 +385,12 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         line = translate_command(rom, c, em_macros, res, ctx)
         if line:
             out.append(line)
+        # The expansion's braillemsgbox closes the braille window after the button press; FireRed's did not need to.
+        if c["name"] == "braillemessage":
+            braille_open = True
+        elif c["name"] == "waitbuttonpress" and braille_open:
+            out.append("\tclosebraillemessage")
+            braille_open = False
         i += 1
     return out
 

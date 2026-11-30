@@ -69,7 +69,8 @@ def decode_command(rom: Rom, o: int, defs: dict[int, dict]) -> tuple[dict, int]:
                 args["special_id"] = v
     if c.get("cases"):
         key = args.get(c["case_arg"])
-        const = TRAINER_BATTLE_TYPES.get(key) if c["name"] == "trainerbattle" else None
+        # trainerbattle's cases are named by type; callnative's single case is keyed 0 and carries a second word
+        const = TRAINER_BATTLE_TYPES.get(key) if c["name"] == "trainerbattle" else (str(key) if key is not None else "0")
         case = c["cases"].get(const) if const else None
         if case is None:
             raise ScriptError(f"unknown {c['name']} variant {key} at 0x{o:x}")

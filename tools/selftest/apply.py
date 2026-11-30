@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Add the exported-script self-test to a built expansion tree (CI only).
 
-usage: apply.py TREE
+usage: apply.py TREE [--warp MAP_CONSTANT,X,Y]
+With --warp the hook warps the player to that map (for tools/selftest/map_smoke.c) instead of running a script.
 Reads TREE/upc_selftest.json (written by `upc export`), copies upc_selftest.c into TREE/src, writes the label header
 and calls UpcSelfTestTick() from the main loop's callback dispatcher."""
 import json
@@ -14,7 +15,11 @@ tree = Path(sys.argv[1])
 here = Path(__file__).resolve().parent
 cfg = json.loads((tree / "upc_selftest.json").read_text())
 shutil.copy(here / "upc_selftest.c", tree / "src/upc_selftest.c")
-(tree / "include/upc_selftest_label.h").write_text(f"#define UPC_SELFTEST_SCRIPT {cfg['script']}\n")
+label = f"#define UPC_SELFTEST_SCRIPT {cfg['script']}\n"
+if "--warp" in sys.argv:
+    wm, wx, wy = sys.argv[sys.argv.index("--warp") + 1].split(",")
+    label += f"#define UPC_SELFTEST_WARP_MAP {wm}\n#define UPC_SELFTEST_WARP_X {wx}\n#define UPC_SELFTEST_WARP_Y {wy}\n"
+(tree / "include/upc_selftest_label.h").write_text(label)
 main = tree / "src/main.c"
 s = main.read_text()
 if "UpcSelfTestTick" not in s:

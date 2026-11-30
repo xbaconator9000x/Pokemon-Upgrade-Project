@@ -1,0 +1,177 @@
+"""Tileset exporter tests with synthetic data: compression, palettes, PNG round trip, behavior remapping and a
+whole synthetic ROM exported into a synthetic expansion tree."""
+import struct
+from pathlib import Path
+
+import pytest
+
+from upc import export_tilesets as ts
+from upc.rom import Rom, ROM_BASE
+
+
+def test_lz77_literals_and_back_reference():
+    # 'abcabcabc': literals a b c then a copy of length 6 at distance 3
+    stream = bytes([0x10, 9, 0, 0, 0b00010000]) + b"abc" + bytes([(6 - 3) << 4, 3 - 1])
+    assert ts.lz77_decompress(stream) == b"abcabcabc"
+    data = bytes(range(40))
+    assert ts.lz77_decompress(ts.lz77_compress(data)) == data
+
+
+def test_lz77_rejects_garbage():
+    with pytest.raises(ValueError):
+        ts.lz77_decompress(b"\x11\x04\x00\x00")
+    with pytest.raises(ValueError):  # back reference before the start
+        ts.lz77_decompress(bytes([0x10, 4, 0, 0, 0x80, 0x00, 0x05]))
+
+
+def test_palette_round_trip_matches_gbagfx_rounding():
+    raw = b"".join(struct.pack("<H", c) for c in [0, 0x7FFF, 0x001F, 0x03E0, 0x7C00] + [0x1234] * 11)
+    text = ts.gba_pal_to_jasc(raw)
+    assert text.startswith("JASC-PAL\r\n0100\r\n16\r\n") and "255 255 255" in text
+    assert ts.jasc_to_gba_pal(text) == raw
+
+
+def test_tiles_png_round_trip():
+    tiles = bytes((i * 7 + j) & 255 for i in range(76) for j in range(32))  # 76 tiles: not a multiple of 16
+    assert ts.tile_columns(76) == 4 and ts.tile_columns(80) == 16
+    png = ts.tiles_to_png(tiles)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert ts.png_to_tiles(png) == tiles
+    assert ts.png_to_tiles(ts.tiles_to_png(tiles[:32 * 80 // 80 * 16])) == tiles[:512]
+
+
+def test_tile_pixel_order():
+    # one tile, first byte 0x21: left pixel 1 (low nibble), right pixel 2
+    tile = bytes([0x21]) + bytes(31)
+    png = ts.tiles_to_png(tile)
+    assert ts.png_to_tiles(png) == tile
+
+
+def test_remap_attributes_keeps_upper_bits():
+    raw = struct.pack("<II", 0x20000000 | 0x20, 0x2200002D)
+    out = ts.remap_attributes(raw, {"32": 35, "45": 7})
+    assert struct.unpack("<II", out) == (0x20000023, 0x22000007)
+    assert ts.remap_attributes(raw, {}) == raw  # unknown ids stay
+
+
+def make_rom(prim_meta=4, sec_meta=2):
+    """A ROM with two tilesets (primary compressed, secondary raw-pointed) and one layout using both."""
+    buf = bytearray(b"\xff" * 0x2000)
+    ptr = lambda o: struct.pack("<I", ROM_BASE + o)
+    tiles_p = bytes(range(64))  # 2 tiles
+    buf[0x100:0x100 + len(ts.lz77_compress(tiles_p))] = ts.lz77_compress(tiles_p)
+    tiles_s = bytes(range(64, 128))
+    buf[0x200:0x200 + len(ts.lz77_compress(tiles_s))] = ts.lz77_compress(tiles_s)
+    for base in (0x300, 0x500):  # palettes: 16 x 32 bytes, filled with a recognisable colour
+        for i in range(16):
+            buf[base + 32 * i:base + 32 * i + 32] = struct.pack("<H", 0x0421 * (i + 1)) * 16
+    buf[0x700:0x700 + 16 * prim_meta] = bytes(i & 255 for i in range(16 * prim_meta))
+    buf[0x800:0x800 + 16 * sec_meta] = bytes(255 - i for i in range(16 * sec_meta))
+    attrs_p = b"".join(struct.pack("<I", 0x20000000 | (0x20 if i % 2 else 0x23)) for i in range(prim_meta))
+    attrs_s = b"".join(struct.pack("<I", 0x2B + i) for i in range(sec_meta))
+    buf[0x900:0x900 + len(attrs_p)] = attrs_p
+    buf[0xA00:0xA00 + len(attrs_s)] = attrs_s
+    for off, comp, sec, tiles, pal, meta, attr in ((0x1000, 1, 0, 0x100, 0x300, 0x700, 0x900),
+                                                   (0x1040, 1, 1, 0x200, 0x500, 0x800, 0xA00)):
+        buf[off] = comp
+        buf[off + 1] = sec
+        buf[off + 4:off + 8] = ptr(tiles)
+        buf[off + 8:off + 12] = ptr(pal)
+        buf[off + 12:off + 16] = ptr(meta)
+        buf[off + 16:off + 20] = struct.pack("<I", 0)
+        buf[off + 20:off + 24] = ptr(attr)
+    # block data: 2x2, one primary metatile 3 and one secondary metatile 640+1
+    blocks = struct.pack("<HHHH", 3, 640 + 1, 0, 0)
+    buf[0xB00:0xB08] = blocks
+    buf[0xC00:0xC04] = struct.pack("<HH", 0, 0)
+    data = bytes(buf)
+    return Rom(data, "synthetic.gba")
+
+
+def make_tree(tmp_path: Path, with_stock_files: bool) -> Path:
+    base = tmp_path / "src/data/tilesets"
+    base.mkdir(parents=True)
+    pal = lambda p: ",\n".join(f'    INCGFX_U16("data/tilesets/{p}/palettes/{i:02d}.pal", ".gbapal")' for i in range(16))
+    (base / "graphics.h").write_text(
+        'const u32 gTilesetTiles_A[] = INCGFX_U32("data/tilesets/primary/a/tiles.png", ".4bpp.smol");\n'
+        f"const u16 gTilesetPalettes_A[][16] =\n{{\n{pal('primary/a')},\n}};\n"
+        'const u32 gTilesetTiles_B[] = INCGFX_U32("data/tilesets/secondary/b/tiles.png", ".4bpp.fastSmol");\n'
+        f"const u16 gTilesetPalettes_B[][16] =\n{{\n{pal('secondary/b')},\n}};\n")
+    (base / "metatiles.h").write_text(
+        'const u16 gMetatiles_A[] = INCBIN_U16("data/tilesets/primary/a/metatiles.bin");\n'
+        'const u16 gMetatileAttributes_A[] = INCBIN_U16("data/tilesets/primary/a/metatile_attributes.bin");\n'
+        'const u16 gMetatiles_B[] = INCBIN_U16("data/tilesets/secondary/b/metatiles.bin");\n'
+        'const u16 gMetatileAttributes_B[] = INCBIN_U16("data/tilesets/secondary/b/metatile_attributes.bin");\n')
+    (base / "headers.h").write_text(
+        "const struct Tileset gTileset_A =\n{\n    .isCompressed = TRUE,\n    .isSecondary = FALSE,\n"
+        "    .tiles = gTilesetTiles_A,\n    .palettes = gTilesetPalettes_A,\n    .metatiles = gMetatiles_A,\n"
+        "    .metatileAttributes = gMetatileAttributes_A,\n    .callback = NULL,\n};\n"
+        "const struct Tileset gTileset_B =\n{\n    .isCompressed = TRUE,\n    .isSecondary = TRUE,\n"
+        "    .tiles = gTilesetTiles_B,\n    .palettes = gTilesetPalettes_B,\n    .metatiles = gMetatiles_B,\n"
+        "    .metatileAttributes = gMetatileAttributes_B,\n    .callback = NULL,\n};\n")
+    if with_stock_files:
+        d = tmp_path / "data/tilesets/primary/a"
+        d.mkdir(parents=True)
+        (d / "metatiles.bin").write_bytes(bytes(16 * 4))  # four metatiles in the stock file
+    return tmp_path
+
+
+LAYOUT = {"width": 2, "height": 2, "blockdata_offset": 0xB00, "primary_tileset_offset": 0x1000,
+          "secondary_tileset_offset": 0x1040}
+ENTRY = {"primary_tileset": "gTileset_A", "secondary_tileset": "gTileset_B"}
+
+
+def test_parse_tree(tmp_path):
+    known = ts.parse_tree(make_tree(tmp_path, False))
+    assert set(known) == {"gTileset_A", "gTileset_B"}
+    assert known["gTileset_A"]["tiles"] == "data/tilesets/primary/a/tiles.png"
+    assert len(known["gTileset_B"]["palettes"]) == 16 and known["gTileset_B"]["secondary"] is True
+
+
+def test_read_tileset_and_rejects_non_tileset():
+    rom = make_rom()
+    t = ts.read_tileset(rom, 0x1040)
+    assert t["secondary"] and t["compressed"] and t["tiles"] == 0x200
+    assert ts.read_tileset(rom, 0x1800) is None
+
+
+def test_export_tilesets(tmp_path):
+    tree = make_tree(tmp_path, with_stock_files=True)
+    rom = make_rom()
+    rep = ts.export_tilesets(rom, [(LAYOUT, ENTRY)], tree, [LAYOUT], remap_behaviors=False)
+    assert rep["tilesets_written"] == 2 and not rep["errors"] and not rep["conflicts"]
+    a = tmp_path / "data/tilesets/primary/a"
+    assert ts.png_to_tiles((a / "tiles.png").read_bytes()) == bytes(range(64))
+    assert (a / "metatiles.bin").read_bytes() == bytes(i & 255 for i in range(64))  # count from the stock file: 4
+    assert len((a / "metatile_attributes.bin").read_bytes()) == 16
+    pal = (a / "palettes/01.pal").read_bytes().decode()
+    assert pal.startswith("JASC-PAL\r\n0100\r\n16\r\n")
+    assert ts.jasc_to_gba_pal(pal)[:2] == struct.pack("<H", 0x0421 * 2)
+    # the secondary tileset had no stock file: its count comes from the block data (metatile 641 -> index 1 -> 2)
+    b = tmp_path / "data/tilesets/secondary/b"
+    assert (b / "metatiles.bin").read_bytes() == bytes(255 - i for i in range(32))
+    assert [t["metatiles"] for t in rep["tilesets"]] == [4, 2]
+
+
+def test_export_tilesets_remaps_behaviors(tmp_path, monkeypatch):
+    tree = make_tree(tmp_path, True)
+    monkeypatch.setitem(ts.BEHAVIORS, "map", {"32": 35, "35": 32})
+    ts.export_tilesets(make_rom(), [(LAYOUT, ENTRY)], tree, [LAYOUT])
+    out = (tmp_path / "data/tilesets/primary/a/metatile_attributes.bin").read_bytes()
+    got = [struct.unpack_from("<I", out, 4 * i)[0] & 0x1FF for i in range(4)]
+    assert got == [32, 35, 32, 35]  # ROM had 35, 32, 35, 32
+
+
+def test_unknown_tileset_name_is_reported_not_invented(tmp_path):
+    tree = make_tree(tmp_path, False)
+    rep = ts.export_tilesets(make_rom(), [(LAYOUT, {"primary_tileset": "gTileset_Nope", "secondary_tileset": "gTileset_B"})], tree, [LAYOUT])
+    assert rep["layout_tilesets_unknown_to_tree"] == ["gTileset_Nope"] and rep["tilesets_written"] == 1
+
+
+def test_bad_compression_is_an_error_not_a_crash(tmp_path):
+    rom = make_rom()
+    data = bytearray(rom.data)
+    data[0x100] = 0x00
+    rom2 = Rom(bytes(data), "x")
+    rep = ts.export_tilesets(rom2, [(LAYOUT, ENTRY)], make_tree(tmp_path, False), [LAYOUT])
+    assert rep["errors"] and rep["tilesets_written"] == 1

@@ -1711,6 +1711,11 @@
    "21": "STDSTRING_VOLCANO_BADGE",
    "22": "STDSTRING_EARTH_BADGE",
    "23": "STDSTRING_COINS",
+   "24": "STDSTRING_ITEMS",
+   "25": "STDSTRING_KEYITEMS",
+   "26": "STDSTRING_POKEBALLS",
+   "27": "STDSTRING_TMHMS",
+   "28": "STDSTRING_BERRIES",
    "3": "STDSTRING_SMART",
    "4": "STDSTRING_TOUGH",
    "5": "STDSTRING_COOL2",
@@ -1956,6 +1961,6 @@
   "multichoice": 19,
   "song": 3,
   "species": 27,
-  "stdstring": 6
+  "stdstring": 1
  }
 }

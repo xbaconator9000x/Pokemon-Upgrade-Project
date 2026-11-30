@@ -43,7 +43,10 @@ HEADERS = {
     "stdstring": (["menu.h"], ("STDSTRING_",)),
 }
 EXP_HEADERS = {"multichoice": (["script_menu.h"], ("MULTI_",)), "stdstring": (["script_menu.h"], ("STDSTRING_",))}
-RULES = {"multichoice": lambda n: ["MULTI_" + n[len("MULTICHOICE_"):]]}
+STDSTRING_RENAMES = {"ITEMS_POCKET": "ITEMS", "KEY_ITEMS_POCKET": "KEYITEMS", "POKEBALLS_POCKET": "POKEBALLS",
+                     "TM_CASE": "TMHMS", "BERRY_POUCH": "BERRIES"}
+RULES = {"multichoice": lambda n: ["MULTI_" + n[len("MULTICHOICE_"):]],
+         "stdstring": lambda n: ["STDSTRING_" + STDSTRING_RENAMES[n[len("STDSTRING_"):]]] if n[len("STDSTRING_"):] in STDSTRING_RENAMES else [n]}
 # the arguments that carry each category, by macro name in the decomps' source (argument position) and by the
 # decoded argument name used by upc (the second table). Both are checked against the decoder's definitions.
 SRC_ARGS = {

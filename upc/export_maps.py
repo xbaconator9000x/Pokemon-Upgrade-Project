@@ -196,7 +196,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     return plan, srep
 
 
-def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True) -> dict:
+def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True, tilesets: bool = False, remap_behaviors: bool = True) -> dict:
     """Write map.json, layouts.json entries and block data for the selected MAP_ constants (None = all)."""
     tree = Path(tree)
     rep: dict = {}
@@ -208,6 +208,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
     done = skipped = 0
     written: list[str] = []
+    tile_pairs: list = []
     plan = None
     script_rep: dict = {}
     if scripts:
@@ -235,16 +236,23 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
             if lay["border_offset"] is not None:
                 (tree / e["border_filepath"]).write_bytes(rom.raw(lay["border_offset"], 2 * e.get("border_width", 2) * e.get("border_height", 2)))
             e["width"], e["height"] = w, h
+            tile_pairs.append((lay, e))
             if lid["exp_id"] not in by_id:
                 layouts["layouts"].append(e)
         else:
             rep.setdefault("layout_not_exported", []).append(ent["const"])
         done += 1
     layouts_path.write_text(json.dumps(layouts, indent=2) + "\n")
+    tile_rep = None
+    if tilesets:
+        from .export_tilesets import export_tilesets
+        tile_rep = export_tilesets(rom, tile_pairs, tree, [l for l, _ in tile_pairs], remap_behaviors=remap_behaviors)
     out = {k: (sorted(map(str, set(v))) if k.startswith("unmapped_") else v) for k, v in rep.items()}
     for k in list(out):
         if isinstance(out[k], list) and k not in ("unmapped",) and not k.startswith("unmapped_"):
             out[k] = {"count": len(out[k]), "sample": out[k][:8]}
     out.update({"scripts": script_rep})
+    if tile_rep is not None:
+        out["tilesets"] = tile_rep
     out.update({"written_maps": written, "maps_written": done, "maps_without_expansion_counterpart": skipped})
     return out
