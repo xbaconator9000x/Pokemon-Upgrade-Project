@@ -24,7 +24,8 @@ It is early days. Right now step 1 works for vanilla FireRed.
 | Text: decode to expansion source with the right charmap and control codes | working (unit tested; not yet used to export script text) |
 | Export trainers (parties, classes, AI, items) to the expansion's FRLG mode | working, proven in CI: exported from a ROM built in CI, compared with the expansion's own data (no unexplained differences), built and booted |
 | Export maps (map.json, layouts, block data) to the expansion's FRLG mode | working for all 419 maps the expansion has an FRLG counterpart for, proven in CI: the exported data (344 maps identical to the expansion's own, 75 differing cosmetically) builds and boots. Script bodies and text are not exported, see docs/progress_2026-11-30.md |
-| Export script bodies, text, tilesets, graphics, palettes, music | planned |
+| Export script bodies, text and movement per map with stable generated labels | implemented; local full build and link works, CI proof pending (see docs/script_export_gaps.md) |
+| Export tilesets, graphics, palettes, music, species, moves, items | planned |
 | Identifying binary hacks (CFRU, DPE and custom code) | stretch goal |
 
 ## Usage

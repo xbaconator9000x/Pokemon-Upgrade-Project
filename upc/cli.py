@@ -110,7 +110,13 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.maps:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))
-        report["maps"] = export_maps.export_maps(rom, firered.read_maps(rom), tree, only)
+        report["maps"] = export_maps.export_maps(rom, firered.read_maps(rom), tree, only, scripts=not a.no_scripts)
+    sc = (report.get("maps") or {}).get("scripts")
+    if sc and "translation_issues" in sc:
+        issues = sc.pop("translation_issues")
+        sc["translation_issue_count"] = len(issues)
+        if a.report:
+            Path(a.report).with_name("translation_issues_export.json").write_text(json.dumps(issues, indent=1))
     text = json.dumps(report, indent=1)
     if a.report:
         Path(a.report).write_text(text)
@@ -134,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("tree")
     p.add_argument("--report", help="write the export report as JSON here")
     p.add_argument("--maps", help="comma separated MAP_ constants to export, or 'all' (default: none)")
+    p.add_argument("--no-scripts", action="store_true", help="export map.json and layouts only (for scratch trees without the expansion's asm and script files)")
     p.set_defaults(fn=cmd_export)
     a = ap.parse_args(argv)
     return a.fn(a)

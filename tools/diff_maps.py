@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Diff exported map data against the expansion's own FRLG data.
 
-usage: diff_maps.py STOCK_TREE EXPORTED_TREE [--out report.json] [--max-differing-maps N]
+usage: diff_maps.py STOCK_TREE EXPORTED_TREE [--out report.json] [--max-differing-maps N] [--ignore-event-fields script,local_id]
 Compares every data/maps/*/map.json present in EXPORTED_TREE (field by field, events by position) and the
 layout block data files (bytes) and layout width/height in data/layouts/layouts.json.
 """
@@ -15,6 +15,7 @@ out = args[args.index("--out") + 1] if "--out" in args else None
 only = set(json.loads(Path(args[args.index("--only-from") + 1]).read_text())["maps"]["written_maps"]) if "--only-from" in args else None
 mx = int(args[args.index("--max-differing-maps") + 1]) if "--max-differing-maps" in args else 10**9
 
+ignore = set(args[args.index("--ignore-event-fields") + 1].split(",")) if "--ignore-event-fields" in args else set()
 fields = Counter()
 examples = {}
 differing, total = [], 0
@@ -32,7 +33,7 @@ for p in sorted((new / "data/maps").glob("*/map.json")):
             for i, (x, y) in enumerate(zip(a[k], b[k])):
                 if x != y:
                     for kk in sorted(set(x) | set(y)):
-                        if x.get(kk) != y.get(kk):
+                        if kk not in ignore and x.get(kk) != y.get(kk):
                             fields[f"{k}.{kk}"] += 1
                             ex = examples.setdefault(f"{k}.{kk}", [])
                             if len(ex) < 5:

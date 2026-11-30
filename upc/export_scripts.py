@@ -1,0 +1,641 @@
+"""Slice 1 of the exporter: script bodies, text and movement data per map.
+
+A ROM has no script labels, so every script, text string, movement block and mart list gets a generated, stable
+label. The scripts a map owns are written to data/maps/<Map>/scripts.inc, scripts shared by several maps to
+data/scripts/upc_shared_frlg.inc, so the exported project builds without the expansion's own FRLG script files
+for those maps.
+
+Ownership: every node (script, text, movement, mart list) is reachable from the roots of one or more maps
+(map script table, object, coord and bg events). Reachable from exactly one map = owned by it, otherwise shared.
+
+Names: <Base>_EventScript_<Role> where Role is the event (Obj3, Coord_4_7, Sign_2_9, MapScript_OnTransition) or
+the root's role plus S/T/M/P and a counter for what it reaches (Obj3_S1, Obj3_T2). The expansion's own label at
+the same event position is used only as a naming hint (and only if no other file defines it); nothing depends
+on it. Nothing is guessed: pointers the exporter cannot classify, commands and specials without a counterpart
+and movement actions the expansion lacks are listed in the returned report.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from . import text as textmod
+from . import translate
+from .export import TABLES as FRTABLES
+from .rom import Rom
+
+MOVE = json.loads((Path(__file__).parent / "data" / "movement_firered.json").read_text())
+KIND_LABEL = {"script": "EventScript", "text": "Text", "movement": "Movement", "mart": "Mart", "braille": "Braille"}
+KIND_LETTER = {"script": "S", "text": "T", "movement": "M", "mart": "P", "braille": "B"}
+TYPE_SHORT = {1: "OnLoad", 2: "OnFrame", 3: "OnTransition", 4: "OnWarp", 5: "OnResume", 6: "OnDive", 7: "OnReturn"}
+VAR_ARGS = {"var", "var1", "var2", "destination", "source", "output"}
+FLAG_ARGS = {"flag", "worldmapflag"}
+FLAG_COMMANDS = {"setflag", "clearflag", "checkflag", "setworldmapflag"}
+SHARED = "shared"
+SHARED_FILE = "data/scripts/upc_shared_frlg.inc"
+COMPAT_FILE = "data/scripts/upc_stock_compat_frlg.inc"
+# stock files that only exist to serve the maps' own scripts; blocks that the export replaces are removed from them
+PRUNABLE = ("data/scripts/trainers_frlg.inc", "data/text/trainers_frlg.inc")
+LABEL_RE = re.compile(r"^([A-Za-z_]\w*)::?\s*(?:@.*)?$")
+TOKEN_RE = re.compile(r"[A-Za-z_]\w*")
+
+
+def camel_to_upper(s: str) -> str:
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
+    return re.sub(r"[^A-Za-z0-9]+", "_", s).upper().strip("_")
+
+
+def split_blocks(text: str) -> list[tuple[list[str], str]]:
+    """Split assembler source into (labels, text) blocks, each starting at a label line. Lines before the first
+    label form a block without labels."""
+    blocks: list[tuple[list[str], str]] = []
+    labels: list[str] = []
+    cur: list[str] = []
+    for line in text.splitlines():
+        m = LABEL_RE.match(line)
+        if m:
+            if labels and all(LABEL_RE.match(x) for x in cur):  # consecutive labels share a block
+                labels.append(m[1])
+                cur.append(line)
+                continue
+            if cur:
+                blocks.append((labels, "\n".join(cur)))
+            labels, cur = [m[1]], [line]
+        else:
+            cur.append(line)
+    if cur:
+        blocks.append((labels, "\n".join(cur)))
+    return blocks
+
+
+def scan_labels_text(text: str) -> set[str]:
+    return {m[1] for m in map(LABEL_RE.match, text.splitlines()) if m}
+
+
+def scan_labels(path: Path) -> set[str]:
+    return scan_labels_text(path.read_text(errors="ignore"))
+
+
+def match_stock(exp: dict, ev: dict) -> dict:
+    """Pair ROM events with the expansion's own FRLG events at the same position, in the same order the map
+    exporter uses. Returns {("obj", i) | ("coord", k) | ("bg", k): stock event}."""
+    from .export_maps import _queues
+    obj = _queues(exp["objects"], lambda o: (o["x"], o["y"]))
+    coord = _queues(exp["coords"], lambda o: (o["x"], o["y"], o.get("var_value")))
+    bg = _queues(exp["bgs"], lambda o: (o["x"], o["y"]))
+    out = {}
+    for i, o in enumerate(ev["objects"]):
+        st = obj.take((o["x"], o["y"]))
+        if st:
+            out[("obj", i)] = st
+    for k, c in enumerate(ev["coords"]):
+        st = coord.take((c["x"], c["y"], str(c["trigger_value"])))
+        if st:
+            out[("coord", k)] = st
+    for k, b in enumerate(ev["bgs"]):
+        if b["kind"] <= 4:
+            st = bg.take((b["x"], b["y"]))
+            if st:
+                out[("bg", k)] = st
+    return out
+
+
+class Plan:
+    """Partition and name everything reachable from the maps' script roots."""
+
+    def __init__(self, rom: Rom, maps: dict, decoded: dict, T: dict, tree: Path, selected: set[str] | None,
+                 hints: bool = True) -> None:
+        self.rom, self.T, self.tree = rom, T, Path(tree)
+        self.scripts = decoded["scripts"]
+        self.selected = selected  # MAP_ constants being exported (None = all)
+        self.hints = hints
+        self.rep: dict = {}
+        self.maps: dict[str, dict] = {}
+        self.adj: dict[tuple, list[tuple]] = {}
+        self.node_label: dict[tuple, str] = {}
+        self.node_owner: dict[tuple, str] = {}
+        self.node_order: list[tuple] = []
+        self.local_names: dict[str, dict[int, str]] = {}
+        self.used_labels: set[str] = set()
+        self.values = json.loads((Path(__file__).parent / "data" / "script_values.json").read_text())
+        self.value_fn = self._value
+        self.ctx_hint = type("Hint", (), {"item": False})()
+        from .export import expansion_constants
+        self.valid = {"vars": expansion_constants(self.tree, "vars.h", "VAR_") | expansion_constants(self.tree, "vars_frlg.h", "VAR_"),
+                      "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_")}
+        self.reserved = self._reserved_labels()
+        self.reserved_local = self._reserved_locals()
+        self.res = translate.Result()
+        self.em_macros = json.loads((Path(__file__).parent / "data" / "script_cmds_expansion.json").read_text())["all_macros"]
+        self.exp_move_macros, self.exp_move_consts = self._expansion_movement()
+        for m in maps["maps"]:
+            self._add_map(m)
+        self._graph()
+        self._own()
+        self._name()
+
+    # ---- environment of the target tree -------------------------------------------------------------------
+    def _is_selected(self, info: dict) -> bool:
+        ent = info["ent"]
+        return bool(ent and ent["exp"]) and (self.selected is None or ent["const"] in self.selected)
+
+    def selected_names(self) -> set[str]:
+        return {v["exp"]["name"] for v in self.T["maps"].values()
+                if v.get("exp") and (self.selected is None or v["const"] in self.selected)}
+
+    def _reserved_labels(self) -> set[str]:
+        """Labels defined by files that stay: a generated label must not collide with them."""
+        out: set[str] = set()
+        t = self.tree
+        names = self.selected_names()
+        skip = {t / "data/maps" / n / "scripts.inc" for n in names}
+        files = list((t / "data").rglob("*.inc")) + list((t / "data").glob("*.s"))
+        for f in files:
+            rel = str(f.relative_to(t))
+            if f in skip or rel in PRUNABLE or rel in (SHARED_FILE, COMPAT_FILE):
+                continue
+            out |= scan_labels(f)
+        return out
+
+    def _reserved_locals(self) -> set[str]:
+        out: set[str] = set()
+        t = self.tree
+        names = self.selected_names()
+        for f in (t / "include/constants").glob("*.h"):
+            if f.name == "map_event_ids.h":
+                continue
+            out |= set(re.findall(r"\b(LOCALID_\w+)", f.read_text(errors="ignore")))
+        for f in (t / "data/maps").glob("*/map.json"):
+            if f.parent.name in names:
+                continue
+            out |= set(re.findall(r"\"(LOCALID_\w+)\"", f.read_text(errors="ignore")))
+        return out
+
+    def _expansion_movement(self) -> tuple[set[str], set[str]]:
+        t = self.tree
+        macros = set(re.findall(r"create_movement_action\s+(\w+)", (t / "asm/macros/movement.inc").read_text()))
+        consts = set(re.findall(r"#define\s+(MOVEMENT_ACTION_\w+)", (t / "include/constants/event_object_movement.h").read_text()))
+        return macros, consts
+
+    # ---- maps and roots ------------------------------------------------------------------------------------
+    def _add_map(self, m: dict) -> None:
+        key = f"{m['group']}.{m['num']}"
+        ent = self.T["maps"].get(key)
+        exp = ent["exp"] if ent else None
+        if exp:
+            base = exp["name"][:-5] if exp["name"].endswith("_Frlg") else exp["name"]
+        else:
+            base = (ent or {}).get("dir") or key.replace(".", "_")
+        info = {"key": key, "m": m, "ent": ent, "exp": exp, "base": base, "roots": [],
+                "const": (ent or {}).get("const", key), "root_label": {}}
+        self.maps[key] = info
+        ev = m.get("events") or {"objects": [], "coords": [], "bgs": []}
+        stock = match_stock(exp, ev) if exp and self.hints else {}
+        info["stock"] = stock
+        roots = info["roots"]
+        for r_idx, (typ, tbl) in enumerate(self.map_script_entries(m)):
+            short = TYPE_SHORT.get(typ, f"Type{typ}")
+            if isinstance(tbl, list):
+                for j, (_, _, s) in enumerate(tbl):
+                    roots.append((f"MapScript_{short}{j}", ("script", s), None, ("mapscript", r_idx, j)))
+            else:
+                roots.append((f"MapScript_{short}", ("script", tbl), None, ("mapscript", r_idx, None)))
+        for i, o in enumerate(ev["objects"]):
+            if o["kind"] != 255 and o["script_offset"] is not None:
+                hint = (stock.get(("obj", i)) or {}).get("script")
+                roots.append((f"Obj{i + 1}", ("script", o["script_offset"]), hint, ("obj", i)))
+        seen_role: set[str] = set()
+        for k, c in enumerate(ev["coords"]):
+            if c["script_offset"]:
+                hint = (stock.get(("coord", k)) or {}).get("script")
+                role = f"Coord_{c['x']}_{c['y']}"
+                role = role if role not in seen_role else f"{role}_{k}"
+                seen_role.add(role)
+                roots.append((role, ("script", c["script_offset"]), hint, ("coord", k)))
+        for k, b in enumerate(ev["bgs"]):
+            if b["kind"] <= 4 and b["script_offset"]:
+                hint = (stock.get(("bg", k)) or {}).get("script")
+                role = f"Sign_{b['x']}_{b['y']}"
+                role = role if role not in seen_role else f"{role}_{k}"
+                seen_role.add(role)
+                roots.append((role, ("script", b["script_offset"]), hint, ("bg", k)))
+
+    def map_script_entries(self, m: dict) -> list[tuple[int, object]]:
+        """[(type, script offset | [(var, value, script offset)])] from the map's script table."""
+        rom, o = self.rom, m.get("scripts_offset")
+        out: list[tuple[int, object]] = []
+        if o is None:
+            return out
+        for _ in range(32):
+            t = rom.u8(o)
+            if t == 0:
+                break
+            p = rom.ptr_at(o + 1)
+            if p is not None:
+                if t in (2, 4):
+                    ent = []
+                    q = p
+                    for _ in range(64):
+                        if rom.u16(q) == 0:
+                            break
+                        s = rom.ptr_at(q + 4)
+                        if s is not None:
+                            ent.append((rom.u16(q), rom.u16(q + 2), s))
+                        q += 8
+                    out.append((t, ent))
+                else:
+                    out.append((t, p))
+            o += 5
+        return out
+
+    # ---- graph, ownership, names ---------------------------------------------------------------------------
+    def _graph(self) -> None:
+        rom = self.rom
+        for off, cmds in self.scripts.items():
+            edges: list[tuple] = []
+            for c in cmds:
+                for argname, v, kind in translate.pointer_args(c, rom):
+                    if kind == "unknown":
+                        self.rep.setdefault("unclassified_pointer", []).append(f"{c['name']}.{argname}@0x{c['offset']:x}")
+                        continue
+                    edges.append((kind, rom.off(v)))
+            self.adj[("script", off)] = edges
+
+    def _own(self) -> None:
+        owners: dict[tuple, set[str]] = {}
+        for key, info in self.maps.items():
+            stack = [r[1] for r in info["roots"]]
+            seen: set[tuple] = set()
+            while stack:
+                n = stack.pop()
+                if n in seen:
+                    continue
+                seen.add(n)
+                stack.extend(self.adj.get(n, []))
+            for n in seen:
+                owners.setdefault(n, set()).add(key)
+        self.owners = owners
+
+    def _uniq(self, name: str) -> str:
+        n, i = name, 2
+        while n in self.used_labels or n in self.reserved:
+            n = f"{name}_{i}"
+            i += 1
+        self.used_labels.add(n)
+        return n
+
+    def _name(self) -> None:
+        for key in sorted(self.maps, key=lambda k: tuple(map(int, k.split(".")))):
+            info = self.maps[key]
+            for role, node, hint, tag in info["roots"]:
+                self._name_tree(info, role, node, hint, tag)
+
+    def _name_tree(self, info: dict, role: str, node: tuple, hint: str | None, tag: tuple) -> None:
+        counters: dict[str, int] = {}
+        queue = [(node, role, hint)]
+        while queue:
+            n, r, h = queue.pop(0)
+            if n in self.node_label:
+                continue
+            own = self.owners.get(n, set())
+            owner = next(iter(own)) if len(own) == 1 else SHARED
+            self.node_owner[n] = owner
+            self.node_order.append(n)
+            if owner == SHARED:
+                stem = f"Shared_{KIND_LABEL[n[0]]}_{info['base']}_{r}"
+            else:
+                stem = f"{info['base']}_{KIND_LABEL[n[0]]}_{r}"
+            if h and self._hint_ok(h):
+                label = h
+                self.used_labels.add(h)
+            else:
+                label = self._uniq(stem)
+            self.node_label[n] = label
+            for e in self.adj.get(n, []):
+                if e not in self.node_label:
+                    counters[e[0]] = counters.get(e[0], 0) + 1
+                    queue.append((e, f"{role}_{KIND_LETTER[e[0]]}{counters[e[0]]}", None))
+        info["root_label"][tag] = self.node_label[node]
+
+    def _hint_ok(self, h: str) -> bool:
+        return h not in self.used_labels and h not in self.reserved and re.fullmatch(r"[A-Za-z_]\w*", h) is not None
+
+    # ---- translation ---------------------------------------------------------------------------------------
+    def _value(self, cmd: str, arg: str, v: int, args: dict | None = None) -> str | None:
+        """Expansion constant for a typed numeric argument (item, song, ...), or None to keep the number."""
+        if arg in VAR_ARGS and v >= 0x4000:
+            n = self.T["vars"].get(str(v))
+            return n if n in self.valid["vars"] else None
+        if arg in FLAG_ARGS and cmd in FLAG_COMMANDS:
+            n = self.T["flags"].get(str(v))
+            if n is None:
+                return None
+            if n in self.valid["flags"]:
+                return n
+            return next((a for a in self.T["flag_aliases"].get(str(v), []) if a in self.valid["flags"]), None)
+        if arg == "trainer" and cmd in ("settrainerflag", "cleartrainerflag", "checktrainerflag"):
+            return FRTABLES["trainers"].get(str(v))
+        if cmd == "setorcopyvar" and arg == "source" and getattr(self.ctx_hint, "item", None) and v < 0x4000:
+            cmd, arg = ("additem", "itemId") if self.ctx_hint.item == "item" else ("playbgm", "song")
+        for cat, spec in self.values["decoded_args"].items():
+            if spec.get(cmd) == arg:
+                name = self.values["categories"][cat].get(str(v))
+                if name is None:
+                    if v < 0x4000:  # 0x4000 and up are variables, which stay as numbers
+                        self.rep.setdefault("unmapped_value", []).append(f"{cmd}.{arg}={v} ({cat})")
+                    return None
+                return name
+        return None
+
+    def song_name(self, sid: int) -> str | None:
+        return self.values["categories"]["song"].get(str(sid))
+
+    def label_for(self, v: int, kind: str) -> str:
+        n = (kind, self.rom.off(v))
+        lab = self.node_label.get(n)
+        if lab is None:
+            self.rep.setdefault("unnamed_pointer", []).append(f"{kind}@{v:08X}")
+            return f"0x{v:08X}"
+        return lab
+
+    def render(self) -> tuple[dict[str, str], dict]:
+        """Returns ({relative path: file text}, report)."""
+        rom = self.rom
+        by_owner: dict[str, list[tuple]] = {}
+        for n in self.node_order:
+            by_owner.setdefault(self.node_owner[n], []).append(n)
+        files: dict[str, str] = {}
+        for owner, nodes in by_owner.items():
+            info = self.maps.get(owner)
+            if owner != SHARED and not self._is_selected(info):
+                continue
+            ctx = self._ctx(info if owner != SHARED else None)
+            lines: list[str] = []
+            for n in nodes:
+                kind, off = n
+                label = self.node_label[n]
+                if kind == "script":
+                    cmds = self.scripts.get(off)
+                    if cmds:
+                        body = translate.translate_body(rom, cmds, self.em_macros, self.res, ctx)
+                    else:
+                        self.rep.setdefault("undecodable_script", []).append(label)
+                        body = ["\tend"]
+                    lines += [f"{label}::"] + body + [""]
+                elif kind == "text":
+                    lines += self._render_text(label, off)
+                elif kind == "braille":
+                    lines += self._render_braille(label, off)
+                elif kind == "movement":
+                    lines += self._render_movement(label, off)
+                elif kind == "mart":
+                    lines += self._render_mart(label, off)
+            if owner == SHARED:
+                files[SHARED_FILE] = "@ Generated by upc: scripts, text and data shared by several maps.\n\n" + "\n".join(lines) + "\n"
+            else:
+                files[f"data/maps/{info['exp']['name']}/scripts.inc"] = \
+                    "\n".join(self._map_scripts_table(info) + [""] + lines) + "\n"
+        for info in self.maps.values():  # maps that own nothing still need their (possibly empty) table
+            if self._is_selected(info):
+                path = f"data/maps/{info['exp']['name']}/scripts.inc"
+                files.setdefault(path, "\n".join(self._map_scripts_table(info)) + "\n")
+        files.setdefault(SHARED_FILE, "@ Generated by upc: scripts, text and data shared by several maps.\n")
+        rep = {k: ({"count": len(v), "sample": v[:8]} if isinstance(v, list) else v) for k, v in self.rep.items()}
+        return files, rep
+
+    def _ctx(self, info: dict | None) -> translate.Ctx:
+        by_id: dict[int, int] = {}
+        if info:
+            for i, o in enumerate((info["m"].get("events") or {}).get("objects", [])):
+                by_id.setdefault(o["local_id"], i)
+
+        def localid(v: int) -> str:
+            if v == 0xFF:
+                return "LOCALID_PLAYER"
+            if v == 0x7F:
+                return "LOCALID_CAMERA"
+            if info is None or v not in by_id:
+                return str(v)
+            return self.local_name(info["key"], by_id[v], create=True)
+
+        ctx = translate.Ctx(label=self.label_for, localid=localid, value=self.value_fn, special_names=True)
+        ctx.hint = self.ctx_hint
+        return ctx
+
+    def local_name(self, key: str, i: int, create: bool = False) -> str | None:
+        names = self.local_names.setdefault(key, {})
+        if i in names:
+            return names[i]
+        info = self.maps[key]
+        n = (info["stock"].get(("obj", i)) or {}).get("local_id")
+        if n and n not in self.reserved_local and n not in names.values():
+            names[i] = n
+            return n
+        if not create:
+            return None
+        gen = f"LOCALID_{camel_to_upper(info['base'])}_{i + 1}"
+        while gen in self.reserved_local or gen in names.values():
+            gen += "_X"
+        names[i] = gen
+        return gen
+
+    def selftest_candidate(self, const: str = "MAP_PALLET_TOWN") -> dict | None:
+        """A sign or NPC script of the map that does nothing but show one message, for the emulator self-test.
+        Returns {"script": label, "text_hex": bytes of the message as the ROM has them, "map": const}."""
+        for info in self.maps.values():
+            if info["const"] != const:
+                continue
+            for role, node, hint, tag in info["roots"]:
+                cmds = self.scripts.get(node[1]) or []
+                names = [c["name"] for c in cmds if c["name"] not in ("lock", "lockall", "faceplayer", "release", "releaseall", "end")]
+                if names == ["loadword", "callstd"]:
+                    lw = next(c for c in cmds if c["name"] == "loadword")
+                    if self.rom.is_ptr(lw["args"]["value"]):
+                        raw = self._slice_to(self.rom.off(lw["args"]["value"]), 0xFF)
+                        if raw:
+                            return {"map": const, "script": self.node_label[node], "text_hex": raw.hex()}
+        return None
+
+    # ---- map script table ----------------------------------------------------------------------------------
+    def _map_scripts_table(self, info: dict) -> list[str]:
+        name = info["exp"]["name"]
+        out = [f"{name}_MapScripts::"]
+        sub: list[str] = []
+        for r_idx, (typ, tbl) in enumerate(self.map_script_entries(info["m"])):
+            tname = translate.MAP_SCRIPT_TYPES.get(typ)
+            if tname is None:
+                self.rep.setdefault("unknown_map_script_type", []).append(f"{info['const']}:{typ}")
+                continue
+            if isinstance(tbl, list):
+                tl = f"{name}_MapScripts_{TYPE_SHORT[typ]}"
+                out.append(f"\tmap_script {tname}, {tl}")
+                sub.append(f"{tl}::")
+                for j, (var, val, _) in enumerate(tbl):
+                    sub.append(f"\tmap_script_2 {self._var(var)}, {val}, {info['root_label'][('mapscript', r_idx, j)]}")
+                sub += ["\t.2byte 0", ""]
+            else:
+                out.append(f"\tmap_script {tname}, {info['root_label'][('mapscript', r_idx, None)]}")
+        out.append("\t.byte 0")
+        return out + [""] + sub
+
+    def _var(self, v: int) -> str:
+        return self.T["vars"].get(str(v)) or hex(v)
+
+    # ---- data blocks ---------------------------------------------------------------------------------------
+    def _slice_to(self, off: int, terminator: int) -> bytes | None:
+        d = self.rom.data
+        if off < 0 or off >= len(d):
+            return None
+        end = d.find(bytes([terminator]), off)
+        if end < 0 or end - off > 4096:
+            return None
+        return d[off:end + 1]
+
+    def _render_raw(self, label: str, off: int) -> list[str]:
+        raw = self._slice_to(off, 0xFF)
+        if raw is None:
+            self.rep.setdefault("bad_data_pointer", []).append(label)
+            return [f"{label}::", "\t.byte 0xFF", ""]
+        out = [f"{label}::"]
+        for i in range(0, len(raw), 12):
+            out.append("\t.byte " + ", ".join(f"0x{b:02X}" for b in raw[i:i + 12]))
+        return out + [""]
+
+    def _render_braille(self, label: str, off: int) -> list[str]:
+        """The expansion's braillemessage skips a 6 byte format header that FireRed's data does not have."""
+        lines = self._render_raw(label, off)
+        return lines[:1] + ["\tbrailleformat 3, 0, 25, 19, 6, 3"] + lines[1:]
+
+    def _render_text(self, label: str, off: int) -> list[str]:
+        raw = self._slice_to(off, 0xFF)
+        if raw is None:
+            self.rep.setdefault("bad_data_pointer", []).append(label)
+            return [f"{label}::", '\t.string "$"', ""]
+        src, problems = textmod.to_source(raw, self.song_name)
+        if problems or '"' in src:
+            self.rep.setdefault("text_kept_as_bytes", []).append(f"{label}: {'; '.join(problems) or 'double quote'}")
+            return self._render_raw(label, off)
+        parts = [p for p in re.split(r"(?<=\\n)|(?<=\\l)|(?<=\\p)", src) if p]
+        out = [f"{label}::"]
+        for i, p in enumerate(parts):
+            out.append(f"\t.string \"{p}{'$' if i == len(parts) - 1 else ''}\"")
+        if not parts:
+            out.append('\t.string "$"')
+        return out + [""]
+
+    def _render_movement(self, label: str, off: int) -> list[str]:
+        raw = self._slice_to(off, 0xFE)
+        out = [f"{label}::"]
+        if raw is None:
+            self.rep.setdefault("bad_data_pointer", []).append(label)
+            return out + ["\tstep_end", ""]
+        for b in raw:
+            name = MOVE["macro"].get(str(b))
+            const = MOVE["const"].get(str(b))
+            if name and name in self.exp_move_macros:
+                out.append(f"\t{name}")
+            elif const and const in self.exp_move_consts:
+                out.append(f"\t.byte {const}")
+            else:
+                self.rep.setdefault("unmapped_movement", []).append(f"{label}: {name or const or hex(b)}")
+                out.append(f"\t@ UNMAPPED movement {name or const or hex(b)}")
+        return out + [""]
+
+    def _render_mart(self, label: str, off: int) -> list[str]:
+        rom = self.rom
+        out = ["\t.align 2", f"{label}::"]
+        o = off
+        for _ in range(64):
+            if o + 2 > rom.size:
+                break
+            v = rom.u16(o)
+            o += 2
+            if v == 0:
+                break
+            out.append(f"\t.2byte {FRTABLES['items'].get(str(v), v)}")
+        out.append("\tpokemartlistend")
+        return out + [""]
+
+
+# ---- reconciling with the files that stay -----------------------------------------------------------------------
+def stock_blocks_of(tree: Path, names: set[str]) -> dict[str, str]:
+    """label -> source block for every label the stock scripts.inc of the given maps define."""
+    out: dict[str, str] = {}
+    for n in names:
+        p = Path(tree) / "data/maps" / n / "scripts.inc"
+        if p.exists():
+            for labels, body in split_blocks(p.read_text()):
+                for l in labels:
+                    out[l] = body
+    old = Path(tree) / COMPAT_FILE   # a second export into the same tree must keep what the first one preserved
+    if old.exists():
+        for labels, body in split_blocks(old.read_text()):
+            for l in labels:
+                out.setdefault(l, body)
+    return out
+
+
+def reconcile(tree: Path, stock_blocks: dict[str, str], new_labels: set[str], exported_names: set[str]) -> dict:
+    """After the exported scripts are written, make the rest of the tree consistent.
+
+    stock_blocks maps every label the replaced stock script files defined to its source block.
+    - blocks of the PRUNABLE files that the export replaces (label now defined by us) or that point at labels
+      that no longer exist are removed;
+    - any other file that still points at a stock label that no longer exists keeps working through a compat
+      file that copies the stock blocks. They are listed in the report."""
+    tree = Path(tree)
+    gone = set(stock_blocks) - new_labels
+    rep: dict = {"pruned_blocks": 0, "compat_blocks": [], "pruned_files": []}
+    for rel in PRUNABLE:
+        f = tree / rel
+        if not f.exists():
+            continue
+        keep = []
+        for labels, body in split_blocks(f.read_text()):
+            if labels and (any(l in new_labels for l in labels) or (set(TOKEN_RE.findall(body)) & gone)):
+                rep["pruned_blocks"] += 1
+                continue
+            keep.append(body)
+        f.write_text("\n".join(keep) + "\n")
+        rep["pruned_files"].append(rel)
+    scan = list((tree / "data").rglob("*.inc")) + list((tree / "data").glob("*.s")) + list((tree / "src").rglob("*.c")) \
+        + list((tree / "include").rglob("*.h"))
+    skip = {tree / SHARED_FILE, tree / COMPAT_FILE}
+    need: set[str] = set()
+    for f in scan:
+        if f in skip or (f.parent.name in exported_names and f.name in ("scripts.inc", "map.json")):
+            continue
+        if f.name == "map_event_ids.h":
+            continue
+        need |= set(TOKEN_RE.findall(f.read_text(errors="ignore"))) & gone
+    compat: dict[str, str] = {}
+    stack = sorted(need)
+    while stack:
+        l = stack.pop()
+        if l in compat or l not in stock_blocks:
+            continue
+        compat[l] = stock_blocks[l]
+        stack.extend(sorted((set(TOKEN_RE.findall(stock_blocks[l])) & gone) - set(compat)))
+    out = ["@ Generated by upc: stock FRLG blocks that files outside the exported maps still refer to"]
+    done: set[str] = set()
+    for l in sorted(compat):
+        if compat[l] in done:
+            continue
+        done.add(compat[l])
+        out.append(compat[l])
+        rep["compat_blocks"].append(l)
+    (tree / COMPAT_FILE).write_text("\n".join(out) + "\n")
+    return rep
+
+
+def hook_includes(tree: Path) -> None:
+    """Add the generated shared and compat files to data/event_scripts.s (idempotent)."""
+    f = Path(tree) / "data/event_scripts.s"
+    s = f.read_text()
+    add = "".join(f'\t.include "{rel}"\n' for rel in (SHARED_FILE, COMPAT_FILE) if rel not in s)
+    if add:
+        anchor = '\t.include "data/scripts/trainers_frlg.inc"\n'
+        s = s.replace(anchor, anchor + add, 1) if anchor in s else s + "\n" + add
+        f.write_text(s)

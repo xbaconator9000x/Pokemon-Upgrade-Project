@@ -56,9 +56,15 @@ _FC_ARGS = {0x01: 1, 0x02: 1, 0x03: 1, 0x04: 3, 0x05: 1, 0x06: 1, 0x07: 0, 0x08:
             0x0C: 0, 0x0D: 1, 0x0E: 1, 0x0F: 0, 0x10: 2, 0x11: 0, 0x12: 1, 0x13: 1, 0x14: 1, 0x15: 0, 0x16: 0, 0x17: 0}
 
 
-def to_source(data: bytes) -> tuple[str, list[str]]:
+# FireRed font ids (FC 06 n) and the expansion's name for the same face
+FONT_NAMES = {0: "FONT_SMALL", 1: "FONT_NORMAL", 2: "FONT_NORMAL", 3: "FONT_NORMAL", 4: "FONT_MALE", 5: "FONT_FEMALE"}
+
+
+def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
     """Decode a FireRed string to the text a `.string "..."` line in the expansion takes (without quotes
-    or terminator). Returns (text, problems); control codes without a name are kept as raw `{XX XX}`."""
+    or terminator). Returns (text, problems); control codes without a name are kept as raw `{XX XX}`.
+    `song` maps a FireRed song id to the expansion's constant for {PLAY_BGM} and {PLAY_SE}; without it those
+    codes are reported. Numeric arguments are written in decimal."""
     out: list[str] = []
     problems: list[str] = []
     i = 0
@@ -76,7 +82,23 @@ def to_source(data: bytes) -> tuple[str, list[str]]:
                 if k is None:
                     problems.append(f"unknown FC function {data[i + 1]:02X}")
                     k = 0
-                args = [f"{x:02X}" for x in data[i + 2:i + 2 + k]]
+                raw_args = list(data[i + 2:i + 2 + k])
+                args = [str(x) for x in raw_args]
+                if data[i + 1] in (0x0B, 0x10) and len(raw_args) == 2:
+                    sid = raw_args[0] | raw_args[1] << 8
+                    nm = song(sid) if song else None
+                    if nm is None:
+                        problems.append(f"no expansion name for song/sound {sid}")
+                    else:
+                        args = [nm]
+                elif data[i + 1] == 0x06 and raw_args:
+                    nm = FONT_NAMES.get(raw_args[0])
+                    if nm is None:
+                        problems.append(f"font {raw_args[0]} has no expansion name")
+                    else:
+                        out.append("{" + nm + "}")
+                        i += n + k
+                        continue
                 n += k
             if name is None:
                 problems.append(f"no charmap name for {seq}")

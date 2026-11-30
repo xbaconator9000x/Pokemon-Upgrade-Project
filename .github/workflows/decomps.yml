@@ -232,21 +232,25 @@ jobs:
           xargs -a packs/help_system/expansion/delete.txt -I{} rm -f "src/{}"
           cp src/src/data/trainers_frlg.party stock_trainers_frlg.party
           mkdir stock_tree && cp -r src/data stock_tree/data
+      - name: Build the expansion's own FRLG ports (reference for the script comparison)
+        run: |
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-stock.log" 2>&1) || { tail -30 build-stock.log; exit 1; }
+          cp src/pokefirered.gba stock.gba; cp src/pokefirered.map stock.map
       - name: Extract and export
         run: |
           python3 -m upc extract "$RUNNER_TEMP/vanilla.gba" extract-out || true
           # Slice B: a small set goes into the tree that gets built; everything goes into a scratch copy for the diff report.
           python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report export-report.json --maps MAP_PALLET_TOWN,MAP_ROUTE1,MAP_VIRIDIAN_CITY
           mkdir -p scratch/include && cp -r src/data scratch/data && cp -r src/include/constants scratch/include/constants && mkdir -p scratch/src/data && cp src/src/data/trainers_frlg.party scratch/src/data/
-          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" scratch --report export-report-all-maps.json --maps all || true
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" scratch --report export-report-all-maps.json --maps all --no-scripts || true
       - name: Compare exported trainers with the expansion's own FRLG data
         run: |
           python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5
       - name: Compare exported maps with the expansion's own FRLG data
         run: |
           # 75 of 419 maps differ only cosmetically (see docs/progress_2026-11-30.md); the limit guards against regressions.
-          python3 tools/diff_maps.py stock_tree scratch --only-from export-report-all-maps.json --out map-diff.json --max-differing-maps 90
-          python3 tools/diff_maps.py stock_tree src --only-from export-report.json --out map-diff-built.json --max-differing-maps 0
+          python3 tools/diff_maps.py stock_tree scratch --only-from export-report-all-maps.json --out map-diff.json --max-differing-maps 90 --ignore-event-fields script,local_id
+          python3 tools/diff_maps.py stock_tree src --only-from export-report.json --out map-diff-built.json --max-differing-maps 0 --ignore-event-fields script,local_id
       - name: Build FireRed mode with exported data
         working-directory: src
         run: |
@@ -278,6 +282,22 @@ jobs:
           LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) $(addr gHelpSystemOpenCount) $(addr gHelpSystemCloseCount) > ql-smoke-all-maps.txt 2>&1 || true
           grep -a "CHECK\|RESULT" ql-smoke-all-maps.txt | tail -5
           grep -aq "^RESULT PASS" ql-smoke-all-maps.txt
+      - name: Compare exported scripts with the expansion's own FRLG scripts
+        run: |
+          python3 tools/compare_scripts.py stock.gba stock.map src/pokefirered.gba src/pokefirered.map --labels-from src --out script-compare.json --max-different 400
+      - name: Exported NPC script runs and opens the message box
+        run: |
+          python3 tools/selftest/apply.py src
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-npc-selftest.log" 2>&1) || { tail -40 build-npc-selftest.log; exit 1; }
+          MAP=$(ls src/pokefirered.map)
+          addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
+          DEFS=$(ninja -C /tmp/mgba/build -t commands | grep "src/gba/core.c" | head -1 | grep -o " -D[^ ]*" | tr "\n" " ")
+          gcc -g -O0 $DEFS tools/selftest/npc_smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/npc_smoke
+          HEX=$(python3 -c "import json;print(json.load(open('src/upc_selftest.json'))['text_hex'])")
+          mkdir -p shots-npc
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/npc_smoke src/pokefirered.gba $(addr gMain) $(addr CB2_Overworld) $(addr gUpcSelfTest) $(addr gStringVar4) "$HEX" "$GITHUB_WORKSPACE/shots-npc" > npc-smoke.txt 2>&1 || true
+          cat npc-smoke.txt
+          grep -aq "^RESULT PASS" npc-smoke.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -294,3 +314,8 @@ jobs:
             extract-out/translation_issues.json
             build-*.log
             ql-smoke.txt
+            npc-smoke.txt
+            script-compare.json
+            translation_issues_export.json
+            shots-npc/
+            src/data/scripts/upc_stock_compat_frlg.inc

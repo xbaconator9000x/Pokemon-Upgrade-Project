@@ -62,8 +62,10 @@ class _queues(dict):
         return q.pop(0) if q else None
 
 
-def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
+def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
     exp = ent["exp"]
+    mkey = f"{m['group']}.{m['num']}"
+    roots = plan.maps[mkey]["root_label"] if plan else {}
     stock_obj = _queues(exp["objects"], lambda o: (o["x"], o["y"]))
     stock_coord = _queues(exp["coords"], lambda o: (o["x"], o["y"], o.get("var_value")))
     stock_bg = _queues(exp["bgs"], lambda o: (o["x"], o["y"]))
@@ -102,8 +104,9 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
             continue
         st = stock_obj.take((o["x"], o["y"]))
         d = {}
-        if st and st.get("local_id"):
-            d["local_id"] = st["local_id"]
+        lname = plan.local_name(mkey, i) if plan else (st or {}).get("local_id")
+        if lname:
+            d["local_id"] = lname
         elif o["local_id"] != i + 1:
             rep.setdefault("object_local_id_not_sequential", []).append(f"{ent['const']}#{i}")
         if o["kind"] != 0:
@@ -118,6 +121,8 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
         })
         if o["script_offset"] is None:
             d["script"] = "0x0"
+        elif ("obj", i) in roots:
+            d["script"] = roots[("obj", i)]
         elif st and st.get("script"):
             d["script"] = st["script"]
         else:
@@ -136,14 +141,14 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
     out["coord_events"] = []
     for c in ev["coords"]:
         st = stock_coord.take((c["x"], c["y"], str(c["trigger_value"])))
-        label = (st or {}).get("script") or (f"{exp['name']}_EventScript_{c['script_offset']:06X}" if c["script_offset"] else "0x0")
-        if not st:
+        label = roots.get(("coord", len(out["coord_events"]))) or (st or {}).get("script") or (f"{exp['name']}_EventScript_{c['script_offset']:06X}" if c["script_offset"] else "0x0")
+        if not st and ("coord", len(out["coord_events"])) not in roots:
             rep.setdefault("generated_script_labels", []).append(label)
         out["coord_events"].append({"type": "trigger", "x": c["x"], "y": c["y"], "elevation": c["elevation"],
                                     "var": _name("vars", c["trigger_var"], rep, hex(c["trigger_var"])),
                                     "var_value": str(c["trigger_value"]), "script": label})
     out["bg_events"] = []
-    for b in ev["bgs"]:
+    for bk, b in enumerate(ev["bgs"]):
         base = {"x": b["x"], "y": b["y"], "elevation": b["elevation"]}
         if b["kind"] == 7:
             raw = bytes.fromhex(b["data"])
@@ -153,8 +158,8 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
                                      "flag": _flag(1000 + flag_idx, rep), "quantity": qu & 0x7F, "underfoot": bool(qu >> 7)})
         elif b["kind"] <= 4:
             st = stock_bg.take((b["x"], b["y"]))
-            label = (st or {}).get("script") or f"{exp['name']}_EventScript_{b['script_offset']:06X}"
-            if not st:
+            label = roots.get(("bg", bk)) or (st or {}).get("script") or f"{exp['name']}_EventScript_{b['script_offset']:06X}"
+            if not st and ("bg", bk) not in roots:
                 rep.setdefault("generated_script_labels", []).append(label)
             out["bg_events"].append({"type": "sign", **base, "player_facing_dir": FACING[b["kind"]], "script": label})
         else:
@@ -162,7 +167,36 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
     return out
 
 
-def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) -> dict:
+def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep: dict):
+    """Slice 1: write per-map script files, the shared file and fix up the files that stay (see export_scripts)."""
+    from . import export_scripts as xs
+    from . import scripts as scr
+    from . import translate
+    decoded = scr.decode_all(rom, maps)
+    translate.specials.load_tree(tree)
+    plan = xs.Plan(rom, maps, decoded, T, tree, only)
+    names = plan.selected_names()
+    stock = xs.stock_blocks_of(tree, names)  # read before the files are replaced
+    files, srep = plan.render()
+    for rel, text in files.items():
+        p = Path(tree) / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+    new_labels = {m for t in files.values() for m in xs.scan_labels_text(t)}
+    srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
+    xs.hook_includes(tree)
+    cand = plan.selftest_candidate()
+    if cand:
+        (Path(tree) / "upc_selftest.json").write_text(json.dumps(cand, indent=1) + "\n")
+    srep["selftest"] = cand
+    srep["decode_errors"] = len(decoded["errors"])
+    srep["translation_stats"] = plan.res.stats
+    srep["translation_issues"] = plan.res.issues
+    srep["files_written"] = len(files)
+    return plan, srep
+
+
+def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True) -> dict:
     """Write map.json, layouts.json entries and block data for the selected MAP_ constants (None = all)."""
     tree = Path(tree)
     rep: dict = {}
@@ -174,6 +208,10 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) 
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
     done = skipped = 0
     written: list[str] = []
+    plan = None
+    script_rep: dict = {}
+    if scripts:
+        plan, script_rep = _export_scripts(rom, maps, tree, only, rep)
     for m in maps["maps"]:
         ent = T["maps"].get(f"{m['group']}.{m['num']}")
         if not ent or ent["exp"] is None:
@@ -181,7 +219,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) 
             continue
         if only is not None and ent["const"] not in only:
             continue
-        mj = map_json(m, ent, rom, rep)
+        mj = map_json(m, ent, rom, rep, plan)
         d = tree / "data/maps" / ent["exp"]["name"]
         d.mkdir(parents=True, exist_ok=True)
         (d / "map.json").write_text(json.dumps(mj, indent=2) + "\n")
@@ -207,5 +245,6 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) 
     for k in list(out):
         if isinstance(out[k], list) and k not in ("unmapped",) and not k.startswith("unmapped_"):
             out[k] = {"count": len(out[k]), "sample": out[k][:8]}
+    out.update({"scripts": script_rep})
     out.update({"written_maps": written, "maps_written": done, "maps_without_expansion_counterpart": skipped})
     return out

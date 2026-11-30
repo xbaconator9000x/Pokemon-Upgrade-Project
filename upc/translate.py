@@ -58,10 +58,20 @@ class Specials:
 
         rd = lambda n: json.loads(resources.files("upc.data").joinpath(n).read_text())
         self.fr = rd("specials_firered.json")
+        self.renames = rd("script_values.json").get("special_renames", {})
         em = rd("specials_expansion.json")
         self.em = set(em)
         self.em_norm = {}
         for n in em:
+            self.em_norm.setdefault(n.replace("Frlg", "").replace("FRLG", ""), n)
+
+    def load_tree(self, tree) -> None:
+        """Use the specials the target tree really defines (feature packs add some)."""
+        import re
+        names = re.findall(r"^\s*def_special\s+(\w+)", (_Path(tree) / "data/specials.inc").read_text(), re.M)
+        self.em = set(names)
+        self.em_norm = {}
+        for n in names:
             self.em_norm.setdefault(n.replace("Frlg", "").replace("FRLG", ""), n)
 
     def fr_name(self, idx: int) -> str | None:
@@ -70,12 +80,70 @@ class Specials:
     def to_expansion(self, name: str) -> str | None:
         if name == "NullFieldSpecial":
             return "NullFieldSpecial" if name in self.em else None
+        if name in self.renames and self.renames[name] in self.em:
+            return self.renames[name]
         if name in self.em:
             return name
         return self.em_norm.get(name)
 
 
 specials = Specials()
+
+# FireRed std script index -> name (parsed from both decomps' gStdScripts tables). The expansion inserted three
+# entries before PUT_ITEM_AWAY, so a raw `callstd 8` would call the wrong script; names are emitted instead.
+STD_NAMES = ["STD_OBTAIN_ITEM", "STD_FIND_ITEM", "MSGBOX_NPC", "MSGBOX_SIGN", "MSGBOX_DEFAULT", "MSGBOX_YESNO",
+             "MSGBOX_AUTOCLOSE", "STD_OBTAIN_DECORATION", "STD_PUT_ITEM_AWAY", "STD_RECEIVED_ITEM"]
+MSGBOX_STD = {2, 3, 4, 5, 6}
+# map script table entry types (identical constants in both engines)
+MAP_SCRIPT_TYPES = {1: "MAP_SCRIPT_ON_LOAD", 2: "MAP_SCRIPT_ON_FRAME_TABLE", 3: "MAP_SCRIPT_ON_TRANSITION",
+                    4: "MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE", 5: "MAP_SCRIPT_ON_RESUME", 6: "MAP_SCRIPT_ON_DIVE_WARP",
+                    7: "MAP_SCRIPT_ON_RETURN_TO_FIELD"}
+COMPARE_NAMES = ["LESS_THAN", "EQUAL", "GREATER_THAN", "LESS_THAN_OR_EQUAL", "GREATER_THAN_OR_EQUAL", "NOT_EQUAL"]
+TEXT_COLORS = {0: "NPC_TEXT_COLOR_MALE", 1: "NPC_TEXT_COLOR_FEMALE", 2: "NPC_TEXT_COLOR_MON", 3: "NPC_TEXT_COLOR_NEUTRAL",
+               255: "NPC_TEXT_COLOR_DEFAULT"}
+FLAG_CHECKS = {"checkflag", "checktrainerflag"}  # leave their result as TRUE/FALSE for the next conditional
+COND_COMMANDS = {"call_if", "goto_if", "vcall_if", "vgoto_if", "callstd_if", "gotostd_if"}
+# commands whose `localId` argument names an object of the current map
+LOCALID_COMMANDS = {"applymovement", "addobject", "removeobject", "copyobjectxytoperm", "waitmovement",
+                    "setobjectmovementtype", "turnobject", "setobjectxy", "setobjectxyperm"}
+# trainerbattle pointer fields by type: text or script
+_TB_KINDS = {0: ["text", "text"], 1: ["text", "text", "script"], 2: ["text", "text", "script"], 3: ["text"],
+             4: ["text", "text", "text"], 5: ["text", "text"], 6: ["text", "text", "text", "script"],
+             7: ["text", "text", "text"], 8: ["text", "text", "text", "script"], 9: ["text", "text"]}
+_PTR_KIND = {"destination": "script", "text": "text", "movements": "movement", "products": "mart", "msg": "braille"}
+
+
+def pointer_args(cmd: dict, rom: Rom) -> list[tuple[str, int, str]]:
+    """(argument name, pointer value, kind) for every ROM pointer a decoded command carries.
+    kind is script, text, braille, movement, mart or unknown."""
+    name, a = cmd["name"], cmd["args"]
+    out = []
+    if name == "trainerbattle":
+        fields = _TB[a["type"]][1]
+        for f, k in zip(fields, _TB_KINDS[a["type"]]):
+            if rom.is_ptr(a.get(f, 0)):
+                out.append((f, a[f], k))
+        return out
+    for k, v in a.items():
+        if not rom.is_ptr(v) or k in ("map_group", "map_num"):
+            continue
+        if name == "loadword" and k == "value":
+            kind = "text"
+        elif name == "braillemessage" and k == "text":
+            kind = "braille"
+        else:
+            kind = _PTR_KIND.get(k, "unknown")
+        out.append((k, v, kind))
+    return out
+
+
+class Ctx:
+    """Resolves what a plain translation cannot know: labels for pointers, object local ids of the owning map,
+    names for typed constants and the target tree's specials. All hooks are optional."""
+
+    def __init__(self, label=None, localid=None, value=None, special_names=None):
+        self.label, self.localid, self.value, self.special_names = label, localid, value, special_names
+        self.cond_mode = "cmp"  # how a following call_if/goto_if reads its condition: after a flag check or a compare
 
 # trainerbattle type -> (expansion macro, ordered FireRed fields, extra named args)
 _TB = {
@@ -108,8 +176,27 @@ def _fmt(rom: Rom, v: int) -> str:
     return str(v) if v < 10 else f"0x{v:X}"
 
 
-def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res: Result) -> str | None:
+def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> str | None:
     name, a, off = cmd["name"], cmd["args"], cmd["offset"]
+    kinds = {k: kd for k, _, kd in pointer_args(cmd, rom)} if ctx and ctx.label else {}
+
+    def fmt(k: str, v: int) -> str:
+        if k in kinds:
+            return ctx.label(v, kinds[k])
+        if ctx and ctx.localid and k == "localId" and name in LOCALID_COMMANDS:
+            return ctx.localid(v)
+        if ctx and ctx.label and k == "condition" and name in COND_COMMANDS:
+            if ctx.cond_mode == "flag" and v in (0, 1):
+                return "TRUE" if v else "FALSE"
+            if ctx.cond_mode == "cmp" and v < len(COMPARE_NAMES):
+                return COMPARE_NAMES[v]
+        if ctx and ctx.label and name == "textcolor" and k == "color" and v in TEXT_COLORS:
+            return TEXT_COLORS[v]
+        if ctx and ctx.value:
+            r = ctx.value(name, k, v, a)
+            if r is not None:
+                return r
+        return _fmt(rom, v)
 
     def issue(kind: str, msg: str) -> None:
         res.issues.append({"offset": off, "command": name, "kind": kind, "message": msg})
@@ -117,7 +204,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     if name in UNSUPPORTED:
         issue("unsupported", UNSUPPORTED[name])
         res.count("unsupported")
-        return f"\t@ UNSUPPORTED {name} " + ", ".join(_fmt(rom, v) for v in a.values())
+        return f"\t@ UNSUPPORTED {name} " + ", ".join(fmt(k, v) for k, v in a.items())
 
     if name == "trainerbattle":
         t = a["type"]
@@ -132,7 +219,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
         args = [tname or str(a["trainer"])]
         if t == 9:
             args.append(_fmt(rom, a["local_id"]))
-        args += [_fmt(rom, a[f]) for f in fields]
+        args += [fmt(f, a[f]) for f in fields]
         for k, v in extra.items():
             # trainerbattle_single/double take (.., event_script, music); pad event_script
             if k == "music" and len(args) == (4 if mac == "trainerbattle_single" else 5) - 1:
@@ -159,6 +246,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             res.count("lossy")
 
     out_args: list[str] = []
+    trailer = ""
     if name in WARP_COMMANDS and {"map_group", "map_num", "warp_id", "x", "y"} <= {k for k, _ in items}:
         d = dict(items)
         mapv = _map_ref(d["map_group"], d["map_num"])
@@ -187,28 +275,66 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     issue("special", f"FireRed special #{v} ({nm}) has no expansion counterpart")
                     res.count("special_unmapped")
                     em_name = f"UNMAPPED_{nm or v}"
+                    if ctx and ctx.special_names is not None:
+                        # a symbol that does not exist would fail the link; keep the build safe and the gap visible
+                        # (and there is no placeholder special to call)
+                        if name == "specialvar":
+                            return f"\tsetvar {out_args[0]}, 0 @ UNMAPPED special {nm or v}"
+                        return f"\tnop @ UNMAPPED special {nm or v}"
                 else:
                     res.count("special_mapped")
                 out_args.append(em_name)
+            elif k == "function" and name in ("callstd", "gotostd", "callstd_if", "gotostd_if"):
+                out_args.append(STD_NAMES[v] if v < len(STD_NAMES) else str(v))
+                if v >= len(STD_NAMES):
+                    issue("std", f"std script {v} is unknown")
             else:
-                out_args.append(_fmt(rom, v))
+                out_args.append(fmt(k, v))
             i += 1
     if len(out_args) > len(params):
         issue("arity", f"{len(out_args)} args but the expansion macro takes {len(params)}")
         res.count("arity")
     res.count("renamed" if target != name else "direct")
-    return f"\t{target} " + ", ".join(out_args) if out_args else f"\t{target}"
+    return (f"\t{target} " + ", ".join(out_args) if out_args else f"\t{target}") + trailer
+
+
+def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
+    """Translate a decoded run of commands (no label line). With a Ctx, `loadword 0, text` followed by a
+    msgbox-family `callstd` is written as the expansion's `msgbox` macro."""
+    out: list[str] = []
+    i = 0
+    if ctx:
+        ctx.cond_mode = "cmp"
+    while i < len(cmds):
+        c = cmds[i]
+        if ctx and ctx.label and c["name"] == "loadword" and c["args"]["destIndex"] == 0 and i + 1 < len(cmds) \
+                and cmds[i + 1]["name"] == "callstd" and cmds[i + 1]["args"]["function"] in MSGBOX_STD \
+                and rom.is_ptr(c["args"]["value"]):
+            out.append(f"\tmsgbox {ctx.label(c['args']['value'], 'text')}, {STD_NAMES[cmds[i + 1]['args']['function']]}")
+            res.count("msgbox")
+            i += 2
+            continue
+        if ctx and hasattr(ctx, "hint"):
+            # giveitem idiom: setorcopyvar 0x8000, <item> ... callstd STD_OBTAIN_ITEM / STD_FIND_ITEM
+            ctx.hint.item = None
+            if c["name"] == "setorcopyvar" and any(x["name"] == "callstd" and x["args"]["function"] in (0, 1, 8, 9)
+                                                  for x in cmds[i + 1:i + 6]):
+                ctx.hint.item = {0x8000: "item", 0x8002: "song"}.get(c["args"].get("destination"))
+        if ctx and c["name"].startswith("compare"):
+            ctx.cond_mode = "cmp"
+        elif ctx and c["name"] in FLAG_CHECKS:
+            ctx.cond_mode = "flag"
+        line = translate_command(rom, c, em_macros, res, ctx)
+        if line:
+            out.append(line)
+        i += 1
+    return out
 
 
 def translate_script(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result) -> list[str]:
     if not cmds:
         return []
-    out = [f"L_{rom.u32(0) * 0 + cmds[0]['offset'] + 0x08000000:08X}::"]
-    for c in cmds:
-        line = translate_command(rom, c, em_macros, res)
-        if line:
-            out.append(line)
-    return out
+    return [f"L_{cmds[0]['offset'] + 0x08000000:08X}::"] + translate_body(rom, cmds, em_macros, res)
 
 
 def translate_all(rom: Rom, decoded: dict) -> Result:
