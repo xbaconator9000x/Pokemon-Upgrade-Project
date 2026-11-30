@@ -82,7 +82,8 @@ for (g, n), m in fr_maps.items():
     em_path = ex / f"data/maps/{m['name']}_Frlg/map.json"
     if em_path.exists():
         em = json.loads(em_path.read_text())
-        if em["id"] == m["id"]:
+        ent["exp_const"] = em["id"]
+        if True:
             for k_fr, k_ex, kind in (("music", "music", "music"), ("region_map_section", "region_map_section", "mapsec"),
                                      ("weather", "weather", "weather"), ("map_type", "map_type", "map_type"),
                                      ("battle_scene", "battle_scene", "battle_scene")):

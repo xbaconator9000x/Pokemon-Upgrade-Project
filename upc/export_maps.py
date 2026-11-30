@@ -28,6 +28,11 @@ def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
     return n
 
 
+def _cname(ent) -> str:
+    """The expansion's constant for a FireRed map entry (some FRLG maps are renamed, e.g. MAP_UNION_ROOM_FRLG)."""
+    return (ent.get("exp_const") or ent["const"]) if ent else "MAP_UNKNOWN"
+
+
 def _flag(v: int, rep: dict) -> str:
     return "0" if v == 0 else _name("flags", v, rep, hex(v))
 
@@ -52,7 +57,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
     stock_bg = _queues(exp["bgs"], lambda o: (o["x"], o["y"]))
     tail = bytes.fromhex(m["tail"])
     out = {
-        "id": ent["const"], "name": exp["name"],
+        "id": ent.get("exp_const") or ent["const"], "name": exp["name"],
         "layout": T["layouts"].get(str(m["layout_id"]), {}).get("exp_id", "LAYOUT_UNKNOWN_%d" % m["layout_id"]),
         "music": _name("music", m["music"], rep) if m["music"] != 0xFFFF else "MUS_DUMMY",
         "region": "REGION_KANTO",
@@ -67,13 +72,11 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
         "floor_number": tail[2] - 256 if tail[2] > 127 else tail[2],
         "battle_scene": _name("battle_scene", tail[3], rep),
     }
-    if m.get("connections_offset") is None:
-        out["connections"] = 0  # the expansion writes no connection table as a literal 0
-    elif m.get("connections") is not None:
+    if m.get("connections") is not None:
         out["connections"] = []
         for c in m["connections"]:
             tgt = T["maps"].get(f"{c['group']}.{c['map']}")
-            out["connections"].append({"map": tgt["const"] if tgt else "MAP_UNKNOWN", "offset": c["offset"],
+            out["connections"].append({"map": _cname(tgt), "offset": c["offset"],
                                        "direction": DIRS.get(c["direction"], str(c["direction"]))})
     ev = m.get("events", {"objects": [], "warps": [], "coords": [], "bgs": []})
     objs = []
@@ -83,7 +86,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
             tgt = T["maps"].get(f"{o['trainer_range_or_berry']}.{o['trainer_type']}")
             objs.append({"type": "clone", "graphics_id": _name("gfx", o["graphics_id"], rep), "x": o["x"], "y": o["y"],
                          "target_local_id": (st or {}).get("target_local_id") or str(o["elevation"]),
-                         "target_map": tgt["const"] if tgt else "MAP_UNKNOWN"})
+                         "target_map": _cname(tgt)})
             continue
         st = stock_obj.take((o["x"], o["y"]))
         d = {}
@@ -94,7 +97,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
         if o["kind"] != 0:
             rep.setdefault("object_kind_unknown", []).append(f"{ent['const']}#{i}")
         d.update({
-            "type": "object", "graphics_id": _name("gfx", o["graphics_id"], rep),
+            "type": "object", "graphics_id": "0" if o["graphics_id"] == 0 else _name("gfx", o["graphics_id"], rep),
             "x": o["x"], "y": o["y"], "elevation": o["elevation"],
             "movement_type": _name("movement", o["movement_type"], rep),
             "movement_range_x": o["movement_range"] & 0xF, "movement_range_y": o["movement_range"] >> 4,
@@ -116,7 +119,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
         tgt = T["maps"].get(f"{w['dest_group']}.{w['dest_map']}")
         dyn = w["dest_group"] == 0x7F and w["dest_map"] == 0x7F
         out["warp_events"].append({"x": w["x"], "y": w["y"], "elevation": w["elevation"],
-                                   "dest_map": "MAP_DYNAMIC" if dyn else (tgt["const"] if tgt else "MAP_UNKNOWN"),
+                                   "dest_map": "MAP_DYNAMIC" if dyn else _cname(tgt),
                                    "dest_warp_id": "WARP_ID_DYNAMIC" if dyn and w["warp_id"] == 0x7F else str(w["warp_id"])})
     out["coord_events"] = []
     for c in ev["coords"]:

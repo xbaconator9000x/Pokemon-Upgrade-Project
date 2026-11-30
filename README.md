@@ -21,8 +21,10 @@ It is early days. Right now step 1 works for vanilla FireRed.
 | Event script decoding (3,979 scripts, no errors) | working, generated from the decomp source |
 | FireRed vs Emerald script command comparison | done, see [docs/SCRIPT_COMMANDS.md](docs/SCRIPT_COMMANDS.md) |
 | Script translation to the expansion's FRLG mode | working for vanilla FireRed, see docs/DESIGN.md |
-| Text and graphics | planned |
-| Export to the Emerald expansion's FireRed/LeafGreen mode | planned |
+| Text: decode to expansion source with the right charmap and control codes | working (unit tested; not yet used to export script text) |
+| Export trainers (parties, classes, AI, items) to the expansion's FRLG mode | working, proven in CI: exported from a ROM built in CI, compared with the expansion's own data (no unexplained differences), built and booted |
+| Export maps (map.json, layouts, block data) to the expansion's FRLG mode | working for Pallet Town, Route 1 and Viridian City, proven in CI (built and booted); the other maps export too but are only diffed, see docs/progress_2026-11-30.md |
+| Export script bodies, text, tilesets, graphics, palettes, music | planned |
 | Identifying binary hacks (CFRU, DPE and custom code) | stretch goal |
 
 ## Usage
@@ -32,7 +34,10 @@ You need Python 3.10 or newer. No other packages are needed. Bring your own lega
 ```
 python3 -m upc inspect path/to/rom.gba
 python3 -m upc extract path/to/rom.gba out/
+python3 -m upc export path/to/rom.gba path/to/pokeemerald-expansion --maps MAP_PALLET_TOWN,MAP_ROUTE1
 ```
+
+`export` writes the ROM's trainers into `src/data/trainers_frlg.party` of an expansion checkout and, with `--maps` (a comma separated list of `MAP_` constants, or `all`), the maps' `map.json`, layout block data and `layouts.json` entries. Build the result with `make firered`. A report of everything that could not be mapped is printed (and written with `--report`). The export is verified in CI (job `export-check`) against a vanilla ROM built from the pret decomp.
 
 `extract` writes JSON files (`species`, `moves`, `items`, `trainers`, `maps`, `scripts`), `scripts_expansion.inc` and `translation_issues.json`, `free_space.json`, `pointers.csv` and a `summary.json` that says how much of the ROM has been understood so far. Every record keeps its ROM offset.
 

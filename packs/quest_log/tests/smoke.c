@@ -245,6 +245,26 @@ int main(int argc, char **argv)
         for (f = 0; f < 120; f++) core->runFrame(core);
         CHECK("help menu closes and overworld resumes", core->busRead8(core, closeAddr) == 1 && ST(0) > t1);
         if (fails) return 1;
+        if (argc >= 9) {
+            // Non-gating: the Bag screen's help pages ("How to use the BAG" and friends) carry the numbered steps.
+            const char *dir = argv[8];
+            char nm[64];
+            press(KEY_START, 30); waitFrames(40);
+            shot(dir, "bag_0_start_menu");
+            press(KEY_A, 30); waitFrames(90);
+            shot(dir, "bag_1_screen");
+            press(9, 30); waitFrames(120);
+            shot(dir, "bag_2_help_top");
+            for (int r = 0; r < 4; r++) {
+                if (r > 0) { press(KEY_DOWN, 30); waitFrames(20); }
+                for (int lvl = 0; lvl < 3; lvl++) {
+                    press(KEY_A, 30); waitFrames(60);
+                    snprintf(nm, sizeof nm, "bag_help_r%d_l%d", r, lvl + 1);
+                    shot(dir, nm);
+                }
+                for (int lvl = 0; lvl < 3; lvl++) { press(KEY_B, 30); waitFrames(40); }
+            }
+        }
     }
 
     // ---- phase 1: reset with the save kept, Continue, playback ----
