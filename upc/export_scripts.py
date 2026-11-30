@@ -127,6 +127,7 @@ class Plan:
                       "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_")}
         self.reserved = self._reserved_labels()
         self.reserved_local = self._reserved_locals()
+        self.reserved_local_hdr = self._reserved_locals(headers_only=True)
         self.res = translate.Result()
         self.em_macros = json.loads((Path(__file__).parent / "data" / "script_cmds_expansion.json").read_text())["all_macros"]
         self.exp_move_macros, self.exp_move_consts = self._expansion_movement()
@@ -159,7 +160,7 @@ class Plan:
             out |= scan_labels(f)
         return out
 
-    def _reserved_locals(self) -> set[str]:
+    def _reserved_locals(self, headers_only: bool = False) -> set[str]:
         out: set[str] = set()
         t = self.tree
         names = self.selected_names()
@@ -167,6 +168,8 @@ class Plan:
             if f.name == "map_event_ids.h":
                 continue
             out |= set(re.findall(r"\b(LOCALID_\w+)", f.read_text(errors="ignore")))
+        if headers_only:
+            return out
         for f in (t / "data/maps").glob("*/map.json"):
             if f.parent.name in names:
                 continue
@@ -430,7 +433,8 @@ class Plan:
             return names[i]
         info = self.maps[key]
         n = (info["stock"].get(("obj", i)) or {}).get("local_id")
-        if n and n not in self.reserved_local and n not in names.values():
+        # a stock name that another (unexported) map.json refers to must stay, so only headers can reject it
+        if n and n not in self.reserved_local_hdr and n not in names.values():
             names[i] = n
             return n
         if not create:

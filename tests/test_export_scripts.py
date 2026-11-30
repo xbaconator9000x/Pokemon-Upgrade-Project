@@ -205,3 +205,17 @@ def test_text_codes_use_expansion_names():
 def test_movement_table_covers_step_end():
     t = json.loads((Path(xs.__file__).parent / "data" / "movement_firered.json").read_text())
     assert t["macro"]["254"] == "step_end" and t["macro"]["16"] == "walk_down"
+
+
+def test_stock_local_id_kept_when_other_maps_refer_to_it(tmp_path):
+    parts = {0x100: END}
+    rom = make_rom(parts)
+    maps = {"maps": [{"group": 0, "num": 0, "scripts_offset": None, "events": events(objects=[obj(0x100)])}]}
+    decoded = scripts.decode_all(rom, maps)
+    tree = make_tree(tmp_path)
+    (tree / "data/maps/Elsewhere").mkdir()
+    (tree / "data/maps/Elsewhere/map.json").write_text('{"x": [{"target_local_id": "LOCALID_OLD_MAN"}]}')
+    T = tables()
+    T["maps"]["0.0"]["exp"]["objects"] = [{"x": 1, "y": 1, "script": "S", "local_id": "LOCALID_OLD_MAN"}]
+    plan = xs.Plan(rom, maps, decoded, T, tree, {"MAP_TESTTOWN"})
+    assert plan.local_name("0.0", 0) == "LOCALID_OLD_MAN"
