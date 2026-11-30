@@ -107,6 +107,10 @@ def cmd_export(a: argparse.Namespace) -> int:
         print(f"error: {tree} does not look like a pokeemerald-expansion checkout", file=sys.stderr)
         return 2
     report = {"trainers": export.export_trainers(firered.read_trainers(rom), tree)}
+    if a.maps:
+        from . import export_maps
+        only = None if a.maps == "all" else set(a.maps.split(","))
+        report["maps"] = export_maps.export_maps(rom, firered.read_maps(rom), tree, only)
     text = json.dumps(report, indent=1)
     if a.report:
         Path(a.report).write_text(text)
@@ -129,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("rom")
     p.add_argument("tree")
     p.add_argument("--report", help="write the export report as JSON here")
+    p.add_argument("--maps", help="comma separated MAP_ constants to export, or 'all' (default: none)")
     p.set_defaults(fn=cmd_export)
     a = ap.parse_args(argv)
     return a.fn(a)

@@ -231,13 +231,21 @@ jobs:
           cp -r packs/help_system/expansion/new/. src/
           xargs -a packs/help_system/expansion/delete.txt -I{} rm -f "src/{}"
           cp src/src/data/trainers_frlg.party stock_trainers_frlg.party
+          mkdir stock_tree && cp -r src/data stock_tree/data
       - name: Extract and export
         run: |
           python3 -m upc extract "$RUNNER_TEMP/vanilla.gba" extract-out || true
-          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report export-report.json
+          # Slice B: a small set goes into the tree that gets built; everything goes into a scratch copy for the diff report.
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report export-report.json --maps MAP_PALLET_TOWN,MAP_ROUTE1,MAP_VIRIDIAN_CITY
+          mkdir -p scratch/include && cp -r src/data scratch/data && cp -r src/include/constants scratch/include/constants && mkdir -p scratch/src/data && cp src/src/data/trainers_frlg.party scratch/src/data/
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" scratch --report export-report-all-maps.json --maps all || true
       - name: Compare exported trainers with the expansion's own FRLG data
         run: |
           python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5
+      - name: Compare exported maps with the expansion's own FRLG data
+        run: |
+          python3 tools/diff_maps.py stock_tree scratch --out map-diff.json || true
+          python3 tools/diff_maps.py stock_tree src --out map-diff-built.json --max-differing-maps 0 || true
       - name: Build FireRed mode with exported data
         working-directory: src
         run: |
@@ -266,6 +274,9 @@ jobs:
           path: |
             export-report.json
             trainer-diff.json
+            export-report-all-maps.json
+            map-diff.json
+            map-diff-built.json
             extract-out/summary.json
             extract-out/translation_issues.json
             build-*.log

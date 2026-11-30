@@ -1,0 +1,168 @@
+"""Slice B exporter: map.json, layouts and layout block data for the expansion's FRLG maps.
+
+Everything numeric comes from the ROM and is named through upc/data/frlg_maps.json (built by
+tools/gen_map_tables.py from the two decomps). Script labels and LOCALID names are NOT in a ROM, so for
+events that exist at the same position in the expansion's own FRLG map they are taken from there; others
+get a generated label and are reported. Script bodies, text, tilesets and graphics are not exported yet.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .export import TABLES as FRTABLES
+from .rom import Rom
+
+T = json.loads((Path(__file__).parent / "data" / "frlg_maps.json").read_text())
+DIRS = {1: "down", 2: "up", 3: "left", 4: "right", 5: "dive", 6: "emerge"}
+FACING = ["BG_EVENT_PLAYER_FACING_ANY", "BG_EVENT_PLAYER_FACING_NORTH", "BG_EVENT_PLAYER_FACING_SOUTH",
+          "BG_EVENT_PLAYER_FACING_EAST", "BG_EVENT_PLAYER_FACING_WEST"]
+
+
+def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
+    n = T[kind].get(str(v))
+    if n is None:
+        rep.setdefault("unmapped_" + kind, set()).add(v)
+        return fallback if fallback is not None else str(v)
+    return n
+
+
+def _flag(v: int, rep: dict) -> str:
+    return "0" if v == 0 else _name("flags", v, rep, hex(v))
+
+
+def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
+    exp = ent["exp"]
+    stock_obj = {(o["x"], o["y"]): o for o in exp["objects"]}
+    stock_coord = {(o["x"], o["y"]): o for o in exp["coords"]}
+    stock_bg = {(o["x"], o["y"]): o for o in exp["bgs"]}
+    tail = bytes.fromhex(m["tail"])
+    out = {
+        "id": ent["const"], "name": exp["name"],
+        "layout": T["layouts"].get(str(m["layout_id"]), {}).get("id", "LAYOUT_UNKNOWN_%d" % m["layout_id"]),
+        "music": _name("music", m["music"], rep) if m["music"] != 0xFFFF else "MUS_DUMMY",
+        "region": "REGION_KANTO",
+        "region_map_section": _name("mapsec", m["region_section"], rep),
+        "requires_flash": bool(m["cave"]),
+        "weather": _name("weather", m["weather"], rep),
+        "map_type": _name("map_type", m["map_type"], rep),
+        "allow_cycling": bool(tail[0]),
+        "allow_escaping": bool(tail[1] & 1),
+        "allow_running": bool(tail[1] >> 1 & 1),
+        "show_map_name": bool(tail[1] >> 2),
+        "floor_number": tail[2] - 256 if tail[2] > 127 else tail[2],
+        "battle_scene": _name("battle_scene", tail[3], rep),
+    }
+    if m.get("connections") is not None:
+        out["connections"] = []
+        for c in m["connections"]:
+            tgt = T["maps"].get(f"{c['group']}.{c['map']}")
+            out["connections"].append({"map": tgt["const"] if tgt else "MAP_UNKNOWN", "offset": c["offset"],
+                                       "direction": DIRS.get(c["direction"], str(c["direction"]))})
+    ev = m.get("events", {"objects": [], "warps": [], "coords": [], "bgs": []})
+    objs = []
+    for i, o in enumerate(ev["objects"]):
+        st = stock_obj.get((o["x"], o["y"]))
+        d = {}
+        if st and st.get("local_id"):
+            d["local_id"] = st["local_id"]
+        elif o["local_id"] != i + 1:
+            rep.setdefault("object_local_id_not_sequential", []).append(f"{ent['const']}#{i}")
+        if o["kind"] != 0:
+            rep.setdefault("object_kind_not_normal", []).append(f"{ent['const']}#{i}")
+        d.update({
+            "type": "object", "graphics_id": _name("gfx", o["graphics_id"], rep),
+            "x": o["x"], "y": o["y"], "elevation": o["elevation"],
+            "movement_type": _name("movement", o["movement_type"], rep),
+            "movement_range_x": o["movement_range"] & 0xF, "movement_range_y": o["movement_range"] >> 4,
+            "trainer_type": _name("trainer_type", o["trainer_type"], rep),
+            "trainer_sight_or_berry_tree_id": str(o["trainer_range_or_berry"]),
+        })
+        if o["script_offset"] is None:
+            d["script"] = "0x0"
+        elif st and st.get("script"):
+            d["script"] = st["script"]
+        else:
+            d["script"] = f"{exp['name']}_EventScript_{o['script_offset']:06X}"
+            rep.setdefault("generated_script_labels", []).append(d["script"])
+        d["flag"] = _flag(o["flag"], rep)
+        objs.append(d)
+    out["object_events"] = objs
+    out["warp_events"] = []
+    for w in ev["warps"]:
+        tgt = T["maps"].get(f"{w['dest_group']}.{w['dest_map']}")
+        out["warp_events"].append({"x": w["x"], "y": w["y"], "elevation": w["elevation"],
+                                   "dest_map": tgt["const"] if tgt else "MAP_UNKNOWN", "dest_warp_id": str(w["warp_id"])})
+    out["coord_events"] = []
+    for c in ev["coords"]:
+        st = stock_coord.get((c["x"], c["y"]))
+        label = (st or {}).get("script") or (f"{exp['name']}_EventScript_{c['script_offset']:06X}" if c["script_offset"] else "0x0")
+        if not st:
+            rep.setdefault("generated_script_labels", []).append(label)
+        out["coord_events"].append({"type": "trigger", "x": c["x"], "y": c["y"], "elevation": c["elevation"],
+                                    "var": _name("vars", c["trigger_var"], rep, hex(c["trigger_var"])),
+                                    "var_value": str(c["trigger_value"]), "script": label})
+    out["bg_events"] = []
+    for b in ev["bgs"]:
+        base = {"x": b["x"], "y": b["y"], "elevation": b["elevation"]}
+        if b["kind"] == 7:
+            raw = bytes.fromhex(b["data"])
+            item, flag_idx, qu = int.from_bytes(raw[:2], "little"), raw[2], raw[3]
+            out["bg_events"].append({"type": "hidden_item", **base,
+                                     "item": FRTABLES["items"].get(str(item), f"ITEM_{item}"),
+                                     "flag": _flag(1000 + flag_idx, rep), "quantity": qu & 0x7F, "underfoot": bool(qu >> 7)})
+        elif b["kind"] <= 4:
+            st = stock_bg.get((b["x"], b["y"]))
+            label = (st or {}).get("script") or f"{exp['name']}_EventScript_{b['script_offset']:06X}"
+            if not st:
+                rep.setdefault("generated_script_labels", []).append(label)
+            out["bg_events"].append({"type": "sign", **base, "player_facing_dir": FACING[b["kind"]], "script": label})
+        else:
+            rep.setdefault("bg_kind_unsupported", []).append(f"{ent['const']}:{b['kind']}")
+    return out
+
+
+def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) -> dict:
+    """Write map.json, layouts.json entries and block data for the selected MAP_ constants (None = all)."""
+    tree = Path(tree)
+    rep: dict = {}
+    layouts_path = tree / "data/layouts/layouts.json"
+    layouts = json.loads(layouts_path.read_text())
+    by_id = {l["id"]: l for l in layouts["layouts"]}
+    lay_by_off = {l["offset"]: l for l in maps["layouts"]}
+    done = skipped = 0
+    for m in maps["maps"]:
+        ent = T["maps"].get(f"{m['group']}.{m['num']}")
+        if not ent or ent["exp"] is None:
+            skipped += 1
+            continue
+        if only is not None and ent["const"] not in only:
+            continue
+        mj = map_json(m, ent, rom, rep)
+        d = tree / "data/maps" / ent["exp"]["name"]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "map.json").write_text(json.dumps(mj, indent=2) + "\n")
+        # layout: block data and border from the ROM, tileset names from the expansion's own entry
+        lid = T["layouts"].get(str(m["layout_id"]))
+        lay = lay_by_off.get(m["layout_offset"])
+        if lid and lid["exp"] and lay and lay["blockdata_offset"] is not None:
+            e = by_id.get(lid["id"], lid["exp"])
+            w, h = lay["width"], lay["height"]
+            (tree / e["blockdata_filepath"]).parent.mkdir(parents=True, exist_ok=True)
+            (tree / e["blockdata_filepath"]).write_bytes(rom.raw(lay["blockdata_offset"], 2 * w * h))
+            if lay["border_offset"] is not None:
+                (tree / e["border_filepath"]).write_bytes(rom.raw(lay["border_offset"], 2 * e.get("border_width", 2) * e.get("border_height", 2)))
+            e["width"], e["height"] = w, h
+            if lid["id"] not in by_id:
+                layouts["layouts"].append(e)
+        else:
+            rep.setdefault("layout_not_exported", []).append(ent["const"])
+        done += 1
+    layouts_path.write_text(json.dumps(layouts, indent=2) + "\n")
+    out = {k: (sorted(map(str, set(v))) if k.startswith("unmapped_") else v) for k, v in rep.items()}
+    for k in list(out):
+        if isinstance(out[k], list) and k not in ("unmapped",) and not k.startswith("unmapped_"):
+            out[k] = {"count": len(out[k]), "sample": out[k][:8]}
+    out.update({"maps_written": done, "maps_without_expansion_counterpart": skipped})
+    return out
