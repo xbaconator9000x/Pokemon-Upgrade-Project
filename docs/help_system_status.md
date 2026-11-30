@@ -46,8 +46,18 @@ main.c (run callback, disable at boot), overworld.c (`SetHelpContextForMap` at t
 - `Field_AskSaveTheGame` context (script-triggered save prompt).
 - Hall of Fame PC viewer (second init in hall_of_fame_frlg.c): pokefirered does not touch help there either.
 - Jingles: still borrowed (see above); porting the three songs needs new song table entries, voicegroup data and `.mid` conversion in the expansion's sound build, which is invasive and unverifiable headlessly.
-- Rendering of `{CIRCLE_n}` and `{TRIANGLE}`: not yet spot checked.
+- Rendering of `{TRIANGLE}`: no page in the screenshot walk showed it yet (see Visual check below).
 
 ## Verification
 
 CI proves the pack applies, compiles and links in both modes and that the game still boots to the overworld and passes the Quest Log record, save, reload and playback test with the Help System applied. The smoke test also presses L in the overworld, checks the help menu opens (`gHelpSystemOpenCount`, overworld ticks stall), presses A then L and checks it closes (`gHelpSystemCloseCount`, ticks resume). Menu contents and per-screen contexts are not inspected.
+
+## Visual check (2026-11-30)
+
+The smoke harness can now write PNG screenshots (ninth argument, a directory; no libpng needed, the harness has its own writer). The `help-system-pack` job opens the help menu, walks the "situation" pages, then opens the Bag and its help pages, and uploads the images as part of the `help-system-build-logs` artifact (`shots/`). The walk is not gating.
+
+Result: the Bag help page "Using BAG" renders its numbered steps with circled digits (`{CIRCLE_1}`, `{CIRCLE_2}`) and the `{PLUS}` control pad symbol correctly. See `docs/img/help_bag_page_zoom.png`. The help menu top levels, welcome screen and a text page (the overworld "What should I be doing?" topic) also render with the right fonts, header icons and word wrapping.
+
+Not checked: `{TRIANGLE}` (the walk did not reach a page that uses it) and pages in other contexts (party, battle, Pokedex). Extending the walk is a matter of opening those screens in `smoke.c` before pressing L.
+
+The jingles were not ported: it needs new song table entries, voicegroups and `.mid` conversion in the expansion's sound build and cannot be verified headlessly, so the borrowed sounds stay.
