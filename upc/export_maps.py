@@ -33,8 +33,20 @@ def _cname(ent) -> str:
     return (ent.get("exp_const") or ent["const"]) if ent else "MAP_UNKNOWN"
 
 
+VALID: dict[str, set[str]] = {}  # constants the target tree defines, set by export_maps (empty = no check)
+
+
 def _flag(v: int, rep: dict) -> str:
-    return "0" if v == 0 else _name("flags", v, rep, hex(v))
+    if v == 0:
+        return "0"
+    n = _name("flags", v, rep, hex(v))
+    valid = VALID.get("flags")
+    if valid and n not in valid:  # an alias FireRed defines but the expansion does not
+        for alt in T["flag_aliases"].get(str(v), []):
+            if alt in valid:
+                return alt
+        rep.setdefault("unknown_flags", set()).add(n)
+    return n
 
 
 class _queues(dict):
@@ -154,6 +166,8 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None) 
     """Write map.json, layouts.json entries and block data for the selected MAP_ constants (None = all)."""
     tree = Path(tree)
     rep: dict = {}
+    from .export import expansion_constants
+    VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
     layouts_path = tree / "data/layouts/layouts.json"
     layouts = json.loads(layouts_path.read_text())
     by_id = {l["id"]: l for l in layouts["layouts"]}

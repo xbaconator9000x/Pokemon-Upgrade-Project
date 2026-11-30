@@ -62,7 +62,7 @@ by_id = {m["id"]: k for k, m in fr_maps.items()}
 fr_layouts = json.loads((fr / "data/layouts/layouts.json").read_text())["layouts"]
 ex_layouts = {l["id"]: l for l in json.loads((ex / "data/layouts/layouts.json").read_text())["layouts"]}
 
-learn = {k: {} for k in ("gfx", "movement", "music", "mapsec", "weather", "map_type", "battle_scene", "trainer_type")}
+learn = {k: {} for k in ("flag", "var", "gfx", "movement", "music", "mapsec", "weather", "map_type", "battle_scene", "trainer_type")}
 bad = []
 counts = {}
 counts_l = {}
@@ -97,6 +97,17 @@ for (g, n), m in fr_maps.items():
                     pair("gfx", o.get("graphics_id"), e.get("graphics_id"))
                     pair("movement", o.get("movement_type"), e.get("movement_type"))
                     pair("trainer_type", o.get("trainer_type"), e.get("trainer_type"))
+                    if o.get("flag") not in (None, "0"):
+                        pair("flag", o["flag"], e.get("flag"))
+            ebg = {(o["x"], o["y"]): o for o in em.get("bg_events", []) if o["type"] == "hidden_item"}
+            for o in m.get("bg_events", []):
+                if o["type"] == "hidden_item" and (o["x"], o["y"]) in ebg:
+                    pair("flag", o["flag"], ebg[(o["x"], o["y"])]["flag"])
+            ecs = {(o["x"], o["y"], o.get("var_value")): o for o in em.get("coord_events", []) if o["type"] == "trigger"}
+            for o in m.get("coord_events", []):
+                e = ecs.get((o["x"], o["y"], o.get("var_value")))
+                if e and o.get("type") == "trigger":
+                    pair("var", o["var"], e["var"])
             fl = m["layout"]
             counts_l.setdefault(fl, {})
             counts_l[fl][em["layout"]] = counts_l[fl].get(em["layout"], 0) + 1
@@ -137,7 +148,17 @@ def exp_lid(fid):
     return max(c, key=lambda k: c[k]) if c else fid
 
 
+def aliases(path, prefix):
+    by = {}
+    for n, v in defines(path).items():
+        if n.startswith(prefix):
+            by.setdefault(v, []).append(n)
+    return {str(v): ns for v, ns in by.items() if len(ns) > 1}
+
+
 out = {
+    "flag_aliases": aliases(C / "flags.h", "FLAG_"),
+    "var_aliases": aliases(C / "vars.h", "VAR_"),
     "maps": maps,
     "layouts": {str(i + 1): {"id": l["id"], "exp_id": exp_lid(l["id"]), "exp": ex_layouts.get(exp_lid(l["id"]))}
                 for i, l in enumerate(fr_layouts) if "id" in l},
@@ -149,8 +170,8 @@ out = {
     "map_type": {str(k): learn["map_type"].get(v, v) for k, v in mtype.items()},
     "battle_scene": {str(k): learn["battle_scene"].get(v, v) for k, v in bscene.items()},
     "trainer_type": {str(k): learn["trainer_type"].get(v, v) for k, v in ttype.items()},
-    "flags": {str(k): v for k, v in flags.items()},
-    "vars": {str(k): v for k, v in vrs.items()},
+    "flags": {str(k): learn["flag"].get(v, v) for k, v in flags.items()},
+    "vars": {str(k): learn["var"].get(v, v) for k, v in vrs.items()},
 }
 Path("upc/data/frlg_maps.json").write_text(json.dumps(out, sort_keys=True, separators=(",", ":")))
 print({k: len(v) for k, v in out.items()}, "ambiguous:", [(k, v) for k, v in counts.items() if len(v) > 1][:5], "layout sample:", out["layouts"]["2"]["id"])
