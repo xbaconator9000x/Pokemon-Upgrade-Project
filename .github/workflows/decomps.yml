@@ -244,6 +244,17 @@ jobs:
           python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report export-report.json --maps MAP_PALLET_TOWN,MAP_ROUTE1,MAP_VIRIDIAN_CITY --tilesets
           mkdir -p scratch/include && cp -r src/data scratch/data && cp -r src/include/constants scratch/include/constants && mkdir -p scratch/src/data && cp src/src/data/trainers_frlg.party scratch/src/data/ && cp -r stock_tree/src/data/tilesets scratch/src/data/tilesets
           python3 -m upc export "$RUNNER_TEMP/vanilla.gba" scratch --report export-report-all-maps.json --maps all --no-scripts --tilesets || true
+      - name: Species, moves and items - where the ROM and the expansion's own data differ (dry run)
+        run: |
+          # Nothing is written. For a vanilla FireRed ROM the differences are the expansion's own modernisation
+          # (updated stats, Fairy types, gen 5+ exp yields, prices); docs/progress_2026-11-30.md lists them.
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report data-diff.json --species --moves --items --data-dry-run > /dev/null
+          python3 -c "
+          import json
+          d = json.load(open('data-diff.json'))
+          for k in ('species', 'moves', 'items'):
+              print(k, d[k].get(k + '_matched'), 'matched; fields that differ:', d[k]['difference_counts'])
+          "
       - name: Compare exported trainers with the expansion's own FRLG data
         run: |
           python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5
@@ -319,11 +330,34 @@ jobs:
           LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/map_smoke src/pokefirered.gba $(addr gMain) $(addr CB2_Overworld) $(addr gUpcSelfTest) "$GITHUB_WORKSPACE/shots-map/pallet_town.png" > map-smoke.txt 2>&1 || true
           cat map-smoke.txt
           grep -aq "^RESULT PASS" map-smoke.txt
+      - name: Export species, moves and items from the ROM, rebuild and boot
+        run: |
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report data-export.json --species --moves --items > /dev/null
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-data.log" 2>&1) || { grep -B2 -A6 "error" build-data.log | head -60; exit 1; }
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report data-after.json --species --moves --items --data-dry-run > /dev/null
+          python3 -c "
+          import json
+          d = json.load(open('data-after.json'))
+          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items') if d[k]['difference_counts']}
+          print('fields still different after the export (must be none):', left)
+          raise SystemExit(1 if left else 0)
+          "
+          MAP=$(ls src/pokefirered.map)
+          addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
+          mkdir -p shots-data
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/map_smoke src/pokefirered.gba $(addr gMain) $(addr CB2_Overworld) $(addr gUpcSelfTest) "$GITHUB_WORKSPACE/shots-data/pallet_town_data_export.png" > data-smoke.txt 2>&1 || true
+          cat data-smoke.txt
+          grep -aq "^RESULT PASS" data-smoke.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: export-check
           path: |
+            data-diff.json
+            data-export.json
+            data-after.json
+            data-smoke.txt
+            shots-data/
             tileset-diff.json
             tileset-verify.json
             map-smoke.txt

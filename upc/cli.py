@@ -111,6 +111,11 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))
         report["maps"] = export_maps.export_maps(rom, firered.read_maps(rom), tree, only, scripts=not a.no_scripts, tilesets=a.tilesets, remap_behaviors=not a.raw_behaviors)
+    data = [(k, getattr(a, k)) for k in ("species", "moves", "items") if getattr(a, k)]
+    if data:
+        from . import export_species
+        for k, _ in data:
+            report[k] = getattr(export_species, "export_" + k)(rom, tree, dry_run=a.data_dry_run)
     sc = (report.get("maps") or {}).get("scripts")
     if sc and "translation_issues" in sc:
         issues = sc.pop("translation_issues")
@@ -143,6 +148,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-scripts", action="store_true", help="export map.json and layouts only (for scratch trees without the expansion's asm and script files)")
     p.add_argument("--tilesets", action="store_true", help="also export the tilesets of the selected maps (graphics, palettes, metatiles, attributes)")
     p.add_argument("--raw-behaviors", action="store_true", help="keep FireRed metatile behavior ids instead of renumbering them for the expansion (for tools)")
+    p.add_argument("--species", action="store_true", help="write the ROM's species stats into the expansion's species data (overrides its values)")
+    p.add_argument("--moves", action="store_true", help="write the ROM's move power, type, accuracy, pp and priority")
+    p.add_argument("--items", action="store_true", help="write the ROM's item prices")
+    p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
     p.set_defaults(fn=cmd_export)
     a = ap.parse_args(argv)
     return a.fn(a)

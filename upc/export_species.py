@@ -1,0 +1,335 @@
+"""Slice 3 exporter: species, moves and item values from a FireRed ROM, written into the expansion's own data files.
+
+The expansion has one table per kind for all its games (src/data/pokemon/species_info/gen_*_families.h,
+src/data/moves_info.h, src/data/items.h), there is no FRLG-only copy. So the exporter edits those files in place,
+field by field, for the species, moves and items that have a counterpart in the ROM, and only when asked for
+(`--species`, `--moves`, `--items`). A hack's values therefore override the expansion's modernised ones and vanilla
+FireRed values replace them. With `dry_run` nothing is written and the report lists every field where the ROM and the
+tree disagree: for a vanilla FireRed ROM that is exactly the expansion's own changes (docs/progress notes list them).
+
+Fields written (all plain numbers or constants):
+  species  base stats, types, catch rate, exp yield, EV yield, gender ratio, egg cycles, friendship, growth rate,
+           egg groups, the first two abilities (the third slot, a hidden ability, is left alone)
+  moves    power, type, accuracy, pp, priority
+  items    price
+Not written (reported as gaps): names, level-up learnsets, TM/HM and tutor compatibility, evolutions, move effects and
+flags, item hold effects and field use, held items of wild species, dex data, graphics.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from .export import TABLES
+from .rom import Rom
+
+ST = json.loads((Path(__file__).parent / "data" / "species_tables.json").read_text())
+EV_FIELDS = [("evYield_HP", 0), ("evYield_Attack", 2), ("evYield_Defense", 4), ("evYield_Speed", 6),
+             ("evYield_SpAttack", 8), ("evYield_SpDefense", 10)]  # (field, bit offset in the FireRed u16)
+MACROS = {"MON_MALE": 0, "MON_FEMALE": 254, "MON_GENDERLESS": 255}
+
+
+def config_values(tree: Path) -> dict:
+    """#define NAME value (raw text or int) from the tree's config and constants, plus GEN_N, the growth rate and
+    ability constants, and the gender macros. `evaluate` resolves the text lazily."""
+    env: dict = {}
+    for sub in ("include/config", "include/constants"):
+        for p in (tree / sub).glob("*.h"):
+            for m in re.finditer(r"^#define (\w+)\s+(.+?)\s*(?://.*)?$", p.read_text(), re.M):
+                env.setdefault(m[1], m[2].strip())
+    for p in (tree / "include/constants").glob("*.h"):
+        for m in re.finditer(r"\b(GEN_\w+)\s*=\s*(\d+)", p.read_text()):
+            env[m[1]] = int(m[2])
+    for i, n in ST["growth_rates"].items():  # an enum in the expansion; only equality with the ROM's id matters
+        env[n] = int(i)
+    env.update(MACROS)
+    return env
+
+
+def _top_split(e: str, ops: tuple[str, ...]):
+    """Split at the first top-level (outside parentheses) occurrence of any of `ops`; returns (left, op, right) or None."""
+    d = 0
+    for i, c in enumerate(e):
+        if c == "(":
+            d += 1
+        elif c == ")":
+            d -= 1
+        elif d == 0:
+            for op in ops:
+                if e.startswith(op, i):
+                    return e[:i], op, e[i + len(op):]
+    return None
+
+
+def _strip_parens(e: str) -> str:
+    e = e.strip()
+    while e.startswith("(") and e.endswith(")"):
+        d = 0
+        for i, c in enumerate(e):
+            d += (c == "(") - (c == ")")
+            if d == 0 and i < len(e) - 1:
+                return e
+        e = e[1:-1].strip()
+    return e
+
+
+def evaluate(expr: str, env: dict, depth: int = 0) -> int | None:
+    """Value of a field expression the expansion uses: a number, a known constant or define, `cond ? x : y` with
+    comparisons joined by || and &&, PERCENT_FEMALE(p). None if it cannot be evaluated here."""
+    if depth > 12:
+        return None
+    e = _strip_parens(expr.strip().rstrip(","))
+    q = _top_split(e, ("?",))
+    if q:
+        rest = _top_split(q[2], (":",))
+        if not rest:
+            return None
+        c = _cond(q[0], env, depth + 1)
+        return None if c is None else evaluate(rest[0] if c else rest[2], env, depth + 1)
+    m = re.fullmatch(r"PERCENT_FEMALE\(([\d.]+)\)", e)
+    if m:
+        return min(254, int(float(m[1]) * 255 / 100))
+    if re.fullmatch(r"-?\d+", e):
+        return int(e)
+    v = env.get(e)
+    if isinstance(v, int):
+        return v
+    return evaluate(v, env, depth + 1) if isinstance(v, str) else None
+
+
+def _cond(c: str, env: dict, depth: int):
+    c = _strip_parens(c)
+    for op, fn in (("||", any), ("&&", all)):
+        parts = []
+        rest = c
+        while True:
+            sp = _top_split(rest, (op,))
+            if not sp:
+                parts.append(rest)
+                break
+            parts.append(sp[0])
+            rest = sp[2]
+        if len(parts) > 1:
+            vals = [_cond(x, env, depth + 1) for x in parts]
+            return None if None in vals else fn(vals)
+    sp = _top_split(c, (">=", "<=", "==", "!=", ">", "<"))
+    if not sp:
+        v = evaluate(c, env, depth + 1)
+        return None if v is None else bool(v)
+    a, b = evaluate(sp[0], env, depth + 1), evaluate(sp[2], env, depth + 1)
+    if a is None or b is None:
+        return None
+    return {">=": a >= b, "<=": a <= b, "==": a == b, "!=": a != b, ">": a > b, "<": a < b}[sp[1]]
+
+
+def aliases(tree: Path, header: str, prefix: str) -> dict[str, str]:
+    """`MOVE_HI_JUMP_KICK = MOVE_HIGH_JUMP_KICK` style renames in the expansion's constants: old name -> current name."""
+    p = tree / "include/constants" / header
+    if not p.exists():
+        return {}
+    return {m[1]: m[2] for m in re.finditer(r"^\s*(" + prefix + r"\w+)\s*=\s*(" + prefix + r"\w+)\s*,", p.read_text(), re.M)}
+
+
+def _blocks(text: str, prefix: str):
+    """Yield (name, start, end) of every `    [PREFIX_X] =\\n    { ... \\n    },` block (top-level table entries)."""
+    for m in re.finditer(r"^    \[(" + prefix + r"\w+)\]\s*=\s*\n    \{\n", text, re.M):
+        end = text.find("\n    },", m.end())
+        if end < 0:
+            continue
+        yield m[1], m.end(), end
+
+
+def _field_lines(body: str, field: str):
+    # top-level fields only (indent 8 or less); the same names nest deeper, e.g. `.accuracy` inside ADDITIONAL_EFFECTS
+    return list(re.finditer(r"^( {1,8})\." + field + r"\s*=\s*(.*?),[ \t]*$", body, re.M))
+
+
+def _set(body: str, field: str, value: str, report: dict, kind: str, name: str, rom_value: int | None, env: dict, dry: bool):
+    """Replace every `.field = ...,` line in the block body. Returns the new body; records a difference."""
+    lines = _field_lines(body, field)
+    if not lines:
+        report.setdefault("field_absent", {}).setdefault(field, []).append(name)
+        return body
+    differs = False
+    for m in lines:
+        cur = evaluate(m[2], env)
+        if cur is None:
+            report.setdefault("unevaluated", []).append(f"{name}.{field} = {m[2]}")
+            differs = True
+        elif rom_value is not None and cur != rom_value:
+            differs = True
+    if differs:
+        report.setdefault("differences", {}).setdefault(field, []).append(name)
+    if dry or not differs:
+        return body
+    return re.sub(r"^( {1,8}\." + field + r"\s*=\s*)(.*?)(,[ \t]*)$", lambda m: m[1] + value + m[3], body, flags=re.M)
+
+
+def _types_expr(t1: int, t2: int) -> str | None:
+    a, b = ST["types"].get(str(t1)), ST["types"].get(str(t2))
+    if a is None or b is None:
+        return None
+    return f"MON_TYPES({a})" if a == b else f"MON_TYPES({a}, {b})"
+
+
+def _types_of(body: str) -> list[str]:
+    m = re.search(r"\.types\s*=\s*MON_TYPES\(([^)]*)\)", body)
+    return [x.strip() for x in m[1].split(",")] if m else []
+
+
+def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    from . import firered
+    tree = Path(tree)
+    env = config_values(tree)
+    rep: dict = {"skipped_no_name": [], "not_in_tree": []}
+    by_name = {}
+    al = aliases(tree, "species.h", "SPECIES_")
+    for s in firered.read_species(rom):
+        n = TABLES["species"].get(str(s["id"]))
+        if n and n != "SPECIES_NONE":
+            by_name[al.get(n, n)] = s
+        elif s["id"] and not s["name"].startswith("?"):
+            rep["skipped_no_name"].append(s["id"])
+    seen = set()
+    for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):
+        text = f.read_text()
+        out, pos = [], 0
+        for name, a, b in _blocks(text, "SPECIES_"):
+            s = by_name.get(name)
+            if s is None:
+                continue
+            seen.add(name)
+            body = text[a:b]
+            for field, key in (("baseHP", "hp"), ("baseAttack", "attack"), ("baseDefense", "defense"), ("baseSpeed", "speed"),
+                               ("baseSpAttack", "sp_attack"), ("baseSpDefense", "sp_defense"), ("catchRate", "catch_rate"),
+                               ("expYield", "exp_yield"), ("eggCycles", "egg_cycles"), ("friendship", "friendship")):
+                body = _set(body, field, str(s[key]), rep, "species", name, s[key], env, dry_run)
+            g = s["gender_ratio"]
+            body = _set(body, "genderRatio", {0: "MON_MALE", 254: "MON_FEMALE", 255: "MON_GENDERLESS"}.get(g, str(g)), rep,
+                        "species", name, g, env, dry_run)
+            gr = ST["growth_rates"].get(str(s["growth_rate"]))
+            if gr:
+                body = _set(body, "growthRate", gr, rep, "species", name, env.get(gr), env, dry_run)
+            # types, egg groups, abilities are constant lists
+            want = _types_expr(s["type1"], s["type2"])
+            if want:
+                cur = _types_of(body)
+                exp = [ST["types"][str(s["type1"])], ST["types"][str(s["type2"])]]
+                exp = exp[:1] if exp[0] == exp[1] else exp
+                if cur and cur != exp and not (len(cur) == 2 and cur[0] == cur[1] and exp == cur[:1]):
+                    rep.setdefault("differences", {}).setdefault("types", []).append(name)
+                    if not dry_run:
+                        body = re.sub(r"\.types\s*=\s*MON_TYPES\([^)]*\)", ".types = " + want, body)
+            e1, e2 = ST["egg_groups"].get(str(s["egg_group1"])), ST["egg_groups"].get(str(s["egg_group2"]))
+            m = re.search(r"\.eggGroups\s*=\s*MON_EGG_GROUPS\(([^)]*)\)", body)
+            if m and e1 and e2:
+                cur = [x.strip() for x in m[1].split(",")]
+                exp = [e1, e2]
+                if cur != exp and not (cur == [e1] and e1 == e2):
+                    rep.setdefault("differences", {}).setdefault("eggGroups", []).append(name)
+                    if not dry_run:
+                        body = body.replace(m[0], f".eggGroups = MON_EGG_GROUPS({e1}, {e2})")
+            m = re.search(r"\.abilities\s*=\s*\{\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}", body)
+            a1, a2 = ST["abilities"].get(str(s["ability1"])), ST["abilities"].get(str(s["ability2"]))
+            if m and a1 and a2 and [m[1], m[2]] != [a1, a2]:
+                rep.setdefault("differences", {}).setdefault("abilities", []).append(name)
+                if not dry_run:
+                    body = body.replace(m[0], f".abilities = {{ {a1}, {a2}, {m[3]} }}")
+            ev = s["ev_yield"]
+            for fld, sh in EV_FIELDS:
+                want = ev >> sh & 3
+                lines = _field_lines(body, fld)
+                if lines:
+                    body = _set(body, fld, str(want), rep, "species", name, want, env, dry_run)
+                elif want:
+                    rep.setdefault("differences", {}).setdefault(fld, []).append(name)
+                    if not dry_run:  # the field is absent in the stock block: add it before the catch rate
+                        body = re.sub(r"^( {1,8}\.catchRate\s*=)", f"        .{fld} = {want},\n" + r"\1", body, count=1, flags=re.M)
+            out.append(text[pos:a] + body)
+            pos = b
+        out.append(text[pos:])
+        if not dry_run and "".join(out) != text:
+            f.write_text("".join(out))
+    rep["not_in_tree"] = sorted(set(by_name) - seen)
+    rep["species_matched"] = len(seen)
+    return _summarise(rep)
+
+
+def export_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    from . import firered
+    tree = Path(tree)
+    env = config_values(tree)
+    rep: dict = {}
+    by_name = {}
+    al = aliases(tree, "moves.h", "MOVE_")
+    for m in firered.read_moves(rom):
+        n = TABLES["moves"].get(str(m["id"]))
+        if n and n != "MOVE_NONE":
+            by_name[al.get(n, n)] = m
+    path = tree / "src/data/moves_info.h"
+    text = path.read_text()
+    out, pos, seen = [], 0, set()
+    for name, a, b in _blocks(text, "MOVE_"):
+        m = by_name.get(name)
+        if m is None:
+            continue
+        seen.add(name)
+        body = text[a:b]
+        for field, key in (("power", "power"), ("accuracy", "accuracy"), ("pp", "pp"), ("priority", "priority")):
+            body = _set(body, field, str(m[key]), rep, "moves", name, m[key], env, dry_run)
+        t = ST["types"].get(str(m["type"]))
+        if t:
+            cur = re.search(r"^\s*\.type\s*=\s*(\w+),", body, re.M)
+            if cur and cur[1] != t:
+                rep.setdefault("differences", {}).setdefault("type", []).append(name)
+                if not dry_run:
+                    body = re.sub(r"^(\s*\.type\s*=\s*)\w+(,)", lambda x: x[1] + t + x[2], body, count=1, flags=re.M)
+        out.append(text[pos:a] + body)
+        pos = b
+    out.append(text[pos:])
+    if not dry_run and "".join(out) != text:
+        path.write_text("".join(out))
+    rep["not_in_tree"] = sorted(set(by_name) - seen)
+    rep["moves_matched"] = len(seen)
+    return _summarise(rep)
+
+
+def export_items(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    from . import firered
+    tree = Path(tree)
+    env = config_values(tree)
+    rep: dict = {}
+    by_name = {}
+    al = aliases(tree, "items.h", "ITEM_")
+    for it in firered.read_items(rom):
+        n = TABLES["items"].get(str(it["id"]))
+        if n and n != "ITEM_NONE":
+            by_name[al.get(n, n)] = it
+    path = tree / "src/data/items.h"
+    text = path.read_text()
+    out, pos, seen = [], 0, set()
+    for name, a, b in _blocks(text, "ITEM_"):
+        it = by_name.get(name)
+        if it is None:
+            continue
+        seen.add(name)
+        body = _set(text[a:b], "price", str(it["price"]), rep, "items", name, it["price"], env, dry_run)
+        out.append(text[pos:a] + body)
+        pos = b
+    out.append(text[pos:])
+    if not dry_run and "".join(out) != text:
+        path.write_text("".join(out))
+    rep["not_in_tree"] = sorted(set(by_name) - seen)
+    rep["items_matched"] = len(seen)
+    return _summarise(rep)
+
+
+def _summarise(rep: dict) -> dict:
+    d = rep.get("differences", {})
+    rep["difference_counts"] = {k: len(v) for k, v in sorted(d.items())}
+    rep["differences"] = {k: v[:12] for k, v in d.items()}  # a sample each; the counts carry the size
+    rep["unevaluated"] = rep.get("unevaluated", [])[:20]
+    rep["field_absent"] = {k: v[:6] for k, v in rep.get("field_absent", {}).items()}
+    return rep
