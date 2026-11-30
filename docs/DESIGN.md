@@ -63,7 +63,7 @@ Cross-check: the expansion already ships its own port of FireRed (419 `*_Frlg` m
 
 ## Exporter (`upc export`)
 
-`python3 -m upc export <rom> <expansion tree> [--maps ...]` writes ROM-derived content into a pokeemerald-expansion checkout for its FRLG mode. Proven in CI by the `export-check` job: a vanilla ROM is built from pret/pokefirered in CI (never committed), read with `upc`, exported into the pinned expansion commit with both feature packs applied, compared with the expansion's own FRLG data, built with `make firered` and booted in the headless mGBA smoke test.
+`python3 -m upc export <rom> <expansion tree> [--maps ...]` writes ROM-derived content into a pokeemerald-expansion checkout for its FRLG mode. Proven in CI by the `export-check` job (trainers, then all 419 maps with an FRLG counterpart in the expansion): a vanilla ROM is built from pret/pokefirered in CI (never committed), read with `upc`, exported into the pinned expansion commit with both feature packs applied, compared with the expansion's own FRLG data, built with `make firered` and booted in the headless mGBA smoke test.
 
 What it writes:
 

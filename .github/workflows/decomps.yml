@@ -243,9 +243,9 @@ jobs:
         run: |
           python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5
       - name: Compare exported maps with the expansion's own FRLG data
-        continue-on-error: true
         run: |
-          python3 tools/diff_maps.py stock_tree scratch --only-from export-report-all-maps.json --out map-diff.json || true
+          # 75 of 419 maps differ only cosmetically (see docs/progress_2026-11-30.md); the limit guards against regressions.
+          python3 tools/diff_maps.py stock_tree scratch --only-from export-report-all-maps.json --out map-diff.json --max-differing-maps 90
           python3 tools/diff_maps.py stock_tree src --only-from export-report.json --out map-diff-built.json --max-differing-maps 0
       - name: Build FireRed mode with exported data
         working-directory: src
@@ -268,8 +268,7 @@ jobs:
           LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) $(addr gHelpSystemOpenCount) $(addr gHelpSystemCloseCount) > ql-smoke.txt 2>&1 || true
           cat ql-smoke.txt
           grep -aq "^RESULT PASS" ql-smoke.txt
-      - name: Widen to every map, rebuild and boot (not gating yet)
-        continue-on-error: true
+      - name: Widen to every map, rebuild and boot
         run: |
           python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report export-report-all-built.json --maps all
           (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-all-maps.log" 2>&1) || { tail -40 build-all-maps.log; exit 1; }
