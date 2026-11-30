@@ -2,7 +2,7 @@
 // After the game has been in the overworld for a while with the field controls free, it starts one exported script
 // (a sign or NPC of an exported map) the way the game would, and records what happens so the headless emulator
 // harness (tools/selftest/npc_smoke.c) can read it:
-//   gUpcSelfTest[0] frames spent idle in the overworld, [1] script started, [2] script finished again.
+//   gUpcSelfTest[0] frames spent idle in the overworld, [1] script started, [2] script finished again, [3] script seen running.
 #include "global.h"
 #include "main.h"
 #include "script.h"
@@ -18,7 +18,7 @@ void UpcSelfTestTick(void)
         return;
     if (gUpcSelfTest[1] == 0)
     {
-        if (gMain.callback2 == CB2_Overworld && ScriptContext_IsEnabled() && !ArePlayerFieldControlsLocked())
+        if (gMain.callback2 == CB2_Overworld && !ScriptContext_IsEnabled() && !ArePlayerFieldControlsLocked())
         {
             if (++gUpcSelfTest[0] > 180)
             {
@@ -31,8 +31,12 @@ void UpcSelfTestTick(void)
             gUpcSelfTest[0] = 0;
         }
     }
-    else if (ScriptContext_IsEnabled())
+    else if (ScriptContext_IsEnabled())     // IsEnabled means a script is running; none is running while idle
     {
-        gUpcSelfTest[2] = 1;
+        gUpcSelfTest[3] = 1;
+    }
+    else if (gUpcSelfTest[3] == 1)
+    {
+        gUpcSelfTest[2] = 1;                // it ran and has ended again
     }
 }
