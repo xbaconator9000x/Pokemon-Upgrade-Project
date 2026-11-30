@@ -96,6 +96,25 @@ def cmd_extract(a: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def cmd_export(a: argparse.Namespace) -> int:
+    from . import export
+    rom = Rom.load(a.rom)
+    if not rom.is_firered_family:
+        print(f"error: {rom.game_code} is not a FireRed/LeafGreen ROM", file=sys.stderr)
+        return 2
+    tree = Path(a.tree)
+    if not (tree / "include/constants/opponents_frlg.h").exists():
+        print(f"error: {tree} does not look like a pokeemerald-expansion checkout", file=sys.stderr)
+        return 2
+    report = {"trainers": export.export_trainers(firered.read_trainers(rom), tree)}
+    text = json.dumps(report, indent=1)
+    if a.report:
+        Path(a.report).write_text(text)
+    print(text)
+    bad = [k for k in report["trainers"] if k.startswith(("unknown_", "unmapped_"))]
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="upc", description="Pokemon Upgrade Project")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -106,6 +125,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("rom")
     p.add_argument("out")
     p.set_defaults(fn=cmd_extract)
+    p = sub.add_parser("export", help="write ROM-derived content into a pokeemerald-expansion tree (FRLG mode)")
+    p.add_argument("rom")
+    p.add_argument("tree")
+    p.add_argument("--report", help="write the export report as JSON here")
+    p.set_defaults(fn=cmd_export)
     a = ap.parse_args(argv)
     return a.fn(a)
 

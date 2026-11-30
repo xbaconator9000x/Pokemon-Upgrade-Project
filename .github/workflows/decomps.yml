@@ -8,6 +8,9 @@ on:
     paths:
       - ".github/workflows/decomps.yml"
       - "packs/**"
+      - "upc/**"
+      - "tools/**"
+      - "tests/**"
 
 env:
   GAME_REVISION: 0
@@ -166,8 +169,9 @@ jobs:
           MAP=$(ls src/pokefirered.map)
           addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
           ls /tmp/mgba/build/*.so* | tee emulator-probe.txt
+          mkdir -p shots
           DEFS=$(ninja -C /tmp/mgba/build -t commands | grep "src/gba/core.c" | head -1 | grep -o " -D[^ ]*" | tr "\n" " "); echo "DEFS=$DEFS" | tee -a emulator-probe.txt; gcc -g -O0 $DEFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke 2>&1 | tee -a emulator-probe.txt
-          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) $(addr gHelpSystemOpenCount) $(addr gHelpSystemCloseCount) > ql-smoke.txt 2>&1 || true; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) $(addr gHelpSystemOpenCount) $(addr gHelpSystemCloseCount) "$GITHUB_WORKSPACE/shots" > ql-smoke.txt 2>&1 || true; echo "exit=$?" >> ql-smoke.txt; cat ql-smoke.txt
           # gdb -batch always exits 0, so the harness verdict is read from its RESULT line
           grep -aq "^RESULT PASS" ql-smoke.txt
       - name: Remove self-test define
@@ -190,7 +194,79 @@ jobs:
         with:
           name: help-system-build-logs
           path: |
+            shots/
             build-*.log
             emulator-probe.txt
             ql-smoke.txt
             build-selftest.log
+
+  export-check:
+    # The main feature, proven end to end: build a vanilla FireRed ROM from the pret decomp, read it with upc,
+    # export the content into a fresh pokeemerald-expansion checkout (both packs applied), build that in FRLG
+    # mode and boot it headlessly. No ROM is committed or uploaded.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3 python3-pytest
+      - name: Unit tests
+        run: python3 -m pytest -q
+      - name: Build vanilla FireRed ROM from pret/pokefirered
+        run: |
+          git clone -q --depth 1 https://github.com/pret/pokefirered.git fr
+          make -C fr firered MODERN=1 -j$(nproc) -O > build-fr.log 2>&1 || { tail -30 build-fr.log; exit 1; }
+          cp fr/pokefirered.gba "$RUNNER_TEMP/vanilla.gba"
+          python3 -m upc inspect "$RUNNER_TEMP/vanilla.gba"
+      - name: Fetch pinned expansion commit and apply packs
+        run: |
+          base=$(cat packs/quest_log/expansion/BASE_COMMIT)
+          git init -q src
+          git -C src fetch -q --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+          git -C src checkout -q FETCH_HEAD
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/quest_log/expansion/hooks.patch"
+          cp -r packs/quest_log/expansion/new/. src/
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/help_system/expansion/hooks.patch"
+          cp -r packs/help_system/expansion/new/. src/
+          xargs -a packs/help_system/expansion/delete.txt -I{} rm -f "src/{}"
+          cp src/src/data/trainers_frlg.party stock_trainers_frlg.party
+      - name: Extract and export
+        run: |
+          python3 -m upc extract "$RUNNER_TEMP/vanilla.gba" extract-out || true
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report export-report.json
+      - name: Compare exported trainers with the expansion's own FRLG data
+        run: |
+          python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5
+      - name: Build FireRed mode with exported data
+        working-directory: src
+        run: |
+          set -o pipefail
+          make firered -j$(nproc) -O 2>&1 | tee "$GITHUB_WORKSPACE/build-firered.log"
+      - name: Runtime smoke test with libmgba
+        run: |
+          sudo apt-get install -y -qq cmake ninja-build zlib1g-dev libzip-dev gdb
+          git clone -q --depth 1 https://github.com/mgba-emu/mgba.git /tmp/mgba
+          cmake -S /tmp/mgba -B /tmp/mgba/build -G Ninja -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DUSE_FFMPEG=OFF -DUSE_DISCORD_RPC=OFF -DUSE_SQLITE3=OFF -DUSE_EPOXY=OFF -DUSE_LUA=OFF -DUSE_EDITLINE=OFF -DBUILD_TEST=OFF -DBUILD_EXAMPLE=OFF -DBUILD_SUITE=OFF -DBUILD_SHARED=ON >/dev/null
+          cmake --build /tmp/mgba/build -j$(nproc) > mgba-build.txt 2>&1 || tail -20 mgba-build.txt
+          echo '#define QL_SELFTEST 1' >> src/include/quest_log.h
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-selftest.log" 2>&1) || tail -20 build-selftest.log
+          MAP=$(ls src/pokefirered.map)
+          addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
+          mkdir -p shots
+          DEFS=$(ninja -C /tmp/mgba/build -t commands | grep "src/gba/core.c" | head -1 | grep -o " -D[^ ]*" | tr "\n" " ")
+          gcc -g -O0 $DEFS packs/quest_log/tests/smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/smoke
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/smoke src/pokefirered.gba $(addr gMain) $(addr gQuestLogState) $(addr CB2_Overworld) $(addr gQLSelfTest) $(addr gHelpSystemOpenCount) $(addr gHelpSystemCloseCount) > ql-smoke.txt 2>&1 || true
+          cat ql-smoke.txt
+          grep -aq "^RESULT PASS" ql-smoke.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: export-check
+          path: |
+            export-report.json
+            trainer-diff.json
+            extract-out/summary.json
+            extract-out/translation_issues.json
+            build-*.log
+            ql-smoke.txt

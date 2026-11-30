@@ -1,0 +1,119 @@
+"""Exporter: write game content derived from a FireRed ROM into a pokeemerald-expansion tree.
+
+Slice A: trainers (src/data/trainers_frlg.party). Names come from upc/data/frlg_tables.json, which
+tools/gen_frlg_tables.py builds from the two decomps' own sources. Anything that cannot be mapped is
+collected in the returned report instead of being guessed.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+TABLES = json.loads((Path(__file__).parent / "data" / "frlg_tables.json").read_text())
+# The expansion enables battle-transition mugshots for the Elite Four and the Champion; FireRed has no such data.
+MUGSHOTS = {"Elite Four Lorelei Frlg": "Purple", "Elite Four Bruno Frlg": "Green",
+            "Elite Four Agatha Frlg": "Pink", "Elite Four Lance Frlg": "Blue"}
+STOCK_NONE = """=== TRAINER_NONE ===
+Name: PH
+Class: Pkmn Trainer 1
+Pic: Hiker Frlg
+Gender: Male
+Music: Serious
+Double Battle: No
+"""
+
+
+def expansion_constants(tree: Path, header: str, prefix: str) -> set[str]:
+    p = tree / "include" / "constants" / header
+    return set(re.findall(r"\b(" + prefix + r"\w+)", p.read_text())) if p.exists() else set()
+
+
+def trainer_order(tree: Path) -> list[str]:
+    """TRAINER_* names in the expansion's FRLG constants, in id order."""
+    p = tree / "include/constants/opponents_frlg.h"
+    pairs = [(int(m[2]), m[1]) for m in re.finditer(r"#define (TRAINER_\w+)\s+(\d+)\s*$", p.read_text(), re.M)]
+    return [n for _, n in sorted(pairs)]
+
+
+def _title(ids: dict, k: int, kind: str, report: dict, default: str) -> str:
+    v = ids.get(str(k))
+    if v is None:
+        report.setdefault("unmapped_" + kind, set()).add(k)
+        return default
+    return v
+
+
+def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
+    T = TABLES
+    lines = [f"=== {const} ===", f"Name: {t['name']}"]
+    lines.append("Class: " + _title(T["trainer_class"], t["trainer_class"], "class", report, "Pkmn Trainer 1"))
+    lines.append("Pic: " + _title(T["trainer_pic"], t["pic"], "pic", report, "Hiker Frlg"))
+    gm = t["gender_music"]
+    lines.append("Gender: " + ("Female" if gm & 0x80 else "Male"))
+    lines.append("Music: " + _title(T["trainer_music"], gm & 0x7F, "music", report, "Serious"))
+    items = [_const("items", i, valid, report) for i in t["items"] if i]
+    if items:
+        lines.append("Items: " + " / ".join(items))
+    lines.append("Double Battle: " + ("Yes" if t["double_battle"] else "No"))
+    ai = [T["ai_flag_names"][str(b)] for b in range(32) if t["ai_flags"] >> b & 1 and str(b) in T["ai_flag_names"]]
+    if ai:
+        lines.append("AI: " + " / ".join(ai))
+    pic = next(l[5:] for l in lines if l.startswith("Pic: "))
+    klass = next(l[7:] for l in lines if l.startswith("Class: "))
+    mug = MUGSHOTS.get(pic) if klass == "Elite Four Frlg" else ("Yellow" if klass == "Champion Frlg" else None)
+    if mug:
+        lines.append("Mugshot: " + mug)
+    for mon in t["party"]:
+        lines.append("")
+        sp = _const("species", mon["species"], valid, report)
+        lines.append(sp + (" @ " + _const("items", mon["held_item"], valid, report) if mon.get("held_item") else ""))
+        lines.append(f"Level: {mon['level']}")
+        iv = mon["iv"] * 31 // 255
+        lines.append("IVs: " + " / ".join(f"{iv} {s}" for s in ("HP", "Atk", "Def", "SpA", "SpD", "Spe")))
+        for m in mon.get("moves", []):
+            if m:
+                lines.append("- " + _const("moves", m, valid, report))
+    return "\n".join(lines) + "\n"
+
+
+def _const(kind: str, i: int, valid: dict, report: dict) -> str:
+    name = TABLES[kind].get(str(i))
+    if name is None or (valid.get(kind) and name not in valid[kind]):
+        report.setdefault("unknown_" + kind, set()).add(name or i)
+    return name or f"{kind.upper()}_{i}"
+
+
+def export_trainers(trainers: list[dict], tree: Path) -> dict:
+    """Write src/data/trainers_frlg.party in `tree`. Returns a report dict."""
+    tree = Path(tree)
+    valid = {"species": expansion_constants(tree, "species.h", "SPECIES_"),
+             "moves": expansion_constants(tree, "moves.h", "MOVE_"),
+             "items": expansion_constants(tree, "items.h", "ITEM_")}
+    order = trainer_order(tree)
+    wanted = set(order)
+    by_const = {TABLES["trainers"].get(str(t["id"])): t for t in trainers}
+    report: dict = {}
+    blocks, missing, skipped = [], [], []
+    for const in order:
+        if const == "TRAINER_NONE":
+            blocks.append(STOCK_NONE)
+        elif const in by_const:
+            blocks.append(trainer_block(by_const[const], const, valid, report))
+        else:
+            missing.append(const)
+    for c in by_const:
+        if c not in wanted:
+            skipped.append(c)
+    out = tree / "src/data/trainers_frlg.party"
+    stock = out.read_text() if out.exists() else ""
+    for const in missing:  # keep the expansion's own block for trainers the ROM does not define
+        m = re.search(r"^=== " + const + r" ===\n.*?(?=^=== |\Z)", stock, re.M | re.S)
+        if m:
+            blocks.append(m[0].rstrip("\n") + "\n")
+    out.write_text("\n".join(blocks))
+    rep = {k: sorted(map(str, v)) for k, v in report.items()}
+    rep.update({"trainers_written": len(blocks) - len(missing), "kept_from_expansion": missing,
+                "skipped_not_in_expansion": len(skipped)})
+    return rep

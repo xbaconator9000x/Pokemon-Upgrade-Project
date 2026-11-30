@@ -11,6 +11,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .rom import Rom
+import json as _json
+from pathlib import Path as _Path
+
+_TRAINER_NAMES = _json.loads((_Path(__file__).parent / "data" / "frlg_tables.json").read_text())["trainers"]
 from .scripts import TRAINER_BATTLE_TYPES, load_defs
 
 # FireRed command -> expansion macro of the same job (same opcode, compatible layout).
@@ -112,7 +116,12 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
         mac, fields, extra = _TB[t]
         if a["local_id"] and t != 9:
             issue("lossy", f"local_id {a['local_id']} has no direct meaning in the expansion's trainerbattle")
-        args = [str(a["trainer"])]
+        # The expansion's FRLG trainer ids differ from FireRed's (it drops the 88 RS dummy trainers and more), so
+        # emit the constant name; numbers would point at the wrong trainer.
+        tname = _TRAINER_NAMES.get(str(a["trainer"]))
+        if tname is None:
+            issue("unmapped", f"trainer id {a['trainer']} has no known constant")
+        args = [tname or str(a["trainer"])]
         if t == 9:
             args.append(_fmt(rom, a["local_id"]))
         args += [_fmt(rom, a[f]) for f in fields]

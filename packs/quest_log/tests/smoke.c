@@ -5,6 +5,8 @@
 // Usage: smoke ROM GMAIN QLSTATE CB2OVERWORLD GQLSELFTEST [GHELPOPENCOUNT GHELPCLOSECOUNT]
 // With the two optional Help System counters the harness also opens the help menu with L after the save and closes it
 // again (gating).
+// Optional 9th argument: a directory; when given the harness walks the help menus and writes numbered PNG screenshots
+// there (non-gating, for visual review of text tokens such as {CIRCLE_n} and {TRIANGLE}).
 // Exit: 0 pass, 1 check failed, 2 usage/setup, 3 timeout or hang
 #include <mgba/core/core.h>
 #include <mgba/core/config.h>
@@ -26,6 +28,76 @@ static int fails = 0;
 #define ST(i) core->busRead32(core, st + 4 * (i))
 #define CHECK(name, cond) do { int ok_ = (cond) ? 1 : 0; printf("CHECK %-44s %s\n", name, ok_ ? "PASS" : "FAIL"); if (!ok_) fails++; } while (0)
 
+// Minimal PNG writer (stored deflate blocks, no zlib dependency). mColor is 0xXXBBGGRR.
+static uint32_t crcTable[256];
+static uint32_t crc32u(uint32_t c, const unsigned char *d, size_t n)
+{
+    if (!crcTable[1]) for (uint32_t i = 0; i < 256; i++) { uint32_t v = i; for (int k = 0; k < 8; k++) v = v & 1 ? 0xEDB88320u ^ (v >> 1) : v >> 1; crcTable[i] = v; }
+    c = ~c;
+    while (n--) c = crcTable[(c ^ *d++) & 0xFF] ^ (c >> 8);
+    return ~c;
+}
+static void chunk(FILE *f, const char *type, const unsigned char *d, uint32_t n)
+{
+    unsigned char hdr[8] = { n >> 24, n >> 16, n >> 8, n, type[0], type[1], type[2], type[3] };
+    fwrite(hdr, 1, 8, f);
+    if (n) fwrite(d, 1, n, f);
+    uint32_t c = crc32u(0, (unsigned char *)type, 4);
+    c = crc32u(c, d, n);
+    unsigned char t[4] = { c >> 24, c >> 16, c >> 8, c };
+    fwrite(t, 1, 4, f);
+}
+static void writePng(const char *path, const mColor *px, unsigned w, unsigned h)
+{
+    size_t rawLen = (size_t)h * (1 + 3 * w);
+    unsigned char *raw = malloc(rawLen);
+    for (unsigned y = 0; y < h; y++) {
+        unsigned char *r = raw + (size_t)y * (1 + 3 * w);
+        *r++ = 0;
+        for (unsigned x = 0; x < w; x++) {
+            uint32_t c = px[y * w + x];
+            if (sizeof(mColor) == 2) { *r++ = (c & 31) << 3; *r++ = ((c >> 5) & 31) << 3; *r++ = ((c >> 10) & 31) << 3; }
+            else { *r++ = c & 0xFF; *r++ = (c >> 8) & 0xFF; *r++ = (c >> 16) & 0xFF; }
+        }
+    }
+    size_t blocks = (rawLen + 65534) / 65535, zLen = 2 + rawLen + 5 * blocks + 4;
+    unsigned char *z = malloc(zLen), *o = z;
+    *o++ = 0x78; *o++ = 0x01;
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < rawLen; i++) { a = (a + raw[i]) % 65521; b = (b + a) % 65521; }
+    for (size_t off = 0; off < rawLen; off += 65535) {
+        size_t n = rawLen - off < 65535 ? rawLen - off : 65535;
+        *o++ = off + n >= rawLen; *o++ = n; *o++ = n >> 8; *o++ = ~n; *o++ = (~n) >> 8;
+        memcpy(o, raw + off, n); o += n;
+    }
+    uint32_t ad = (b << 16) | a;
+    *o++ = ad >> 24; *o++ = ad >> 16; *o++ = ad >> 8; *o++ = ad;
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
+        unsigned char ih[13] = { w >> 24, w >> 16, w >> 8, w, h >> 24, h >> 16, h >> 8, h, 8, 2, 0, 0, 0 };
+        chunk(f, "IHDR", ih, 13);
+        chunk(f, "IDAT", z, o - z);
+        chunk(f, "IEND", NULL, 0);
+        fclose(f);
+    }
+    free(raw); free(z);
+}
+static mColor *videoBuf;
+static unsigned videoW, videoH;
+static void shot(const char *dir, const char *name)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s.png", dir, name);
+    writePng(path, videoBuf, videoW, videoH);
+    printf("INFO screenshot %s\n", path);
+}
+static void press(int key, int frames)
+{
+    for (int i = 0; i < frames; i++) { core->setKeys(core, i < 4 ? 1 << key : 0); core->runFrame(core); }
+}
+static void waitFrames(int n) { for (int i = 0; i < n; i++) { core->setKeys(core, 0); core->runFrame(core); } }
+
 static void mash(int f, uint32_t *keys)
 {
     int ph = f % 40;
@@ -46,6 +118,7 @@ int main(int argc, char **argv)
     core->baseVideoSize(core, &w, &h);
     mColor *buf = calloc(w * h, sizeof(mColor));
     core->setVideoBuffer(core, buf, w);
+    videoBuf = buf; videoW = w; videoH = h;
     struct VFile *rom = VFileOpen(argv[1], O_RDONLY);
     if (!rom || !core->loadROM(core, rom)) { puts("load failed"); return 2; }
     remove("/tmp/ql_smoke.sav");
@@ -131,6 +204,23 @@ int main(int argc, char **argv)
         for (f = 0; f < 600; f++) core->runFrame(core);
         unsigned opened = core->busRead8(core, openAddr);
         CHECK("help menu opens with L (overworld stalls)", opened == 1 && ST(0) <= ticks0 + 310);
+        if (argc >= 9) {
+            // Non-gating walk through the help menus: welcome, then descend (A) and come back (B) for several top entries.
+            const char *dir = argv[8];
+            char nm[64];
+            shot(dir, "help_00_open");
+            press(KEY_A, 30); waitFrames(120);
+            shot(dir, "help_01_menu");
+            for (int r = 0; r < 6; r++) {
+                for (int d = 0; d < r; d++) { press(KEY_DOWN, 30); waitFrames(20); }
+                for (int lvl = 0; lvl < 3; lvl++) {
+                    press(KEY_A, 30); waitFrames(60);
+                    snprintf(nm, sizeof nm, "help_r%d_l%d", r + 2, lvl + 1);
+                    shot(dir, nm);
+                }
+                for (int lvl = 0; lvl < 3; lvl++) { press(KEY_B, 30); waitFrames(40); }
+            }
+        }
         for (f = 0; f < 3000 && core->busRead8(core, closeAddr) == 0; f++) {
             uint32_t k = 0;
             // welcome screen waits for A (first open only); L closes the menu from any level
