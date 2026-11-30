@@ -59,7 +59,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict) -> dict:
     out = {
         "id": ent.get("exp_const") or ent["const"], "name": exp["name"],
         "layout": T["layouts"].get(str(m["layout_id"]), {}).get("exp_id", "LAYOUT_UNKNOWN_%d" % m["layout_id"]),
-        "music": _name("music", m["music"], rep) if m["music"] != 0xFFFF else "MUS_DUMMY",
+        "music": _name("music", m["music"], rep) if m["music"] != 0xFFFF else "MUS_NONE",
         "region": "REGION_KANTO",
         "region_map_section": _name("mapsec", m["region_section"], rep),
         "requires_flash": bool(m["cave"]),

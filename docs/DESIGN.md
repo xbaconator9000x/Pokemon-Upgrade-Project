@@ -61,6 +61,28 @@ Every issue is written to `translation_issues.json`. Nothing is guessed: an unma
 
 Cross-check: the expansion already ships its own port of FireRed (419 `*_Frlg` maps). Diffing pokefirered's map scripts against those shows only a handful of command-level changes, which matches the rules above.
 
+## Exporter (`upc export`)
+
+`python3 -m upc export <rom> <expansion tree> [--maps ...]` writes ROM-derived content into a pokeemerald-expansion checkout for its FRLG mode. Proven in CI by the `export-check` job: a vanilla ROM is built from pret/pokefirered in CI (never committed), read with `upc`, exported into the pinned expansion commit with both feature packs applied, compared with the expansion's own FRLG data, built with `make firered` and booted in the headless mGBA smoke test.
+
+What it writes:
+
+- **Trainers** to `src/data/trainers_frlg.party`: name, class, pic, gender, encounter music, items, double battle flag, AI flags, and each Pokemon's level, IVs (FireRed's 0 to 255 scaled to 0 to 31), held item and custom moves. Trainer ids differ between the two engines (FireRed has 88 RS dummy trainers at the start and 119 trainers the expansion dropped), so trainers are matched by constant name, not number. The same fix applies to translated scripts: `trainerbattle` and warp commands now emit `TRAINER_` and `MAP_` constants, because the expansion renumbers its FRLG map groups too.
+- **Maps** (`--maps MAP_A,MAP_B` or `all`): `map.json` (header, connections, objects including clones, warps, coord events, signs, hidden items), layout `map.bin` and `border.bin` and the `layouts.json` width and height.
+
+How names are resolved: `tools/gen_frlg_tables.py` and `tools/gen_map_tables.py` read the two decomps' sources and write `upc/data/frlg_tables.json` and `upc/data/frlg_maps.json`. Numeric id to FireRed constant comes from pokefirered's constants. FireRed to expansion renames (`_FRLG` suffixes, `MUS_RG_` music, `LAYOUT_*_FRLG`, renamed map constants) are learned by pairing the two decomps' trainer and `map.json` data, and are checked to be consistent. Aliases (several names with one value) prefer the spelling the FireRed maps use. Anything unmapped is reported, never guessed.
+
+Known limits of the exporter today:
+
+- Script labels and `LOCALID_` names are not stored in a ROM. Events at the same position as one in the expansion's own FRLG map reuse its names; other events get a generated label and are reported. Script bodies, text, movement data and tileset graphics are not exported yet, so exported maps rely on the expansion's existing `scripts.inc` and tilesets. This is exactly right for vanilla and a known gap for hacks.
+- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). Tilesets, palettes, graphics and music data are not exported.
+- Species and move data are not exported yet (base stats live in many files in the expansion).
+- The expansion's stock FRLG trainer file writes `Gender: Male` for every trainer; the exporter writes the ROM's real flag (140 trainers differ, deliberately). The stock file also pins explicit moves on three rival parties that FireRed leaves to the level-up learnset.
+
+## Text
+
+`upc/text.py` decodes FireRed strings to the text a `.string` line takes in the expansion: characters from FireRed's `charmap.txt` (generated into `upc/data/charmap.json` by `tools/gen_charmap.py`), `\n`, `\l`, `\p`, and named control codes (`{PLAYER}`, `{COLOR ...}`, ...) with the two renamed ones mapped. Control codes without a name in the expansion's charmap are kept as raw bytes and reported. Item descriptions and script text are not yet exported with it.
+
 ## Feature ports (decision)
 
 When the source engine has a feature the target lacks, the tool should generate an equivalent instead of dropping the calls. First two cases, both from FireRed:
@@ -74,15 +96,15 @@ Nothing here can be compiled in the development sandbox (no ARM toolchain), so p
 
 ## Limits right now
 
-- There is no ARM toolchain in the development sandbox, so the decomps cannot be built here. Script and struct definitions come from reading their source, not from a built reference ROM or symbol map.
-- Pointer targets are emitted as numeric labels (`L_08xxxxxx`), not real names, and text is not translated yet.
+- There is no ARM toolchain in the development sandbox, so everything is built and run in CI. Table anchoring was verified on a ROM built in CI with the modern compiler (offsets differ from the matching build, so the map group anchor now scans the whole ROM).
+- Pointer targets in translated scripts are numeric labels (`L_08xxxxxx`) and their text and data are not emitted, so `scripts_expansion.inc` does not assemble on its own yet.
 - Save layout is untouched.
 
 ## Roadmap
 
-1. Text tables and labels, so translated scripts reference real text.
-2. Tilesets, tilesets and graphics.
-3. Exporter into the expansion's FRLG mode, tested on vanilla FireRed first.
+1. Script bodies per map with real labels, text and movement data (so exported maps no longer depend on the expansion's own `scripts.inc`).
+2. Tilesets, palettes and graphics; music.
+3. Species, moves, items and encounters in the exporter; widen map export to all maps and make that the CI gate.
 4. Source-built hacks (Emerald expansion) as input.
 5. Binary hacks as input, diffed against a clean build and recognising CFRU and DPE.
 
