@@ -40,7 +40,11 @@ def main(root: Path) -> None:
         if it.get("itemId") == "ITEM_POTION":
             it["price"] = 123
     items.write_text(json.dumps(j, indent=2) + "\n")
-    print("applied 9 edits")
+    moves = d / "battle_moves.h"  # effects: Fire Punch paralyses (35 %), Ember's chance is 25 %, Tackle gets a high critical hit ratio
+    sub(moves, r"(\[MOVE_FIRE_PUNCH\] =\s*\{\s*\.effect = )EFFECT_BURN_HIT(.*?\.secondaryEffectChance = )10", r"\g<1>EFFECT_PARALYZE_HIT\g<2>35")
+    sub(moves, r"(\[MOVE_EMBER\] =\s*\{.*?\.secondaryEffectChance = )10", r"\g<1>25")
+    sub(moves, r"(\[MOVE_TACKLE\] =\s*\{\s*\.effect = )EFFECT_HIT", r"\g<1>EFFECT_HIGH_CRITICAL")
+    print("applied 12 edits")
 
 
 if __name__ == "__main__":

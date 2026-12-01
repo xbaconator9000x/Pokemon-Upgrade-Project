@@ -110,7 +110,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         a.maps = a.maps or "all"
         a.tilesets = True
     if a.data or a.all:
-        for k in ("species", "moves", "items", "learnsets", "evolutions", "text", "encounters"):
+        for k in ("species", "moves", "items", "effects", "learnsets", "evolutions", "text", "encounters"):
             setattr(a, k, True)
     report = {"trainers": export.export_trainers(firered.read_trainers(rom), tree)}
     if a.maps:
@@ -122,6 +122,9 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_species
         for k, _ in data:
             report[k] = getattr(export_species, "export_" + k)(rom, tree, dry_run=a.data_dry_run)
+    if a.effects:
+        from . import export_effects
+        report["move_effects"] = export_effects.export_move_effects(rom, tree, dry_run=a.data_dry_run)
     if a.learnsets or a.evolutions:
         from . import export_learnsets as el
         if a.learnsets:
@@ -187,7 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--species", action="store_true", help="write the ROM's species stats into the expansion's species data (overrides its values)")
     p.add_argument("--moves", action="store_true", help="write the ROM's move power, type, accuracy, pp and priority")
     p.add_argument("--items", action="store_true", help="write the ROM's item prices")
-    p.add_argument("--data", action="store_true", help="every data exporter: --species --moves --items --learnsets --evolutions --text")
+    p.add_argument("--effects", action="store_true", help="write move effects, secondary effect chances and King's Rock into the expansion's moves_info.h")
+    p.add_argument("--data", action="store_true", help="every data exporter: --species --moves --items --effects --learnsets --evolutions --text")
     p.add_argument("--all", action="store_true", help="everything: all maps with scripts and tilesets, trainers, and every --data exporter")
     p.add_argument("--learnsets", action="store_true", help="write level-up learnsets, egg moves and TM/HM/tutor compatibility")
     p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")

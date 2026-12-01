@@ -27,6 +27,13 @@ def main(tree: Path) -> int:
     m = re.search(r"\[MOVE_POUND\] =.*?\.name = COMPOUND_STRING\(\"([^\"]*)\"\),\s*\.description = COMPOUND_STRING\((.*?)\),\n\s*\.effect", moves, re.S)
     checks["Pound is Bash"] = bool(m) and m[1] == "Bash"
     checks["Pound description edited"] = bool(m) and "big bash" in m[2]
+    def block(name):
+        m = re.search(r"\[" + name + r"\] =\n    \{\n(.*?)\n    \},", moves, re.S)
+        return m[1] if m else ""
+    fp = block("MOVE_FIRE_PUNCH")
+    checks["Fire Punch paralyses at 35 %"] = "MOVE_EFFECT_PARALYSIS" in fp and ".chance = 35," in fp and "MOVE_EFFECT_BURN" not in fp
+    checks["Ember chance 25 %"] = bool(re.search(r"MOVE_EFFECT_BURN,\s*\.chance = 25,", block("MOVE_EMBER")))
+    checks["Tackle has a high critical hit ratio"] = bool(re.search(r"\.criticalHitStage = 1,", block("MOVE_TACKLE")))
     items = (tree / "src/data/items.h").read_text()
     m = re.search(r"\[ITEM_POTION\] =.*?\.price = ([^,]*),", items, re.S)
     checks["Potion costs 123"] = bool(m) and m[1].strip() == "123"

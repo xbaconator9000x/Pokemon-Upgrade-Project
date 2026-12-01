@@ -1,0 +1,2068 @@
+{
+ "effects": {
+  "0": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 2,
+   "name": "EFFECT_HIT"
+  },
+  "1": {
+   "additional": [],
+   "argument": {
+    "nonVolatileStatus": "MOVE_EFFECT_SLEEP"
+   },
+   "effect": "EFFECT_NON_VOLATILE_STATUS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SLEEP"
+  },
+  "10": {
+   "additional": [
+    {
+     "attack": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ATTACK_UP"
+  },
+  "100": {
+   "additional": [],
+   "effect": "EFFECT_SPITE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPITE"
+  },
+  "101": {
+   "additional": [],
+   "effect": "EFFECT_FALSE_SWIPE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FALSE_SWIPE"
+  },
+  "102": {
+   "additional": [],
+   "effect": "EFFECT_HEAL_BELL",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_HEAL_BELL"
+  },
+  "103": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_QUICK_ATTACK"
+  },
+  "104": {
+   "additional": [],
+   "effect": "EFFECT_TRIPLE_KICK",
+   "fields": {
+    "strikeCount": "3"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_TRIPLE_KICK"
+  },
+  "105": {
+   "additional": [],
+   "effect": "EFFECT_STEAL_ITEM",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_THIEF"
+  },
+  "106": {
+   "additional": [],
+   "effect": "EFFECT_MEAN_LOOK",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MEAN_LOOK"
+  },
+  "107": {
+   "additional": [],
+   "effect": "EFFECT_NIGHTMARE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_NIGHTMARE"
+  },
+  "108": {
+   "additional": [
+    {
+     "evasion": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_MINIMIZE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MINIMIZE"
+  },
+  "109": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "speed": "1"
+    },
+    {
+     "attack": "1",
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_CURSE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CURSE"
+  },
+  "11": {
+   "additional": [
+    {
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DEFENSE_UP"
+  },
+  "111": {
+   "additional": [],
+   "argument": {
+    "protectMethod": "PROTECT_NORMAL"
+   },
+   "effect": "EFFECT_PROTECT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PROTECT"
+  },
+  "112": {
+   "additional": [],
+   "effect": "EFFECT_SPIKES",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPIKES"
+  },
+  "113": {
+   "additional": [],
+   "effect": "EFFECT_FORESIGHT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FORESIGHT"
+  },
+  "114": {
+   "additional": [],
+   "effect": "EFFECT_PERISH_SONG",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PERISH_SONG"
+  },
+  "115": {
+   "additional": [],
+   "argument": {
+    "weatherType": "BATTLE_WEATHER_SANDSTORM"
+   },
+   "effect": "EFFECT_WEATHER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SANDSTORM"
+  },
+  "116": {
+   "additional": [],
+   "argument": {
+    "protectMethod": "PROTECT_NONE"
+   },
+   "effect": "EFFECT_ENDURE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ENDURE"
+  },
+  "117": {
+   "additional": [],
+   "effect": "EFFECT_ROLLOUT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ROLLOUT"
+  },
+  "118": {
+   "additional": [
+    {
+     "attack": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_SWAGGER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SWAGGER"
+  },
+  "119": {
+   "additional": [],
+   "effect": "EFFECT_FURY_CUTTER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FURY_CUTTER"
+  },
+  "12": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "speed": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_SPEED_UP"
+  },
+  "120": {
+   "additional": [],
+   "effect": "EFFECT_ATTRACT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ATTRACT"
+  },
+  "121": {
+   "additional": [],
+   "effect": "EFFECT_RETURN",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RETURN"
+  },
+  "122": {
+   "additional": [],
+   "effect": "EFFECT_PRESENT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PRESENT"
+  },
+  "123": {
+   "additional": [],
+   "effect": "EFFECT_FRUSTRATION",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FRUSTRATION"
+  },
+  "124": {
+   "additional": [],
+   "effect": "EFFECT_SAFEGUARD",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SAFEGUARD"
+  },
+  "125": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_BURN"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "thawsUser": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_THAW_HIT"
+  },
+  "126": {
+   "additional": [],
+   "effect": "EFFECT_MAGNITUDE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MAGNITUDE"
+  },
+  "127": {
+   "additional": [],
+   "effect": "EFFECT_BATON_PASS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_BATON_PASS"
+  },
+  "128": {
+   "additional": [],
+   "effect": "EFFECT_PURSUIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PURSUIT"
+  },
+  "129": {
+   "additional": [
+    {
+     "chance": "100",
+     "moveEffect": "MOVE_EFFECT_STAT_PLUS",
+     "self": "TRUE",
+     "speed": "1"
+    }
+   ],
+   "effect": "EFFECT_RAPID_SPIN",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RAPID_SPIN"
+  },
+  "13": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spAtk": "1"
+    }
+   ],
+   "effect": "EFFECT_GROWTH",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPECIAL_ATTACK_UP"
+  },
+  "130": {
+   "additional": [],
+   "argument": {
+    "fixedDamage": "20"
+   },
+   "effect": "EFFECT_FIXED_HP_DAMAGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SONICBOOM"
+  },
+  "132": {
+   "additional": [],
+   "effect": "EFFECT_MORNING_SUN",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_MORNING_SUN"
+  },
+  "133": {
+   "additional": [],
+   "effect": "EFFECT_SYNTHESIS",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_SYNTHESIS"
+  },
+  "134": {
+   "additional": [],
+   "effect": "EFFECT_MOONLIGHT",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_MOONLIGHT"
+  },
+  "135": {
+   "additional": [],
+   "effect": "EFFECT_HIDDEN_POWER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_HIDDEN_POWER"
+  },
+  "136": {
+   "additional": [],
+   "argument": {
+    "weatherType": "BATTLE_WEATHER_RAIN"
+   },
+   "effect": "EFFECT_WEATHER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RAIN_DANCE"
+  },
+  "137": {
+   "additional": [],
+   "argument": {
+    "weatherType": "BATTLE_WEATHER_SUN"
+   },
+   "effect": "EFFECT_WEATHER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SUNNY_DAY"
+  },
+  "138": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "defense": "1",
+     "moveEffect": "MOVE_EFFECT_STAT_PLUS",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DEFENSE_UP_HIT"
+  },
+  "139": {
+   "additional": [
+    {
+     "attack": "1",
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_STAT_PLUS",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ATTACK_UP_HIT"
+  },
+  "14": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spDef": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_SPECIAL_DEFENSE_UP"
+  },
+  "140": {
+   "additional": [
+    {
+     "attack": "1",
+     "chance": "$CHANCE",
+     "defense": "1",
+     "moveEffect": "MOVE_EFFECT_STAT_PLUS",
+     "self": "TRUE",
+     "spAtk": "1",
+     "spDef": "1",
+     "speed": "1"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ALL_STATS_UP_HIT"
+  },
+  "142": {
+   "additional": [
+    {
+     "attack": "STAT_CHANGE_FORCE_MAX",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_BELLY_DRUM",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_BELLY_DRUM"
+  },
+  "143": {
+   "additional": [],
+   "effect": "EFFECT_PSYCH_UP",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PSYCH_UP"
+  },
+  "144": {
+   "additional": [],
+   "effect": "EFFECT_REFLECT_DAMAGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MIRROR_COAT"
+  },
+  "145": {
+   "additional": [
+    {
+     "defense": "1",
+     "moveEffect": "MOVE_EFFECT_STAT_PLUS",
+     "onChargeTurnOnly": "TRUE",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_TWO_TURNS_ATTACK",
+   "fields": {},
+   "keep_argument": true,
+   "models_seen": 1,
+   "name": "EFFECT_SKULL_BASH"
+  },
+  "146": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_FLINCH"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TWISTER"
+  },
+  "147": {
+   "additional": [],
+   "effect": "EFFECT_EARTHQUAKE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_EARTHQUAKE"
+  },
+  "148": {
+   "additional": [],
+   "effect": "EFFECT_FUTURE_SIGHT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FUTURE_SIGHT"
+  },
+  "149": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_GUST"
+  },
+  "15": {
+   "additional": [
+    {
+     "accuracy": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_ACCURACY_UP"
+  },
+  "150": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_FLINCH"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FLINCH_MINIMIZE_HIT"
+  },
+  "151": {
+   "additional": [],
+   "effect": "EFFECT_SOLAR_BEAM",
+   "fields": {},
+   "keep_argument": true,
+   "models_seen": 1,
+   "name": "EFFECT_SOLAR_BEAM"
+  },
+  "152": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_PARALYSIS"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_THUNDER"
+  },
+  "153": {
+   "additional": [],
+   "effect": "EFFECT_TELEPORT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TELEPORT"
+  },
+  "154": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_BEAT_UP_MESSAGE",
+     "preAttackEffect": "TRUE",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_BEAT_UP",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_BEAT_UP"
+  },
+  "155": {
+   "additional": [],
+   "effect": "EFFECT_SEMI_INVULNERABLE",
+   "fields": {},
+   "keep_argument": true,
+   "models_seen": 2,
+   "name": "EFFECT_SEMI_INVULNERABLE",
+   "optional_additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_PARALYSIS"
+    }
+   ]
+  },
+  "156": {
+   "additional": [
+    {
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_DEFENSE_CURL",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DEFENSE_CURL"
+  },
+  "157": {
+   "additional": [],
+   "effect": "EFFECT_SOFTBOILED",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_SOFTBOILED"
+  },
+  "158": {
+   "additional": [
+    {
+     "chance": "100",
+     "moveEffect": "MOVE_EFFECT_FLINCH"
+    }
+   ],
+   "effect": "EFFECT_FIRST_TURN_ONLY",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FAKE_OUT"
+  },
+  "159": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_UPROAR",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_UPROAR"
+  },
+  "16": {
+   "additional": [
+    {
+     "evasion": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_EVASION_UP"
+  },
+  "160": {
+   "additional": [
+    {
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spDef": "1"
+    }
+   ],
+   "effect": "EFFECT_STOCKPILE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_STOCKPILE"
+  },
+  "161": {
+   "additional": [],
+   "effect": "EFFECT_SPIT_UP",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPIT_UP"
+  },
+  "162": {
+   "additional": [],
+   "effect": "EFFECT_SWALLOW",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_SWALLOW"
+  },
+  "164": {
+   "additional": [],
+   "argument": {
+    "weatherType": "BATTLE_WEATHER_HAIL"
+   },
+   "effect": "EFFECT_WEATHER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_HAIL"
+  },
+  "165": {
+   "additional": [],
+   "effect": "EFFECT_TORMENT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TORMENT"
+  },
+  "166": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spAtk": "1"
+    }
+   ],
+   "effect": "EFFECT_SWAGGER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FLATTER"
+  },
+  "167": {
+   "additional": [],
+   "argument": {
+    "nonVolatileStatus": "MOVE_EFFECT_BURN"
+   },
+   "effect": "EFFECT_NON_VOLATILE_STATUS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_WILL_O_WISP"
+  },
+  "168": {
+   "additional": [
+    {
+     "attack": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "spAtk": "2"
+    }
+   ],
+   "effect": "EFFECT_MEMENTO",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MEMENTO"
+  },
+  "169": {
+   "additional": [],
+   "effect": "EFFECT_FACADE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FACADE"
+  },
+  "17": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ALWAYS_HIT"
+  },
+  "170": {
+   "additional": [],
+   "effect": "EFFECT_FOCUS_PUNCH",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FOCUS_PUNCH"
+  },
+  "171": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_REMOVE_STATUS"
+    }
+   ],
+   "argument": {
+    "status": "STATUS1_PARALYSIS"
+   },
+   "effect": "EFFECT_DOUBLE_POWER_ON_ARG_STATUS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SMELLINGSALT"
+  },
+  "172": {
+   "additional": [],
+   "effect": "EFFECT_FOLLOW_ME",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FOLLOW_ME"
+  },
+  "173": {
+   "additional": [],
+   "effect": "EFFECT_NATURE_POWER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_NATURE_POWER"
+  },
+  "174": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spDef": "1"
+    }
+   ],
+   "effect": "EFFECT_CHARGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CHARGE"
+  },
+  "175": {
+   "additional": [],
+   "effect": "EFFECT_TAUNT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TAUNT"
+  },
+  "176": {
+   "additional": [],
+   "effect": "EFFECT_HELPING_HAND",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_HELPING_HAND"
+  },
+  "177": {
+   "additional": [],
+   "effect": "EFFECT_TRICK",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TRICK"
+  },
+  "178": {
+   "additional": [],
+   "effect": "EFFECT_ROLE_PLAY",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ROLE_PLAY"
+  },
+  "179": {
+   "additional": [],
+   "effect": "EFFECT_WISH",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_WISH"
+  },
+  "18": {
+   "additional": [
+    {
+     "attack": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ATTACK_DOWN"
+  },
+  "180": {
+   "additional": [],
+   "effect": "EFFECT_ASSIST",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ASSIST"
+  },
+  "181": {
+   "additional": [],
+   "effect": "EFFECT_INGRAIN",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_INGRAIN"
+  },
+  "182": {
+   "additional": [
+    {
+     "attack": "1",
+     "defense": "1",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SUPERPOWER"
+  },
+  "183": {
+   "additional": [],
+   "effect": "EFFECT_MAGIC_COAT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MAGIC_COAT"
+  },
+  "184": {
+   "additional": [],
+   "effect": "EFFECT_RECYCLE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RECYCLE"
+  },
+  "185": {
+   "additional": [],
+   "effect": "EFFECT_REVENGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_REVENGE"
+  },
+  "186": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_BREAK_SCREEN",
+     "preAttackEffect": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_BRICK_BREAK"
+  },
+  "187": {
+   "additional": [],
+   "argument": {
+    "nonVolatileStatus": "MOVE_EFFECT_SLEEP"
+   },
+   "effect": "EFFECT_YAWN",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_YAWN"
+  },
+  "188": {
+   "additional": [],
+   "effect": "EFFECT_KNOCK_OFF",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_KNOCK_OFF"
+  },
+  "189": {
+   "additional": [],
+   "effect": "EFFECT_ENDEAVOR",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ENDEAVOR"
+  },
+  "19": {
+   "additional": [
+    {
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DEFENSE_DOWN"
+  },
+  "190": {
+   "additional": [],
+   "effect": "EFFECT_POWER_BASED_ON_USER_HP",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ERUPTION"
+  },
+  "191": {
+   "additional": [],
+   "effect": "EFFECT_SKILL_SWAP",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SKILL_SWAP"
+  },
+  "192": {
+   "additional": [],
+   "effect": "EFFECT_IMPRISON",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_IMPRISON"
+  },
+  "193": {
+   "additional": [],
+   "effect": "EFFECT_REFRESH",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_REFRESH"
+  },
+  "194": {
+   "additional": [],
+   "effect": "EFFECT_GRUDGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_GRUDGE"
+  },
+  "195": {
+   "additional": [],
+   "effect": "EFFECT_SNATCH",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SNATCH"
+  },
+  "196": {
+   "additional": [],
+   "effect": "EFFECT_LOW_KICK",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_LOW_KICK"
+  },
+  "197": {
+   "additional": [
+    {
+     "sheerForceOverride": "TRUE"
+    }
+   ],
+   "argument": {
+    "secondaryEffectChance": "30"
+   },
+   "effect": "EFFECT_SECRET_POWER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SECRET_POWER"
+  },
+  "198": {
+   "additional": [],
+   "argument": {
+    "recoilPercentage": "33"
+   },
+   "effect": "EFFECT_RECOIL",
+   "fields": {},
+   "models_seen": 2,
+   "name": "EFFECT_DOUBLE_EDGE"
+  },
+  "199": {
+   "additional": [],
+   "effect": "EFFECT_CONFUSE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TEETER_DANCE"
+  },
+  "2": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_POISON"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_POISON_HIT"
+  },
+  "20": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "speed": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPEED_DOWN"
+  },
+  "200": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_BURN"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "criticalHitStage": "1"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_BLAZE_KICK"
+  },
+  "201": {
+   "additional": [],
+   "effect": "EFFECT_MUD_SPORT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MUD_SPORT"
+  },
+  "202": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_TOXIC"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_POISON_FANG"
+  },
+  "203": {
+   "additional": [],
+   "effect": "EFFECT_WEATHER_BALL",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_WEATHER_BALL"
+  },
+  "204": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS",
+     "self": "TRUE",
+     "spAtk": "2"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_OVERHEAT"
+  },
+  "205": {
+   "additional": [
+    {
+     "attack": "1",
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TICKLE"
+  },
+  "206": {
+   "additional": [
+    {
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spDef": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_COSMIC_POWER"
+  },
+  "207": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SKY_UPPERCUT"
+  },
+  "208": {
+   "additional": [
+    {
+     "attack": "1",
+     "defense": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_BULK_UP"
+  },
+  "209": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_POISON"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "criticalHitStage": "1"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_POISON_TAIL"
+  },
+  "21": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "spAtk": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_SPECIAL_ATTACK_DOWN"
+  },
+  "210": {
+   "additional": [],
+   "effect": "EFFECT_WATER_SPORT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_WATER_SPORT"
+  },
+  "211": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spAtk": "1",
+     "spDef": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CALM_MIND"
+  },
+  "212": {
+   "additional": [
+    {
+     "attack": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "speed": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DRAGON_DANCE"
+  },
+  "213": {
+   "additional": [],
+   "effect": "EFFECT_CAMOUFLAGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CAMOUFLAGE"
+  },
+  "22": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "spDef": "1"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_SPECIAL_DEFENSE_DOWN"
+  },
+  "23": {
+   "additional": [
+    {
+     "accuracy": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ACCURACY_DOWN"
+  },
+  "24": {
+   "additional": [
+    {
+     "evasion": "1",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_EVASION_DOWN"
+  },
+  "25": {
+   "additional": [],
+   "effect": "EFFECT_HAZE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_HAZE"
+  },
+  "26": {
+   "additional": [],
+   "effect": "EFFECT_BIDE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_BIDE"
+  },
+  "27": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_THRASH",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RAMPAGE"
+  },
+  "28": {
+   "additional": [],
+   "effect": "EFFECT_ROAR",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ROAR"
+  },
+  "29": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "multiHit": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_MULTI_HIT"
+  },
+  "3": {
+   "additional": [
+    {
+     "argument.absorbPercentage": "50",
+     "moveEffect": "MOVE_EFFECT_ABSORB"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ABSORB"
+  },
+  "30": {
+   "additional": [],
+   "effect": "EFFECT_CONVERSION",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CONVERSION"
+  },
+  "31": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_FLINCH"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FLINCH_HIT"
+  },
+  "32": {
+   "additional": [],
+   "effect": "EFFECT_RESTORE_HP",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_RESTORE_HP"
+  },
+  "33": {
+   "additional": [],
+   "argument": {
+    "nonVolatileStatus": "MOVE_EFFECT_TOXIC"
+   },
+   "effect": "EFFECT_NON_VOLATILE_STATUS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TOXIC"
+  },
+  "34": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_PAYDAY"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PAY_DAY"
+  },
+  "35": {
+   "additional": [],
+   "effect": "EFFECT_LIGHT_SCREEN",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_LIGHT_SCREEN"
+  },
+  "36": {
+   "additional": [
+    {
+     "argument.randomMoveEffects": "{ MOVE_EFFECT_BURN, MOVE_EFFECT_PARALYSIS, MOVE_EFFECT_FREEZE_OR_FROSTBITE }",
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_RANDOM_FROM_LIST"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TRI_ATTACK"
+  },
+  "37": {
+   "additional": [],
+   "effect": "EFFECT_REST",
+   "fields": {
+    "healingMove": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_REST"
+  },
+  "38": {
+   "additional": [],
+   "effect": "EFFECT_OHKO",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_OHKO"
+  },
+  "39": {
+   "additional": [],
+   "effect": "EFFECT_TWO_TURNS_ATTACK",
+   "fields": {
+    "criticalHitStage": "1"
+   },
+   "keep_argument": true,
+   "models_seen": 1,
+   "name": "EFFECT_RAZOR_WIND"
+  },
+  "4": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_BURN"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_BURN_HIT"
+  },
+  "40": {
+   "additional": [],
+   "argument": {
+    "damagePercentage": "50"
+   },
+   "effect": "EFFECT_FIXED_PERCENT_DAMAGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SUPER_FANG"
+  },
+  "41": {
+   "additional": [],
+   "argument": {
+    "fixedDamage": "40"
+   },
+   "effect": "EFFECT_FIXED_HP_DAMAGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DRAGON_RAGE"
+  },
+  "42": {
+   "additional": [
+    {
+     "argument.wrapped": "$WRAPPED",
+     "moveEffect": "MOVE_EFFECT_WRAP"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 6,
+   "name": "EFFECT_TRAP"
+  },
+  "43": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "criticalHitStage": "1"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_HIGH_CRITICAL"
+  },
+  "44": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "strikeCount": "2"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_DOUBLE_HIT"
+  },
+  "45": {
+   "additional": [],
+   "effect": "EFFECT_RECOIL_IF_MISS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RECOIL_IF_MISS"
+  },
+  "46": {
+   "additional": [],
+   "effect": "EFFECT_MIST",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MIST"
+  },
+  "47": {
+   "additional": [],
+   "argument": {
+    "status": "VOLATILE_FOCUS_ENERGY"
+   },
+   "effect": "EFFECT_FOCUS_ENERGY",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FOCUS_ENERGY"
+  },
+  "48": {
+   "additional": [],
+   "argument": {
+    "recoilPercentage": "25"
+   },
+   "effect": "EFFECT_RECOIL",
+   "fields": {},
+   "models_seen": 2,
+   "name": "EFFECT_RECOIL"
+  },
+  "49": {
+   "additional": [],
+   "effect": "EFFECT_CONFUSE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CONFUSE"
+  },
+  "5": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_FREEZE_OR_FROSTBITE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FREEZE_HIT"
+  },
+  "50": {
+   "additional": [
+    {
+     "attack": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ATTACK_UP_2"
+  },
+  "51": {
+   "additional": [
+    {
+     "defense": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DEFENSE_UP_2"
+  },
+  "52": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "speed": "2"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPEED_UP_2"
+  },
+  "53": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spAtk": "2"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPECIAL_ATTACK_UP_2"
+  },
+  "54": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS",
+     "spDef": "2"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPECIAL_DEFENSE_UP_2"
+  },
+  "55": {
+   "additional": [
+    {
+     "accuracy": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_ACCURACY_UP_2"
+  },
+  "56": {
+   "additional": [
+    {
+     "evasion": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_PLUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_EVASION_UP_2"
+  },
+  "57": {
+   "additional": [],
+   "effect": "EFFECT_TRANSFORM",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_TRANSFORM"
+  },
+  "58": {
+   "additional": [
+    {
+     "attack": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ATTACK_DOWN_2"
+  },
+  "59": {
+   "additional": [
+    {
+     "defense": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DEFENSE_DOWN_2"
+  },
+  "6": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_PARALYSIS"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PARALYZE_HIT"
+  },
+  "60": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "speed": "2"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPEED_DOWN_2"
+  },
+  "61": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "spAtk": "2"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_SPECIAL_ATTACK_DOWN_2"
+  },
+  "62": {
+   "additional": [
+    {
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS",
+     "spDef": "2"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPECIAL_DEFENSE_DOWN_2"
+  },
+  "63": {
+   "additional": [
+    {
+     "accuracy": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_ACCURACY_DOWN_2"
+  },
+  "64": {
+   "additional": [
+    {
+     "evasion": "2",
+     "moveEffect": "STAT_CHANGE_EFFECT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_STAT_CHANGE",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_EVASION_DOWN_2"
+  },
+  "65": {
+   "additional": [],
+   "effect": "EFFECT_REFLECT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_REFLECT"
+  },
+  "66": {
+   "additional": [],
+   "argument": {
+    "nonVolatileStatus": "MOVE_EFFECT_POISON"
+   },
+   "effect": "EFFECT_NON_VOLATILE_STATUS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_POISON"
+  },
+  "67": {
+   "additional": [],
+   "argument": {
+    "nonVolatileStatus": "MOVE_EFFECT_PARALYSIS"
+   },
+   "effect": "EFFECT_NON_VOLATILE_STATUS",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PARALYZE"
+  },
+  "68": {
+   "additional": [
+    {
+     "attack": "1",
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ATTACK_DOWN_HIT"
+  },
+  "69": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "defense": "1",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 2,
+   "name": "EFFECT_DEFENSE_DOWN_HIT"
+  },
+  "7": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "explosion": "TRUE"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_EXPLOSION"
+  },
+  "70": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS",
+     "speed": "1"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPEED_DOWN_HIT"
+  },
+  "71": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS",
+     "spAtk": "1"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPECIAL_ATTACK_DOWN_HIT"
+  },
+  "72": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS",
+     "spDef": "1"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPECIAL_DEFENSE_DOWN_HIT"
+  },
+  "73": {
+   "additional": [
+    {
+     "accuracy": "1",
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ACCURACY_DOWN_HIT"
+  },
+  "74": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "evasion": "1",
+     "moveEffect": "MOVE_EFFECT_STAT_MINUS"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "manual": true,
+   "models_seen": 0,
+   "name": "EFFECT_EVASION_DOWN_HIT"
+  },
+  "75": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_FLINCH"
+    }
+   ],
+   "effect": "EFFECT_TWO_TURNS_ATTACK",
+   "fields": {
+    "criticalHitStage": "1"
+   },
+   "keep_argument": true,
+   "models_seen": 1,
+   "name": "EFFECT_SKY_ATTACK"
+  },
+  "76": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_CONFUSION"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CONFUSE_HIT"
+  },
+  "77": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_POISON"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {
+    "strikeCount": "2"
+   },
+   "models_seen": 1,
+   "name": "EFFECT_TWINEEDLE"
+  },
+  "78": {
+   "additional": [],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_VITAL_THROW"
+  },
+  "79": {
+   "additional": [],
+   "effect": "EFFECT_SUBSTITUTE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SUBSTITUTE"
+  },
+  "8": {
+   "additional": [
+    {
+     "argument.absorbPercentage": "50",
+     "moveEffect": "MOVE_EFFECT_ABSORB"
+    }
+   ],
+   "effect": "EFFECT_DREAM_EATER",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DREAM_EATER"
+  },
+  "80": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_RECHARGE",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RECHARGE"
+  },
+  "81": {
+   "additional": [
+    {
+     "moveEffect": "MOVE_EFFECT_RAGE",
+     "self": "TRUE"
+    }
+   ],
+   "effect": "EFFECT_HIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_RAGE"
+  },
+  "82": {
+   "additional": [],
+   "effect": "EFFECT_MIMIC",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MIMIC"
+  },
+  "83": {
+   "additional": [],
+   "effect": "EFFECT_METRONOME",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_METRONOME"
+  },
+  "84": {
+   "additional": [],
+   "effect": "EFFECT_LEECH_SEED",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_LEECH_SEED"
+  },
+  "85": {
+   "additional": [],
+   "effect": "EFFECT_DO_NOTHING",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SPLASH"
+  },
+  "86": {
+   "additional": [],
+   "effect": "EFFECT_DISABLE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DISABLE"
+  },
+  "87": {
+   "additional": [],
+   "effect": "EFFECT_LEVEL_DAMAGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_LEVEL_DAMAGE"
+  },
+  "88": {
+   "additional": [],
+   "effect": "EFFECT_PSYWAVE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PSYWAVE"
+  },
+  "89": {
+   "additional": [],
+   "effect": "EFFECT_REFLECT_DAMAGE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_COUNTER"
+  },
+  "9": {
+   "additional": [],
+   "effect": "EFFECT_MIRROR_MOVE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_MIRROR_MOVE"
+  },
+  "90": {
+   "additional": [],
+   "effect": "EFFECT_ENCORE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_ENCORE"
+  },
+  "91": {
+   "additional": [],
+   "effect": "EFFECT_PAIN_SPLIT",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_PAIN_SPLIT"
+  },
+  "92": {
+   "additional": [
+    {
+     "chance": "$CHANCE",
+     "moveEffect": "MOVE_EFFECT_FLINCH"
+    }
+   ],
+   "effect": "EFFECT_SNORE",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SNORE"
+  },
+  "93": {
+   "additional": [],
+   "effect": "EFFECT_CONVERSION_2",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_CONVERSION_2"
+  },
+  "94": {
+   "additional": [],
+   "effect": "EFFECT_LOCK_ON",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_LOCK_ON"
+  },
+  "95": {
+   "additional": [],
+   "effect": "EFFECT_SKETCH",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SKETCH"
+  },
+  "97": {
+   "additional": [],
+   "effect": "EFFECT_SLEEP_TALK",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_SLEEP_TALK"
+  },
+  "98": {
+   "additional": [],
+   "effect": "EFFECT_DESTINY_BOND",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_DESTINY_BOND"
+  },
+  "99": {
+   "additional": [],
+   "effect": "EFFECT_FLAIL",
+   "fields": {},
+   "models_seen": 1,
+   "name": "EFFECT_FLAIL"
+  }
+ },
+ "no_vanilla_move": {
+  "110": "EFFECT_UNUSED_6E",
+  "131": "EFFECT_UNUSED_83",
+  "141": "EFFECT_UNUSED_8D",
+  "163": "EFFECT_UNUSED_A3",
+  "96": "EFFECT_UNUSED_60"
+ },
+ "source": "pokefirered battle_moves.h and the expansion's moves_info.h, expansion config evaluated as Gen 3",
+ "wrapped_by_move": {
+  "MOVE_BIND": "B_MSG_WRAPPED_BIND",
+  "MOVE_CLAMP": "B_MSG_WRAPPED_CLAMP",
+  "MOVE_FIRE_SPIN": "B_MSG_WRAPPED_FIRE_SPIN",
+  "MOVE_SAND_TOMB": "B_MSG_WRAPPED_SAND_TOMB",
+  "MOVE_WHIRLPOOL": "B_MSG_WRAPPED_WHIRLPOOL",
+  "MOVE_WRAP": "B_MSG_WRAPPED_WRAP"
+ }
+}

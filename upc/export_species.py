@@ -89,6 +89,9 @@ def evaluate(expr: str, env: dict, depth: int = 0) -> int | None:
             return None
         c = _cond(q[0], env, depth + 1)
         return None if c is None else evaluate(rest[0] if c else rest[2], env, depth + 1)
+    if _top_split(e, (">=", "<=", "==", "!=", "&&", "||")):
+        c = _cond(e, env, depth + 1)
+        return None if c is None else int(c)
     m = re.fullmatch(r"PERCENT_FEMALE\(([\d.]+)\)", e)
     if m:
         return min(254, int(float(m[1]) * 255 / 100))
@@ -270,6 +273,9 @@ TARGET_FR = {0: ("TARGET_SELECTED", {"TARGET_SELECTED", "TARGET_SMART", "TARGET_
 # FireRed flag bit -> (expansion field, true when the bit is set?)
 MOVE_FLAGS = [("makesContact", 1, True), ("ignoresProtect", 2, False), ("magicCoatAffected", 4, True),
               ("snatchAffected", 8, True), ("mirrorMoveBanned", 16, False)]
+# King's Rock: the expansion lists the moves that ignore it, FireRed the moves it affects (bit 32); only damaging moves
+# are compared, the expansion never applies King's Rock to a status move whatever the flag says.
+KINGS_ROCK_BIT = 32
 
 
 def _bool_field(body: str, field: str, want: bool, rep: dict, name: str, env: dict, dry: bool) -> str:
@@ -323,6 +329,8 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                 body = body[:cur_t.start(2)] + want_t[0] + body[cur_t.end(2):]
         for field, bit, positive in (MOVE_FLAGS if "flags" in m else []):
             body = _bool_field(body, field, bool(m["flags"] & bit) == positive, rep, name, env, dry_run)
+        if "flags" in m and m["power"] > 0:
+            body = _bool_field(body, "ignoresKingsRock", not m["flags"] & KINGS_ROCK_BIT, rep, name, env, dry_run)
         t = ST["types"].get(str(m["type"]))
         if t:
             cur = re.search(r"^\s*\.type\s*=\s*(\w+),", body, re.M)

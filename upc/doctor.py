@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import firered, firered_data as fd, scripts, translate
 from .export import TABLES
+from .export_effects import EFFECTS
 from .rom import Rom, RomError
 
 ORIGINAL_SIZE = 0x1000000
@@ -20,7 +21,7 @@ KNOWN_NOT_EXPORTED = [
     "sprites, icons and overworld graphics (species, trainers, items, tiles outside the exported tilesets)",
     "music and sound (songs, voicegroups, sound effects)",
     "palettes of Pokemon, trainers and items",
-    "move effects, secondary effect chances and King's Rock (power, type, accuracy, pp, priority, target and the contact, Protect, Magic Coat, Snatch and Mirror Move flags are carried)",
+    "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",
     "item hold effects, field and battle use, pockets (only price, name and description are carried)",
     "all machine code: engine changes, new battle mechanics, inserted routines",
     "region map layout and map section names",
@@ -84,6 +85,9 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
         for k in ("ability1", "ability2"):
             if s[k] and str(s[k]) not in json.loads((Path(__file__).parent / "data" / "species_tables.json").read_text())["abilities"]:
                 u.setdefault("abilities", {}).setdefault("species abilities", set()).add(s[k])
+    for mv in moves or []:
+        if mv["id"] and str(mv["id"]) in TABLES["moves"] and mv["effect"] and str(mv["effect"]) not in EFFECTS["effects"]:
+            u.setdefault("move_effect", {}).setdefault("moves", set()).add(f"{mv['effect']} (move {mv['id']})")
     for t in trainers or []:
         if str(t["id"]) not in TABLES["trainers"] or not t["name"] or not t["party"] or t["trainer_class"] < 57:
             continue  # unnamed slots and the Emerald-era trainers left in the table (classes below 57) are never exported
@@ -156,7 +160,7 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
 
 
 def _dry_run(rom: Rom, tree: Path) -> dict:
-    from . import export_encounters as ee, export_learnsets as el, export_species as es, export_text as et
+    from . import export_effects as ee_, export_encounters as ee, export_learnsets as el, export_species as es, export_text as et
     out = {}
     for name, fn in (("species", es.export_species), ("moves", es.export_moves), ("items", es.export_items),
                      ("level_up", el.export_level_up), ("egg_moves", el.export_egg_moves),
@@ -164,7 +168,7 @@ def _dry_run(rom: Rom, tree: Path) -> dict:
                      ("encounters", ee.export_encounters), ("species_text", et.export_species_text),
                      ("moves_text", et.export_moves_text), ("items_text", et.export_items_text),
                      ("abilities_text", et.export_abilities_text), ("classes", et.export_classes), ("mapsec_names", et.export_mapsec_names),
-                     ("tmhm_moves", el.export_tmhm_moves)):
+                     ("tmhm_moves", el.export_tmhm_moves), ("move_effects", ee_.export_move_effects)):
         try:
             out[name] = fn(rom, tree, dry_run=True)["difference_counts"]
         except Exception as e:
