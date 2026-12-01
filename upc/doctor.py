@@ -18,9 +18,9 @@ from .rom import Rom, RomError
 
 ORIGINAL_SIZE = 0x1000000
 KNOWN_NOT_EXPORTED = [
-    "sprites, icons and overworld graphics (species, trainers, items, tiles outside the exported tilesets)",
-    "music and sound (songs, voicegroups, sound effects)",
-    "palettes of Pokemon, trainers and items",
+    "trainer pictures and their palettes, item icons, overworld sprites, Pokedex and other interface graphics (species pictures, palettes, icons and footprints are carried)",
+    "music and sound (songs, voicegroups, sound effects) and Pokemon cries",
+    "species picture offsets and animations",
     "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",
     "item hold effects, field and battle use, pockets (only price, name and description are carried)",
     "all machine code: engine changes, new battle mechanics, inserted routines",
@@ -69,6 +69,8 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
     lu = _table(rep, "level_up_learnsets", lambda: fd.read_level_up(rom))
     tm = _table(rep, "tmhm_learnsets", lambda: fd.read_tmhm_learnsets(rom))
     tut = _table(rep, "tutor_learnsets", lambda: fd.read_tutors(rom))
+    from . import firered_gfx as fg
+    _table(rep, "species_graphics", lambda: fg.read_species_graphics(rom))
     egg = _table(rep, "egg_moves", lambda: fd.read_egg_moves(rom))
     evo = _table(rep, "evolutions", lambda: fd.read_evolutions(rom))
     mdesc = _table(rep, "move_descriptions", lambda: fd.read_move_descriptions(rom))
@@ -160,7 +162,7 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
 
 
 def _dry_run(rom: Rom, tree: Path) -> dict:
-    from . import export_effects as ee_, export_encounters as ee, export_learnsets as el, export_species as es, export_text as et
+    from . import export_effects as ee_, export_graphics as eg_, export_encounters as ee, export_learnsets as el, export_species as es, export_text as et
     out = {}
     for name, fn in (("species", es.export_species), ("moves", es.export_moves), ("items", es.export_items),
                      ("level_up", el.export_level_up), ("egg_moves", el.export_egg_moves),
@@ -168,7 +170,7 @@ def _dry_run(rom: Rom, tree: Path) -> dict:
                      ("encounters", ee.export_encounters), ("species_text", et.export_species_text),
                      ("moves_text", et.export_moves_text), ("items_text", et.export_items_text),
                      ("abilities_text", et.export_abilities_text), ("classes", et.export_classes), ("mapsec_names", et.export_mapsec_names),
-                     ("tmhm_moves", el.export_tmhm_moves), ("move_effects", ee_.export_move_effects)):
+                     ("tmhm_moves", el.export_tmhm_moves), ("move_effects", ee_.export_move_effects), ("graphics", eg_.export_graphics)):
         try:
             out[name] = fn(rom, tree, dry_run=True)["difference_counts"]
         except Exception as e:

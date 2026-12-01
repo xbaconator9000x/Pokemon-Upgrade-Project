@@ -14,6 +14,12 @@
 #include "field_player_avatar.h"
 #endif
 
+#ifdef UPC_SELFTEST_SUMMARY
+#include "pokemon.h"
+#include "constants/battle.h"
+#include "pokemon_summary_screen.h"
+#endif
+
 extern const u8 UPC_SELFTEST_SCRIPT[];
 volatile u32 gUpcSelfTest[4];
 
@@ -28,7 +34,14 @@ void UpcSelfTestTick(void)
             if (++gUpcSelfTest[0] > 180)
             {
                 gUpcSelfTest[1] = 1;
-#ifdef UPC_SELFTEST_WARP_MAP
+#ifdef UPC_SELFTEST_SUMMARY
+                // species picture mode (tools/selftest/map_smoke.c): open the summary screen of a freshly made Pokemon,
+                // which draws its front picture with its palette
+                CreateMon(&gParties[B_TRAINER_PLAYER][0], UPC_SELFTEST_SUMMARY, 20, 32, OTID_STRUCT_PLAYER_ID);
+                gPartiesCount[B_TRAINER_PLAYER] = 1;
+                ShowPokemonSummaryScreen(SUMMARY_MODE_NORMAL, gParties[B_TRAINER_PLAYER], 0, 0, CB2_ReturnToField);
+                gUpcSelfTest[2] = 1;
+#elif defined(UPC_SELFTEST_WARP_MAP)
                 // map picture mode (tools/selftest/map_smoke.c): go to the exported map instead of running a script
                 SetWarpDestination(MAP_GROUP(UPC_SELFTEST_WARP_MAP), MAP_NUM(UPC_SELFTEST_WARP_MAP), WARP_ID_NONE, UPC_SELFTEST_WARP_X, UPC_SELFTEST_WARP_Y);
                 DoWarp();

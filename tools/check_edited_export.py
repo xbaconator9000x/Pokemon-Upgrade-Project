@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that the edits made by tools/make_edited_hack.py arrived in an expansion tree after `upc export --data`.
 
-usage: check_edited_export.py TREE
+usage: check_edited_export.py TREE [POKEFIRED_DIR]  (with the decomp, the edited Bulbasaur picture and palette are compared too)
 """
 import json
 import re
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 
-def main(tree: Path) -> int:
+def main(tree: Path, decomp: Path | None = None) -> int:
     fam = (tree / "src/data/pokemon/species_info/gen_1_families.h").read_text()
     checks = {}
     m = re.search(r"\[SPECIES_BULBASAUR\] =.*?\.baseHP\s*=\s*(\d+)", fam, re.S)
@@ -40,10 +40,21 @@ def main(tree: Path) -> int:
     ab = (tree / "src/data/abilities.h").read_text()
     m = re.search(r"\[ABILITY_STENCH\] =.*?\.description = COMPOUND_STRING\((.*?)\),", ab, re.S)
     checks["Stench description edited"] = bool(m) and "Keeps the weak away." in m[1]
+    if decomp is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from upc.export_tilesets import jasc_to_gba_pal, png_to_tiles
+        src = decomp / "graphics/pokemon/bulbasaur"
+        want = png_to_tiles((src / "front.png").read_bytes())
+        for name in ("anim_front.png", "anim_front_gba.png"):
+            got = png_to_tiles((tree / "graphics/pokemon/bulbasaur" / name).read_bytes())[:0x800]
+            checks[f"Bulbasaur {name} carries the edited picture"] = got == want and want[27 * 32] == 0x55
+        for name in ("normal.pal", "normal_gba.pal"):
+            pal = jasc_to_gba_pal((tree / "graphics/pokemon/bulbasaur" / name).read_text())
+            checks[f"Bulbasaur {name} carries the edited palette"] = pal == jasc_to_gba_pal((src / "normal.pal").read_text()) and pal[6:8] == (31).to_bytes(2, "little")
     for k, v in checks.items():
         print(("ok   " if v else "FAIL ") + k)
     return 0 if all(checks.values()) else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(Path(sys.argv[1])))
+    raise SystemExit(main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None))

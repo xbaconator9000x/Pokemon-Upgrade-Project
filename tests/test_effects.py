@@ -46,6 +46,18 @@ MOVES_INFO = """\
         .contestEffect = CONTEST_EFFECT_HIGHLY_APPEALING,
     },
 
+    [MOVE_ACID] =
+    {
+        .effect = EFFECT_HIT,
+        .power = 40,
+            .additionalEffects = ADDITIONAL_EFFECTS({
+            .moveEffect = MOVE_EFFECT_STAT_MINUS,
+            .spDef = 1,
+            .chance = 10,
+        }),
+        .contestEffect = CONTEST_EFFECT_HIGHLY_APPEALING,
+    },
+
     [MOVE_TAKE_DOWN] =
     {
         .effect = EFFECT_RECOIL,
@@ -112,6 +124,14 @@ def test_roundtrip(tmp_path, monkeypatch):
     assert ee.export_move_effects(r, tree, dry_run=True)["difference_counts"] == {}
     assert ee.export_move_effects(r, tree)["difference_counts"] == {}
     assert (tree / "src/data/moves_info.h").read_text() == out
+
+
+def test_misindented_additional_effects_is_replaced_not_duplicated(tmp_path, monkeypatch):
+    tree = make_tree(tmp_path)
+    rom_moves(monkeypatch, [("MOVE_ACID", "EFFECT_DEFENSE_DOWN_HIT", 10)])
+    ee.export_move_effects(Rom(bytes(0x100), "x"), tree)
+    acid = (tree / "src/data/moves_info.h").read_text().split("[MOVE_ACID]")[1].split("[MOVE_TAKE_DOWN]")[0]
+    assert acid.count("additionalEffects") == 1 and ".defense = 1," in acid and "spDef" not in acid
 
 
 def test_effect_change_rewrites_argument_and_effect(tmp_path, monkeypatch):

@@ -11,6 +11,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from upc.export_tilesets import png_to_tiles, tiles_to_png  # noqa: E402
+
 
 def sub(path: Path, pattern: str, repl: str, count: int = 1, flags: int = re.S) -> None:
     text = path.read_text()
@@ -44,7 +47,14 @@ def main(root: Path) -> None:
     sub(moves, r"(\[MOVE_FIRE_PUNCH\] =\s*\{\s*\.effect = )EFFECT_BURN_HIT(.*?\.secondaryEffectChance = )10", r"\g<1>EFFECT_PARALYZE_HIT\g<2>35")
     sub(moves, r"(\[MOVE_EMBER\] =\s*\{.*?\.secondaryEffectChance = )10", r"\g<1>25")
     sub(moves, r"(\[MOVE_TACKLE\] =\s*\{\s*\.effect = )EFFECT_HIT", r"\g<1>EFFECT_HIGH_CRITICAL")
-    print("applied 12 edits")
+    # graphics: Bulbasaur's front picture gets a block of colour 5 in its middle, its normal palette a bright red colour 3
+    gfx = root / "graphics/pokemon/bulbasaur"
+    tiles = bytearray(png_to_tiles((gfx / "front.png").read_bytes()))
+    for i in range(27 * 32, 29 * 32):
+        tiles[i] = 0x55
+    (gfx / "front.png").write_bytes(tiles_to_png(bytes(tiles), None, 8))
+    sub(gfx / "normal.pal", r"((?:[^\n]*\n){6})[^\n]*\n", r"\g<1>255 0 0\n", flags=re.S)
+    print("applied 14 edits")
 
 
 if __name__ == "__main__":

@@ -111,7 +111,7 @@ def additional_spans(body: str) -> list[tuple[int, int, str]]:
     """(start of the line, end after the closing `),` line, inner text) of every top-level `.additionalEffects`; an `#if`
     ladder can hold one per branch."""
     out = []
-    for m in re.finditer(r"^ {1,8}\.additionalEffects\s*=\s*ADDITIONAL_EFFECTS\(", body, re.M):
+    for m in re.finditer(r"^ +\.additionalEffects\s*=\s*ADDITIONAL_EFFECTS\(", body, re.M):
         i, d = m.end(), 1
         while i < len(body) and d:
             d += (body[i] == "(") - (body[i] == ")")

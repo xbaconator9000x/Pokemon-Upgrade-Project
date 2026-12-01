@@ -252,7 +252,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-diff.json'))
-          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects'):
+          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics'):
               print(k, d[k].get(k + '_matched'), 'matched; fields that differ:', d[k]['difference_counts'])
           "
       - name: Doctor - every table found, nothing unexpected unmapped (vanilla ROM)
@@ -353,7 +353,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-after.json'))
-          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects') if d[k]['difference_counts']}
+          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics') if d[k]['difference_counts']}
           print('fields still different after the export (must be none):', left)
           raise SystemExit(1 if left else 0)
           "
@@ -363,6 +363,16 @@ jobs:
           LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/map_smoke src/pokefirered.gba $(addr gMain) $(addr CB2_Overworld) $(addr gUpcSelfTest) "$GITHUB_WORKSPACE/shots-data/pallet_town_data_export.png" > data-smoke.txt 2>&1 || true
           cat data-smoke.txt
           grep -aq "^RESULT PASS" data-smoke.txt
+      - name: Picture of an exported Pokemon (summary screen) in the built game
+        run: |
+          python3 tools/selftest/apply.py src --summary SPECIES_BULBASAUR
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-species-selftest.log" 2>&1) || { grep -B2 -A8 "error:" build-species-selftest.log | head -60; exit 1; }
+          MAP=$(ls src/pokefirered.map)
+          addr() { awk -v s="$1" '$2==s && $1 ~ /^0x/ {print $1; exit}' "$MAP"; }
+          mkdir -p shots-species
+          LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/map_smoke src/pokefirered.gba $(addr gMain) $(addr CB2_Overworld) $(addr gUpcSelfTest) "$GITHUB_WORKSPACE/shots-species/summary_bulbasaur.png" > species-smoke.txt 2>&1 || true
+          cat species-smoke.txt
+          grep -aq "^RESULT PASS" species-smoke.txt
       - name: One command pipeline (--all) changes nothing on a second run
         run: |
           python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report all-1.json --all > /dev/null
@@ -393,6 +403,8 @@ jobs:
             data-after.json
             data-smoke.txt
             shots-data/
+            species-smoke.txt
+            shots-species/
             tileset-diff.json
             tileset-verify.json
             map-smoke.txt
@@ -456,7 +468,7 @@ jobs:
       - name: Export the hack and check every edit arrived
         run: |
           python3 -m upc export "$RUNNER_TEMP/hack.gba" src --report hack-export.json --data > /dev/null
-          python3 tools/check_edited_export.py src
+          python3 tools/check_edited_export.py src fr
           python3 -m upc export "$RUNNER_TEMP/hack.gba" src --report hack-after.json --data --data-dry-run > /dev/null
           python3 -c "
           import json

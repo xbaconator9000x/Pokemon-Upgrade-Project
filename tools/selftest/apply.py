@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add the exported-script self-test to a built expansion tree (CI only).
 
-usage: apply.py TREE [--warp MAP_CONSTANT,X,Y]
+usage: apply.py TREE [--warp MAP_CONSTANT,X,Y | --summary SPECIES_CONSTANT]
 With --warp the hook warps the player to that map (for tools/selftest/map_smoke.c) instead of running a script.
 Reads TREE/upc_selftest.json (written by `upc export`), copies upc_selftest.c into TREE/src, writes the label header
 and calls UpcSelfTestTick() from the main loop's callback dispatcher."""
@@ -19,6 +19,8 @@ label = f"#define UPC_SELFTEST_SCRIPT {cfg['script']}\n"
 if "--warp" in sys.argv:
     wm, wx, wy = sys.argv[sys.argv.index("--warp") + 1].split(",")
     label += f"#define UPC_SELFTEST_WARP_MAP {wm}\n#define UPC_SELFTEST_WARP_X {wx}\n#define UPC_SELFTEST_WARP_Y {wy}\n"
+if "--summary" in sys.argv:  # species picture mode: open the summary screen of this species
+    label += f"#define UPC_SELFTEST_SUMMARY {sys.argv[sys.argv.index('--summary') + 1]}\n"
 (tree / "include/upc_selftest_label.h").write_text(label)
 main = tree / "src/main.c"
 s = main.read_text()

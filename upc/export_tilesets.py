@@ -124,11 +124,11 @@ def _chunk(kind: bytes, body: bytes) -> bytes:
     return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
 
-def tiles_to_png(tiles: bytes, palette: bytes | None = None) -> bytes:
+def tiles_to_png(tiles: bytes, palette: bytes | None = None, cols: int | None = None) -> bytes:
     """4bpp tile data to a 4-bit indexed PNG: tiles left to right, top to bottom. The palette is cosmetic; the
     build reads the pixel values, which are the palette indexes."""
     count = len(tiles) // 32
-    cols = tile_columns(count)
+    cols = cols or tile_columns(count)
     rows = count // cols
     w, h = cols * 8, rows * 8
     raw = bytearray()
@@ -153,8 +153,8 @@ def tiles_to_png(tiles: bytes, palette: bytes | None = None) -> bytes:
             + _chunk(b"PLTE", bytes(pal)) + _chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + _chunk(b"IEND", b""))
 
 
-def png_to_tiles(png: bytes) -> bytes:
-    """Inverse of tiles_to_png for non-interlaced 4-bit and 8-bit indexed PNGs (as the expansion's tiles are)."""
+def read_png(png: bytes) -> tuple[int, int, int, list[list[int]]]:
+    """Non-interlaced indexed PNG (1, 2, 4 or 8 bits) -> (width, height, bit depth, rows of palette indexes)."""
     if png[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
     p, idat, hdr = 8, b"", None
@@ -167,7 +167,7 @@ def png_to_tiles(png: bytes) -> bytes:
             idat += body
         p += 12 + n
     w, h, depth, ctype, _, _, interlace = hdr
-    if ctype != 3 or depth not in (4, 8) or interlace:
+    if ctype != 3 or depth not in (1, 2, 4, 8) or interlace:
         raise ValueError("only non-interlaced indexed PNGs are supported")
     stride = (w * depth + 7) // 8
     raw = zlib.decompress(idat)
@@ -195,14 +195,25 @@ def png_to_tiles(png: bytes) -> bytes:
         rows.append(bytes(line))
         prev = line
     px = []
+    mask = (1 << depth) - 1
     for line in rows:
         if depth == 8:
-            px.append([v & 15 for v in line])
+            px.append(list(line))
         else:
             r = []
             for v in line:
-                r += [v >> 4, v & 15]
+                for s in range(8 - depth, -1, -depth):
+                    r.append(v >> s & mask)
             px.append(r[:w])
+    return w, h, depth, px
+
+
+def png_to_tiles(png: bytes) -> bytes:
+    """Inverse of tiles_to_png for non-interlaced 4-bit and 8-bit indexed PNGs (as the expansion's tiles are)."""
+    w, h, depth, px = read_png(png)
+    if depth not in (4, 8):
+        raise ValueError("only non-interlaced indexed PNGs are supported")
+    px = [[v & 15 for v in row] for row in px]
     cols, trows = w // 8, h // 8
     out = bytearray()
     for ty in range(trows):
@@ -213,8 +224,6 @@ def png_to_tiles(png: bytes) -> bytes:
                     out.append(row[tx * 8 + 2 * k] | row[tx * 8 + 2 * k + 1] << 4)
     return bytes(out)
 
-
-# --- what the target tree calls things -------------------------------------------------------------------------
 
 def parse_tree(tree: Path) -> dict:
     """tileset C name -> {tiles, palettes[16], metatiles, attributes} file paths (relative to the tree), read from the
