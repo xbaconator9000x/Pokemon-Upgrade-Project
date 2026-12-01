@@ -45,6 +45,7 @@ def config_values(tree: Path) -> dict:
     for i, n in ST["growth_rates"].items():  # an enum in the expansion; only equality with the ROM's id matters
         env[n] = int(i)
     env.update(MACROS)
+    env.update({"TRUE": 1, "FALSE": 0})
     return env
 
 
@@ -257,6 +258,41 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     return _summarise(rep)
 
 
+# FireRed move target bits -> the expansion's constants (the expansion splits some of them; any of the listed ones is equal)
+TARGET_FR = {0: ("TARGET_SELECTED", {"TARGET_SELECTED", "TARGET_SMART", "TARGET_OPPONENT"}),
+             1: ("TARGET_DEPENDS", {"TARGET_DEPENDS"}),
+             2: ("TARGET_USER_OR_ALLY", {"TARGET_USER_OR_ALLY"}),
+             4: ("TARGET_RANDOM", {"TARGET_RANDOM"}),
+             8: ("TARGET_BOTH", {"TARGET_BOTH"}),
+             16: ("TARGET_USER", {"TARGET_USER", "TARGET_FIELD", "TARGET_ALL_BATTLERS", "TARGET_USER_AND_ALLY", "TARGET_ALLY"}),
+             32: ("TARGET_FOES_AND_ALLY", {"TARGET_FOES_AND_ALLY"}),
+             64: ("TARGET_OPPONENTS_FIELD", {"TARGET_OPPONENTS_FIELD"})}
+# FireRed flag bit -> (expansion field, true when the bit is set?)
+MOVE_FLAGS = [("makesContact", 1, True), ("ignoresProtect", 2, False), ("magicCoatAffected", 4, True),
+              ("snatchAffected", 8, True), ("mirrorMoveBanned", 16, False)]
+
+
+def _bool_field(body: str, field: str, want: bool, rep: dict, name: str, env: dict, dry: bool) -> str:
+    """A flag the expansion writes as `.field = TRUE,` (or a condition on its config) and leaves out when false.
+    Every occurrence (an `#if` can set it in several branches) is set to the ROM's value."""
+    pat = re.compile(r"^( +)\." + field + r"\s*=\s*(.*?),[ \t]*\n", re.M)
+    lines = list(pat.finditer(body))
+    vals = [evaluate(m[2], env) for m in lines]
+    if (not lines and not want) or (lines and all(v is not None and bool(v) is want for v in vals)):
+        return body
+    rep.setdefault("differences", {}).setdefault(field, []).append(name)
+    if dry:
+        return body
+    if lines and not want:
+        return pat.sub("", body)
+    if lines:
+        return pat.sub(lambda m: m[0][:m.start(2) - m.start()] + "TRUE" + m[0][m.end(2) - m.start():], body)
+    t = re.search(r"^( +)\.target\s*=.*\n", body, re.M)
+    if not t:
+        return body
+    return body[:t.end()] + f"{t[1]}.{field} = TRUE,\n" + body[t.end():]
+
+
 def export_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     from . import firered
     tree = Path(tree)
@@ -279,6 +315,14 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         body = text[a:b]
         for field, key in (("power", "power"), ("accuracy", "accuracy"), ("pp", "pp"), ("priority", "priority")):
             body = _set(body, field, str(m[key]), rep, "moves", name, m[key], env, dry_run)
+        want_t = TARGET_FR.get(m.get("target"))
+        cur_t = re.search(r"^( +)\.target\s*=\s*(.*?),[ \t]*$", body, re.M)
+        if want_t and cur_t and cur_t[2].strip() not in want_t[1]:
+            rep.setdefault("differences", {}).setdefault("target", []).append(name)
+            if not dry_run:
+                body = body[:cur_t.start(2)] + want_t[0] + body[cur_t.end(2):]
+        for field, bit, positive in (MOVE_FLAGS if "flags" in m else []):
+            body = _bool_field(body, field, bool(m["flags"] & bit) == positive, rep, name, env, dry_run)
         t = ST["types"].get(str(m["type"]))
         if t:
             cur = re.search(r"^\s*\.type\s*=\s*(\w+),", body, re.M)

@@ -178,3 +178,28 @@ def test_old_names_resolve_through_constant_aliases(tmp_path, monkeypatch):
     (tree / "include/constants/moves.h").write_text("enum {\n    MOVE_FEINT_ATTACK = 1,\n    MOVE_FAINT_ATTACK = MOVE_FEINT_ATTACK, // Pre-Gen VI name\n};\n")
     assert es.aliases(tree, "moves.h", "MOVE_") == {"MOVE_FAINT_ATTACK": "MOVE_FEINT_ATTACK"}
     assert es.aliases(tree, "missing.h", "X_") == {}
+
+
+def test_move_target_and_flags(tmp_path):
+    tree = make_tree(tmp_path)
+    (tree / "src/data").mkdir(parents=True, exist_ok=True)
+    (tree / "src/data/moves_info.h").write_text(
+        "    [MOVE_POUND] =\n    {\n        .power = 40,\n        .type = TYPE_NORMAL,\n        .accuracy = 100,\n        .pp = 35,\n        .priority = 0,\n"
+        "        .target = TARGET_OPPONENT,\n        .makesContact = TRUE,\n        .ignoresProtect = B_UPDATED_MOVE_FLAGS >= GEN_6,\n    },\n")
+    (tree / "include/constants/moves.h").write_text("")
+    (tree / "include/constants/items.h").write_text("")
+    (tree / "include/constants/species.h").write_text("")
+    pound = {"id": 1, "power": 40, "type": 0, "accuracy": 100, "pp": 35, "priority": 0, "target": 8, "flags": 2 | 4}
+    import upc.firered as fr
+    orig = fr.read_moves
+    fr.read_moves = lambda rom: [pound]
+    try:
+        rep = es.export_moves(None, tree, dry_run=True)
+        assert rep["difference_counts"] == {"target": 1, "makesContact": 1, "magicCoatAffected": 1, "mirrorMoveBanned": 1} or \
+            set(rep["difference_counts"]) >= {"target", "makesContact"}
+        es.export_moves(None, tree)
+        t = (tree / "src/data/moves_info.h").read_text()
+        assert ".target = TARGET_BOTH" in t and ".makesContact" not in t and ".magicCoatAffected = TRUE" in t and ".mirrorMoveBanned = TRUE" in t
+        assert es.export_moves(None, tree, dry_run=True)["difference_counts"] == {}
+    finally:
+        fr.read_moves = orig

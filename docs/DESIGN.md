@@ -76,7 +76,7 @@ Known limits of the exporter today:
 
 - Script labels and `LOCALID_` names are not stored in a ROM. Events at the same position as one in the expansion's own FRLG map reuse its names; other events get a generated label and are reported. Script bodies, text, movement data and tileset graphics are not exported yet, so exported maps rely on the expansion's existing `scripts.inc` and tilesets. This is exactly right for vanilla and a known gap for hacks.
 - Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). Species graphics, palettes outside the exported tilesets, and music data are not exported.
-- Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects and flags, item use effects, graphics and music are not.
+- Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects, item use effects, graphics and music are not.
 - The expansion's stock FRLG trainer file writes `Gender: Male` for every trainer; the exporter writes the ROM's real flag (140 trainers differ, deliberately). The stock file also pins explicit moves on three rival parties that FireRed leaves to the level-up learnset.
 
 ## Text
@@ -106,7 +106,7 @@ Done and proven in CI: script bodies with labels, text and movement; tilesets; t
 
 Next:
 
-1. Move effects, targets and flags (FireRed effect ids to the expansion's `EFFECT_*` and additional effects), item hold effects and field use.
+1. Move effects and secondary effect chances (FireRed effect ids to the expansion's `EFFECT_*` and additional effects), item hold effects and field use.
 2. Graphics: species front, back and icon sprites and palettes, trainer pictures, item icons, overworld sprites.
 3. Music and sound.
 4. Edited-hack test coverage: an edited ROM built in CI from a modified decomp, exported and booted.

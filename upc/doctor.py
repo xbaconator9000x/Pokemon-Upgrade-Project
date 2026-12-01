@@ -20,7 +20,7 @@ KNOWN_NOT_EXPORTED = [
     "sprites, icons and overworld graphics (species, trainers, items, tiles outside the exported tilesets)",
     "music and sound (songs, voicegroups, sound effects)",
     "palettes of Pokemon, trainers and items",
-    "move effects, targets, flags and secondary effect chances (only power, type, accuracy, pp and priority are carried)",
+    "move effects, secondary effect chances and King's Rock (power, type, accuracy, pp, priority, target and the contact, Protect, Magic Coat, Snatch and Mirror Move flags are carried)",
     "item hold effects, field and battle use, pockets (only price, name and description are carried)",
     "all machine code: engine changes, new battle mechanics, inserted routines",
     "region map layout and map section names",

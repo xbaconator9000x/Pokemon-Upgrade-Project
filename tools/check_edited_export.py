@@ -30,6 +30,9 @@ def main(tree: Path) -> int:
     items = (tree / "src/data/items.h").read_text()
     m = re.search(r"\[ITEM_POTION\] =.*?\.price = ([^,]*),", items, re.S)
     checks["Potion costs 123"] = bool(m) and m[1].strip() == "123"
+    ab = (tree / "src/data/abilities.h").read_text()
+    m = re.search(r"\[ABILITY_STENCH\] =.*?\.description = COMPOUND_STRING\((.*?)\),", ab, re.S)
+    checks["Stench description edited"] = bool(m) and "Keeps the weak away." in m[1]
     for k, v in checks.items():
         print(("ok   " if v else "FAIL ") + k)
     return 0 if all(checks.values()) else 1

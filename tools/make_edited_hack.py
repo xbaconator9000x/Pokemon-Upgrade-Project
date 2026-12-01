@@ -33,13 +33,14 @@ def main(root: Path) -> None:
     sub(d / "text/move_names.h", r'\[MOVE_POUND\](\s*)= _\("POUND"\)', r'[MOVE_POUND]\1= _("BASH")')
     sub(root / "src/move_descriptions.c", r'(gMoveDescription_Pound\[\] = _\()"[^"]*"', r'\g<1>"Hits the foe\\nwith a big bash."')
     sub(d / "text/species_names.h", r'\[SPECIES_IVYSAUR\](\s*)= _\("IVYSAUR"\)', r'[SPECIES_IVYSAUR]\1= _("IVYSAURUS")')
+    sub(d / "text/abilities.h", r'(sStenchDescription\[\] = _\()"[^"]*"', r'\g<1>"Keeps the weak away."')
     items = d / "items.json"
     j = json.loads(items.read_text())
     for it in j["items"]:
         if it.get("itemId") == "ITEM_POTION":
             it["price"] = 123
     items.write_text(json.dumps(j, indent=2) + "\n")
-    print("applied 8 edits")
+    print("applied 9 edits")
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ Step 1 works for vanilla FireRed, and step 3 (export into the expansion's FireRe
 | Export names, descriptions, dex text, held items, body colour, trainer class names and prize money, region map names | working behind `--text`, same proof |
 | `upc doctor`: tables found, unmapped constants, signs of binary hacks | working, run in CI on the vanilla ROM |
 | One command pipeline (`upc export ROM TREE --all`) and a quick start | working, see [docs/USING.md](docs/USING.md) |
-| Move effects and flags, item hold and use effects, species graphics and palettes, music and sound, region map layout | not exported (known gaps, listed by `upc doctor`) |
+| Move effects and secondary effect chances, item hold and use effects, species graphics and palettes, music and sound, region map layout | not exported (known gaps, listed by `upc doctor`) |
 | Identifying binary hacks (CFRU, DPE and custom code) | stretch goal |
 
 ## Usage

@@ -10,7 +10,7 @@ export the same dry run reports no difference at all (CI checks this for every r
 nothing.
 
 Flags: `--species --moves --items` (numbers), `--learnsets` (level-up, egg moves, TM/HM and tutor compatibility),
-`--evolutions`, `--encounters`, `--text` (names, descriptions, dex entries, trainer classes, map section names), `--data` for
+`--evolutions`, `--encounters`, `--text` (names, descriptions, dex entries, ability text, trainer classes, map section names), `--data` for
 all of them.
 
 ## What is written
@@ -24,8 +24,9 @@ all of them.
 | TM/HM and tutor compatibility | the ROM's level-up, TM/HM and tutor moves per species go into `all_learnables.json`; the expansion's helper derives `teachable_learnsets.h` from it at build time | `all_learnables.json` | see "Teachable moves" below |
 | Evolutions | every method FireRed has (level, trade, trade with item, stone, friendship, friendship by day or night, Attack against Defense, Silcoon and Cascoon, Ninjask and Shedinja, beauty) | `.evolutions` | |
 | Wild encounters | land, water, rock smash and fishing tables, the encounter rate of each table and every slot, for the ROM's own version (BPRE writes the `_FireRed` entries, BPGE the `_LeafGreen` ones) | `wild_encounters.json` | slot rates (fixed by the expansion's `fields` block, equal to FireRed's) |
-| Moves | power, type, accuracy, pp, priority, name, description | `moves_info.h` | effects, flags, target, secondary effect chance |
+| Moves | power, type, accuracy, pp, priority, target, the flags makes contact, ignores Protect, Magic Coat, Snatch and Mirror Move (banned), name, description | `moves_info.h` | effects, secondary effect chance, King's Rock and the expansion's other flags |
 | Items | price, name, description | `items.h` | hold effects, field and battle use, pockets, TM numbering |
+| Abilities | name and description | `abilities.h` | AI ratings, flags |
 | Trainer classes | class name and prize money of the FRLG classes | `battle_main.c` (`gTrainerClasses`) | ball choice |
 | Map sections | region map names | `region_map_sections.json` | positions and sizes |
 
@@ -73,7 +74,8 @@ These are the expansion's own changes, not export errors. Counts are species, mo
 | Teachables | 382 | 382 |
 | Evolutions | 385 | 45 (post-Gen 3 additions and conditions) |
 | Wild encounters | 132 headers | none: the expansion's FireRed entries equal the ROM's |
-| Moves | 353 | accuracy 61, power 57, pp 32, priority 10; descriptions 311, names 3 |
+| Moves | 353 | accuracy 61, power 57, pp 32, priority 10, target 7, ignores Protect 14, Magic Coat 11, contact 5, Mirror Move 9, Snatch 5; descriptions 311, names 3 |
+| Abilities | 76 | descriptions 41 |
 | Items | 245 | price 112; descriptions 226, names 9 |
 | Trainer classes | 49 | none |
 | Map sections | 100 | 1 (`MAPSEC_SPECIAL_AREA`) |
@@ -92,5 +94,5 @@ comparison and writing, encounters, trainer classes and the doctor.
 
 ## Not carried (known gaps)
 
-Move effects and flags, item hold and use effects, graphics and palettes of species, trainers and items, cries, music, the
+Move effects, secondary effect chances and King's Rock, item hold and use effects, graphics and palettes of species, trainers and items, cries, music, the
 region map layout, and all machine code. `upc doctor` lists these on every run.
