@@ -8,7 +8,7 @@ The goal is a tool that can:
 2. **Remap** it: find free space and move data around safely.
 3. **Convert** it to another engine (the main feature), for example FireRed on the Emerald expansion engine, or a FireRed hack onto an expanded engine.
 
-Step 1 works for vanilla FireRed, and step 3 (export into the expansion's FireRed mode) carries trainers, maps, scripts, tilesets, species, moves, items, learnsets, evolutions, encounters and text.
+Step 1 works for vanilla FireRed, and step 3 (export into the expansion's FireRed mode) carries trainers, maps, scripts, tilesets, species, moves (with effects), items, learnsets, evolutions, encounters, text and the pictures of species, trainers and items.
 
 ## Status
 
@@ -32,7 +32,9 @@ Step 1 works for vanilla FireRed, and step 3 (export into the expansion's FireRe
 | Export names, descriptions, dex text, held items, body colour, trainer class names and prize money, region map names | working behind `--text`, same proof |
 | `upc doctor`: tables found, unmapped constants, signs of binary hacks | working, run in CI on the vanilla ROM |
 | One command pipeline (`upc export ROM TREE --all`) and a quick start | working, see [docs/USING.md](docs/USING.md) |
-| Move effects and secondary effect chances, item hold and use effects, species graphics and palettes, music and sound, region map layout | not exported (known gaps, listed by `upc doctor`) |
+| Export move effects and secondary effect chances (FireRed effect ids to the expansion's `EFFECT_*` and `additionalEffects`), King's Rock | working behind `--effects`, proven in CI: zero remaining differences after export, an edited hack's changed effect and chance arrive, `doctor` lists unmapped effect ids (see docs/data_export.md) |
+| Export species pictures (front, back, palettes, party icons, footprints), trainer front pictures and item icons | working behind `--graphics`, proven in CI: zero remaining differences, an edited sprite, palette and item palette arrive, a picture of an exported Pokemon (summary screen) is taken in the built game |
+| Item hold and use effects, overworld sprites, trainer back pictures, interface graphics, species picture offsets, cries, music and sound, region map layout | not exported (known gaps, listed by `upc doctor`) |
 | Identifying binary hacks (CFRU, DPE and custom code) | stretch goal |
 
 ## Usage

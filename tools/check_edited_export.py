@@ -51,6 +51,9 @@ def main(tree: Path, decomp: Path | None = None) -> int:
         for name in ("normal.pal", "normal_gba.pal"):
             pal = jasc_to_gba_pal((tree / "graphics/pokemon/bulbasaur" / name).read_text())
             checks[f"Bulbasaur {name} carries the edited palette"] = pal == jasc_to_gba_pal((src / "normal.pal").read_text()) and pal[6:8] == (31).to_bytes(2, "little")
+        mb = "graphics/items/icon_palettes/master_ball.pal"
+        checks["Master Ball icon palette carries the edit"] = (jasc_to_gba_pal((tree / mb).read_text()) == jasc_to_gba_pal((decomp / mb).read_text())
+                                                              and jasc_to_gba_pal((tree / mb).read_text())[8:10] == (0x3E0).to_bytes(2, "little"))
     for k, v in checks.items():
         print(("ok   " if v else "FAIL ") + k)
     return 0 if all(checks.values()) else 1

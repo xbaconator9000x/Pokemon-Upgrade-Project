@@ -75,8 +75,8 @@ How names are resolved: `tools/gen_frlg_tables.py` and `tools/gen_map_tables.py`
 Known limits of the exporter today:
 
 - Script labels and `LOCALID_` names are not stored in a ROM. Events at the same position as one in the expansion's own FRLG map reuse its names; other events get a generated label and are reported. Script bodies, text, movement data and tileset graphics are not exported yet, so exported maps rely on the expansion's existing `scripts.inc` and tilesets. This is exactly right for vanilla and a known gap for hacks.
-- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). Species graphics, palettes outside the exported tilesets, and music data are not exported.
-- Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects, item use effects, graphics and music are not.
+- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). Palettes outside the exported tilesets, overworld sprites and music data are not exported.
+- Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects (`--effects`) and species, trainer and item graphics (`--graphics`) are exported too. Item use effects, overworld sprites, interface graphics and music are not.
 - The expansion's stock FRLG trainer file writes `Gender: Male` for every trainer; the exporter writes the ROM's real flag (140 trainers differ, deliberately). The stock file also pins explicit moves on three rival parties that FireRed leaves to the level-up learnset.
 
 ## Text
@@ -102,14 +102,14 @@ Nothing here can be compiled in the development sandbox (no ARM toolchain), so p
 
 ## Roadmap
 
-Done and proven in CI: script bodies with labels, text and movement; tilesets; trainers; maps; species, moves, items, learnsets, evolutions, encounters and text; `upc doctor`; the one command pipeline.
+Done and proven in CI: script bodies with labels, text and movement; tilesets; trainers; maps; species, moves (with effects), items, learnsets, evolutions, encounters and text; species, trainer and item graphics; `upc doctor`; the one command pipeline; edited-hack coverage (an edited ROM built in CI from a modified decomp, exported and built).
 
 Next:
 
-1. Move effects and secondary effect chances (FireRed effect ids to the expansion's `EFFECT_*` and additional effects), item hold effects and field use.
-2. Graphics: species front, back and icon sprites and palettes, trainer pictures, item icons, overworld sprites.
-3. Music and sound.
-4. Edited-hack test coverage: an edited ROM built in CI from a modified decomp, exported and booted.
+1. Item hold effects and field use, the expansion's other move flags.
+2. Graphics that remain: overworld sprites, trainer back pictures, Pokedex and other interface graphics, species picture offsets and animations.
+3. Music and sound, and cries.
+4. A real third-party hack (source-built or binary) through the pipeline.
 5. Source-built hacks (Emerald expansion) as input.
 6. Binary hacks as input, diffed against a clean build and recognising CFRU and DPE (`upc doctor` lists the first evidence: size, hash, undecodable scripts, unanchored tables).
 

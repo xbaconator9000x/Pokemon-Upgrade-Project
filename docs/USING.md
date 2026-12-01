@@ -44,7 +44,7 @@ python3 -m upc doctor /path/to/your.gba /path/to/expansion
 item, trainer class or map the constant tables do not know), and flags signs of binary hacks: an expanded ROM, scripts that
 do not decode with vanilla commands, a table whose first entries were edited so it could not be anchored. With the
 expansion path it also dry-runs every exporter and prints how many fields would change. It always lists what is never
-carried (graphics, sound, machine code). Exit status 1 means something would be lost. `--json FILE` writes the full report.
+carried (overworld sprites and interface graphics, sound, machine code). Exit status 1 means something would be lost. `--json FILE` writes the full report.
 
 A clean vanilla FireRed ROM still reports a handful of unmapped trainer entries (one trainer class and four trainer pictures
 that FireRed defines and the expansion has no constant for); everything else is found and mapped.
@@ -56,8 +56,10 @@ python3 -m upc export /path/to/your.gba /path/to/expansion --all --report export
 ```
 
 `--all` runs, in order: trainers; every map with its scripts, text and movement; the maps' tilesets; species, moves and item
-values; learnsets, egg moves and TM/HM and tutor compatibility; evolutions; wild encounters; names, descriptions, dex text,
-trainer class names and prize money. A JSON summary of every step is printed (and written with `--report`).
+values; move effects and secondary effect chances; species, trainer and item graphics; learnsets, egg moves and TM/HM and tutor compatibility; evolutions; wild encounters; names, descriptions, dex text,
+trainer class names and prize money. Graphics replace the expansion's own art for everything the ROM has (see
+[data_export.md](data_export.md)); `--data --data-dry-run` shows how much would change first, and the single flags
+(`--effects`, `--graphics`) let you leave a part out. A JSON summary of every step is printed (and written with `--report`).
 Pieces can also be run alone: `--maps all --tilesets`, `--data` (every data table), or one of `--species --moves --items
 --learnsets --evolutions --encounters --text`. Add `--data-dry-run` to any data flag to write nothing and list the fields
 that differ between the ROM and the tree. A second export of the same ROM changes nothing, and a dry run after an export

@@ -208,6 +208,22 @@ def read_png(png: bytes) -> tuple[int, int, int, list[list[int]]]:
     return w, h, depth, px
 
 
+def png_palette(png: bytes) -> bytes | None:
+    """The first 16 PLTE colours of a PNG as 32 bytes of little-endian BGR555 (the way gbagfx builds a .gbapal from it)."""
+    p = 8
+    while p < len(png):
+        n, kind = struct.unpack(">I4s", png[p:p + 8])
+        if kind == b"PLTE":
+            body = png[p + 8:p + 8 + n]
+            out = bytearray()
+            for i in range(16):
+                r, g, b = (body[3 * i:3 * i + 3] + b"\0\0\0")[:3]
+                out += struct.pack("<H", r // 8 | g // 8 << 5 | b // 8 << 10)
+            return bytes(out)
+        p += 12 + n
+    return None
+
+
 def png_to_tiles(png: bytes) -> bytes:
     """Inverse of tiles_to_png for non-interlaced 4-bit and 8-bit indexed PNGs (as the expansion's tiles are)."""
     w, h, depth, px = read_png(png)

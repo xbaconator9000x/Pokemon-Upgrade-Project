@@ -160,3 +160,97 @@ def read_species_graphics(rom: Rom, count: int = NUM_SPECIES) -> dict[int, dict]
         g["icon_pal"] = rom.u8(ipi + sp)
         out[sp] = g
     return out
+
+
+# ---- trainer pictures and item icons ---------------------------------------------------------------------------------
+TRAINER_PIC_COUNT = 148
+ITEM_ICON_SIZE = 0x120    # 24x24 pixels, 4bpp
+ITEM_ICON_ENTRIES = 375
+
+
+def anchor_trainer_pics(rom: Rom) -> tuple[int, int]:
+    """gTrainerFrontPicTable (`{ptr, 0x800 or 0x1000, id}`) and gTrainerFrontPicPaletteTable (`{ptr, id}`): runs of about 150
+    entries, told apart from the species tables (about 440) by their length."""
+    front = pal = None
+    for m in re.finditer(rb"[\x00-\xff]{3}\x08[\x00\x10]\x08\x01\x00", rom.data, re.S):
+        o = m.start() - 8
+        if o >= 0 and o % 4 == 0:
+            n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) in (0x800, 0x1000) and rom.u16(p + 6) == k)
+            if 100 <= n < MIN_RUN:
+                front = o
+                break
+    for m in re.finditer(rb"[\x00-\xff]{3}\x08\x01\x00\x00\x00", rom.data, re.S):
+        o = m.start() - 8
+        if o >= 0 and o % 4 == 0:
+            n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) == k)
+            if 100 <= n < MIN_RUN:
+                pal = o
+                break
+    if front is None or pal is None:
+        raise RomError("could not anchor the trainer picture tables")
+    return front, pal
+
+
+def read_trainer_graphics(rom: Rom, count: int = TRAINER_PIC_COUNT) -> dict[int, dict]:
+    """trainer picture id -> {pic (first 0x800 bytes of 4bpp tiles: the 64x64 picture), pal (32 bytes)}."""
+    front, pal = anchor_trainer_pics(rom)
+    rom.ledger.claim(front, 8 * count, "graphics", "trainer pictures")
+    rom.ledger.claim(pal, 8 * count, "graphics", "trainer palettes")
+    out = {}
+    for i in range(count):
+        g: dict = {}
+        p = rom.ptr_at(front + 8 * i)
+        try:
+            d = lz77_decompress(rom.data, p) if p is not None else None
+        except ValueError:
+            d = None
+        if d is not None and len(d) >= PIC_SIZE:
+            g["pic"] = d[:PIC_SIZE]
+        d = _lz(rom, rom.ptr_at(pal + 8 * i), 32)
+        if d is not None:
+            g["pal"] = d
+        out[i] = g
+    return out
+
+
+def anchor_item_icons(rom: Rom) -> int:
+    """gItemIconTable: 8-byte entries `{icon, palette}`, both LZ77 streams (0x120 and 0x20 bytes decompressed)."""
+    data, size, base = rom.data, rom.size, 0x08000000
+
+    def lz_ok(v: int, n: int) -> bool:
+        o = v - base
+        return 0 <= o < size - 4 and data[o] == 0x10 and data[o + 1] | data[o + 2] << 8 | data[o + 3] << 16 == n
+
+    def ok(o: int) -> bool:
+        return o + 8 <= size and lz_ok(rom.u32(o), ITEM_ICON_SIZE) and lz_ok(rom.u32(o + 4), 32)
+
+    mv = memoryview(data[: size // 4 * 4]).cast("I")
+    for i in range(len(mv) - 2):
+        a = mv[i]
+        if not base <= a < base + size or not ok(i * 4):
+            continue
+        if i >= 2 and ok((i - 2) * 4):
+            continue
+        n = 0
+        while ok((i + 2 * n) * 4) and n < ITEM_ICON_ENTRIES:
+            n += 1
+        # a few entries (the unused slots and the TM/HM icons) may differ, so the run only has to be long
+        if n >= 200:
+            return i * 4
+    raise RomError("could not anchor the item icon table")
+
+
+def read_item_icons(rom: Rom, count: int = ITEM_ICON_ENTRIES) -> dict[int, dict]:
+    o = anchor_item_icons(rom)
+    rom.ledger.claim(o, 8 * count, "graphics", "item icons")
+    out = {}
+    for i in range(count):
+        g: dict = {}
+        d = _lz(rom, rom.ptr_at(o + 8 * i), ITEM_ICON_SIZE)
+        if d is not None:
+            g["icon"] = d
+        d = _lz(rom, rom.ptr_at(o + 8 * i + 4), 32)
+        if d is not None:
+            g["pal"] = d
+        out[i] = g
+    return out

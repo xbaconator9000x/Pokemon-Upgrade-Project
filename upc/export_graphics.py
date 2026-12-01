@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import firered_gfx
 from .export_species import TABLES, _blocks, _set, _summarise, aliases, config_values
-from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_to_tiles, read_png, tiles_to_png
+from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_palette, png_to_tiles, read_png, tiles_to_png
 from .rom import Rom
 
 KINDS = ("front", "back", "pal", "shiny", "icon", "icon_pal", "footprint")
@@ -175,4 +175,133 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep["differences"] = diff
     rep["species_matched"] = len(seen)
     rep["no_file"] = {k: v[:6] for k, v in rep["no_file"].items()}
+    return _summarise(rep)
+
+
+def _symbol_paths(path: Path) -> dict[str, str]:
+    out = {}
+    for m in re.finditer(r"\b(g\w+)\[\]\s*=\s*INCGFX_\w+\(\"(graphics/[^\"]+)\"", path.read_text()):
+        out.setdefault(m[1], m[2])
+    return out
+
+
+def _apply_plan(tree: Path, plan: dict[str, dict], rep: dict, label: str, dry_run: bool) -> dict[str, list[str]]:
+    """plan: file path -> {"tiles", "cols", "pal", "who"}. Compares each file with the wish, writes the ones that differ.
+    Two owners of one file with different wishes (shared pictures) are a conflict: nothing is written and both are listed."""
+    diff: dict[str, list[str]] = {}
+    for rel, w in sorted(plan.items()):
+        if w.get("conflict"):
+            rep.setdefault("conflicts", []).append(f"{rel}: {', '.join(w['who'])}")
+            continue
+        p = tree / rel
+        who = w["who"][0]
+        if rel.endswith(".pal"):
+            cur = _pal_of(tree, rel)
+            same = cur == w["pal"]
+            kind = "pal"
+        else:
+            cur_t = _tiles_of(tree, rel)
+            want_t = w["tiles"]
+            same_t = cur_t is not None and cur_t[:len(want_t)] == want_t
+            same_p = True
+            if w.get("pal") is not None:
+                same_p = p.exists() and png_palette(p.read_bytes()) == w["pal"]
+            same = same_t and same_p
+            kind = "pic" if not same_t else "pal"
+        if same:
+            continue
+        diff.setdefault(label + "_" + kind, []).append(who)
+        if dry_run:
+            continue
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if rel.endswith(".pal"):
+            p.write_text(gba_pal_to_jasc(w["pal"]), newline="")
+        else:
+            p.write_bytes(tiles_to_png(w["tiles"], w.get("pal"), w["cols"]))
+    return diff
+
+
+def _want(plan: dict, rel: str, who: str, **fields) -> None:
+    cur = plan.get(rel)
+    if cur is None:
+        plan[rel] = {"who": [who], **fields}
+        return
+    if all(cur.get(k) in (None, v) or v is None for k, v in fields.items()):
+        for k, v in fields.items():
+            if v is not None:
+                cur[k] = v
+        cur["who"].append(who)
+        return
+    cur["conflict"] = True
+    cur["who"].append(who)
+
+
+def export_trainer_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """Trainer front pictures and their palettes into the files `src/data/graphics/trainers.h` names (a palette that
+    the expansion takes from the PNG itself is written into the PNG)."""
+    tree = Path(tree)
+    gfx = firered_gfx.read_trainer_graphics(rom)
+    sym = _symbol_paths(tree / "src/data/graphics/trainers.h")
+    text = (tree / "src/data/graphics/trainers.h").read_text()
+    blocks = {m[1]: (m[2], m[3]) for m in re.finditer(r"\[(TRAINER_PIC_\w+)\]\s*=\s*\{\s*\.frontPic\s*=\s*TRAINER_FRONT_PIC\((\w+),\s*(\w+)(?:,[^)]*)?\)", text)}
+    rep: dict = {"not_in_tree": [], "no_file": []}
+    plan: dict[str, dict] = {}
+    seen = 0
+    for pid, g in gfx.items():
+        title = TABLES["trainer_pic"].get(str(pid))  # a title like "Elite Four Lorelei Frlg": the party format's name
+        if not title:
+            continue
+        name = "TRAINER_PIC_" + re.sub(r"[^A-Z0-9]+", "_", title.upper()).strip("_")
+        if name not in blocks:
+            rep["not_in_tree"].append(name)
+            continue
+        ps, pl = blocks[name]
+        if ps not in sym or pl not in sym or "pic" not in g or "pal" not in g:
+            rep["no_file"].append(name)
+            continue
+        seen += 1
+        if sym[pl].endswith(".png"):  # palette lives in the picture's PNG (the same file or another one)
+            _want(plan, sym[ps], name, tiles=g["pic"], cols=8, pal=g["pal"] if sym[pl] == sym[ps] else None)
+            if sym[pl] != sym[ps]:
+                _want(plan, sym[pl], name, tiles=None, cols=8, pal=g["pal"])
+        else:
+            _want(plan, sym[ps], name, tiles=g["pic"], cols=8, pal=None)
+            _want(plan, sym[pl], name, pal=g["pal"])
+    plan = {k: v for k, v in plan.items() if v.get("tiles") is not None or v.get("pal") is not None or v.get("conflict")}
+    diff = _apply_plan(tree, plan, rep, "trainer", dry_run)
+    rep["differences"] = {k.replace("trainer_", ""): v for k, v in diff.items()}
+    rep["trainer_pics_matched"] = seen
+    return _summarise(rep)
+
+
+def export_item_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """Item icons (24x24) and their palettes into the files `src/data/graphics/items.h` names."""
+    tree = Path(tree)
+    gfx = firered_gfx.read_item_icons(rom)
+    sym = _symbol_paths(tree / "src/data/graphics/items.h")
+    items = (tree / "src/data/items.h").read_text()
+    al = aliases(tree, "items.h", "ITEM_")
+    rep: dict = {"not_in_tree": [], "no_file": []}
+    plan: dict[str, dict] = {}
+    seen = 0
+    for iid, g in gfx.items():
+        name = TABLES["items"].get(str(iid))
+        if not name or name == "ITEM_NONE":
+            continue
+        name = al.get(name, name)
+        m = re.search(r"\[" + name + r"\]\s*=\s*\{.*?\.iconPic\s*=\s*(\w+),\s*\.iconPalette\s*=\s*(\w+),", items, re.S)
+        if not m:
+            rep["not_in_tree"].append(name)
+            continue
+        if m[1] not in sym or m[2] not in sym or "icon" not in g or "pal" not in g:
+            rep["no_file"].append(name)
+            continue
+        seen += 1
+        _want(plan, sym[m[1]], name, tiles=g["icon"], cols=3, pal=None)
+        _want(plan, sym[m[2]], name, pal=g["pal"])
+    diff = _apply_plan(tree, plan, rep, "item", dry_run)
+    rep["differences"] = {k.replace("item_", ""): v for k, v in diff.items()}
+    rep["items_matched"] = seen
+    rep["not_in_tree"] = rep["not_in_tree"][:20]
+    rep["no_file"] = rep["no_file"][:20]
     return _summarise(rep)

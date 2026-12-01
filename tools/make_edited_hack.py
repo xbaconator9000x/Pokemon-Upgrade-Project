@@ -54,7 +54,9 @@ def main(root: Path) -> None:
         tiles[i] = 0x55
     (gfx / "front.png").write_bytes(tiles_to_png(bytes(tiles), None, 8))
     sub(gfx / "normal.pal", r"((?:[^\n]*\n){6})[^\n]*\n", r"\g<1>255 0 0\n", flags=re.S)
-    print("applied 14 edits")
+    # an item icon palette: the Master Ball's colour 4 turns bright green
+    sub(root / "graphics/items/icon_palettes/master_ball.pal", r"((?:[^\n]*\n){7})[^\n]*\n", r"\g<1>0 255 0\n", flags=re.S)
+    print("applied 15 edits")
 
 
 if __name__ == "__main__":

@@ -252,7 +252,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-diff.json'))
-          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics'):
+          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics', 'trainer_graphics', 'item_graphics'):
               print(k, d[k].get(k + '_matched'), 'matched; fields that differ:', d[k]['difference_counts'])
           "
       - name: Doctor - every table found, nothing unexpected unmapped (vanilla ROM)
@@ -353,7 +353,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-after.json'))
-          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics') if d[k]['difference_counts']}
+          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics', 'trainer_graphics', 'item_graphics') if d[k]['difference_counts']}
           print('fields still different after the export (must be none):', left)
           raise SystemExit(1 if left else 0)
           "

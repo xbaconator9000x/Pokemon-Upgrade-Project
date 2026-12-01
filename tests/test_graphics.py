@@ -139,3 +139,42 @@ def test_anchors_find_runs_by_structure(monkeypatch):
     r = _rom_with_tables()
     assert fg.anchor_pics(r) == (0x100, 0x400)
     assert fg.anchor_palettes(r) == (0x700, 0xA00)
+
+
+def test_trainer_and_item_exports(tmp_path, monkeypatch):
+    (tmp_path / "src/data/graphics").mkdir(parents=True)
+    (tmp_path / "include/constants").mkdir(parents=True)
+    (tmp_path / "include/config").mkdir(parents=True)
+    (tmp_path / "include/constants/items.h").write_text("")
+    (tmp_path / "src/data/graphics/trainers.h").write_text(
+        'const u32 gTrainerFrontPic_Red[] = INCGFX_U32("graphics/trainers/front_pics/red.png", ".4bpp.smol");\n'
+        'const u16 gTrainerPalette_Red[] = INCGFX_U16("graphics/trainers/front_pics/red.png", ".gbapal");\n'
+        'const u32 gTrainerFrontPic_Hiker[] = INCGFX_U32("graphics/trainers/front_pics/hiker.png", ".4bpp.smol");\n'
+        'const u16 gTrainerPalette_Hiker[] = INCGFX_U16("graphics/trainers/palettes/hiker.pal", ".gbapal");\n'
+        "    [TRAINER_PIC_RED] =\n    {\n        .frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_Red, gTrainerPalette_Red),\n    },\n"
+        "    [TRAINER_PIC_HIKER_FRLG] =\n    {\n        .frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_Hiker, gTrainerPalette_Hiker, -8, 0),\n    },\n")
+    (tmp_path / "src/data/graphics/items.h").write_text(
+        'const u32 gItemIcon_Potion[] = INCGFX_U32("graphics/items/icons/potion.png", ".4bpp.smol");\n'
+        'const u16 gItemIconPalette_Potion[] = INCGFX_U16("graphics/items/icon_palettes/potion.pal", ".gbapal");\n')
+    (tmp_path / "src/data/items.h").write_text(
+        "    [ITEM_POTION] =\n    {\n        .iconPic = gItemIcon_Potion,\n        .iconPalette = gItemIconPalette_Potion,\n    },\n")
+    from upc.export import TABLES
+    red = next(int(k) for k, v in TABLES["trainer_pic"].items() if v == "Hiker Frlg")
+    potion = next(int(k) for k, v in TABLES["items"].items() if v == "ITEM_POTION")
+    monkeypatch.setattr(fg, "read_trainer_graphics", lambda rom: {red: {"pic": bytes([0x34]) * 0x800, "pal": pal(9)}})
+    monkeypatch.setattr(fg, "read_item_icons", lambda rom: {potion: {"icon": bytes([0x56]) * 0x120, "pal": pal(11)}})
+    r = Rom(bytes(0x100), "x")
+    assert eg.export_trainer_graphics(r, tmp_path, dry_run=True)["difference_counts"] != {}
+    for fn in (eg.export_trainer_graphics, eg.export_item_graphics):
+        assert fn(r, tmp_path, dry_run=True)["difference_counts"]
+        fn(r, tmp_path)
+        assert fn(r, tmp_path, dry_run=True)["difference_counts"] == {}
+    assert png_to_tiles((tmp_path / "graphics/trainers/front_pics/hiker.png").read_bytes()) == bytes([0x34]) * 0x800
+    assert jasc_to_gba_pal((tmp_path / "graphics/trainers/palettes/hiker.pal").read_text()) == pal(9)
+    assert read_png((tmp_path / "graphics/items/icons/potion.png").read_bytes())[:2] == (24, 24)
+    assert jasc_to_gba_pal((tmp_path / "graphics/items/icon_palettes/potion.pal").read_text()) == pal(11)
+
+
+def test_png_palette_carries_the_colours():
+    from upc.export_tilesets import png_palette
+    assert png_palette(tiles_to_png(bytes(32), pal(5), 1)) == pal(5)

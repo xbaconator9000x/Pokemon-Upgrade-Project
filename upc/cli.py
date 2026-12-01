@@ -125,6 +125,8 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.graphics:
         from . import export_graphics
         report["graphics"] = export_graphics.export_graphics(rom, tree, dry_run=a.data_dry_run)
+        report["trainer_graphics"] = export_graphics.export_trainer_graphics(rom, tree, dry_run=a.data_dry_run)
+        report["item_graphics"] = export_graphics.export_item_graphics(rom, tree, dry_run=a.data_dry_run)
     if a.effects:
         from . import export_effects
         report["move_effects"] = export_effects.export_move_effects(rom, tree, dry_run=a.data_dry_run)
@@ -193,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--species", action="store_true", help="write the ROM's species stats into the expansion's species data (overrides its values)")
     p.add_argument("--moves", action="store_true", help="write the ROM's move power, type, accuracy, pp and priority")
     p.add_argument("--items", action="store_true", help="write the ROM's item prices")
-    p.add_argument("--graphics", action="store_true", help="write species front and back pictures, palettes, party icons and footprints into graphics/pokemon/")
+    p.add_argument("--graphics", action="store_true", help="write species pictures, palettes, icons and footprints, trainer pictures and item icons into graphics/")
     p.add_argument("--effects", action="store_true", help="write move effects, secondary effect chances and King's Rock into the expansion's moves_info.h")
     p.add_argument("--data", action="store_true", help="every data exporter: --species --moves --items --effects --graphics --learnsets --evolutions --text")
     p.add_argument("--all", action="store_true", help="everything: all maps with scripts and tilesets, trainers, and every --data exporter")
