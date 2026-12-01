@@ -178,3 +178,29 @@ def test_trainer_and_item_exports(tmp_path, monkeypatch):
 def test_png_palette_carries_the_colours():
     from upc.export_tilesets import png_palette
     assert png_palette(tiles_to_png(bytes(32), pal(5), 1)) == pal(5)
+
+
+def _lz_blob(n):
+    from upc.export_tilesets import lz77_compress
+    return lz77_compress(bytes(n))
+
+
+def test_trainer_and_item_tables_are_found_and_read():
+    base = 0x08000000
+    d = bytearray(0x20000)
+    pic, pal, icon = _lz_blob(0x800), _lz_blob(32), _lz_blob(0x120)
+    d[0x10000:0x10000 + len(pic)] = pic
+    d[0x11000:0x11000 + len(pal)] = pal
+    d[0x12000:0x12000 + len(icon)] = icon
+    for k in range(110):  # trainer pictures: {ptr, 0x800 or 0x1000, id}; palettes: {ptr, id}
+        d[0x100 + 8 * k:0x108 + 8 * k] = (base + 0x10000).to_bytes(4, "little") + (0x1000 if k == 5 else 0x800).to_bytes(2, "little") + k.to_bytes(2, "little")
+        d[0x600 + 8 * k:0x608 + 8 * k] = (base + 0x11000).to_bytes(4, "little") + k.to_bytes(2, "little") + b"\0\0"
+    for k in range(205):  # item icons: {icon, palette}
+        d[0x1000 + 8 * k:0x1008 + 8 * k] = (base + 0x12000).to_bytes(4, "little") + (base + 0x11000).to_bytes(4, "little")
+    r = Rom(bytes(d), "x")
+    assert fg.anchor_trainer_pics(r) == (0x100, 0x600)
+    t = fg.read_trainer_graphics(r, count=110)
+    assert len(t[3]["pic"]) == 0x800 and len(t[5]["pic"]) == 0x800 and t[3]["pal"] == bytes(32)
+    assert fg.anchor_item_icons(r) == 0x1000
+    ic = fg.read_item_icons(r, count=205)
+    assert len(ic[204]["icon"]) == 0x120 and ic[0]["pal"] == bytes(32)
