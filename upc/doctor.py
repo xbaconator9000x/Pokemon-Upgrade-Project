@@ -162,7 +162,9 @@ def _dry_run(rom: Rom, tree: Path) -> dict:
                      ("level_up", el.export_level_up), ("egg_moves", el.export_egg_moves),
                      ("teachables", el.export_teachables), ("evolutions", el.export_evolutions),
                      ("encounters", ee.export_encounters), ("species_text", et.export_species_text),
-                     ("moves_text", et.export_moves_text), ("items_text", et.export_items_text), ("classes", et.export_classes)):
+                     ("moves_text", et.export_moves_text), ("items_text", et.export_items_text),
+                     ("abilities_text", et.export_abilities_text), ("classes", et.export_classes), ("mapsec_names", et.export_mapsec_names),
+                     ("tmhm_moves", el.export_tmhm_moves)):
         try:
             out[name] = fn(rom, tree, dry_run=True)["difference_counts"]
         except Exception as e:

@@ -141,3 +141,33 @@ def test_tmhm_moves_rewrite(tmp_path, monkeypatch):
     el.export_tmhm_moves(r, tmp_path)
     assert "F(SURF)" in (tmp_path / "include/constants/tms_hms.h").read_text()
     assert el.export_tmhm_moves(r, tmp_path, dry_run=True)["difference_counts"] == {}
+
+
+def test_anchor_vote_survives_an_edited_first_entry():
+    from upc import firered
+    d = bytearray(0x1000)
+    a, b, c = bytes([1, 2, 3, 4, 5]), bytes([6, 7, 8, 9, 10]), bytes([11, 12, 13, 14, 15])
+    base = 0x200
+    d[base + 5:base + 10] = a  # entry 1
+    d[base + 10:base + 15] = b
+    d[base + 15:base + 20] = c
+    cands = [(a, 5), (b, 10), (c, 15)]
+    assert firered.anchor_vote(Rom(bytes(d), "x"), cands, "t") == base
+    d[base + 5:base + 10] = bytes(5)  # the first entry was edited: the other two still agree
+    assert firered.anchor_vote(Rom(bytes(d), "x"), cands, "t") == base
+    try:
+        firered.anchor_vote(Rom(bytes(0x100), "x"), cands, "t")
+    except Exception as e:
+        assert "could not anchor" in str(e)
+    else:
+        raise AssertionError("expected an anchor failure")
+
+
+def test_level_up_anchor_with_edited_bulbasaur():
+    r = synth_rom()
+    d = bytearray(r.data)
+    d[0x100:0x102] = struct.pack("<H", 99 | 1 << 9)  # Bulbasaur's first move edited
+    # the table in the synthetic ROM points species 2 (Ivysaur) at a list with levels 1,1,1 in vanilla; give it that shape
+    d[0x110:0x118] = struct.pack("<4H", 33 | 1 << 9, 45 | 1 << 9, 73 | 1 << 9, 0xFFFF)
+    lu = fd.read_level_up(Rom(bytes(d), "x"))
+    assert lu[2][2] == (1, 73)

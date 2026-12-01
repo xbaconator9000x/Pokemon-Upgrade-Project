@@ -252,7 +252,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-diff.json'))
-          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'classes', 'mapsec_names', 'encounters'):
+          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters'):
               print(k, d[k].get(k + '_matched'), 'matched; fields that differ:', d[k]['difference_counts'])
           "
       - name: Doctor - every table found, nothing unexpected unmapped (vanilla ROM)
@@ -353,7 +353,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-after.json'))
-          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'classes', 'mapsec_names', 'encounters') if d[k]['difference_counts']}
+          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters') if d[k]['difference_counts']}
           print('fields still different after the export (must be none):', left)
           raise SystemExit(1 if left else 0)
           "
@@ -363,6 +363,24 @@ jobs:
           LD_LIBRARY_PATH=/tmp/mgba/build timeout 900 gdb -q -batch -ex run -ex bt --args /tmp/map_smoke src/pokefirered.gba $(addr gMain) $(addr CB2_Overworld) $(addr gUpcSelfTest) "$GITHUB_WORKSPACE/shots-data/pallet_town_data_export.png" > data-smoke.txt 2>&1 || true
           cat data-smoke.txt
           grep -aq "^RESULT PASS" data-smoke.txt
+      - name: One command pipeline (--all) changes nothing on a second run
+        run: |
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report all-1.json --all > /dev/null
+          git -C src add -A
+          before=$(git -C src write-tree)
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report all-2.json --all > /dev/null
+          git -C src add -A
+          after=$(git -C src write-tree)
+          echo "tree after --all: $before, after a second --all: $after"
+          test "$before" = "$after"
+          python3 -c "
+          import json
+          d = json.load(open('all-2.json'))
+          print('steps run by --all:', [k for k in d])
+          left = {k: v['difference_counts'] for k, v in d.items() if isinstance(v, dict) and v.get('difference_counts')}
+          print('differences found by the second --all (must be none):', left)
+          raise SystemExit(1 if left else 0)
+          "
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -139,6 +139,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         report["species_text"] = et.export_species_text(rom, tree, dry_run=a.data_dry_run)
         report["moves_text"] = et.export_moves_text(rom, tree, dry_run=a.data_dry_run)
         report["items_text"] = et.export_items_text(rom, tree, dry_run=a.data_dry_run)
+        report["abilities_text"] = et.export_abilities_text(rom, tree, dry_run=a.data_dry_run)
         report["classes"] = et.export_classes(rom, tree, dry_run=a.data_dry_run)
         report["mapsec_names"] = et.export_mapsec_names(rom, tree, dry_run=a.data_dry_run)
     sc = (report.get("maps") or {}).get("scripts")

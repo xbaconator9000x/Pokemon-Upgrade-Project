@@ -68,7 +68,7 @@ def text_field(body: str, field: str, wrap: str, want: str, rep: dict, name: str
     if dry:
         return body
     indent = " " * 12
-    new = m[1] + ("\n" + indent + _lines(want, indent) if multiline else f'"{_quote(want)}"') + ")"
+    new = m[1] + ("\n" + indent + _lines(want, indent) if multiline and "\\n" in want else f'"{_quote(want)}"') + ")"
     return body[:m.start()] + new + body[m.end():]
 
 
@@ -222,7 +222,7 @@ def export_classes(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     if dry:
         return body
     indent = " " * 12
-    new = m[1] + ("\n" + indent + _lines(want, indent) if multiline else f'"{_quote(want)}"') + ")"
+    new = m[1] + ("\n" + indent + _lines(want, indent) if multiline and "\\n" in want else f'"{_quote(want)}"') + ")"
     return body[:m.start()] + new + body[m.end():]
 
 
@@ -425,4 +425,19 @@ def export_mapsec_names(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                 changed = True
     if changed:
         path.write_text(json.dumps(data, indent=2) + "\n")
+    return _finish(rep)
+
+
+def export_abilities_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    from .export_species import ST
+    tree = Path(tree)
+    rep: dict = {}
+    rows = {}
+    for i, a in fd.read_abilities(rom).items():
+        const = ST["abilities"].get(str(i))
+        if const and i:
+            rows[const] = (a["name"], a["description"])
+    seen = _table_text(rom, tree, "abilities.h", "ABILITY_", tree / "src/data/abilities.h", rows, rep, dry_run, "_")
+    rep["abilities_matched"] = len(seen)
+    rep["not_in_tree"] = sorted(set(rows) - seen)
     return _finish(rep)

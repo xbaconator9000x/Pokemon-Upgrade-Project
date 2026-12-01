@@ -328,3 +328,19 @@ def read_mapsec_names(rom: Rom) -> dict[int, str]:
         out[KANTO_MAPSEC_START + n] = text.to_source(rom.data[p:e + 1])[0]
     rom.ledger.claim(j, 4 * len(out), "mapsec_names")
     return out
+
+
+# ---- abilities ------------------------------------------------------------------------------------------------------
+NUM_ABILITIES = 78
+ABILITY_NAME_LEN = 13
+
+
+def read_abilities(rom: Rom) -> dict[int, dict]:
+    """ability id -> {name, description}; names are 13 bytes each, descriptions a pointer table."""
+    base = anchor_vote(rom, [(text.encode("STENCH"), ABILITY_NAME_LEN), (text.encode("DRIZZLE"), 2 * ABILITY_NAME_LEN),
+                             (text.encode("SPEED BOOST"), 3 * ABILITY_NAME_LEN)], "ability names")
+    j = _ptr_table_by_text(rom, [("Helps repel wild", 1), ("Summons rain in battle", 2), ("Gradually boosts", 3)], "ability descriptions")
+    rom.ledger.claim(base, ABILITY_NAME_LEN * NUM_ABILITIES, "ability_names")
+    rom.ledger.claim(j, 4 * NUM_ABILITIES, "ability_descriptions")
+    return {i: {"name": text.decode(rom.raw(base + i * ABILITY_NAME_LEN, ABILITY_NAME_LEN)),
+                "description": _text_at(rom, rom.ptr_at(j + 4 * i), "ability_description_text")} for i in range(NUM_ABILITIES)}
