@@ -106,6 +106,12 @@ def cmd_export(a: argparse.Namespace) -> int:
     if not (tree / "include/constants/opponents_frlg.h").exists():
         print(f"error: {tree} does not look like a pokeemerald-expansion checkout", file=sys.stderr)
         return 2
+    if a.all:
+        a.maps = a.maps or "all"
+        a.tilesets = True
+    if a.data or a.all:
+        for k in ("species", "moves", "items", "learnsets", "evolutions", "text", "encounters"):
+            setattr(a, k, True)
     report = {"trainers": export.export_trainers(firered.read_trainers(rom), tree)}
     if a.maps:
         from . import export_maps
@@ -116,6 +122,22 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_species
         for k, _ in data:
             report[k] = getattr(export_species, "export_" + k)(rom, tree, dry_run=a.data_dry_run)
+    if a.learnsets or a.evolutions:
+        from . import export_learnsets as el
+        if a.learnsets:
+            report["level_up"] = el.export_level_up(rom, tree, dry_run=a.data_dry_run)
+            report["egg_moves"] = el.export_egg_moves(rom, tree, dry_run=a.data_dry_run)
+            report["teachables"] = el.export_teachables(rom, tree, dry_run=a.data_dry_run)
+        if a.evolutions:
+            report["evolutions"] = el.export_evolutions(rom, tree, dry_run=a.data_dry_run)
+    if a.encounters:
+        from . import export_encounters as ee
+        report["encounters"] = ee.export_encounters(rom, tree, dry_run=a.data_dry_run)
+    if a.text:
+        from . import export_text as et
+        report["species_text"] = et.export_species_text(rom, tree, dry_run=a.data_dry_run)
+        report["moves_text"] = et.export_moves_text(rom, tree, dry_run=a.data_dry_run)
+        report["items_text"] = et.export_items_text(rom, tree, dry_run=a.data_dry_run)
     sc = (report.get("maps") or {}).get("scripts")
     if sc and "translation_issues" in sc:
         issues = sc.pop("translation_issues")
@@ -151,6 +173,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--species", action="store_true", help="write the ROM's species stats into the expansion's species data (overrides its values)")
     p.add_argument("--moves", action="store_true", help="write the ROM's move power, type, accuracy, pp and priority")
     p.add_argument("--items", action="store_true", help="write the ROM's item prices")
+    p.add_argument("--data", action="store_true", help="every data exporter: --species --moves --items --learnsets --evolutions --text")
+    p.add_argument("--all", action="store_true", help="everything: all maps with scripts and tilesets, trainers, and every --data exporter")
+    p.add_argument("--learnsets", action="store_true", help="write level-up learnsets, egg moves and TM/HM/tutor compatibility")
+    p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")
+    p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
+    p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
     p.set_defaults(fn=cmd_export)
     a = ap.parse_args(argv)

@@ -1,0 +1,127 @@
+"""Learnset, evolution, egg move and text export tests on a synthetic ROM and a synthetic expansion tree."""
+import json
+import struct
+from pathlib import Path
+
+from upc import export_learnsets as el
+from upc import export_text as et
+from upc import firered_data as fd
+from upc.rom import Rom
+
+
+def synth_rom() -> Rom:
+    """A zero-filled 'ROM' holding just the tables the readers anchor on: Bulbasaur and Ivysaur rows."""
+    d = bytearray(0x20000)
+    # level-up lists and the pointer table (412 pointers, species 1 -> Bulbasaur's list)
+    bulb = struct.pack("<4H", 33 | 1 << 9, 45 | 4 << 9, 73 | 7 << 9, 0xFFFF)
+    ivy = struct.pack("<4H", 33 | 1 << 9, 45 | 1 << 9, 73 | 7 << 9, 0xFFFF)
+    d[0x100:0x108] = bulb
+    d[0x110:0x118] = ivy
+    for sp in range(412):
+        struct.pack_into("<I", d, 0x1000 + 4 * sp, 0x08000000 + (0x110 if sp == 2 else 0x100))
+    # evolutions: Bulbasaur -> Ivysaur at 16, Ivysaur -> Venusaur at 32
+    ev = 0x4000
+    struct.pack_into("<4H", d, ev + 40, 4, 16, 2, 0)
+    struct.pack_into("<4H", d, ev + 80, 4, 32, 3, 0)
+    # TM/HM move list and learnsets
+    struct.pack_into("<58H", d, 0x8000, *([264, 337, 352, 347] + list(range(1, 55))))
+    struct.pack_into("<3Q", d, 0x9000, 0, fd.TMHM_MASK, fd.TMHM_MASK)
+    # tutors
+    struct.pack_into("<15H", d, 0xA000, 5, 14, 25, 34, 38, 68, 69, 102, 118, 135, 138, 86, 153, 157, 164)
+    struct.pack_into("<3H", d, 0xA100, 0, fd.TUTOR_MASK, fd.TUTOR_MASK)
+    # egg moves
+    struct.pack_into("<6H", d, 0xB000, 20001, 113, 130, 20004, 52, 0xFFFF)
+    return Rom(bytes(d), "synthetic")
+
+
+def test_readers_on_synthetic_rom():
+    r = synth_rom()
+    lu = fd.read_level_up(r)
+    assert lu[1] == [(1, 33), (4, 45), (7, 73)]
+    assert lu[2][1] == (1, 45)
+    assert fd.read_evolutions(r)[1] == [{"method": 4, "param": 16, "species": 2}]
+    assert fd.read_tmhm_moves(r)[:2] == [264, 337]
+    assert 264 in fd.read_tmhm_learnsets(r)[1] or len(fd.read_tmhm_learnsets(r)[1]) > 0
+    moves, tut = fd.read_tutors(r)
+    assert moves[1] == 14 and tut[1] == [14, 34, 38, 102, 164]
+    assert fd.read_egg_moves(r) == {1: [113, 130], 4: [52]}
+
+
+def test_evolution_entries_maps_methods():
+    rep = {}
+    sp = lambda i: {2: "SPECIES_IVYSAUR", 3: "SPECIES_X", 4: "SPECIES_Y", 5: "SPECIES_Z"}.get(i)
+    it = lambda i: "ITEM_FIRE_STONE" if i == 82 else None
+    evos = [{"method": 4, "param": 16, "species": 2}, {"method": 7, "param": 82, "species": 3},
+            {"method": 5, "param": 0, "species": 4}, {"method": 3, "param": 0, "species": 5},
+            {"method": 14, "param": 20, "species": 3}, {"method": 13, "param": 20, "species": 4}, {"method": 99, "param": 0, "species": 2}]
+    out = el.evolution_entries(290, evos, sp, it, rep)
+    assert out[0] == "{EVO_LEVEL, 16, SPECIES_IVYSAUR}"
+    assert out[1] == "{EVO_ITEM, ITEM_FIRE_STONE, SPECIES_X}"
+    assert out[2] == "{EVO_TRADE, 0, SPECIES_Y}"
+    assert "IF_TIME, TIME_NIGHT" in out[3] and "IF_MIN_FRIENDSHIP" in out[3]
+    assert out[4] == "{EVO_SPLIT_FROM_EVO, SPECIES_Y, SPECIES_X}"
+    assert rep["unmapped"] == ["species 290: evolution method 99"]
+
+
+def test_evo_span_skips_preprocessor_branches():
+    body = ("        .evolutions = EVOLUTION({EVO_LEVEL, 20, SPECIES_A},\n"
+            "                            #if X\n                                {EVO_SPLIT, SPECIES_A, SPECIES_B, CONDITIONS({C, 1})}),\n"
+            "                            #else\n                                {EVO_SPLIT, SPECIES_A, SPECIES_B}),\n"
+            "                            #endif\n    },\n")
+    (s, e, tail), = list(el._evo_span(body))
+    assert tail and body[e:].lstrip().startswith("},")
+
+
+def make_tree(tmp: Path) -> Path:
+    for sub in ("src/data/pokemon/species_info", "src/data/pokemon/level_up_learnsets", "include/constants", "include/config"):
+        (tmp / sub).mkdir(parents=True)
+    (tmp / "src/data/pokemon/species_info/gen_1_families.h").write_text(
+        "    [SPECIES_BULBASAUR] =\n    {\n        .speciesName = _(\"Bulbasaur\"),\n"
+        "        .levelUpLearnset = sBulbasaurLevelUpLearnset,\n"
+        "        .evolutions = EVOLUTION({EVO_LEVEL, 15, SPECIES_IVYSAUR}),\n    },\n")
+    (tmp / "src/data/pokemon/level_up_learnsets/gen_1.h").write_text(
+        "static const struct LevelUpMove sBulbasaurLevelUpLearnset[] = {\n    LEVEL_UP_MOVE( 1, MOVE_TACKLE),\n    LEVEL_UP_END\n};\n")
+    (tmp / "include/constants/species.h").write_text("")
+    (tmp / "include/constants/moves.h").write_text("")
+    (tmp / "include/constants/items.h").write_text("")
+    return tmp
+
+
+def test_level_up_and_evolutions_roundtrip(tmp_path, monkeypatch):
+    tree = make_tree(tmp_path)
+    monkeypatch.setattr(fd, "read_level_up", lambda rom: {1: [(1, 33), (4, 45)]})
+    monkeypatch.setattr(fd, "read_evolutions", lambda rom: {1: [{"method": 4, "param": 16, "species": 2}]})
+    r = Rom(bytes(0x100), "x")
+    rep = el.export_level_up(r, tree, dry_run=True)
+    assert rep["difference_counts"] == {"level_up": 1}
+    assert "MOVE_GROWL" not in (tree / "src/data/pokemon/level_up_learnsets/gen_1.h").read_text()
+    el.export_level_up(r, tree)
+    assert "LEVEL_UP_MOVE( 4, MOVE_GROWL)" in (tree / "src/data/pokemon/level_up_learnsets/gen_1.h").read_text()
+    assert el.export_level_up(r, tree, dry_run=True)["difference_counts"] == {}
+    assert el.export_evolutions(r, tree, dry_run=True)["difference_counts"] == {"evolutions": 1}
+    el.export_evolutions(r, tree)
+    assert "{EVO_LEVEL, 16, SPECIES_IVYSAUR}" in (tree / "src/data/pokemon/species_info/gen_1_families.h").read_text()
+    assert el.export_evolutions(r, tree, dry_run=True)["difference_counts"] == {}
+
+
+def test_text_helpers():
+    assert et.title("POKé BALL") == "Poké Ball"
+    assert et.title("HO-OH") == "Ho-Oh"
+    assert et.norm("Pokémon\\nin a\\pbox") == et.norm("POKéMON IN A BOX")
+    rep = {}
+    body = '        .name = COMPOUND_STRING("Pound"),\n        .description = COMPOUND_STRING(\n            "Old\\n"\n            "text."),\n'
+    new = et.text_field(body, "description", "COMPOUND_STRING", "New words\\nhere.", rep, "MOVE_POUND", False, True)
+    assert '"New words\\n"' in new and '"here."' in new
+    assert rep["differences"]["description"] == ["MOVE_POUND"]
+    assert et.text_field(new, "description", "COMPOUND_STRING", "NEW WORDS HERE.", {}, "x", False, True) == new
+    assert et.text_field(body, "name", "COMPOUND_STRING", "POUND", {}, "x", False, False) == body
+
+
+def test_item_line_add_change_remove():
+    rep = {}
+    body = "        .expYield = 64,\n"
+    added = et._item_line(body, "itemRare", "ITEM_LEFTOVERS", rep, "S", False, "expYield")
+    assert ".itemRare = ITEM_LEFTOVERS," in added
+    changed = et._item_line(added, "itemRare", "ITEM_ORAN_BERRY", rep, "S", False, "expYield")
+    assert "ITEM_ORAN_BERRY" in changed and "LEFTOVERS" not in changed
+    assert "itemRare" not in et._item_line(changed, "itemRare", None, rep, "S", False, "expYield")

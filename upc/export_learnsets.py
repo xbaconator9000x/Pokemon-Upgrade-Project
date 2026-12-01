@@ -1,0 +1,340 @@
+"""Slice 1 exporter, part 1: level-up learnsets, egg moves, evolutions and TM/HM/tutor compatibility.
+
+Same contract as export_species: field-by-field edits of the expansion's own data files, only for the species the ROM
+has, only when asked for (`--learnsets`, `--evolutions`), `dry_run` writes nothing and reports every difference, and a
+second run after a real export reports none.
+
+  level-up learnsets   src/data/pokemon/level_up_learnsets/gen_*.h        (the array each species points at)
+  egg moves            src/data/pokemon/egg_moves.h                       (array per species, added when missing)
+  TM/HM and tutors     src/data/pokemon/all_learnables.json               (the expansion derives teachable_learnsets.h
+                                                                           from it at build time, see docs/data_export.md)
+  evolutions           `.evolutions = EVOLUTION(...)` in species_info/gen_*_families.h
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from . import firered, firered_data as fd
+from .export import TABLES
+from .export_species import _blocks, aliases
+from .rom import Rom
+
+# FireRed evolution methods that need a condition list in the expansion's macro
+EVO_FRIENDSHIP = "{IF_MIN_FRIENDSHIP, FRIENDSHIP_EVO_THRESHOLD}"
+
+
+def _resolver(tree: Path, header: str, prefix: str, kind: str):
+    """ROM id -> the expansion's constant name: through its alias lines, then by ignoring underscores
+    (MOVE_SMELLING_SALT is MOVE_SMELLINGSALT there). None when the expansion has no such constant."""
+    al = aliases(tree, header, prefix)
+    p = tree / "include/constants" / header
+    valid = set(re.findall(r"\b(" + prefix + r"\w+)\b", p.read_text())) if p.exists() else set()
+    squashed = {v.replace("_", ""): v for v in valid}
+    none = f"{prefix}NONE"
+
+    def fn(i):
+        n = TABLES[kind].get(str(i))
+        if not n or n == none:
+            return None
+        n = al.get(n, n)
+        if not valid or n in valid:
+            return n
+        return squashed.get(n.replace("_", ""))
+    return fn
+
+
+def _maps(rom: Rom, tree: Path):
+    return (_resolver(tree, "species.h", "SPECIES_", "species"), _resolver(tree, "moves.h", "MOVE_", "moves"),
+            _resolver(tree, "items.h", "ITEM_", "items"))
+
+
+def _species_blocks(tree: Path):
+    """Yield (family file, species name, block text) for every species block in the family files."""
+    for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):
+        text = f.read_text()
+        for name, a, b in _blocks(text, "SPECIES_"):
+            yield f, name, text[a:b]
+
+
+def _diff(rep: dict, kind: str, name: str) -> None:
+    lst = rep.setdefault("differences", {}).setdefault(kind, [])
+    if name not in lst:  # the same array is defined once per generation file
+        lst.append(name)
+
+
+def _finish(rep: dict) -> dict:
+    d = rep.get("differences", {})
+    rep["difference_counts"] = {k: len(v) for k, v in sorted(d.items())}
+    rep["differences"] = {k: v[:12] for k, v in d.items()}
+    for k in ("unmapped", "conflicts", "not_in_tree"):
+        if k in rep:
+            rep[k] = sorted(set(rep[k]))[:40] if isinstance(rep[k], list) else rep[k]
+    return rep
+
+
+# ---- level-up learnsets ------------------------------------------------------------------------------------------
+def _levelup_lines(entries: list[tuple[int, str]]) -> str:
+    return "".join(f"    LEVEL_UP_MOVE({lv:2d}, {mv}),\n" for lv, mv in entries) + "    LEVEL_UP_END\n"
+
+
+def export_level_up(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    tree = Path(tree)
+    sp, mv, _ = _maps(rom, tree)
+    rep: dict = {"unmapped": []}
+    rom_lists = fd.read_level_up(rom)
+    by_name = {}
+    for sid, lst in rom_lists.items():
+        n = sp(sid)
+        if n:
+            ents = []
+            for lv, m in lst:
+                mn = mv(m)
+                if mn is None:
+                    rep["unmapped"].append(f"{n} move {m}")
+                    continue
+                ents.append((lv, mn))
+            by_name[n] = ents
+    # array name -> wanted entries, through each species block's `.levelUpLearnset = sName`
+    wanted: dict[str, list] = {}
+    seen = set()
+    for _, name, body in _species_blocks(tree):
+        m = re.search(r"\.levelUpLearnset\s*=\s*(\w+)", body)
+        if name in by_name and m:
+            seen.add(name)
+            if m[1] in wanted and wanted[m[1]] != by_name[name]:
+                rep.setdefault("conflicts", []).append(f"{name} shares {m[1]} with a species that has other moves")
+                continue
+            wanted[m[1]] = by_name[name]
+    rep["not_in_tree"] = sorted(set(by_name) - seen)
+    for f in sorted((tree / "src/data/pokemon/level_up_learnsets").glob("gen_*.h")):
+        text = f.read_text()
+
+        def fix(m):
+            want = wanted.get(m[2])
+            if want is None:
+                return m[0]
+            cur = re.findall(r"LEVEL_UP_MOVE\(\s*(\d+),\s*(\w+)\)", m[3])
+            cur = [(int(a), b) for a, b in cur]
+            if cur == want:
+                return m[0]
+            _diff(rep, "level_up", m[2])
+            return m[1] + _levelup_lines(want) + "};"
+        new = re.sub(r"(static const struct LevelUpMove (\w+)\[\] = \{\n)(.*?)\};", fix, text, flags=re.S)
+        if not dry_run and new != text:
+            f.write_text(new)
+    rep["learnsets_matched"] = len(wanted)
+    return _finish(rep)
+
+
+# ---- egg moves ---------------------------------------------------------------------------------------------------
+def export_egg_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    tree = Path(tree)
+    sp, mv, _ = _maps(rom, tree)
+    rep: dict = {"unmapped": []}
+    eggs = {}
+    for sid, lst in fd.read_egg_moves(rom).items():
+        n = sp(sid)
+        if n:
+            eggs[n] = [mv(m) or rep["unmapped"].append(f"{n} move {m}") for m in lst]
+            eggs[n] = [m for m in eggs[n] if m]
+    path = tree / "src/data/pokemon/egg_moves.h"
+    text = path.read_text()
+    arrays = {m[1]: [x for x in re.findall(r"MOVE_\w+", m[2]) if x != "MOVE_UNAVAILABLE"]
+              for m in re.finditer(r"static const u16 (\w+)\[\] = \{\n(.*?)\};", text, re.S)}
+    to_add, edits = [], {}
+    fam_files: dict[Path, str] = {}
+    species_to_array = {}
+    for f, name, body in _species_blocks(tree):
+        m = re.search(r"\.eggMoveLearnset\s*=\s*(\w+)", body)
+        species_to_array.setdefault(name, (f, m[1] if m else None, re.search(r"\.levelUpLearnset\s*=\s*(\w+)", body)))
+    for name, want in eggs.items():
+        if name not in species_to_array:
+            rep.setdefault("not_in_tree", []).append(name)
+            continue
+        f, arr, lu = species_to_array[name]
+        if arr and arr != "sNoneEggMoveLearnset":
+            if arrays.get(arr) != want:
+                _diff(rep, "egg_moves", name)
+                edits[arr] = want
+        elif want and lu:
+            _diff(rep, "egg_moves", name)
+            new = lu[1].replace("LevelUp", "EggMove")
+            to_add.append((name, f, new, want))
+    # species the ROM knows without egg moves but whose tree array has some
+    for name, (f, arr, lu) in species_to_array.items():
+        if arr and arr != "sNoneEggMoveLearnset" and name not in eggs and name in {sp(i) for i in range(1, firered.NUM_SPECIES)}:
+            if arrays.get(arr):
+                _diff(rep, "egg_moves", name)
+                edits[arr] = []
+    if not dry_run:
+        def fix(m):
+            return m[1] + "".join(f"    {x},\n" for x in edits[m[2]] + ["MOVE_UNAVAILABLE"]) + "};" if m[2] in edits else m[0]
+        new = re.sub(r"(static const u16 (\w+)\[\] = \{\n)(.*?)\};", fix, text, flags=re.S)
+        for name, f, arr, want in to_add:
+            new += f"\nstatic const u16 {arr}[] = {{\n" + "".join(f"    {x},\n" for x in want + ["MOVE_UNAVAILABLE"]) + "};\n"
+            ft = fam_files.get(f) or f.read_text()
+            ft = re.sub(r"(\[" + name + r"\]\s*=\s*\n    \{\n(?:(?!\n    \},).)*?\.levelUpLearnset\s*=\s*\w+,\n)",
+                        lambda m: m[1] + f"        .eggMoveLearnset = {arr},\n", ft, count=1, flags=re.S)
+            fam_files[f] = ft
+        if new != text:
+            path.write_text(new)
+        for f, ft in fam_files.items():
+            f.write_text(ft)
+    return _finish(rep)
+
+
+# ---- evolutions ---------------------------------------------------------------------------------------------------
+def evolution_entries(sid: int, evos: list[dict], sp, it, rep: dict) -> list[str]:
+    """The expansion's `{EVO_..., ...}` entries for one ROM species."""
+    out = []
+    ninjask = {e["species"] for e in evos if e["method"] == 13}
+    for e in evos:
+        m, p, t = e["method"], e["param"], sp(e["species"])
+        if t is None:
+            rep.setdefault("unmapped", []).append(f"species {sid}: target {e['species']}")
+            continue
+        T = t
+        if m == 4 or m == 13:
+            s = f"{{EVO_LEVEL, {p}, {T}}}"
+        elif m in (1, 2, 3):
+            extra = {1: "", 2: ", {IF_NOT_TIME, TIME_NIGHT}", 3: ", {IF_TIME, TIME_NIGHT}"}[m]
+            s = f"{{EVO_LEVEL, 0, {T}, CONDITIONS({EVO_FRIENDSHIP}{extra})}}"
+        elif m == 5:
+            s = f"{{EVO_TRADE, 0, {T}}}"
+        elif m == 6:
+            i = it(p)
+            if i is None:
+                rep.setdefault("unmapped", []).append(f"species {sid}: item {p}")
+                continue
+            s = f"{{EVO_TRADE, 0, {T}, CONDITIONS({{IF_HOLD_ITEM, {i}}})}}"
+        elif m == 7:
+            i = it(p)
+            if i is None:
+                rep.setdefault("unmapped", []).append(f"species {sid}: item {p}")
+                continue
+            s = f"{{EVO_ITEM, {i}, {T}}}"
+        elif m in (8, 9, 10):
+            c = {8: "IF_ATK_GT_DEF", 9: "IF_ATK_EQ_DEF", 10: "IF_ATK_LT_DEF"}[m]
+            s = f"{{EVO_LEVEL, {p}, {T}, CONDITIONS({{{c}}})}}"
+        elif m == 11:
+            s = f"{{EVO_LEVEL, {p}, {T}, CONDITIONS({{IF_PID_UPPER_MODULO_10_GT, 4}})}}"
+        elif m == 12:
+            s = f"{{EVO_LEVEL, {p}, {T}, CONDITIONS({{IF_PID_UPPER_MODULO_10_LT, 5}})}}"
+        elif m == 14:
+            nj = sp(next(iter(ninjask))) if ninjask else None
+            if nj is None:
+                rep.setdefault("unmapped", []).append(f"species {sid}: Shedinja split without Ninjask")
+                continue
+            s = f"{{EVO_SPLIT_FROM_EVO, {nj}, {T}}}"
+        elif m == 15:
+            s = f"{{EVO_LEVEL, 0, {T}, CONDITIONS({{IF_MIN_BEAUTY, {p}}})}}"
+        else:
+            rep.setdefault("unmapped", []).append(f"species {sid}: evolution method {m}")
+            continue
+        out.append(s)
+    return out
+
+
+def _evo_span(body: str):
+    """(start, end) of each `.evolutions = EVOLUTION(...)` expression: parentheses balanced, preprocessor lines skipped,
+    and a following `#else ... #endif` branch (the expansion writes the closing parenthesis once per branch) included."""
+    for m in re.finditer(r"\.evolutions\s*=\s*EVOLUTION\(", body):
+        d, i = 1, m.end()
+        while i < len(body) and d:
+            if body[i] == "#" and body[:i].rstrip(" \t").endswith("\n"):
+                i = body.find("\n", i)
+                if i < 0:
+                    break
+                continue
+            d += (body[i] == "(") - (body[i] == ")")
+            i += 1
+        tail = re.match(r"\s*,?\s*#else\b.*?#endif[^\n]*", body[i:], re.S)
+        yield m.start(), i + (tail.end() if tail else 0), bool(tail)
+
+
+def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    tree = Path(tree)
+    sp, mv, it = _maps(rom, tree)
+    rep: dict = {"unmapped": []}
+    want = {}
+    for sid, evos in fd.read_evolutions(rom).items():
+        n = sp(sid)
+        if n:
+            want[n] = evolution_entries(sid, evos, sp, it, rep)
+    seen = set()
+    for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):
+        text = f.read_text()
+        out, pos = [], 0
+        for name, a, b in _blocks(text, "SPECIES_"):
+            ents = want.get(name)
+            if ents is None:
+                continue
+            seen.add(name)
+            body = text[a:b]
+            spans = list(_evo_span(body))
+            exp = ",".join(ents)
+            nb, last = [], 0
+            if not spans and ents:
+                _diff(rep, "evolutions", name)
+                if not dry_run:  # no evolutions line yet: add one at the end of the block
+                    body = body.rstrip("\n") + "\n        .evolutions = EVOLUTION(" + (",\n" + " " * 32).join(ents) + "),\n"
+            for s, e, tail in spans:
+                cur = re.sub(r"\s+", "", body[s:e])
+                if cur != re.sub(r"\s+", "", f".evolutions=EVOLUTION({exp})") or not ents:
+                    _diff(rep, "evolutions", name)
+                    nb.append(body[last:s])
+                    if ents:
+                        nb.append(".evolutions = EVOLUTION(" + (",\n" + " " * 32).join(ents) + ")" + ("," if tail else ""))
+                        last = e
+                    else:  # the ROM species does not evolve: drop the field (and its comma and line)
+                        nb[-1] = nb[-1].rstrip(" ")
+                        last = e + (1 if body[e:e + 1] == "," and not tail else 0)
+                        last += 1 if body[last:last + 1] == "\n" else 0
+            if nb:
+                nb.append(body[last:])
+                body = "".join(nb)
+            out.append(text[pos:a] + body)
+            pos = b
+        out.append(text[pos:])
+        if not dry_run and "".join(out) != text:
+            f.write_text("".join(out))
+    rep["not_in_tree"] = sorted(set(want) - seen)
+    rep["evolutions_matched"] = len(seen)
+    return _finish(rep)
+
+
+# ---- TM/HM and tutor compatibility, through all_learnables.json ----------------------------------------------------
+def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    tree = Path(tree)
+    sp, mv, _ = _maps(rom, tree)
+    rep: dict = {"unmapped": []}
+    lu, tm, (_, tut) = fd.read_level_up(rom), fd.read_tmhm_learnsets(rom), fd.read_tutors(rom)
+    path = tree / "src/data/pokemon/all_learnables.json"
+    data = json.loads(path.read_text())
+    changed = False
+    for sid in range(1, firered.NUM_SPECIES):
+        n = sp(sid)
+        if not n:
+            continue
+        ids = {m for _, m in lu[sid]} | set(tm[sid]) | set(tut[sid])
+        names = set()
+        for i in ids:
+            x = mv(i)
+            if x:
+                names.add(x)
+            else:
+                rep["unmapped"].append(f"{n} move {i}")
+        key = n[len("SPECIES_"):]
+        if key not in data:
+            rep.setdefault("not_in_tree", []).append(n)
+            continue
+        if sorted(names) != data[key]:
+            _diff(rep, "learnables", n)
+            data[key] = sorted(names)
+            changed = True
+    if changed and not dry_run:
+        path.write_text(json.dumps(data, indent=2) + "\n")
+    return _finish(rep)
