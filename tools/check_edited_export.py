@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Check that the edits made by tools/make_edited_hack.py arrived in an expansion tree after `upc export --data`.
+
+usage: check_edited_export.py TREE
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+
+def main(tree: Path) -> int:
+    fam = (tree / "src/data/pokemon/species_info/gen_1_families.h").read_text()
+    checks = {}
+    m = re.search(r"\[SPECIES_BULBASAUR\] =.*?\.baseHP\s*=\s*(\d+)", fam, re.S)
+    checks["Bulbasaur base HP 99"] = bool(m) and m[1] == "99"
+    checks["Bulbasaur evolves at 17"] = bool(re.search(r"\.evolutions = EVOLUTION\(\{EVO_LEVEL, 17, SPECIES_IVYSAUR\}\)", fam))
+    checks["Ivysaur renamed"] = '.speciesName = _("Ivysaurus")' in fam
+    for f in (tree / "src/data/pokemon/level_up_learnsets").glob("gen_*.h"):
+        t = f.read_text()
+        m = re.search(r"sBulbasaurLevelUpLearnset\[\] = \{(.*?)\};", t, re.S)
+        checks[f"{f.name} Bulbasaur learns Ember at 7"] = bool(m) and "LEVEL_UP_MOVE( 7, MOVE_EMBER)" in m[1] and "LEECH_SEED),\n    LEVEL_UP_MOVE(10" not in m[1]
+    wild = json.loads((tree / "src/data/wild_encounters.json").read_text())["wild_encounter_groups"][0]["encounters"]
+    e = next(x for x in wild if x["map"] == "MAP_ROUTE1" and x["base_label"].endswith("FireRed"))
+    checks["Route 1 slot 0 is 4-5 Pidgey"] = e["land_mons"]["mons"][0] == {"min_level": 4, "max_level": 5, "species": "SPECIES_PIDGEY"}
+    moves = (tree / "src/data/moves_info.h").read_text()
+    m = re.search(r"\[MOVE_POUND\] =.*?\.name = COMPOUND_STRING\(\"([^\"]*)\"\),\s*\.description = COMPOUND_STRING\((.*?)\),\n\s*\.effect", moves, re.S)
+    checks["Pound is Bash"] = bool(m) and m[1] == "Bash"
+    checks["Pound description edited"] = bool(m) and "big bash" in m[2]
+    items = (tree / "src/data/items.h").read_text()
+    m = re.search(r"\[ITEM_POTION\] =.*?\.price = ([^,]*),", items, re.S)
+    checks["Potion costs 123"] = bool(m) and m[1].strip() == "123"
+    for k, v in checks.items():
+        print(("ok   " if v else "FAIL ") + k)
+    return 0 if all(checks.values()) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(Path(sys.argv[1])))

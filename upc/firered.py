@@ -30,33 +30,59 @@ def _anchor(rom: Rom, sig: bytes, back: int, what: str) -> int:
     return i - back
 
 
+def anchor_vote(rom: Rom, candidates: list[tuple[bytes, int]], what: str) -> int:
+    """Find a table through several of its entries, so that a hack that edited one of the first few entries (a starter,
+    say) is still found. `candidates` are (signature bytes, offset of that entry from the table start). Every place a
+    signature occurs votes for the table start it implies; the start with most votes wins and needs at least one."""
+    votes: dict[int, int] = {}
+    for sig, back in candidates:
+        start = 0
+        while True:
+            i = rom.find(sig, start)
+            if i < 0:
+                break
+            if i - back >= 0:
+                votes[i - back] = votes.get(i - back, 0) + 1
+            start = i + 1
+            if start > rom.size:
+                break
+    if not votes:
+        raise RomError(f"could not anchor {what}")
+    best = max(votes.values())
+    winners = [o for o, v in votes.items() if v == best]
+    if len(winners) > 1 and best == 1:
+        # several unrelated one-vote places: the first entry's signature is the best evidence, as before
+        return min(winners)
+    return winners[0]
+
+
 # ---- anchors ---------------------------------------------------------------
 def anchor_base_stats(rom: Rom) -> int:
-    # Bulbasaur 45/49/49/45/65/65, Grass/Poison; Ivysaur must follow one struct later.
-    o = _anchor(rom, bytes([45, 49, 49, 45, 65, 65, 12, 3]), BASESTATS_STRUCT, "base stats")
-    if rom.raw(o + 2 * BASESTATS_STRUCT, 8) != bytes([60, 62, 63, 60, 80, 80, 12, 3]):
-        raise RomError("base stats anchor failed validation")
-    return o
+    # Bulbasaur, Ivysaur, Venusaur: stats and types (so one edited starter does not hide the table)
+    return anchor_vote(rom, [(bytes([45, 49, 49, 45, 65, 65, 12, 3]), BASESTATS_STRUCT),
+                             (bytes([60, 62, 63, 60, 80, 80, 12, 3]), 2 * BASESTATS_STRUCT),
+                             (bytes([80, 82, 83, 80, 100, 100, 12, 3]), 3 * BASESTATS_STRUCT)], "base stats")
 
 
 def anchor_moves(rom: Rom) -> int:
-    # Pound then Karate Chop (effect, power, type, accuracy, pp)
-    o = _anchor(rom, bytes([0, 40, 0, 100, 35]), MOVE_STRUCT, "moves")
-    if rom.raw(o + 2 * MOVE_STRUCT, 5) != bytes([43, 50, 1, 100, 25]):
-        raise RomError("move table anchor failed validation")
-    return o
+    # Pound, Karate Chop, Double Slap (effect, power, type, accuracy, pp)
+    return anchor_vote(rom, [(bytes([0, 40, 0, 100, 35]), MOVE_STRUCT), (bytes([43, 50, 1, 100, 25]), 2 * MOVE_STRUCT),
+                             (bytes([0, 15, 0, 85, 10]), 3 * MOVE_STRUCT)], "moves")
 
 
 def anchor_species_names(rom: Rom) -> int:
-    return _anchor(rom, text.encode("BULBASAUR"), SPECIES_NAME_LEN, "species names")
+    return anchor_vote(rom, [(text.encode("BULBASAUR"), SPECIES_NAME_LEN), (text.encode("IVYSAUR"), 2 * SPECIES_NAME_LEN),
+                             (text.encode("VENUSAUR"), 3 * SPECIES_NAME_LEN)], "species names")
 
 
 def anchor_move_names(rom: Rom) -> int:
-    return _anchor(rom, text.encode("POUND"), MOVE_NAME_LEN, "move names")
+    return anchor_vote(rom, [(text.encode("POUND"), MOVE_NAME_LEN), (text.encode("KARATE CHOP"), 2 * MOVE_NAME_LEN),
+                             (text.encode("DOUBLE SLAP"), 3 * MOVE_NAME_LEN)], "move names")
 
 
 def anchor_items(rom: Rom) -> int:
-    o = _anchor(rom, text.encode("MASTER BALL"), ITEM_STRUCT, "items")
+    o = anchor_vote(rom, [(text.encode("MASTER BALL"), ITEM_STRUCT), (text.encode("ULTRA BALL"), 2 * ITEM_STRUCT),
+                          (text.encode("GREAT BALL"), 3 * ITEM_STRUCT)], "items")
     # item 1's id field sits right after the 14-byte name
     if rom.u16(o + ITEM_STRUCT + 14) != 1:
         raise RomError("item table anchor failed validation")

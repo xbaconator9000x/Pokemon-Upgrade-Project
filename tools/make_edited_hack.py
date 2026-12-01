@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Turn a pret/pokefirered checkout into a small 'data hack': a handful of edits to species, learnsets, evolutions,
+wild encounters, move and item data. CI builds the edited ROM, exports it and checks (tools/check_edited_export.py)
+that every edit arrived in the expansion tree, which proves the exporter carries a hack's values and not only the
+vanilla ones.
+
+usage: make_edited_hack.py POKEFIRED_DIR
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+
+def sub(path: Path, pattern: str, repl: str, count: int = 1, flags: int = re.S) -> None:
+    text = path.read_text()
+    new, n = re.subn(pattern, repl, text, count=count, flags=flags)
+    if n != count:
+        raise SystemExit(f"edit did not apply ({n} of {count}): {path} {pattern!r}")
+    path.write_text(new)
+
+
+def main(root: Path) -> None:
+    d = root / "src/data"
+    sub(d / "pokemon/species_info.h", r"(\[SPECIES_BULBASAUR\] =\s*\{\s*\.baseHP = )45", r"\g<1>99")
+    sub(d / "pokemon/level_up_learnsets.h", r"(sBulbasaurLevelUpLearnset\[\] = \{.*?LEVEL_UP_MOVE\(7, )MOVE_LEECH_SEED", r"\g<1>MOVE_EMBER")
+    sub(d / "pokemon/evolution.h", r"(\[SPECIES_BULBASAUR\]\s*= \{\{EVO_LEVEL, )16", r"\g<1>17")
+    wild = d / "wild_encounters.json"  # wild_encounters.h is generated from it at build time
+    w = json.loads(wild.read_text())
+    ent = next(e for g in w["wild_encounter_groups"] for e in g["encounters"] if e["map"] == "MAP_ROUTE1" and e["base_label"].endswith("FireRed"))
+    ent["land_mons"]["mons"][0].update(min_level=4, max_level=5)
+    wild.write_text(json.dumps(w, indent=2) + "\n")
+    sub(d / "text/move_names.h", r'\[MOVE_POUND\](\s*)= _\("POUND"\)', r'[MOVE_POUND]\1= _("BASH")')
+    sub(root / "src/move_descriptions.c", r'(gMoveDescription_Pound\[\] = _\()"[^"]*"', r'\g<1>"Hits the foe\\nwith a big bash."')
+    sub(d / "text/species_names.h", r'\[SPECIES_IVYSAUR\](\s*)= _\("IVYSAUR"\)', r'[SPECIES_IVYSAUR]\1= _("IVYSAURUS")')
+    items = d / "items.json"
+    j = json.loads(items.read_text())
+    for it in j["items"]:
+        if it.get("itemId") == "ITEM_POTION":
+            it["price"] = 123
+    items.write_text(json.dumps(j, indent=2) + "\n")
+    print("applied 8 edits")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

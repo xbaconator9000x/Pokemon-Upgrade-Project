@@ -338,3 +338,36 @@ def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     if changed and not dry_run:
         path.write_text(json.dumps(data, indent=2) + "\n")
     return _finish(rep)
+
+
+# ---- the TM and HM move lists ------------------------------------------------------------------------------------
+def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """Which move each TM and HM teaches: the F(MOVE) entries of FOREACH_TM and FOREACH_HM in tms_hms.h (the item
+    constants and names are generated from them)."""
+    tree = Path(tree)
+    _, mv, _ = _maps(rom, tree)
+    rep: dict = {"unmapped": []}
+    moves = fd.read_tmhm_moves(rom)
+    names = []
+    for m in moves:
+        n = mv(m)
+        if n is None:
+            rep["unmapped"].append(f"move {m}")
+            n = "MOVE_NONE"
+        names.append(n[len("MOVE_"):])
+    path = tree / "include/constants/tms_hms.h"
+    text = path.read_text()
+    out = text
+    for macro, want in (("FOREACH_TM", names[:fd.NUM_TM]), ("FOREACH_HM", names[fd.NUM_TM:])):
+        m = re.search(r"(#define " + macro + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", out)
+        if not m:
+            rep["unmapped"].append(f"{macro} not found")
+            continue
+        cur = re.findall(r"F\((\w+)\)", m[2])
+        if cur != want:
+            _diff(rep, macro.lower(), f"{sum(a != b for a, b in zip(cur, want)) + abs(len(cur) - len(want))} entries")
+            body = " \\\n".join(f"    F({x})" for x in want) + "\n"
+            out = out[:m.start(2)] + body + out[m.end(2):]
+    if not dry_run and out != text:
+        path.write_text(out)
+    return _finish(rep)

@@ -127,6 +127,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         if a.learnsets:
             report["level_up"] = el.export_level_up(rom, tree, dry_run=a.data_dry_run)
             report["egg_moves"] = el.export_egg_moves(rom, tree, dry_run=a.data_dry_run)
+            report["tmhm_moves"] = el.export_tmhm_moves(rom, tree, dry_run=a.data_dry_run)
             report["teachables"] = el.export_teachables(rom, tree, dry_run=a.data_dry_run)
         if a.evolutions:
             report["evolutions"] = el.export_evolutions(rom, tree, dry_run=a.data_dry_run)
@@ -138,6 +139,8 @@ def cmd_export(a: argparse.Namespace) -> int:
         report["species_text"] = et.export_species_text(rom, tree, dry_run=a.data_dry_run)
         report["moves_text"] = et.export_moves_text(rom, tree, dry_run=a.data_dry_run)
         report["items_text"] = et.export_items_text(rom, tree, dry_run=a.data_dry_run)
+        report["classes"] = et.export_classes(rom, tree, dry_run=a.data_dry_run)
+        report["mapsec_names"] = et.export_mapsec_names(rom, tree, dry_run=a.data_dry_run)
     sc = (report.get("maps") or {}).get("scripts")
     if sc and "translation_issues" in sc:
         issues = sc.pop("translation_issues")
@@ -150,6 +153,16 @@ def cmd_export(a: argparse.Namespace) -> int:
     print(text)
     bad = [k for k in report["trainers"] if k.startswith(("unknown_", "unmapped_"))]
     return 1 if bad else 0
+
+
+def cmd_doctor(a: argparse.Namespace) -> int:
+    from . import doctor
+    rom = Rom.load(a.rom)
+    rep = doctor.run(rom, Path(a.tree) if a.tree else None)
+    if a.json:
+        Path(a.json).write_text(json.dumps(rep, indent=1, default=list))
+    print(doctor.render(rep))
+    return 1 if (rep["problems"] or rep["unmapped"] or rep["hack_signs"]) else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -181,6 +194,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
     p.set_defaults(fn=cmd_export)
+    p = sub.add_parser("doctor", help="report what in a ROM cannot be mapped or exported (unmapped constants, hack signs)")
+    p.add_argument("rom")
+    p.add_argument("tree", nargs="?", help="optional expansion checkout: also dry-run every exporter against it")
+    p.add_argument("--json", help="write the full report as JSON here")
+    p.set_defaults(fn=cmd_doctor)
     a = ap.parse_args(argv)
     return a.fn(a)
 

@@ -75,8 +75,8 @@ How names are resolved: `tools/gen_frlg_tables.py` and `tools/gen_map_tables.py`
 Known limits of the exporter today:
 
 - Script labels and `LOCALID_` names are not stored in a ROM. Events at the same position as one in the expansion's own FRLG map reuse its names; other events get a generated label and are reported. Script bodies, text, movement data and tileset graphics are not exported yet, so exported maps rely on the expansion's existing `scripts.inc` and tilesets. This is exactly right for vanilla and a known gap for hacks.
-- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). Tilesets, palettes, graphics and music data are not exported.
-- Species and move data are not exported yet (base stats live in many files in the expansion).
+- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). Species graphics, palettes outside the exported tilesets, and music data are not exported.
+- Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects and flags, item use effects, graphics and music are not.
 - The expansion's stock FRLG trainer file writes `Gender: Male` for every trainer; the exporter writes the ROM's real flag (140 trainers differ, deliberately). The stock file also pins explicit moves on three rival parties that FireRed leaves to the level-up learnset.
 
 ## Text
@@ -96,17 +96,22 @@ Nothing here can be compiled in the development sandbox (no ARM toolchain), so p
 
 ## Limits right now
 
-- There is no ARM toolchain in the development sandbox, so everything is built and run in CI. Table anchoring was verified on a ROM built in CI with the modern compiler (offsets differ from the matching build, so the map group anchor now scans the whole ROM).
+- Builds and boot tests run in CI; a local ARM toolchain (`apt-get install gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`) also works for compile checks. Table anchoring was verified on a ROM built in CI with the modern compiler (offsets differ from the matching build, so the map group anchor now scans the whole ROM).
 - Pointer targets in translated scripts are numeric labels (`L_08xxxxxx`) and their text and data are not emitted, so `scripts_expansion.inc` does not assemble on its own yet.
 - Save layout is untouched.
 
 ## Roadmap
 
-1. Script bodies per map with real labels, text and movement data (so exported maps no longer depend on the expansion's own `scripts.inc`).
-2. Tilesets, palettes and graphics; music.
-3. Species, moves, items and encounters in the exporter; widen map export to all maps and make that the CI gate.
-4. Source-built hacks (Emerald expansion) as input.
-5. Binary hacks as input, diffed against a clean build and recognising CFRU and DPE.
+Done and proven in CI: script bodies with labels, text and movement; tilesets; trainers; maps; species, moves, items, learnsets, evolutions, encounters and text; `upc doctor`; the one command pipeline.
+
+Next:
+
+1. Move effects, targets and flags (FireRed effect ids to the expansion's `EFFECT_*` and additional effects), item hold effects and field use.
+2. Graphics: species front, back and icon sprites and palettes, trainer pictures, item icons, overworld sprites.
+3. Music and sound.
+4. Edited-hack test coverage: an edited ROM built in CI from a modified decomp, exported and booted.
+5. Source-built hacks (Emerald expansion) as input.
+6. Binary hacks as input, diffed against a clean build and recognising CFRU and DPE (`upc doctor` lists the first evidence: size, hash, undecodable scripts, unanchored tables).
 
 ## Test ROMs
 

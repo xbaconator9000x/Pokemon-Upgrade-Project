@@ -28,7 +28,7 @@ def synth_rom() -> Rom:
     struct.pack_into("<3Q", d, 0x9000, 0, fd.TMHM_MASK, fd.TMHM_MASK)
     # tutors
     struct.pack_into("<15H", d, 0xA000, 5, 14, 25, 34, 38, 68, 69, 102, 118, 135, 138, 86, 153, 157, 164)
-    struct.pack_into("<3H", d, 0xA100, 0, fd.TUTOR_MASK, fd.TUTOR_MASK)
+    struct.pack_into("<4H", d, 0xA100, 0, fd.TUTOR_MASK, fd.TUTOR_MASK, fd.TUTOR_MASK)
     # egg moves
     struct.pack_into("<6H", d, 0xB000, 20001, 113, 130, 20004, 52, 0xFFFF)
     return Rom(bytes(d), "synthetic")
@@ -125,3 +125,19 @@ def test_item_line_add_change_remove():
     changed = et._item_line(added, "itemRare", "ITEM_ORAN_BERRY", rep, "S", False, "expYield")
     assert "ITEM_ORAN_BERRY" in changed and "LEFTOVERS" not in changed
     assert "itemRare" not in et._item_line(changed, "itemRare", None, rep, "S", False, "expYield")
+
+
+def test_tmhm_moves_rewrite(tmp_path, monkeypatch):
+    (tmp_path / "include/constants").mkdir(parents=True)
+    (tmp_path / "include/constants/tms_hms.h").write_text(
+        "#define FOREACH_TM(F) \\\n    F(FOCUS_PUNCH) \\\n    F(DRAGON_CLAW)\n\n#define FOREACH_HM(F) \\\n    F(CUT) \\\n    F(FLY)\n")
+    (tmp_path / "include/constants/moves.h").write_text("")
+    monkeypatch.setattr(fd, "NUM_TM", 2)
+    monkeypatch.setattr(fd, "read_tmhm_moves", lambda rom: [264, 337, 15, 19])  # Focus Punch, Dragon Claw, Cut, Fly
+    r = Rom(bytes(0x100), "x")
+    assert el.export_tmhm_moves(r, tmp_path, dry_run=True)["difference_counts"] == {}
+    monkeypatch.setattr(fd, "read_tmhm_moves", lambda rom: [264, 337, 15, 57])  # HM02 becomes Surf
+    assert el.export_tmhm_moves(r, tmp_path, dry_run=True)["difference_counts"] == {"foreach_hm": 1}
+    el.export_tmhm_moves(r, tmp_path)
+    assert "F(SURF)" in (tmp_path / "include/constants/tms_hms.h").read_text()
+    assert el.export_tmhm_moves(r, tmp_path, dry_run=True)["difference_counts"] == {}

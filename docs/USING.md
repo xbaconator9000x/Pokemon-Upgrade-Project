@@ -1,0 +1,89 @@
+# Using the exporter with your own ROM
+
+This takes a FireRed ROM (vanilla or a data hack) and a checkout of pokeemerald-expansion, and carries the ROM's gameplay
+data and maps into the expansion's FRLG mode so that `make firered` builds a game with that content. Bring your own legally
+obtained ROM. Nothing here ships a ROM and nothing uploads one.
+
+## What you need
+
+- Python 3.10 or newer (no other packages).
+- The ARM toolchain the expansion needs: `gcc-arm-none-eabi`, `binutils-arm-none-eabi`, `libnewlib-arm-none-eabi`, `libpng-dev`
+  (on Debian or Ubuntu: `sudo apt-get install gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`).
+- A FireRed or LeafGreen ROM (BPRE or BPGE, any revision). Hacks work when their data tables are in the usual layout, see
+  `upc doctor` below.
+
+## 1. Get the expansion at the pinned commit and apply the two packs
+
+The exporter and the packs are tested against one commit, recorded in `packs/quest_log/expansion/BASE_COMMIT`. Use it.
+The Quest Log pack and the Help System pack add the two FireRed features the expansion lacks; both are optional for the
+export, but the project's checks run with both applied.
+
+```
+git clone https://github.com/xbaconator9000x/pokemon-upgrade-project
+base=$(cat pokemon-upgrade-project/packs/quest_log/expansion/BASE_COMMIT)
+git init expansion && cd expansion
+git fetch --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+git checkout FETCH_HEAD
+P=../pokemon-upgrade-project/packs
+git apply --whitespace=nowarn $P/quest_log/expansion/hooks.patch
+cp -r $P/quest_log/expansion/new/. .
+git apply --whitespace=nowarn $P/help_system/expansion/hooks.patch
+cp -r $P/help_system/expansion/new/. .
+xargs -a $P/help_system/expansion/delete.txt -I{} rm -f "{}"
+cd ..
+```
+
+## 2. Ask what will and will not carry over
+
+```
+cd pokemon-upgrade-project
+python3 -m upc doctor /path/to/your.gba /path/to/expansion
+```
+
+`doctor` finds every table the exporter reads, lists values that have no counterpart in the expansion (a species, move,
+item, trainer class or map the constant tables do not know), and flags signs of binary hacks: an expanded ROM, scripts that
+do not decode with vanilla commands, a table whose first entries were edited so it could not be anchored. With the
+expansion path it also dry-runs every exporter and prints how many fields would change. It always lists what is never
+carried (graphics, sound, machine code). Exit status 1 means something would be lost. `--json FILE` writes the full report.
+
+A clean vanilla FireRed ROM still reports a handful of unmapped trainer entries (one trainer class and four trainer pictures
+that FireRed defines and the expansion has no constant for); everything else is found and mapped.
+
+## 3. Export
+
+```
+python3 -m upc export /path/to/your.gba /path/to/expansion --all --report export-report.json
+```
+
+`--all` runs, in order: trainers; every map with its scripts, text and movement; the maps' tilesets; species, moves and item
+values; learnsets, egg moves and TM/HM and tutor compatibility; evolutions; wild encounters; names, descriptions, dex text,
+trainer class names and prize money. A JSON summary of every step is printed (and written with `--report`).
+Pieces can also be run alone: `--maps all --tilesets`, `--data` (every data table), or one of `--species --moves --items
+--learnsets --evolutions --encounters --text`. Add `--data-dry-run` to any data flag to write nothing and list the fields
+that differ between the ROM and the tree. A second export of the same ROM changes nothing, and a dry run after an export
+reports no differences; both are checked in CI.
+
+The data flags overwrite the expansion's modernised values with the ROM's, field by field: that is the point for a hack and
+also true for vanilla FireRed, whose values differ from the expansion's in many places (docs/data_export.md has the list).
+Leave a flag out to keep the expansion's own value for that kind of data.
+
+## 4. Build
+
+```
+cd /path/to/expansion
+make firered -j$(nproc)
+```
+
+The result is `pokefirered.gba`. A first build takes a while (graphics conversion); later builds are incremental.
+
+## Known limits
+
+- Only data and scripts move. Graphics outside the exported tilesets, music, sound and all machine code do not (see the
+  status table in the README and `upc doctor`).
+- A hack that edits the first entries of a table (for example renames the first species) can stop that table from being
+  anchored; `doctor` says which one. Open an issue with the report.
+- Wild encounters, learnsets, evolutions and names are written for every species and map the expansion has a constant for.
+  Things the ROM adds beyond FireRed's own 412 species, 355 moves and 375 items are reported as unmapped, not guessed.
+- Teachable moves are derived by the expansion's own helper (`teachable_learnsets.h`) from `all_learnables.json`, which the
+  exporter fills from the ROM's level-up, TM/HM and tutor data; the expansion's TM and tutor lists and its universal moves
+  still apply on top.

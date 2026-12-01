@@ -252,8 +252,23 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-diff.json'))
-          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text'):
+          for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'classes', 'mapsec_names', 'encounters'):
               print(k, d[k].get(k + '_matched'), 'matched; fields that differ:', d[k]['difference_counts'])
+          "
+      - name: Doctor - every table found, nothing unexpected unmapped (vanilla ROM)
+        run: |
+          python3 -m upc doctor "$RUNNER_TEMP/vanilla.gba" src --json doctor.json | tee doctor.txt || true
+          python3 -c "
+          import json
+          d = json.load(open('doctor.json'))
+          missing = [k for k, v in d['tables'].items() if not v['found']]
+          print('tables not found (must be none):', missing)
+          print('unmapped:', d['unmapped'])
+          # vanilla FireRed has exactly these unmapped entries: one trainer class and four trainer pictures with no expansion constant
+          known = {'trainer_class': {'trainers', 'class names'}, 'trainer_pic': {'trainers'}}
+          extra = {k: list(v) for k, v in d['unmapped'].items() if k not in known}
+          print('unmapped beyond the known vanilla set (must be none):', extra)
+          raise SystemExit(1 if missing or extra or d['hack_signs'] else 0)
           "
       - name: Compare exported trainers with the expansion's own FRLG data
         run: |
@@ -338,7 +353,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-after.json'))
-          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text') if d[k]['difference_counts']}
+          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'classes', 'mapsec_names', 'encounters') if d[k]['difference_counts']}
           print('fields still different after the export (must be none):', left)
           raise SystemExit(1 if left else 0)
           "
@@ -354,6 +369,8 @@ jobs:
           name: export-check
           path: |
             data-diff.json
+            doctor.json
+            doctor.txt
             data-export.json
             data-after.json
             data-smoke.txt
@@ -378,3 +395,68 @@ jobs:
             translation_issues_export.json
             shots-npc/
             src/data/scripts/upc_stock_compat_frlg.inc
+
+  edited-hack-check:
+    # A small data hack, proven end to end: edit the pret decomp (species, learnset, evolution, encounter, move, item
+    # and name data), build the edited ROM, check upc finds every table, export it into the pinned expansion with both
+    # packs, require that every edit arrived and that nothing differs afterwards, then build FireRed mode.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+      - name: Build the edited ROM
+        run: |
+          git clone -q --depth 1 https://github.com/pret/pokefirered.git fr
+          python3 tools/make_edited_hack.py fr
+          make -C fr firered MODERN=1 -j$(nproc) -O > build-fr.log 2>&1 || { tail -30 build-fr.log; exit 1; }
+          cp fr/pokefirered_modern.gba "$RUNNER_TEMP/hack.gba"
+      - name: Fetch pinned expansion commit and apply packs
+        run: |
+          base=$(cat packs/quest_log/expansion/BASE_COMMIT)
+          git init -q src
+          git -C src fetch -q --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+          git -C src checkout -q FETCH_HEAD
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/quest_log/expansion/hooks.patch"
+          cp -r packs/quest_log/expansion/new/. src/
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/help_system/expansion/hooks.patch"
+          cp -r packs/help_system/expansion/new/. src/
+          xargs -a packs/help_system/expansion/delete.txt -I{} rm -f "src/{}"
+      - name: Doctor finds every table of the edited ROM
+        run: |
+          python3 -m upc doctor "$RUNNER_TEMP/hack.gba" src --json hack-doctor.json > hack-doctor.txt || true
+          cat hack-doctor.txt
+          python3 -c "
+          import json
+          d = json.load(open('hack-doctor.json'))
+          missing = [k for k, v in d['tables'].items() if not v['found']]
+          print('tables not found (must be none):', missing)
+          raise SystemExit(1 if missing else 0)
+          "
+      - name: Export the hack and check every edit arrived
+        run: |
+          python3 -m upc export "$RUNNER_TEMP/hack.gba" src --report hack-export.json --data > /dev/null
+          python3 tools/check_edited_export.py src
+          python3 -m upc export "$RUNNER_TEMP/hack.gba" src --report hack-after.json --data --data-dry-run > /dev/null
+          python3 -c "
+          import json
+          d = json.load(open('hack-after.json'))
+          left = {k: v['difference_counts'] for k, v in d.items() if isinstance(v, dict) and v.get('difference_counts')}
+          print('fields still different after the export (must be none):', left)
+          raise SystemExit(1 if left else 0)
+          "
+      - name: Build FireRed mode with the hack's data
+        run: |
+          (cd src && make firered -j$(nproc) -O > "$GITHUB_WORKSPACE/build-hack.log" 2>&1) || { grep -B2 -A6 "error" build-hack.log | head -60; exit 1; }
+          ls -la src/pokefirered.gba
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edited-hack-check
+          path: |
+            hack-doctor.json
+            hack-doctor.txt
+            hack-export.json
+            hack-after.json
