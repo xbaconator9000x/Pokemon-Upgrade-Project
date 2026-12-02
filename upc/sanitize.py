@@ -29,6 +29,8 @@ def defined_names(tree: Path) -> set[str]:
         d.update(WORD.findall(f.read_text(errors="ignore")))
     for f in list((tree / "data").rglob("*.inc")) + list((tree / "data").glob("*.s")):
         d.update(re.findall(r"^\s*(?:\.set\s+)?(" + PREFIXES + r")\s*(?:,|=)", f.read_text(errors="ignore"), re.M))
+    for f in (tree / "data/maps").rglob("map.json"):  # mapjson turns every object's local_id into a LOCALID constant at build time
+        d.update(re.findall(r'"local_id"\s*:\s*"(' + PREFIXES + ')"', f.read_text(errors="ignore")))
     for f in (tree / "src/data").glob("trainers*.party"):
         d.update(PARTY_HEADER.findall(f.read_text(errors="ignore")))
     return d
@@ -51,15 +53,21 @@ def _fallback(name: str) -> str:
 def sanitize(tree: Path, dry_run: bool = False) -> dict:
     tree = Path(tree)
     defined = defined_names(tree)
-    # every script and map file: a stock file can name a local id or label the exported map of a hack no longer has
-    files = list((tree / "data").rglob("*.inc")) + list((tree / "data").glob("*.s")) + list((tree / "data/maps").rglob("map.json"))
+    # the exported maps and generated files, and (local ids only) the stock script files, which can name a local id the exported
+    # map of a hack no longer has
+    exported = [f for f in list((tree / "data").rglob("*.inc")) + list((tree / "data/maps").rglob("map.json"))
+                if "_Frlg" in str(f) or f.name.startswith("upc_")]
+    stock = [f for f in (tree / "data/scripts").glob("*.inc") if f not in exported]
+    files = exported + stock
     replaced: dict[str, dict] = defaultdict(lambda: {"count": 0, "files": set()})
     for f in files:
         text = f.read_text(errors="ignore")
 
+        only_local_ids = f in stock
+
         def sub(m: re.Match) -> str:
             n = m[0]
-            if n in defined:
+            if n in defined or (only_local_ids and not n.startswith("LOCALID_")):
                 return n
             r = replaced[n]
             r["count"] += 1
