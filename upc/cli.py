@@ -182,6 +182,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     res = resolve_newgame.apply(Path(a.tree), found, a.dry_run)
     for d in res["applied"]:
         print(f"new game: {d}")
+    if "rival_name" in found:
+        print(f"new game: rival named {found['rival_name']} (from the rival's trainer entries; the hack leaves the name empty at the start)")
     if "start_warp" in found:
         w = found["start_warp"]
         print(f"new game: the hack starts on map group {w['group']} number {w['num']} at ({w['x']}, {w['y']}); not written yet, "

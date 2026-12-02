@@ -26,6 +26,8 @@ def analyse(hack: bytes, base: bytes, map_text: str) -> dict:
         for c in codediff.literal_changes(base, hack, syms, lo, min(hi, lo + 0x40)):
             if c["new"] == "CB2_NewGame":
                 out["skips_oak_intro"] = True
+    if out.get("skips_oak_intro") and _rival_name(hack):
+        out["rival_name"] = _rival_name(hack)
     if "NewGameInitData" in rng:
         lo, hi = rng["NewGameInitData"]
         hi = min(hi, lo + 0x120)
@@ -45,6 +47,20 @@ def analyse(hack: bytes, base: bytes, map_text: str) -> dict:
         if w[0] and w[0] != w[1]:
             out["start_warp"] = w[0]
     return out
+
+
+RIVAL_CLASSES = (81, 89, 90)  # TRAINER_CLASS_RIVAL_EARLY, RIVAL_LATE, CHAMPION in FireRed
+
+
+def _rival_name(hack: bytes) -> str:
+    """The name the trainer table gives the rival's battles (FireRed's own placeholder is TERRY). Empty if the entries disagree."""
+    from . import firered
+    from .rom import Rom
+    try:
+        names = {t["name"] for t in firered.read_trainers(Rom(hack)) if t["trainer_class"] in RIVAL_CLASSES}
+    except Exception:  # a ROM whose trainer table is not found
+        return ""
+    return names.pop() if len(names) == 1 and re.fullmatch(r"[A-Za-z]{1,7}", next(iter(names))) else ""
 
 
 def _start_warp(rom: bytes, syms: list[tuple[int, str]], lo: int, hi: int) -> dict | None:
@@ -100,6 +116,8 @@ def apply(tree: Path, found: dict, dry_run: bool = False) -> dict:
                   r"(?://[^\n]*\n)?(?:static void CB2_UpcSkipToNewGame\(void\)\s*\{.*?\n\}\n\n)?void StartNewGameSceneFrlg\(void\)\s*\{.*?\n\}",
                   lambda m: body, dry_run)
         (done if ok else failed).append("skip the Oak intro")
+        if ok and found.get("rival_name"):
+            _sub(tree / "src/oak_speech.c", r'(static const u8 sUpcRivalName\[\] = _\()"[^"]*"', rf'\1"{found["rival_name"]}"', dry_run)
     if "starting_money" in found:
         ok = _sub(tree / "src/new_game.c", r"SetMoney\(&gSaveBlock1Ptr->money, \d+\);",
                   f"SetMoney(&gSaveBlock1Ptr->money, {found['starting_money']});", dry_run)

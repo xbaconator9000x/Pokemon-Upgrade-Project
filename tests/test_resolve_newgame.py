@@ -61,3 +61,11 @@ def test_nothing_found_changes_nothing(tmp_path):
     t = _tree(tmp_path)
     assert resolve_newgame.apply(t, {}) == {"applied": [], "failed": []}
     assert (t / "src/oak_speech.c").read_text() == OAK
+
+
+def test_rival_name_is_written_into_the_skip(tmp_path):
+    t = _tree(tmp_path)
+    resolve_newgame.apply(t, {"skips_oak_intro": True, "rival_name": "TERRY"})
+    assert 'sUpcRivalName[] = _("TERRY")' in (t / "src/oak_speech.c").read_text()
+    resolve_newgame.apply(t, {"skips_oak_intro": True, "rival_name": "TERRY"})
+    assert (t / "src/oak_speech.c").read_text().count("sUpcRivalName[]") == 1
