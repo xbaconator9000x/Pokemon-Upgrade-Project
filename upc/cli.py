@@ -124,7 +124,7 @@ def cmd_export(a: argparse.Namespace) -> int:
             report[k] = getattr(export_species, "export_" + k)(rom, tree, dry_run=a.data_dry_run)
     if (a.maps or a.all) and not a.no_scripts and not a.data_dry_run:
         from . import sanitize
-        report["sanitize"] = sanitize.sanitize(tree)
+        report["sanitize"] = sanitize.sanitize(tree, only=set((report.get("maps") or {}).get("written_maps") or []) or None)
     if a.graphics:
         from . import export_graphics
         report["graphics"] = export_graphics.export_graphics(rom, tree, dry_run=a.data_dry_run)

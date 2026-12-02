@@ -50,18 +50,19 @@ def _fallback(name: str) -> str:
     return name
 
 
-def sanitize(tree: Path, dry_run: bool = False) -> dict:
+def sanitize(tree: Path, dry_run: bool = False, only: set[str] | None = None) -> dict:
+    """`only`: names of the exported map directories (None = every FRLG map directory in the tree)."""
     tree = Path(tree)
     defined = defined_names(tree)
     # the exported maps and generated files, and (local ids only) the stock script files, which can name a local id the exported
     # map of a hack no longer has
     exported = [f for f in list((tree / "data").rglob("*.inc")) + list((tree / "data/maps").rglob("map.json"))
-                if "_Frlg" in str(f) or f.name.startswith("upc_")]
+                if (f.name.startswith("upc_") or (f.parent.name.endswith("_Frlg") and (only is None or f.parent.name in only)))]
     stock = [f for f in (tree / "data/scripts").glob("*.inc") if f not in exported]
     files = exported + stock
     replaced: dict[str, dict] = defaultdict(lambda: {"count": 0, "files": set()})
     for f in files:
-        text = f.read_text(errors="ignore")
+        text = f.read_bytes().decode("utf-8", "surrogateescape")  # byte for byte: only the replaced names change
 
         only_local_ids = f in stock
 
@@ -76,6 +77,6 @@ def sanitize(tree: Path, dry_run: bool = False) -> dict:
 
         new = TOKEN.sub(sub, text)
         if new != text and not dry_run:
-            f.write_text(new)
+            f.write_bytes(new.encode("utf-8", "surrogateescape"))
     out = {n: {"replaced_by": _fallback(n), "count": v["count"], "in": sorted(v["files"])[:5]} for n, v in sorted(replaced.items())}
     return {"names_replaced": len(out), "details": out}
