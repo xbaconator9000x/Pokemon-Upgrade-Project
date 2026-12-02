@@ -186,8 +186,7 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"new game: rival named {found['rival_name']} (from the rival's trainer entries; the hack leaves the name empty at the start)")
     if "start_warp" in found:
         w = found["start_warp"]
-        print(f"new game: the hack starts on map group {w['group']} number {w['num']} at ({w['x']}, {w['y']}); not written yet, "
-              "the expansion has no map there until hack-added maps are exported")
+        print(f"new game: the hack starts on map group {w['group']} number {w['num']} at ({w['x']}, {w['y']})")
     for d in res["failed"]:
         print(f"new game: could not apply {d} (the expansion source did not match what the resolver expects)")
     for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run):

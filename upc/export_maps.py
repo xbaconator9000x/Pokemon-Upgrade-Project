@@ -29,6 +29,19 @@ def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
     return n
 
 
+def _checked(name: str, valid_key: str, rep: dict, fallback: str, alts=()) -> str:
+    """A constant the target tree defines: the name itself, an alternative spelling (the expansion's MUS_RG_ songs), or the
+    fallback, reported. No check when the tree's constants are unknown."""
+    valid = VALID.get(valid_key)
+    if not valid or name in valid or not name[:1].isalpha():
+        return name
+    for a in alts:
+        if a in valid:
+            return a
+    rep.setdefault("renamed_" + valid_key, set()).add(name)
+    return fallback
+
+
 def _cname(ent, group: int | None = None, num: int | None = None) -> str:
     """The expansion's constant for a FireRed map entry (some FRLG maps are renamed, e.g. MAP_UNION_ROOM_FRLG). A map the
     expansion does not have (a hack's own) gets a placeholder constant that `_write_unmapped_maps` defines."""
@@ -84,9 +97,9 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
     out = {
         "id": ent.get("exp_const") or ent["const"], "name": exp["name"],
         "layout": T["layouts"].get(str(m["layout_id"]), {}).get("exp_id", "LAYOUT_UNKNOWN_%d" % m["layout_id"]),
-        "music": _name("music", m["music"], rep) if m["music"] != 0xFFFF else "MUS_NONE",
+        "music": (lambda n: _checked(n, "music", rep, "MUS_NONE", ("MUS_RG_" + n[4:],)))(_name("music", m["music"], rep)) if m["music"] != 0xFFFF else "MUS_NONE",
         "region": "REGION_KANTO",
-        "region_map_section": _name("mapsec", m["region_section"], rep),
+        "region_map_section": _checked(_name("mapsec", m["region_section"], rep), "mapsec", rep, "MAPSEC_NONE"),
         "requires_flash": bool(m["cave"]),
         "weather": _name("weather", m["weather"], rep),
         "map_type": _name("map_type", m["map_type"], rep),
@@ -235,12 +248,17 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     return plan, srep
 
 
-def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True, tilesets: bool = False, remap_behaviors: bool = True) -> dict:
+def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True, tilesets: bool = False, remap_behaviors: bool = True, new_maps: bool = True) -> dict:
     """Write map.json, layouts.json entries and block data for the selected MAP_ constants (None = all)."""
     tree = Path(tree)
     rep: dict = {}
+    if new_maps and only is None:  # a hack's own maps: give them names, a layout and a group so everything below treats them like any map
+        from . import export_encounters, export_newmaps, translate
+        rep["new_maps"] = export_newmaps.register(maps, tree, T, [translate._MAP_NAMES, export_encounters.MAPS])
     from .export import expansion_constants
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
+    VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
+    VALID["mapsec"] = expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
     layouts_path = tree / "data/layouts/layouts.json"
     layouts = json.loads(layouts_path.read_text())
     by_id = {l["id"]: l for l in layouts["layouts"]}

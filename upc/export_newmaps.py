@@ -1,0 +1,85 @@
+"""Maps a hack adds (a map the FireRed decomp does not have), registered so the normal map and script exporters write them.
+
+The map exporter names every map through upc/data/frlg_maps.json. A hack's new map has no entry, so this module makes one:
+a generated name and constant, a layout entry, and one new map group in the expansion that holds all of them. The numbers a
+hack uses (group and number) are not kept: the expansion renumbers its groups, and everything refers to maps by constant.
+Tilesets are named by matching the layout's tileset pointer to a vanilla layout's; a tileset the hack made itself has no
+counterpart yet and the layout falls back to a stock pair (reported).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+GROUP = "gMapGroup_UpcHack_Frlg"
+FALLBACK_TILESETS = ("gTileset_General_Frlg", "gTileset_GenericBuilding1")
+
+
+def new_map_name(group: int, num: int) -> str:
+    return f"UpcMap{group}_{num}"
+
+
+def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False) -> dict:
+    """Add every map in `maps` that `T` does not know. `T` is the exporter's table (mutated); `extra_tables` are other
+    {"g.n": const} lookups to update (translate's, the encounter exporter's). Returns a report."""
+    lay_by_off = {l["offset"]: l for l in maps["layouts"]}
+    known: dict[int, str] = {}
+    for x in maps["maps"]:
+        L = T["layouts"].get(str(x["layout_id"]))
+        l = lay_by_off.get(x["layout_offset"])
+        if L and L["exp"] and l and f"{x['group']}.{x['num']}" in T["maps"]:
+            known[l["primary_tileset_offset"]] = L["exp"]["primary_tileset"]
+            known[l["secondary_tileset_offset"]] = L["exp"]["secondary_tileset"]
+    rep = {"new_maps": 0, "new_layouts": 0, "new_tilesets": []}
+    names: list[str] = []
+    for x in maps["maps"]:
+        key = f"{x['group']}.{x['num']}"
+        if key in T["maps"]:
+            continue
+        name = new_map_name(x["group"], x["num"]) + "_Frlg"
+        const = f"MAP_UPC_MAP_{x['group']}_{x['num']}"
+        lid = x["layout_id"]
+        l = lay_by_off.get(x["layout_offset"])
+        if str(lid) not in T["layouts"] and l:
+            pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
+            if pri is None or sec is None:
+                rep["new_tilesets"].append(f"{name}: {hex(l['primary_tileset_offset'])} / {hex(l['secondary_tileset_offset'])}")
+            d = f"Upc_Layout_{lid}_Frlg"
+            e = {"id": f"LAYOUT_UPC_{lid}", "name": f"Upc_Layout_{lid}_Layout", "width": l["width"], "height": l["height"],
+                 "border_width": 2, "border_height": 2, "primary_tileset": pri or FALLBACK_TILESETS[0],
+                 "secondary_tileset": sec or FALLBACK_TILESETS[1],
+                 "border_filepath": f"data/layouts/{d}/border.bin", "blockdata_filepath": f"data/layouts/{d}/map.bin",
+                 "layout_version": "frlg"}
+            T["layouts"][str(lid)] = {"exp": e, "exp_id": e["id"]}
+            rep["new_layouts"] += 1
+        entry = {"const": const, "dir": name[:-5], "exp_const": const,
+                          "exp": {"bgs": [], "coords": [], "objects": [], "layout": f"LAYOUT_UPC_{lid}", "name": name}}
+        T["maps"][key] = entry
+        for t in extra_tables:
+            t[key] = entry if isinstance(next(iter(t.values()), None), dict) else const
+        names.append(name)
+        rep["new_maps"] += 1
+    if names and not dry_run:
+        f = Path(tree) / "data/maps/map_groups.json"
+        mg = json.loads(f.read_text())
+        if GROUP not in mg["group_order"]:
+            mg["group_order"].append(GROUP)
+        mg[GROUP] = names
+        f.write_text(json.dumps(mg, indent=2) + "\n")
+    if names and not dry_run:
+        _include_scripts(Path(tree), names)
+    rep["group"] = GROUP
+    return rep
+
+
+def _include_scripts(tree: Path, names: list[str]) -> None:
+    """The expansion lists every map's scripts.inc in data/event_scripts.s; add ours after the last FRLG map (idempotent)."""
+    f = tree / "data/event_scripts.s"
+    lines = f.read_text().split("\n")
+    have = set(lines)
+    add = [f'\t.include "data/maps/{n}/scripts.inc"' for n in names if f'\t.include "data/maps/{n}/scripts.inc"' not in have]
+    if not add:
+        return
+    last = max(i for i, l in enumerate(lines) if l.startswith('\t.include "data/maps/') and "_Frlg/scripts.inc" in l)
+    f.write_text("\n".join(lines[:last + 1] + add + lines[last + 1:]))

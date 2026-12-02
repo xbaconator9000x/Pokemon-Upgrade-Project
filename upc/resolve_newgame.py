@@ -86,6 +86,13 @@ def _start_warp(rom: bytes, syms: list[tuple[int, str]], lo: int, hi: int) -> di
     return None
 
 
+def map_const(group: int, num: int) -> str:
+    """The expansion constant for a map: the FRLG table's, or the generated one for a map the hack added."""
+    import json
+    t = json.loads((Path(__file__).parent / "data" / "frlg_maps.json").read_text())["maps"].get(f"{group}.{num}")
+    return (t.get("exp_const") or t["const"]) if t else f"MAP_UPC_MAP_{group}_{num}"
+
+
 def _sub(path: Path, pattern: str, repl: str, dry_run: bool) -> bool:
     if not path.exists():
         return False
@@ -118,6 +125,14 @@ def apply(tree: Path, found: dict, dry_run: bool = False) -> dict:
         (done if ok else failed).append("skip the Oak intro")
         if ok and found.get("rival_name"):
             _sub(tree / "src/oak_speech.c", r'(static const u8 sUpcRivalName\[\] = _\()"[^"]*"', rf'\1"{found["rival_name"]}"', dry_run)
+    if "start_warp" in found:
+        w = found["start_warp"]
+        const = map_const(w["group"], w["num"])
+        # the vanilla start map is the same warp the decomp's WarpToPlayersRoom makes, so a vanilla ROM changes nothing
+        ok = _sub(tree / "src/new_game.c",
+                  r"SetWarpDestination\(MAP_GROUP\(\w+\), MAP_NUM\(\w+\), WARP_ID_NONE, -?\d+, -?\d+\);(\s+else)",
+                  f"SetWarpDestination(MAP_GROUP({const}), MAP_NUM({const}), WARP_ID_NONE, {w['x']}, {w['y']});\\1", dry_run)
+        (done if ok else failed).append(f"start map {const} at ({w['x']}, {w['y']})")
     if "starting_money" in found:
         ok = _sub(tree / "src/new_game.c", r"SetMoney\(&gSaveBlock1Ptr->money, \d+\);",
                   f"SetMoney(&gSaveBlock1Ptr->money, {found['starting_money']});", dry_run)
