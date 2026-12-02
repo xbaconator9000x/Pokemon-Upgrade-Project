@@ -53,6 +53,8 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
                  "tables": {}, "unmapped": {}, "hack_signs": [], "problems": []}
     if not rom.is_firered_family:
         rep["problems"].append(f"{rom.game_code} is not a FireRed/LeafGreen ROM, nothing can be exported")
+        rep["not_exported"] = []
+        rep["verdict"] = "cannot export this ROM"
         return rep
     rep["info"] = []
     if not rom.known_name:
@@ -207,6 +209,7 @@ def render(rep: dict) -> str:
         L.append("dry run  fields that would change in the tree (an expansion built from vanilla data differs from vanilla FireRed in places):")
         for k, v in rep["dry_run"].items():
             L.append(f"         {k}: {v}")
-    L.append("not carried by the exporter (always): " + "; ".join(rep["not_exported"]))
+    if rep.get("not_exported"):
+        L.append("not carried by the exporter (always): " + "; ".join(rep["not_exported"]))
     L.append(f"verdict  {rep['verdict']}")
     return "\n".join(L)
