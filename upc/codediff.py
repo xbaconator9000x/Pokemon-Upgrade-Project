@@ -95,3 +95,103 @@ def function_ranges(map_text: str, names: set[str], size: int) -> dict[str, tupl
         if n in names:
             out[n] = (a, min(syms[i + 1][0] if i + 1 < len(syms) else a + 2, size))
     return out
+
+
+# ---- following the hack's changes: repointed data and in-place hooks ----------------------------------------------------
+
+def symbol_at(syms: list[tuple[int, str]], off: int) -> str:
+    """`Name` or `Name+0x10` for the global symbol at or before a ROM file offset."""
+    import bisect
+    i = bisect.bisect_right([a for a, _ in syms], off) - 1
+    if i < 0:
+        return f"0x{off:06X}"
+    a, n = syms[i]
+    return n if a == off else f"{n}+{off - a:#x}"
+
+
+def is_free(base: bytes, off: int) -> bool:
+    """True when the base ROM has nothing at this offset (erased 0xFF, or past the end): the hack's own new content."""
+    return off >= len(base) or base[off:off + 16] in (b"", b"\xff" * 16)
+
+
+def label(base: bytes, syms: list[tuple[int, str]], off: int) -> str:
+    return f"new content at 0x{off:06X}" if is_free(base, off) else symbol_at(syms, off)
+
+
+def _ldr_pc_target(h: int, at: int) -> tuple[int, int] | None:
+    """Thumb `ldr rd, [pc, #imm]` at file offset `at`: (rd, literal file offset)."""
+    if h & 0xF800 != 0x4800:
+        return None
+    return (h >> 8) & 7, ((at + 4) & ~3) + (h & 0xFF) * 4
+
+
+def find_hooks(base: bytes, hack: bytes, syms: list[tuple[int, str]], lo: int, hi: int) -> list[dict]:
+    """In-place hooks in rom[lo:hi]: `ldr rN, [pc, #x]; bx rN` where the hack differs from the base, and where the literal
+    is a ROM address. Returns [{at, in_function, target, target_symbol}]. The target is the hack's new code."""
+    out = []
+    for p in range(lo, min(hi, len(hack)) - 4, 2):
+        if base[p:p + 4] == hack[p:p + 4]:
+            continue
+        h1, h2 = int.from_bytes(hack[p:p + 2], "little"), int.from_bytes(hack[p + 2:p + 4], "little")
+        ld = _ldr_pc_target(h1, p)
+        if not ld or h2 != 0x4700 | (ld[0] << 3):
+            continue
+        lit = ld[1]
+        if lit + 4 > len(hack):
+            continue
+        v = int.from_bytes(hack[lit:lit + 4], "little")
+        if not (ROM_BASE <= v < ROM_BASE + len(hack)):
+            continue
+        out.append({"at": p, "in_function": symbol_at(syms, p), "target": (v & ~1) - ROM_BASE,
+                    "target_symbol": label(base, syms, (v & ~1) - ROM_BASE)})
+    return out
+
+
+def literal_changes(base: bytes, hack: bytes, syms: list[tuple[int, str]], lo: int, hi: int) -> list[dict]:
+    """Pointer words in rom[lo:hi] that point somewhere else in the hack. `old` says what the base pointed at (a decomp
+    symbol, so 'the title screen background'), `new` where the hack points: free space or another symbol."""
+    out = []
+    for p in range(lo & ~3, min(hi, len(hack)) - 3, 4):
+        a, b = int.from_bytes(base[p:p + 4], "little"), int.from_bytes(hack[p:p + 4], "little")
+        if a == b or not (ROM_BASE <= a < ROM_BASE + len(base)) or not (ROM_BASE <= b < ROM_BASE + len(hack)):
+            continue
+        o, n = (a & ~1) - ROM_BASE, (b & ~1) - ROM_BASE
+        used = not is_free(base, n)
+        out.append({"at": p, "in_function": symbol_at(syms, p), "old": symbol_at(syms, o), "new": symbol_at(syms, n) if used else f"free space 0x{n:06X}",
+                    "new_offset": n, "new_is_free_space": not used})
+    return out
+
+
+def calls(rom: bytes, syms: list[tuple[int, str]], start: int, limit: int = 400, base: bytes = b"") -> dict:
+    """Walk the new code at `start` until it returns; names every `bl` target the base map knows. Returns {size, calls}."""
+    lines = disassemble(rom, start, min(len(rom), start + limit * 2))
+    names: list[str] = []
+    n = 0
+    for ln in lines:
+        n += 1
+        m = re.search(r"\bbl\s+0x([0-9a-f]+)", ln)
+        if m:
+            t = int(m[1], 16) - ROM_BASE
+            nm = label(base, syms, t) if base else symbol_at(syms, t)
+            if nm not in names:
+                names.append(nm)
+        if re.search(r"\b(bx lr|pop \{[^}]*\bpc\}|bx r\d)\b", ln) and n > 2:
+            break
+    return {"instructions": n, "calls": names}
+
+
+def follow(base: bytes, hack: bytes, map_text: str, names: set[str] | None = None) -> dict:
+    """For every function the hack changed: its repointed data words, and its in-place hooks with what the new code calls."""
+    syms = parse_symbols(map_text)
+    res = diff(base, hack, map_text)
+    fns = {f for v in res.values() for f in v["functions"]} if names is None else names
+    mod_of = {f: m for m, v in res.items() for f in v["functions"]}
+    out = {}
+    for n, (lo, hi) in function_ranges(map_text, fns, len(base)).items():
+        lits = literal_changes(base, hack, syms, lo, hi)
+        hooks = find_hooks(base, hack, syms, lo, hi)
+        for h in hooks:
+            h.update(calls(hack, syms, h["target"], base=base))
+        if lits or hooks:
+            out[n] = {"module": mod_of.get(n), "repointed": lits, "hooks": hooks}
+    return out

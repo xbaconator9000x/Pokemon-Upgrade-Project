@@ -38,3 +38,20 @@ def test_changed_bytes_are_attributed_to_module_and_function():
 
 def test_identical_roms_report_nothing():
     assert codediff.diff(rom(), rom(), MAP) == {}
+
+
+def test_follow_names_repointed_data_and_hooks():
+    syms = [(0x100, "CB2_InitTitleScreen"), (0x200, "gGraphics_TitleScreen_Logo")]
+    base = bytearray(b"\xff" * 0x400)
+    base[0x100:0x140] = bytes(range(0x40))
+    base[0x200:0x210] = bytes(16)
+    base[0x120:0x124] = (0x08000200).to_bytes(4, "little")  # literal pointing at the logo graphics
+    hack = bytearray(base)
+    hack[0x120:0x124] = (0x08000300).to_bytes(4, "little")  # repointed into free space
+    hack[0x100:0x104] = bytes([0x00, 0x4B, 0x18, 0x47])  # ldr r3,[pc,#0]; bx r3
+    hack[0x104:0x108] = (0x08000341).to_bytes(4, "little")  # jump to new code (Thumb)
+    hack[0x340:0x344] = bytes([0x70, 0x47, 0, 0])  # bx lr
+    mp = " .text 0x08000100 0x100 build/src/title_screen.o\n 0x08000100 CB2_InitTitleScreen\n .rodata 0x08000200 0x10 build/src/title_screen.o\n 0x08000200 gGraphics_TitleScreen_Logo\n"
+    r = codediff.follow(bytes(base), bytes(hack), mp, {"CB2_InitTitleScreen"})["CB2_InitTitleScreen"]
+    assert r["repointed"][0]["old"] == "gGraphics_TitleScreen_Logo" and r["repointed"][0]["new_is_free_space"]
+    assert r["hooks"][0]["target"] == 0x340 and "new content" in r["hooks"][0]["target_symbol"]

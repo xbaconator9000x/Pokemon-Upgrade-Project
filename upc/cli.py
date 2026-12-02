@@ -176,6 +176,18 @@ def cmd_codediff(a: argparse.Namespace) -> int:
     hack = Path(a.rom).read_bytes()
     map_text = Path(a.map).read_text()
     res = codediff.diff(base, hack, map_text)
+    if a.follow:
+        fol = codediff.follow(base, hack, map_text)
+        for n, v in fol.items():
+            print(f"{n}  ({v['module']})")
+            for r in v["repointed"]:
+                print(f"   data   {r['old']}  ->  {r['new']}")
+            for h in v["hooks"]:
+                print(f"   hook   {h['in_function']}  ->  {h['target_symbol']}  ({h['instructions']} instructions; calls {', '.join(h['calls'][:4]) or 'nothing'})")
+        print(f"{len(fol)} functions repoint data or jump to new code")
+        if a.report:
+            Path(a.report).write_text(json.dumps(fol, indent=1))
+        return 0
     if a.disasm:
         fr = codediff.function_ranges(map_text, {f for v in res.values() for f in v["functions"]} if a.disasm == "all" else {a.disasm}, len(base))
         for n, (lo, hi) in sorted(fr.items(), key=lambda kv: kv[1]):
@@ -244,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--base", required=True, help="the vanilla ROM the hack is built on (the decomp's matching build)")
     p.add_argument("--map", required=True, help="that build's pokefirered.map")
     p.add_argument("--disasm", help="print the Thumb instructions that differ for this function, or 'all'")
+    p.add_argument("--follow", action="store_true", help="per changed function: which data it now points at, and which hooks jump into new code")
     p.add_argument("--report", help="write the per module result as JSON")
     p.set_defaults(fn=cmd_codediff)
     p = sub.add_parser("doctor", help="report what in a ROM cannot be mapped or exported (unmapped constants, hack signs)")
