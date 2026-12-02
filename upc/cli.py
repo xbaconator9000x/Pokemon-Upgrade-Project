@@ -169,6 +169,35 @@ def cmd_export(a: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+def cmd_codediff(a: argparse.Namespace) -> int:
+    """Which decomp modules (title screen, main menu, ...) a hack ROM changed against the matching vanilla ROM."""
+    from . import codediff
+    base = Path(a.base).read_bytes()
+    hack = Path(a.rom).read_bytes()
+    map_text = Path(a.map).read_text()
+    res = codediff.diff(base, hack, map_text)
+    if a.disasm:
+        fr = codediff.function_ranges(map_text, {f for v in res.values() for f in v["functions"]} if a.disasm == "all" else {a.disasm}, len(base))
+        for n, (lo, hi) in sorted(fr.items(), key=lambda kv: kv[1]):
+            old, new = codediff.disassemble(base, lo, hi), codediff.disassemble(hack, lo, hi)
+            print(f"== {n} ({ROM_BASE_STR}{lo:06X}): {sum(1 for x, y in zip(old, new) if x != y)} of {len(old)} instructions differ")
+            for x, y in zip(old, new):
+                if x != y:
+                    print(f"   - {x}\n   + {y}")
+        return 0
+    rows = sorted(res.items(), key=lambda kv: -(kv[1]["code_changed"] + kv[1]["data_changed"]))
+    print(f"{len(res)} modules differ from the base ROM; {sum(v['code_changed'] for v in res.values())} code bytes changed")
+    for m, v in rows:
+        fns = ", ".join(v["functions"][:5]) + (" ..." if len(v["functions"]) > 5 else "")
+        print(f"{m:38s} code {v['code_changed']:6d}  data {v['data_changed']:7d}  {fns}")
+    if a.report:
+        Path(a.report).write_text(json.dumps(res, indent=1))
+    return 0
+
+
+ROM_BASE_STR = "0x08"
+
+
 def cmd_doctor(a: argparse.Namespace) -> int:
     from . import doctor
     rom = Rom.load(a.rom)
@@ -210,6 +239,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
     p.set_defaults(fn=cmd_export)
+    p = sub.add_parser("codediff", help="which decomp modules a hack ROM changed against the matching vanilla ROM and its linker map")
+    p.add_argument("rom", help="the hack ROM")
+    p.add_argument("--base", required=True, help="the vanilla ROM the hack is built on (the decomp's matching build)")
+    p.add_argument("--map", required=True, help="that build's pokefirered.map")
+    p.add_argument("--disasm", help="print the Thumb instructions that differ for this function, or 'all'")
+    p.add_argument("--report", help="write the per module result as JSON")
+    p.set_defaults(fn=cmd_codediff)
     p = sub.add_parser("doctor", help="report what in a ROM cannot be mapped or exported (unmapped constants, hack signs)")
     p.add_argument("rom")
     p.add_argument("tree", nargs="?", help="optional expansion checkout: also dry-run every exporter against it")
