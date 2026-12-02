@@ -90,4 +90,6 @@ def test_translator_refers_to_maps_by_name():
     from upc import translate
     assert translate._map_ref(3, 0) == "MAP_PALLET_TOWN"
     assert translate._map_ref(0x7F, 0x7F) == "MAP_DYNAMIC"
-    assert translate._map_ref(200, 5) == "0xC805"
+    assert translate._map_ref(200, 5) == "MAP_UPC_UNMAPPED_200_5"  # a hack's own map: a placeholder the exporter defines
+    assert (200, 5) in translate.UNMAPPED_MAP_REFS
+    translate.UNMAPPED_MAP_REFS.clear()

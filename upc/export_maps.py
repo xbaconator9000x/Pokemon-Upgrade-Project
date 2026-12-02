@@ -9,6 +9,7 @@ get a generated label and are reported. Script bodies, text, tilesets and graphi
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from .export import TABLES as FRTABLES
@@ -28,9 +29,19 @@ def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
     return n
 
 
-def _cname(ent) -> str:
-    """The expansion's constant for a FireRed map entry (some FRLG maps are renamed, e.g. MAP_UNION_ROOM_FRLG)."""
-    return (ent.get("exp_const") or ent["const"]) if ent else "MAP_UNKNOWN"
+def _cname(ent, group: int | None = None, num: int | None = None) -> str:
+    """The expansion's constant for a FireRed map entry (some FRLG maps are renamed, e.g. MAP_UNION_ROOM_FRLG). A map the
+    expansion does not have (a hack's own) gets a placeholder constant that `_write_unmapped_maps` defines."""
+    if ent:
+        return ent.get("exp_const") or ent["const"]
+    if group is None:
+        return "MAP_UNDEFINED"
+    from . import translate
+    translate.UNMAPPED_MAP_REFS.add((group, num))
+    return f"MAP_UPC_UNMAPPED_{group}_{num}"
+
+
+_VALID_ITEMS: set[str] = set()
 
 
 VALID: dict[str, set[str]] = {}  # constants the target tree defines, set by export_maps (empty = no check)
@@ -90,7 +101,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
         out["connections"] = []
         for c in m["connections"]:
             tgt = T["maps"].get(f"{c['group']}.{c['map']}")
-            out["connections"].append({"map": _cname(tgt), "offset": c["offset"],
+            out["connections"].append({"map": _cname(tgt, c["group"], c["map"]), "offset": c["offset"],
                                        "direction": DIRS.get(c["direction"], str(c["direction"]))})
     ev = m.get("events", {"objects": [], "warps": [], "coords": [], "bgs": []})
     objs = []
@@ -100,7 +111,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
             tgt = T["maps"].get(f"{o['trainer_range_or_berry']}.{o['trainer_type']}")
             objs.append({"type": "clone", "graphics_id": _name("gfx", o["graphics_id"], rep), "x": o["x"], "y": o["y"],
                          "target_local_id": (st or {}).get("target_local_id") or str(o["elevation"]),
-                         "target_map": _cname(tgt)})
+                         "target_map": _cname(tgt, o["trainer_range_or_berry"], o["trainer_type"])})
             continue
         st = stock_obj.take((o["x"], o["y"]))
         d = {}
@@ -136,7 +147,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
         tgt = T["maps"].get(f"{w['dest_group']}.{w['dest_map']}")
         dyn = w["dest_group"] == 0x7F and w["dest_map"] == 0x7F
         out["warp_events"].append({"x": w["x"], "y": w["y"], "elevation": w["elevation"],
-                                   "dest_map": "MAP_DYNAMIC" if dyn else _cname(tgt),
+                                   "dest_map": "MAP_DYNAMIC" if dyn else _cname(tgt, w["dest_group"], w["dest_map"]),
                                    "dest_warp_id": "WARP_ID_DYNAMIC" if dyn and w["warp_id"] == 0x7F else str(w["warp_id"])})
     out["coord_events"] = []
     for c in ev["coords"]:
@@ -153,18 +164,45 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
         if b["kind"] == 7:
             raw = bytes.fromhex(b["data"])
             item, flag_idx, qu = int.from_bytes(raw[:2], "little"), raw[2], raw[3]
+            iname = FRTABLES["items"].get(str(item), f"ITEM_{item}")
+            if _VALID_ITEMS and iname not in _VALID_ITEMS:  # an item id a hack uses that the expansion has no constant for
+                rep.setdefault("unknown_hidden_items", []).append(f"{ent['const']}: {iname}")
+                iname = "ITEM_NONE"
             out["bg_events"].append({"type": "hidden_item", **base,
-                                     "item": FRTABLES["items"].get(str(item), f"ITEM_{item}"),
+                                     "item": iname,
                                      "flag": _flag(1000 + flag_idx, rep), "quantity": qu & 0x7F, "underfoot": bool(qu >> 7)})
         elif b["kind"] <= 4:
             st = stock_bg.take((b["x"], b["y"]))
-            label = roots.get(("bg", bk)) or (st or {}).get("script") or f"{exp['name']}_EventScript_{b['script_offset']:06X}"
+            label = roots.get(("bg", bk)) or (st or {}).get("script") or (f"{exp['name']}_EventScript_{b['script_offset']:06X}" if b["script_offset"] else "0x0")
             if not st and ("bg", bk) not in roots:
                 rep.setdefault("generated_script_labels", []).append(label)
             out["bg_events"].append({"type": "sign", **base, "player_facing_dir": FACING[b["kind"]], "script": label})
         else:
             rep.setdefault("bg_kind_unsupported", []).append(f"{ent['const']}:{b['kind']}")
     return out
+
+
+_UNMAPPED_BEGIN = "    // UPC unmapped maps begin"
+_UNMAPPED_END = "    // UPC unmapped maps end"
+
+
+def _write_unmapped_maps(tree: Path, refs: set) -> list[str]:
+    """Scripts of a hack can warp to maps the expansion does not have. Each gets a placeholder constant that equals MAP_DYNAMIC
+    (a warp there uses the dynamic warp data), so the tree compiles; the list says which warps need a real map."""
+    p = Path(tree) / "include/constants/maps.h"
+    if not p.exists():
+        return []
+    text = p.read_text()
+    text = re.sub(re.escape(_UNMAPPED_BEGIN) + r".*?" + re.escape(_UNMAPPED_END) + r"\n", "", text, flags=re.S)
+    names = [f"MAP_UPC_UNMAPPED_{g}_{n}" for g, n in sorted(refs)]
+    if names:
+        block = _UNMAPPED_BEGIN + "\n" + "".join(f"    {n} = (0x7F | (0x7F << 8)),\n" for n in names) + _UNMAPPED_END + "\n"
+        m = re.search(r"^[ \t]*MAP_UNDEFINED\s*=.*\n", text, re.M)
+        if not m:
+            return []
+        text = text[:m.end()] + block + text[m.end():]
+    p.write_text(text)
+    return names
 
 
 def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep: dict):
@@ -174,6 +212,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     from . import translate
     decoded = scr.decode_all(rom, maps)
     translate.specials.load_tree(tree)
+    translate.UNMAPPED_MAP_REFS.clear()
     plan = xs.Plan(rom, maps, decoded, T, tree, only)
     names = plan.selected_names()
     stock = xs.stock_blocks_of(tree, names)  # read before the files are replaced
@@ -211,6 +250,10 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     tile_pairs: list = []
     plan = None
     script_rep: dict = {}
+    _VALID_ITEMS.clear()
+    ih = Path(tree) / "include/constants/items.h"
+    if ih.exists():
+        _VALID_ITEMS.update(re.findall(r"\b(ITEM_[A-Z0-9_]+)\b", ih.read_text()))
     if scripts:
         plan, script_rep = _export_scripts(rom, maps, tree, only, rep)
     for m in maps["maps"]:
@@ -243,6 +286,8 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
             rep.setdefault("layout_not_exported", []).append(ent["const"])
         done += 1
     layouts_path.write_text(json.dumps(layouts, indent=2) + "\n")
+    from . import translate as _tr
+    unmapped = _write_unmapped_maps(tree, _tr.UNMAPPED_MAP_REFS)
     tile_rep = None
     if tilesets:
         from .export_tilesets import export_tilesets
@@ -254,5 +299,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     out.update({"scripts": script_rep})
     if tile_rep is not None:
         out["tilesets"] = tile_rep
+    if unmapped:
+        out["unmapped_map_refs"] = unmapped
     out.update({"written_maps": written, "maps_written": done, "maps_without_expansion_counterpart": skipped})
     return out

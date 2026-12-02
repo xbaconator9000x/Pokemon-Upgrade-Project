@@ -122,6 +122,9 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_species
         for k, _ in data:
             report[k] = getattr(export_species, "export_" + k)(rom, tree, dry_run=a.data_dry_run)
+    if (a.maps or a.all) and not a.no_scripts and not a.data_dry_run:
+        from . import sanitize
+        report["sanitize"] = sanitize.sanitize(tree)
     if a.graphics:
         from . import export_graphics
         report["graphics"] = export_graphics.export_graphics(rom, tree, dry_run=a.data_dry_run)
@@ -158,7 +161,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         sc["translation_issue_count"] = len(issues)
         if a.report:
             Path(a.report).with_name("translation_issues_export.json").write_text(json.dumps(issues, indent=1))
-    text = json.dumps(report, indent=1)
+    text = json.dumps(report, indent=1, default=lambda o: sorted(o, key=str) if isinstance(o, (set, frozenset)) else str(o))
     if a.report:
         Path(a.report).write_text(text)
     print(text)

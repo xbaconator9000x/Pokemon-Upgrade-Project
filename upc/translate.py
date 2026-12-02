@@ -18,11 +18,20 @@ _TRAINER_NAMES = _json.loads((_Path(__file__).parent / "data" / "frlg_tables.jso
 _MAP_NAMES = {k: v["const"] for k, v in _json.loads((_Path(__file__).parent / "data" / "frlg_maps.json").read_text())["maps"].items()}
 
 
+UNMAPPED_MAP_REFS: set[tuple[int, int]] = set()
+
+
 def _map_ref(group: int, num: int) -> str:
     """The expansion renumbers its FRLG map groups, so refer to maps by constant, not by FireRed's group and number."""
     if group == 0x7F and num == 0x7F:
         return "MAP_DYNAMIC"
-    return _MAP_NAMES.get(f"{group}.{num}") or f"0x{(group << 8) | num:04X}"
+    name = _MAP_NAMES.get(f"{group}.{num}")
+    if name:
+        return name
+    # a map the expansion does not have (a hack's own): a named placeholder that compiles and is listed for the exporter's report
+    ref = f"MAP_UPC_UNMAPPED_{group}_{num}"
+    UNMAPPED_MAP_REFS.add((group, num))
+    return ref
 from .scripts import TRAINER_BATTLE_TYPES, load_defs
 
 # FireRed command -> expansion macro of the same job (same opcode, compatible layout).

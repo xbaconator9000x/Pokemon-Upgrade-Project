@@ -45,9 +45,16 @@ def _title(ids: dict, k: int, kind: str, report: dict, default: str) -> str:
     return v
 
 
+TRAINER_NAME_LENGTH = 10  # include/constants/global.h
+
+
 def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
     T = TABLES
-    lines = [f"=== {const} ===", f"Name: {t['name']}"]
+    name = t["name"]
+    if len(name) > TRAINER_NAME_LENGTH:  # a hack can use a longer name than the expansion's array holds
+        report.setdefault("names_truncated", []).append(f"{const}: {name}")
+        name = name[:TRAINER_NAME_LENGTH]
+    lines = [f"=== {const} ===", f"Name: {name}"]
     lines.append("Class: " + _title(T["trainer_class"], t["trainer_class"], "class", report, "Pkmn Trainer 1"))
     lines.append("Pic: " + _title(T["trainer_pic"], t["pic"], "pic", report, "Hiker Frlg"))
     gm = t["gender_music"]
