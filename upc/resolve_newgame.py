@@ -90,8 +90,8 @@ def apply(tree: Path, found: dict, dry_run: bool = False) -> dict:
         # before CB2_NewGame. Going to CB2_NewGame directly from the menu crashes.
         body = (
             f"// {MARK}: this hack starts the game without the Oak intro\n"
-            "static void CB2_UpcSkipToNewGame(void)\n{\n    static const u8 sUpcRivalName[] = _(\"BLUE\");\n\n    if (!UpdatePaletteFade())\n    {\n"
-            "        StringCopy_PlayerName(gSaveBlock1Ptr->rivalName, sUpcRivalName); // NewGameInitData copies it, so it must be terminated\n"
+            "static void CB2_UpcSkipToNewGame(void)\n{\n    static const u8 sUpcRivalName[] = _(\"\");\n\n    if (!UpdatePaletteFade())\n    {\n"
+            "        StringCopy_PlayerName(gSaveBlock1Ptr->rivalName, sUpcRivalName); // the hack leaves the rival unnamed; NewGameInitData copies this name, so it must at least be terminated\n"
             "        gSaveBlock2Ptr->playerGender = MALE;\n        ResetSpriteData();\n        FreeAllSpritePalettes();\n        ResetTasks();\n        SetMainCallback2(CB2_NewGame);\n    }\n}\n\n"
             "void StartNewGameSceneFrlg(void)\n{\n    FadeOutBGM(4);\n    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);\n"
             "    SetMainCallback2(CB2_UpcSkipToNewGame);\n}"
