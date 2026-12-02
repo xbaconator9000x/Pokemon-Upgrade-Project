@@ -334,7 +334,9 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
         pal_raw = rom.raw(t["palettes"], 16 * 32)
         stock = tree / files["metatiles"]
         if stock.exists():
-            n = stock.stat().st_size // 16  # the expansion's own count, so unused trailing metatiles are kept
+            # the expansion's own count keeps unused trailing metatiles; a hack that grew the tileset needs the higher
+            # count its layouts use, or its extra metatiles are cut off and the map draws the wrong tiles
+            n = max(stock.stat().st_size // 16, used.get(off, 0))
             hints += 1
         else:
             n = used.get(off, 0)
@@ -356,3 +358,39 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
             "layout_tilesets_unknown_to_tree": sorted(unnamed), "errors": errors,
             "metatile_count_from_tree": hints,
             "animations": "not exported: the expansion's own animation callbacks and frames are kept"}
+
+
+def _pal_block(rel_dir: str, name: str) -> str:
+    rows = ",\n".join(f'    INCGFX_U16("data/tilesets/{rel_dir}/palettes/{i:02d}.pal", ".gbapal")' for i in range(16))
+    return f"\nconst u16 gTilesetPalettes_{name}[][16] =\n{{\n{rows},\n}};\n"
+
+
+def add_new_tileset(tree: Path, name: str, secondary: bool) -> None:
+    """Declare a tileset the hack made (no counterpart in the expansion) in the expansion's own tileset tables, so
+    export_tilesets treats it like any other name. `name` is the C suffix, e.g. Upc_2d4c14. Idempotent."""
+    tree = Path(tree)
+    base = tree / "src/data/tilesets"
+    base.mkdir(parents=True, exist_ok=True)
+    rel = ("secondary/" if secondary else "primary/") + name.lower()
+    hd = base / "headers.h"
+    old = hd.read_text() if hd.exists() else ""
+    if f"gTileset_{name} =" in old:
+        return
+    kind = ".4bpp.fastSmol" if secondary else ".4bpp.smol"
+    with open(base / "graphics.h", "a") as f:
+        f.write(_pal_block(rel, name))
+        f.write(f'\nconst u32 gTilesetTiles_{name}[] = INCGFX_U32("data/tilesets/{rel}/tiles.png", "{kind}");\n')
+    with open(base / "metatiles.h", "a") as f:
+        f.write(f'\nconst u16 gMetatiles_{name}[] = INCBIN_U16("data/tilesets/{rel}/metatiles.bin");\n'
+                f'const u16 gMetatileAttributes_{name}[] = INCBIN_U16("data/tilesets/{rel}/metatile_attributes.bin");\n')
+    with open(hd, "a") as f:
+        f.write(f"\nconst struct Tileset gTileset_{name} =\n{{\n    .isCompressed = TRUE,\n"
+                f"    .isSecondary = {'TRUE' if secondary else 'FALSE'},\n    .tiles = gTilesetTiles_{name},\n"
+                f"    .palettes = gTilesetPalettes_{name},\n    .metatiles = gMetatiles_{name},\n"
+                f"    .metatileAttributes = gMetatileAttributes_{name},\n    .callback = NULL,\n}};\n")
+    th = tree / "include/tilesets.h"
+    if th.exists():
+        t = th.read_text()
+        line = f"extern const struct Tileset gTileset_{name};\n"
+        if line not in t:
+            th.write_text(t.replace("\n#endif", line + "\n#endif", 1) if "\n#endif" in t else t + line)

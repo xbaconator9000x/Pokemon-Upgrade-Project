@@ -16,11 +16,23 @@ GROUP = "gMapGroup_UpcHack_Frlg"
 FALLBACK_TILESETS = ("gTileset_General_Frlg", "gTileset_GenericBuilding1")
 
 
+def _is_tileset(rom, off) -> bool:
+    from .export_tilesets import read_tileset, decode_tiles
+    try:
+        t = read_tileset(rom, off)
+        if t is None:
+            return False
+        decode_tiles(rom, t)
+        return True
+    except Exception:
+        return False
+
+
 def new_map_name(group: int, num: int) -> str:
     return f"UpcMap{group}_{num}"
 
 
-def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False) -> dict:
+def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False, rom=None) -> dict:
     """Add every map in `maps` that `T` does not know. `T` is the exporter's table (mutated); `extra_tables` are other
     {"g.n": const} lookups to update (translate's, the encounter exporter's). Returns a report."""
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
@@ -31,7 +43,7 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
         if L and L["exp"] and l and f"{x['group']}.{x['num']}" in T["maps"]:
             known[l["primary_tileset_offset"]] = L["exp"]["primary_tileset"]
             known[l["secondary_tileset_offset"]] = L["exp"]["secondary_tileset"]
-    rep = {"new_maps": 0, "new_layouts": 0, "new_tilesets": []}
+    rep = {"new_maps": 0, "new_layouts": 0, "new_tilesets": [], "new_tileset_defs": []}
     names: list[str] = []
     for x in maps["maps"]:
         key = f"{x['group']}.{x['num']}"
@@ -43,6 +55,16 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
         l = lay_by_off.get(x["layout_offset"])
         if str(lid) not in T["layouts"] and l:
             pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
+            if rom is not None:  # a tileset the hack made: a new expansion tileset named by its ROM offset
+                for off, sec_flag in ((l["primary_tileset_offset"], False), (l["secondary_tileset_offset"], True)):
+                    if off not in known and _is_tileset(rom, off):
+                        tname = f"Upc_{off:x}"
+                        if not dry_run:
+                            from .export_tilesets import add_new_tileset
+                            add_new_tileset(tree, tname, sec_flag)
+                        known[off] = "gTileset_" + tname
+                        rep["new_tileset_defs"].append(f"gTileset_{tname} <- {hex(off)}")
+                pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
             if pri is None or sec is None:
                 rep["new_tilesets"].append(f"{name}: {hex(l['primary_tileset_offset'])} / {hex(l['secondary_tileset_offset'])}")
             d = f"Upc_Layout_{lid}_Frlg"

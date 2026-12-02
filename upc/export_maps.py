@@ -254,7 +254,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     rep: dict = {}
     if new_maps and only is None:  # a hack's own maps: give them names, a layout and a group so everything below treats them like any map
         from . import export_encounters, export_newmaps, translate
-        rep["new_maps"] = export_newmaps.register(maps, tree, T, [translate._MAP_NAMES, export_encounters.MAPS])
+        rep["new_maps"] = export_newmaps.register(maps, tree, T, [translate._MAP_NAMES, export_encounters.MAPS], rom=rom if tilesets else None)
     from .export import expansion_constants
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")

@@ -175,3 +175,32 @@ def test_bad_compression_is_an_error_not_a_crash(tmp_path):
     rom2 = Rom(bytes(data), "x")
     rep = ts.export_tilesets(rom2, [(LAYOUT, ENTRY)], make_tree(tmp_path, False), [LAYOUT])
     assert rep["errors"] and rep["tilesets_written"] == 1
+
+
+def test_grown_tileset_keeps_the_hacks_extra_metatiles(tmp_path):
+    """The stock file has 4 metatiles; the hack's layouts use a higher one, so the count must grow, not be cut to stock."""
+    tree = make_tree(tmp_path, with_stock_files=True)
+    rom = make_rom(prim_meta=8)
+    data = bytearray(rom.data)
+    data[0xB00:0xB02] = struct.pack("<H", 6)  # block uses primary metatile 6 (count 7)
+    lay = dict(LAYOUT)
+    rep = ts.export_tilesets(Rom(bytes(data), "x"), [(lay, ENTRY)], tree, [lay], remap_behaviors=False)
+    assert (tmp_path / "data/tilesets/primary/a/metatiles.bin").stat().st_size == 16 * 7
+    assert [t["metatiles"] for t in rep["tilesets"]][0] == 7
+
+
+def test_new_tileset_is_declared_then_exported_like_any_other(tmp_path):
+    tree = make_tree(tmp_path, with_stock_files=False)
+    (tree / "include").mkdir()
+    (tree / "include/tilesets.h").write_text("extern const struct Tileset gTileset_A;\n\n#endif //GUARD\n")
+    ts.add_new_tileset(tree, "Upc_1040", secondary=True)
+    ts.add_new_tileset(tree, "Upc_1040", secondary=True)  # idempotent
+    known = ts.parse_tree(tree)
+    assert known["gTileset_Upc_1040"]["secondary"] is True
+    assert known["gTileset_Upc_1040"]["tiles"] == "data/tilesets/secondary/upc_1040/tiles.png"
+    assert (tree / "src/data/tilesets/headers.h").read_text().count("gTileset_Upc_1040 =") == 1
+    assert "extern const struct Tileset gTileset_Upc_1040;" in (tree / "include/tilesets.h").read_text()
+    ent = {"primary_tileset": "gTileset_A", "secondary_tileset": "gTileset_Upc_1040"}
+    rep = ts.export_tilesets(make_rom(), [(LAYOUT, ent)], tree, [LAYOUT], remap_behaviors=False)
+    assert not rep["errors"] and rep["tilesets_written"] == 2
+    assert (tree / "data/tilesets/secondary/upc_1040/metatiles.bin").exists()
