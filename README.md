@@ -33,7 +33,7 @@ Step 1 works for vanilla FireRed, and step 3 (export into the expansion's FireRe
 | `upc doctor`: tables found, unmapped constants, signs of binary hacks | working, run in CI on the vanilla ROM |
 | One command pipeline (`upc export ROM TREE --all`) and a quick start | working, see [docs/USING.md](docs/USING.md) |
 | Export move effects and secondary effect chances (FireRed effect ids to the expansion's `EFFECT_*` and `additionalEffects`), King's Rock | working behind `--effects`, proven in CI: zero remaining differences after export, an edited hack's changed effect and chance arrive, `doctor` lists unmapped effect ids (see docs/data_export.md) |
-| Export species pictures (front, back, palettes, party icons, footprints), trainer front pictures, item icons and overworld sprite sheets | working behind `--graphics`, proven in CI: zero remaining differences, an edited sprite, palette and item palette arrive, a picture of an exported Pokemon (summary screen) is taken in the built game |
+| Export species pictures (front, back, palettes, party icons, footprints), trainer front pictures, item icons, overworld sprite sheets and picture sizes and offsets | working behind `--graphics`, proven in CI: zero remaining differences, an edited sprite, palette and item palette arrive, a picture of an exported Pokemon (summary screen) is taken in the built game |
 | Item hold and use effects, overworld sprite animations, trainer back pictures, interface graphics, species picture offsets, cries, music and sound, region map layout | not exported (known gaps, listed by `upc doctor`) |
 | Identifying binary hacks (CFRU, DPE and custom code) | stretch goal |
 

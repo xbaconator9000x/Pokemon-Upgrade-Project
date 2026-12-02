@@ -423,3 +423,44 @@ def export_object_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep["no_file"] = rep["no_file"][:20]
     rep["frame_mismatch"] = rep["frame_mismatch"][:20]
     return _summarise(rep)
+
+
+COORD_FIELDS = (("front", 0, "frontPicSize"), ("front", 1, "frontPicYOffset"), ("back", 0, "backPicSize"), ("back", 1, "backPicYOffset"))
+
+
+def export_pic_coords(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """Where the front and back pictures sit: `frontPicSize`, `frontPicYOffset`, `backPicSize`, `backPicYOffset` from the ROM's
+    coordinate tables. The whole expression is replaced (the expansion picks a value by `P_GBA_STYLE_SPECIES_GFX`; the ROM's
+    value is written for both), so the result does not depend on the setting."""
+    tree = Path(tree)
+    co = firered_gfx.read_pic_coords(rom)
+    al = aliases(tree, "species.h", "SPECIES_")
+    by_name = {}
+    for sid, c in co.items():
+        n = TABLES["species"].get(str(sid))
+        if n and n != "SPECIES_NONE" and not 252 <= sid <= 276:
+            by_name[al.get(n, n)] = c
+    diff: dict[str, list[str]] = {}
+    seen = set()
+    for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):
+        text = f.read_text()
+        out_t, pos = [], 0
+        for name, a, b in _blocks(text, "SPECIES_"):
+            c = by_name.get(name)
+            if c is None:
+                continue
+            seen.add(name)
+            body = text[a:b]
+            for which, i, field in COORD_FIELDS:
+                v = c[which][i]
+                want = f"MON_COORDS_SIZE({(v >> 4) * 8}, {(v & 15) * 8})" if i == 0 else str(v)
+                pat = re.compile(r"^( {1,8}\." + field + r"\s*=\s*)(.*?)(,[ \t]*)$", re.M)
+                if any(m[2].strip() != want for m in pat.finditer(body)):
+                    diff.setdefault(field, []).append(name)
+                    body = pat.sub(lambda m: m[1] + want + m[3], body)
+            out_t.append(text[pos:a] + body)
+            pos = b
+        out_t.append(text[pos:])
+        if not dry_run and "".join(out_t) != text:
+            f.write_text("".join(out_t))
+    return _summarise({"differences": diff, "species_matched": len(seen)})

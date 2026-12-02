@@ -156,3 +156,38 @@ def test_anchors_find_the_tables_by_structure():
     r = Rom(bytes(d), "x")
     assert fg.anchor_object_graphics(r) == 0x400
     assert fg.anchor_object_palettes(r) == 0x1000
+
+
+def test_pic_coords_are_found_by_vote_and_read():
+    rows = [(0x88, 0)] + [(0x55, 16), (0x66, 10), (0x87, 4), (0x55, 13), (0x76, 9), (0x88, 1), (0x65, 12), (0x76, 9)] + [(0x44, 3)] * 20
+    d = bytearray(0x400)
+    for i, (s, y) in enumerate(rows):
+        d[0x100 + 4 * i:0x100 + 4 * i + 2] = bytes([s, y])
+    r = Rom(bytes(d), "x")
+    assert fg._coord_sig("5510660a") == bytes.fromhex("5510000066" "0a0000")
+    assert fg.anchor_pic_coords(r, "front") == 0x100
+
+
+def test_pic_coords_export_replaces_both_branches(tmp_path, monkeypatch):
+    from upc import export_species
+    d = tmp_path / "src/data/pokemon/species_info"
+    d.mkdir(parents=True)
+    (tmp_path / "include/constants").mkdir(parents=True)
+    (tmp_path / "include/constants/species.h").write_text("")
+    (d / "gen_1_families.h").write_text("""\
+    [SPECIES_BULBASAUR] =
+    {
+        .frontPicSize = P_GBA_STYLE_SPECIES_GFX ? MON_COORDS_SIZE(32, 40) : MON_COORDS_SIZE(40, 40),
+        .frontPicYOffset = P_GBA_STYLE_SPECIES_GFX ? 14 : 13,
+        .backPicSize = MON_COORDS_SIZE(64, 64),
+        .backPicYOffset = 0,
+    },
+""")
+    monkeypatch.setattr(fg, "read_pic_coords", lambda rom: {1: {"front": (0x55, 16), "back": (0x64, 3)}})
+    monkeypatch.setitem(export_species.TABLES["species"], "1", "SPECIES_BULBASAUR")
+    rep = eg.export_pic_coords(Rom(bytes(0x100), "x"), tmp_path)
+    text = (d / "gen_1_families.h").read_text()
+    assert ".frontPicSize = MON_COORDS_SIZE(40, 40)," in text and ".frontPicYOffset = 16," in text
+    assert ".backPicSize = MON_COORDS_SIZE(48, 32)," in text and ".backPicYOffset = 3," in text
+    assert rep["difference_counts"] == {"frontPicSize": 1, "frontPicYOffset": 1, "backPicSize": 1, "backPicYOffset": 1}
+    assert eg.export_pic_coords(Rom(bytes(0x100), "x"), tmp_path)["differences"] == {}

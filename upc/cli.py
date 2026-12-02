@@ -127,6 +127,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         report["graphics"] = export_graphics.export_graphics(rom, tree, dry_run=a.data_dry_run)
         report["trainer_graphics"] = export_graphics.export_trainer_graphics(rom, tree, dry_run=a.data_dry_run)
         report["item_graphics"] = export_graphics.export_item_graphics(rom, tree, dry_run=a.data_dry_run)
+        report["pic_coords"] = export_graphics.export_pic_coords(rom, tree, dry_run=a.data_dry_run)
         report["object_graphics"] = export_graphics.export_object_graphics(rom, tree, dry_run=a.data_dry_run)
     if a.effects:
         from . import export_effects

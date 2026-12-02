@@ -61,7 +61,9 @@ def main(root: Path) -> None:
     tiles = bytearray(png_to_tiles(red.read_bytes()))
     tiles[0:32] = bytes([0x55]) * 32
     red.write_bytes(tiles_to_png(bytes(tiles), None, 18))
-    print("applied 16 edits")
+    # where Bulbasaur's front picture sits: y offset 16 becomes 20
+    sub(root / "src/data/pokemon_graphics/front_pic_coordinates.h", r"(\[SPECIES_BULBASAUR\] =\s*\{\s*\.size = MON_COORDS_SIZE\(\d+, \d+\),\s*\.y_offset = )16", r"\g<1>20", flags=re.S)
+    print("applied 17 edits")
 
 
 if __name__ == "__main__":

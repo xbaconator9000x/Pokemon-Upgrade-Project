@@ -353,3 +353,37 @@ def object_sheet(rom: Rom, g: dict, frames: int) -> bytes | None:
     if lo + frames * g["size"] > rom.size:
         return None
     return rom.raw(lo, frames * g["size"])
+
+
+# ---- front and back picture coordinates ------------------------------------------------------------------------------
+COORD_WINDOWS = {
+    "front": [(1, "5510660a8704550d76098801650c7609"), (100, "4413550e76098801650d870d77046704"),
+              (200, "550c350f77068803560a760974117803"), (300, "88027412860a660a6410870654107704")],
+    "back": [(1, "6410760a860a660a77078704750f860a"), (100, "550e650d650d8707760a6608650c650c"),
+             (200, "660a3608750c8705650f8410850f8705"), (300, "860883148608770664118608850d8704")],
+}
+
+
+COORD_STRIDE = 4  # the ROM pads each `{size, y_offset}` entry to four bytes
+
+
+def _coord_sig(pairs: str) -> bytes:
+    b = bytes.fromhex(pairs)
+    return b"".join(b[i:i + 2] + b"\0\0" for i in range(0, len(b), 2))
+
+
+def anchor_pic_coords(rom: Rom, which: str) -> int:
+    """gMonFrontPicCoords / gMonBackPicCoords: `{size (tiles wide << 4 | tiles high), y_offset}` per species, found by vote
+    over four windows of vanilla values."""
+    return anchor_vote(rom, [(_coord_sig(sig), COORD_STRIDE * k) for k, sig in COORD_WINDOWS[which]], f"{which} picture coordinates")
+
+
+def read_pic_coords(rom: Rom, count: int = NUM_SPECIES) -> dict[int, dict]:
+    """species id -> {front: (size, y_offset), back: (size, y_offset)}."""
+    out: dict[int, dict] = {i: {} for i in range(count + 1)}
+    for which in ("front", "back"):
+        o = anchor_pic_coords(rom, which)
+        rom.ledger.claim(o, COORD_STRIDE * (count + 1), "graphics", f"{which} picture coordinates")
+        for i in range(count + 1):
+            out[i][which] = (rom.u8(o + COORD_STRIDE * i), rom.u8(o + COORD_STRIDE * i + 1))
+    return out

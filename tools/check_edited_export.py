@@ -34,6 +34,9 @@ def main(tree: Path, decomp: Path | None = None) -> int:
     checks["Fire Punch paralyses at 35 %"] = "MOVE_EFFECT_PARALYSIS" in fp and ".chance = 35," in fp and "MOVE_EFFECT_BURN" not in fp
     checks["Ember chance 25 %"] = bool(re.search(r"MOVE_EFFECT_BURN,\s*\.chance = 25,", block("MOVE_EMBER")))
     checks["Tackle has a high critical hit ratio"] = bool(re.search(r"\.criticalHitStage = 1,", block("MOVE_TACKLE")))
+    sp = (tree / "src/data/pokemon/species_info/gen_1_families.h").read_text()
+    m = re.search(r"\[SPECIES_BULBASAUR\] =.*?\.frontPicYOffset = ([^,]*),", sp, re.S)
+    checks["Bulbasaur front picture offset is 20"] = bool(m) and m[1].strip() == "20"
     items = (tree / "src/data/items.h").read_text()
     m = re.search(r"\[ITEM_POTION\] =.*?\.price = ([^,]*),", items, re.S)
     checks["Potion costs 123"] = bool(m) and m[1].strip() == "123"

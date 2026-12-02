@@ -113,6 +113,13 @@ Against the expansion's own FireRed-style (`_gba`) art, a vanilla ROM differs fo
 palettes 134, shiny palettes 78, icons 2. The 62 trainer pictures the expansion has equal FireRed's exactly; of 245 item
 icons 5 palettes and 2 pictures differ (Blue Orb, Red Orb, Metal Powder, Sacred Ash, Stardust).
 
+### Picture sizes and offsets
+
+The ROM's front and back picture coordinate tables (`{size, y_offset}` per species, padded to four bytes, found by a vote over
+four windows of vanilla values) are written into `frontPicSize`, `frontPicYOffset`, `backPicSize` and `backPicYOffset`. The whole
+expression is replaced, so the expansion's `P_GBA_STYLE_SPECIES_GFX` choice no longer matters and the offsets agree with the
+art written above. Against the expansion as pinned, 12 of 385 species differ for each field.
+
 ### Overworld sprites
 
 `--graphics` also carries the overworld sprite sheets (people, the player, Pikachu, objects) and the palette of each

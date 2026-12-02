@@ -92,6 +92,9 @@ def evaluate(expr: str, env: dict, depth: int = 0) -> int | None:
     if _top_split(e, (">=", "<=", "==", "!=", "&&", "||")):
         c = _cond(e, env, depth + 1)
         return None if c is None else int(c)
+    m = re.fullmatch(r"MON_COORDS_SIZE\((\d+),\s*(\d+)\)", e)
+    if m:
+        return ((int(m[1]) + 7) // 8) << 4 | ((int(m[2]) + 7) // 8)
     m = re.fullmatch(r"PERCENT_FEMALE\(([\d.]+)\)", e)
     if m:
         return min(254, int(float(m[1]) * 255 / 100))
