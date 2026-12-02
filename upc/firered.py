@@ -99,7 +99,9 @@ def _hdr_ok(rom: Rom, o: int | None) -> bool:
         return False
     lay, ev, sc, con = (rom.ptr_at(o + 4 * i) for i in range(4))
     music, lid = rom.u16(o + 16), rom.u16(o + 18)
-    if lay is None or ev is None or sc is None:
+    if lay is None or ev is None:
+        return False
+    if rom.u32(o + 8) != 0 and sc is None:  # hack-added maps often have no map script table at all
         return False
     if rom.u32(o + 12) != 0 and con is None:
         return False
