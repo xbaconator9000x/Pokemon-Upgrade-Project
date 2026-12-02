@@ -169,6 +169,20 @@ def cmd_export(a: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+def cmd_resolve(a: argparse.Namespace) -> int:
+    """Write what the hack changed (title screen graphics so far) into the converted tree, using the decomp's names to find it."""
+    from . import resolve
+    base = Path(a.base).read_bytes()
+    hack = Path(a.rom).read_bytes()
+    rep = resolve.resolve_title_screen(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run, Path(a.decomp) if a.decomp else Path(a.map).parent)
+    for w in rep["written"]:
+        print(f"title screen: {w['symbol']} from {w['from_offset']} -> {w['file']}")
+    for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run):
+        print(f"engine default: {c} (a retail game has no developer quickstart)")
+    print(f"title screen: {len(rep['written'])} files {'would change' if a.dry_run else 'written'}, {len(rep['unchanged'])} already match, {len(rep['skipped'])} skipped")
+    return 0
+
+
 def cmd_codediff(a: argparse.Namespace) -> int:
     """Which decomp modules (title screen, main menu, ...) a hack ROM changed against the matching vanilla ROM."""
     from . import codediff
@@ -259,6 +273,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--follow", action="store_true", help="per changed function: which data it now points at, and which hooks jump into new code")
     p.add_argument("--report", help="write the per module result as JSON")
     p.set_defaults(fn=cmd_codediff)
+    p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen) into the converted tree")
+    p.add_argument("rom", help="the hack ROM")
+    p.add_argument("tree", help="the converted pokeemerald-expansion tree")
+    p.add_argument("--base", required=True, help="the vanilla ROM the hack is built on")
+    p.add_argument("--map", required=True, help="that build's pokefirered.map")
+    p.add_argument("--decomp", help="the pokefirered checkout the map came from (default: the map's folder); finds assets that have no symbol")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(fn=cmd_resolve)
     p = sub.add_parser("doctor", help="report what in a ROM cannot be mapped or exported (unmapped constants, hack signs)")
     p.add_argument("rom")
     p.add_argument("tree", nargs="?", help="optional expansion checkout: also dry-run every exporter against it")

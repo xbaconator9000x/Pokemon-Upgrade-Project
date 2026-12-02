@@ -1,0 +1,205 @@
+"""Resolve divergences between a hack and the converted build, one known part of the game at a time.
+
+Each resolver knows what a part of FireRed is called in the decomp (`gGraphics_TitleScreen_BoxArtMonTiles`) and where the same
+thing lives in the pokeemerald-expansion tree (`graphics/title_screen_frlg/firered/box_art_mon.png`). It finds where the *hack*
+points that symbol (the literal pool word in the title screen code, which a hack repoints), reads the data from there, and writes
+it into the tree if it differs. On a vanilla ROM every resolver changes nothing.
+"""
+
+from __future__ import annotations
+
+import struct
+import zlib
+from pathlib import Path
+
+from . import codediff
+from .export_tilesets import _chunk, lz77_decompress, png_palette, read_png
+
+TITLE = "graphics/title_screen_frlg"
+# decomp symbol -> (tree file, kind, bits per pixel / palette count)
+TITLE_ASSETS = {
+    "gGraphics_TitleScreen_GameTitleLogoPals": (f"{TITLE}/firered/game_title_logo.pal", "pal", 13),
+    "gGraphics_TitleScreen_GameTitleLogoTiles": (f"{TITLE}/firered/game_title_logo.png", "tiles", 8),
+    "gGraphics_TitleScreen_GameTitleLogoMap": (f"{TITLE}/firered/game_title_logo.bin", "map", 0),
+    "gGraphics_TitleScreen_BoxArtMonPals": (f"{TITLE}/firered/box_art_mon.pal", "pal", 1),
+    "gGraphics_TitleScreen_BoxArtMonTiles": (f"{TITLE}/firered/box_art_mon.png", "tiles", 4),
+    "gGraphics_TitleScreen_BoxArtMonMap": (f"{TITLE}/firered/box_art_mon.bin", "map", 0),
+    "gGraphics_TitleScreen_BackgroundPals": (f"{TITLE}/firered/background.pal", "pal", 1),
+    "gGraphics_TitleScreen_CopyrightPressStartTiles": (f"{TITLE}/copyright_press_start.png", "tiles", 4),
+    "gGraphics_TitleScreen_CopyrightPressStartMap": (f"{TITLE}/copyright_press_start.bin", "map", 0),
+}
+
+
+def _pal_text(raw: bytes, count: int, keep: str | None) -> str:
+    cols = [(v & 31, v >> 5 & 31, v >> 10 & 31) for v in struct.unpack(f"<{len(raw) // 2}H", raw)]
+    total = 16 * count
+    old = [ln for ln in (keep or "").splitlines()[3:] if ln.strip()]
+    lines = [" ".join(str(c * 255 // 31) for c in rgb) for rgb in cols[:total]]
+    if keep and len(old) > total:
+        lines += old[total:]
+        total = len(old)
+    return "\r\n".join(["JASC-PAL", "0100", str(max(total, len(lines)))] + lines) + "\r\n"
+
+
+def _indexed_png(tiles: bytes, bpp: int, cols: int, pal_rgb: list[tuple[int, int, int]]) -> bytes:
+    per = 32 if bpp == 4 else 64
+    rows = (len(tiles) // per + cols - 1) // cols
+    tiles = tiles + b"\0" * (rows * cols * per - len(tiles))
+    w, h = cols * 8, rows * 8
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        ty, py = divmod(y, 8)
+        row = bytearray()
+        for tx in range(cols):
+            o = (ty * cols + tx) * per + py * (4 if bpp == 4 else 8)
+            seg = tiles[o:o + (4 if bpp == 4 else 8)]
+            if bpp == 4:
+                for b in seg:
+                    row.append((b & 15) << 4 | b >> 4)  # left pixel is the low nibble on the GBA
+            else:
+                row += seg
+        raw += row
+    n = 16 if bpp == 4 else 256
+    pal = bytearray()
+    for i in range(n):
+        pal += bytes(pal_rgb[i]) if i < len(pal_rgb) else b"\0\0\0"
+    return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, bpp, 3, 0, 0, 0))
+            + _chunk(b"PLTE", bytes(pal)) + _chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + _chunk(b"IEND", b""))
+
+
+def _png_pixels(png: bytes) -> list[list[int]]:
+    return read_png(png)[3]
+
+
+# Assets compiled into title_screen.c as static INCBINs have no symbol in the map. They are found by their content: the decomp's
+# own file bytes, searched for in the vanilla ROM, give the place a hack edits in place.
+# (compressed tiles, palette, tree PNG that carries both, tiles per row)
+TITLE_STATIC = [
+    ("graphics/title_screen/firered/flames.4bpp.lz", "graphics/title_screen/firered/flames.gbapal", f"{TITLE}/firered/flames.png", 2),
+]
+
+
+def _follow_pointer(base: bytes, hack: bytes, off: int) -> int:
+    """Where the hack keeps what the base keeps at `off`: if a pointer word to it (a sprite sheet table entry, say) points
+    elsewhere in the hack, that place; otherwise the same place, edited in place."""
+    want = (codediff.ROM_BASE + off).to_bytes(4, "little")
+    p = base.find(want)
+    while p >= 0:
+        if p % 4 == 0 and hack[p:p + 4] != want:
+            v = int.from_bytes(hack[p:p + 4], "little")
+            if codediff.ROM_BASE <= v < codediff.ROM_BASE + len(hack):
+                return v - codediff.ROM_BASE
+        p = base.find(want, p + 1)
+    return off
+
+
+def _resolve_static(hack: bytes, base: bytes, decomp: Path, tree: Path, rep: dict, dry_run: bool) -> None:
+    for lz, pal, rel, cols in TITLE_STATIC:
+        f = tree / rel
+        if not f.exists() or not (decomp / lz).exists() or not (decomp / pal).exists():
+            rep["skipped"].append(rel)
+            continue
+        at, pat = base.find((decomp / lz).read_bytes()), base.find((decomp / pal).read_bytes())
+        if at < 0 or pat < 0:
+            rep["skipped"].append(rel)
+            continue
+        at, pat = _follow_pointer(base, hack, at), _follow_pointer(base, hack, pat)
+        try:
+            tiles = lz77_decompress(hack, at)
+        except ValueError:
+            rep["skipped"].append(f"{rel}: not compressed data in the hack")
+            continue
+        raw = hack[pat:pat + 32]
+        rgb = [((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31) for v in struct.unpack("<16H", raw)]
+        new, old = _indexed_png(tiles, 4, cols, rgb), f.read_bytes()
+        if _png_pixels(new) == _png_pixels(old) and png_palette(new) == png_palette(old):
+            rep["unchanged"].append(rel)
+            continue
+        rep["written"].append({"file": rel, "symbol": Path(lz).name, "from_offset": f"0x{at:06X}"})
+        if not dry_run:
+            f.write_bytes(new)
+
+
+def title_pointers(base: bytes, hack: bytes, map_text: str) -> dict[str, int]:
+    """Where the hack points each title screen asset: symbol -> file offset. A symbol no code word names stays where the base has it."""
+    syms = {n: a for a, n in codediff.parse_symbols(map_text)}
+    secs = [s for s in codediff.parse_map(map_text) if s["section"].startswith(".text") and codediff.module(s["obj"]) == "src/title_screen"]
+    out = {}
+    for name in TITLE_ASSETS:
+        if name not in syms:
+            continue
+        out[name] = syms[name]
+        want = (syms[name] + codediff.ROM_BASE).to_bytes(4, "little")
+        for s in secs:
+            o = s["addr"] - codediff.ROM_BASE
+            for p in range(o, o + s["size"] - 3, 4):
+                if base[p:p + 4] == want and hack[p:p + 4] != want:
+                    v = int.from_bytes(hack[p:p + 4], "little")
+                    if codediff.ROM_BASE <= v < codediff.ROM_BASE + len(hack):
+                        out[name] = v - codediff.ROM_BASE
+    return out
+
+
+def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False, decomp: Path | None = None) -> dict:
+    ptr = title_pointers(base, hack, map_text)
+    rep = {"written": [], "unchanged": [], "skipped": []}
+    pals: dict[str, bytes] = {}
+    for name, (rel, kind, n) in TITLE_ASSETS.items():
+        if name in ptr and kind == "pal":
+            pals[rel.rsplit("/", 1)[1].split(".")[0]] = hack[ptr[name]:ptr[name] + 32 * n]
+    for name, (rel, kind, n) in TITLE_ASSETS.items():
+        if name not in ptr:
+            rep["skipped"].append(name)
+            continue
+        f = tree / rel
+        if not f.exists():
+            rep["skipped"].append(name)
+            continue
+        off = ptr[name]
+        try:
+            if kind == "pal":
+                new = _pal_text(hack[off:off + 32 * n], n, f.read_text()).encode()
+                same = new.splitlines()[3:3 + 16 * n] == f.read_bytes().splitlines()[3:3 + 16 * n]
+            elif kind == "map":
+                new = lz77_decompress(hack, off)
+                same = new == f.read_bytes()
+            else:
+                tiles = lz77_decompress(hack, off)
+                old = f.read_bytes()
+                w = read_png(old)[0]
+                pal_name = {"game_title_logo": "game_title_logo", "box_art_mon": "box_art_mon"}.get(f.stem)
+                raw = pals.get(pal_name or "background", b"")
+                rgb = [((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31)
+                       for v in struct.unpack(f"<{len(raw) // 2}H", raw)] if raw else []
+                new = _indexed_png(tiles, n, w // 8, rgb)
+                cols, px_new, px_old = w // 8, _png_pixels(new), _png_pixels(old)
+                same = px_new == px_old
+        except (ValueError, struct.error) as e:
+            rep["skipped"].append(f"{name}: {e}")
+            continue
+        if same:
+            rep["unchanged"].append(rel)
+            continue
+        rep["written"].append({"file": rel, "symbol": name, "from_offset": f"0x{off:06X}"})
+        if not dry_run:
+            f.write_bytes(new)
+    if decomp:
+        _resolve_static(hack, base, decomp, tree, rep, dry_run)
+    return rep
+
+
+def resolve_engine_defaults(tree: Path, dry_run: bool = False) -> list[str]:
+    """Engine features a retail game never had, switched off: the expansion's developer quickstart (SELECT on the title screen
+    starts a new game and draws a prompt over the title). Returns what changed."""
+    import re
+    f = tree / "include/config/quickstart.h"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    n = re.sub(r"(#define\s+ENABLE_QUICKSTART\s+)TRUE", r"\1FALSE", t)
+    if n == t:
+        return []
+    if not dry_run:
+        f.write_text(n)
+    return ["ENABLE_QUICKSTART FALSE"]

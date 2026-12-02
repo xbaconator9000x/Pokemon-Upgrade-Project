@@ -55,3 +55,15 @@ def test_follow_names_repointed_data_and_hooks():
     r = codediff.follow(bytes(base), bytes(hack), mp, {"CB2_InitTitleScreen"})["CB2_InitTitleScreen"]
     assert r["repointed"][0]["old"] == "gGraphics_TitleScreen_Logo" and r["repointed"][0]["new_is_free_space"]
     assert r["hooks"][0]["target"] == 0x340 and "new content" in r["hooks"][0]["target_symbol"]
+
+
+def test_resolver_png_roundtrips_pixels_and_palette_text():
+    from upc import resolve
+    from upc.export_tilesets import read_png
+    tiles = bytes((i * 7) & 0xFF for i in range(32 * 6))
+    w, h, depth, px = read_png(resolve._indexed_png(tiles, 4, 3, [(0, 0, 0)] * 16))
+    assert (w, h, depth) == (24, 16, 4) and px[0][0] == tiles[0] & 15 and px[0][1] == tiles[0] >> 4
+    t8 = bytes(range(64)) * 2
+    w, h, depth, px = read_png(resolve._indexed_png(t8, 8, 2, [(0, 0, 0)] * 256))
+    assert (w, h, depth) == (16, 8, 8) and px[0][:8] == list(range(8)) and px[0][8:16] == list(range(8))
+    assert resolve._pal_text(b"\x1f\x00" + bytes(30), 1, None).splitlines()[3] == "255 0 0"
