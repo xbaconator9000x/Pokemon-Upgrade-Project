@@ -1,0 +1,123 @@
+"""Resolver for how a hack starts a new game.
+
+Reads three things out of the hack, each recognised by what the decomp calls the surrounding code:
+  * StartNewGameScene sets its main callback to CB2_NewGame: the hack skips the Oak intro.
+  * NewGameInitData points to a short text string that is not in the base: the default player name.
+  * NewGameInitData's starting money constant (3000 in FireRed) differs.
+and writes each into the expansion's own functions. A vanilla ROM gives no findings and changes nothing.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import codediff, text
+
+MARK = "UPC"
+
+
+def analyse(hack: bytes, base: bytes, map_text: str) -> dict:
+    syms = codediff.parse_symbols(map_text)
+    rng = codediff.function_ranges(map_text, {"StartNewGameScene", "NewGameInitData"}, len(base))
+    out: dict = {}
+    if "StartNewGameScene" in rng:
+        lo, hi = rng["StartNewGameScene"]
+        for c in codediff.literal_changes(base, hack, syms, lo, min(hi, lo + 0x40)):
+            if c["new"] == "CB2_NewGame":
+                out["skips_oak_intro"] = True
+    if "NewGameInitData" in rng:
+        lo, hi = rng["NewGameInitData"]
+        hi = min(hi, lo + 0x120)
+        for p in range(lo & ~3, hi - 3, 4):
+            b, h = int.from_bytes(base[p:p + 4], "little"), int.from_bytes(hack[p:p + 4], "little")
+            if b == h:
+                continue
+            if b == 3000 and 0 < h <= 999999:
+                out["starting_money"] = h
+            elif codediff.ROM_BASE <= h < codediff.ROM_BASE + len(hack):
+                s = hack[h - codediff.ROM_BASE:][:12]
+                n = s.find(b"\xff")
+                name = text.decode(s[:n]) if 1 <= n <= 10 else ""
+                if name and "{" not in name and "name" not in out:
+                    out["player_name"] = name
+        w = _start_warp(hack, syms, lo, hi), _start_warp(base, syms, lo, hi)
+        if w[0] and w[0] != w[1]:
+            out["start_warp"] = w[0]
+    return out
+
+
+def _start_warp(rom: bytes, syms: list[tuple[int, str]], lo: int, hi: int) -> dict | None:
+    """The map a new game starts on: in NewGameInitData, a call to a small function that calls SetWarpDestination(group, num,
+    -1, x, y) then WarpIntoMap (the decomp's WarpToPlayersRoom). Reads the four constants out of its loads."""
+    for ln in codediff.disassemble(rom, lo, hi):
+        m = re.search(r"\bbl\s+0x([0-9a-f]+)", ln)
+        if not m:
+            continue
+        t = int(m[1], 16) - codediff.ROM_BASE
+        body = codediff.disassemble(rom, t, t + 0x24)
+        txt = "\n".join(body)
+        if "bl" not in txt:
+            continue
+        names = [codediff.symbol_at(syms, int(x, 16) - codediff.ROM_BASE) for x in re.findall(r"\bbl\s+0x([0-9a-f]+)", txt)]
+        if not (names and names[0].startswith("SetWarpDestination") and len(names) > 1 and names[1].startswith("WarpIntoMap")):
+            continue
+        imm = lambda reg: [int(v) for v in re.findall(rf"movs {reg}, #(\d+)", txt)]
+        g, n, x = imm("r0"), imm("r1"), imm("r3")
+        y = re.search(r"movs (r\d), #(\d+)[^\n]*\n[^\n]*str \1, \[sp, #0\]", txt)
+        if g and n and x and y:
+            return {"group": g[-1], "num": n[-1], "x": x[-1], "y": int(y[2])}
+    return None
+
+
+def _sub(path: Path, pattern: str, repl: str, dry_run: bool) -> bool:
+    if not path.exists():
+        return False
+    t = path.read_text()
+    n, k = re.subn(pattern, repl, t, count=1, flags=re.S)
+    if not k:
+        return False
+    if n != t and not dry_run:
+        path.write_text(n)
+    return True
+
+
+def apply(tree: Path, found: dict, dry_run: bool = False) -> dict:
+    """Write the findings into the expansion's source. Returns {"applied": [...], "failed": [...]}."""
+    done, failed = [], []
+    if found.get("skips_oak_intro"):
+        # Modelled on the expansion's own quickstart (CB2_SkipToNewGame): fade out, then reset sprites, palettes and tasks
+        # before CB2_NewGame. Going to CB2_NewGame directly from the menu crashes.
+        body = (
+            f"// {MARK}: this hack starts the game without the Oak intro\n"
+            "static void CB2_UpcSkipToNewGame(void)\n{\n    static const u8 sUpcRivalName[] = _(\"BLUE\");\n\n    if (!UpdatePaletteFade())\n    {\n"
+            "        StringCopy_PlayerName(gSaveBlock1Ptr->rivalName, sUpcRivalName); // NewGameInitData copies it, so it must be terminated\n"
+            "        gSaveBlock2Ptr->playerGender = MALE;\n        ResetSpriteData();\n        FreeAllSpritePalettes();\n        ResetTasks();\n        SetMainCallback2(CB2_NewGame);\n    }\n}\n\n"
+            "void StartNewGameSceneFrlg(void)\n{\n    FadeOutBGM(4);\n    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);\n"
+            "    SetMainCallback2(CB2_UpcSkipToNewGame);\n}"
+        )
+        ok = _sub(tree / "src/oak_speech.c",
+                  r"(?://[^\n]*\n)?(?:static void CB2_UpcSkipToNewGame\(void\)\s*\{.*?\n\}\n\n)?void StartNewGameSceneFrlg\(void\)\s*\{.*?\n\}",
+                  lambda m: body, dry_run)
+        (done if ok else failed).append("skip the Oak intro")
+    if "starting_money" in found:
+        ok = _sub(tree / "src/new_game.c", r"SetMoney\(&gSaveBlock1Ptr->money, \d+\);",
+                  f"SetMoney(&gSaveBlock1Ptr->money, {found['starting_money']});", dry_run)
+        (done if ok else failed).append(f"starting money {found['starting_money']}")
+    if "player_name" in found:
+        const = f'static const u8 sUpcDefaultPlayerName[] = _("{found["player_name"]}"); // {MARK}: default player name from the hack\n'
+        call = f"    StringCopy(gSaveBlock2Ptr->playerName, sUpcDefaultPlayerName); // {MARK}\n"
+        f = tree / "src/new_game.c"
+        ok = False
+        if f.exists():
+            t = f.read_text()
+            if "sUpcDefaultPlayerName[]" in t:
+                n = re.sub(r"static const u8 sUpcDefaultPlayerName\[\] = [^\n]*\n", lambda m: const, t, count=1)
+            else:
+                n = t.replace("void NewGameInitData(void)\n", const + "\nvoid NewGameInitData(void)\n", 1)
+                n = n.replace("    gDifferentSaveFile = TRUE;\n", "    gDifferentSaveFile = TRUE;\n" + call, 1)
+            ok = const in n and call in n
+            if n != t and not dry_run:
+                f.write_text(n)
+        (done if ok else failed).append(f"default player name {found['player_name']}")
+    return {"applied": done, "failed": failed}

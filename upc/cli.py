@@ -177,6 +177,17 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     rep = resolve.resolve_title_screen(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run, Path(a.decomp) if a.decomp else Path(a.map).parent)
     for w in rep["written"]:
         print(f"title screen: {w['symbol']} from {w['from_offset']} -> {w['file']}")
+    from . import resolve_newgame
+    found = resolve_newgame.analyse(hack, base, Path(a.map).read_text())
+    res = resolve_newgame.apply(Path(a.tree), found, a.dry_run)
+    for d in res["applied"]:
+        print(f"new game: {d}")
+    if "start_warp" in found:
+        w = found["start_warp"]
+        print(f"new game: the hack starts on map group {w['group']} number {w['num']} at ({w['x']}, {w['y']}); not written yet, "
+              "the expansion has no map there until hack-added maps are exported")
+    for d in res["failed"]:
+        print(f"new game: could not apply {d} (the expansion source did not match what the resolver expects)")
     for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run):
         print(f"engine default: {c} (a retail game has no developer quickstart)")
     print(f"title screen: {len(rep['written'])} files {'would change' if a.dry_run else 'written'}, {len(rep['unchanged'])} already match, {len(rep['skipped'])} skipped")
