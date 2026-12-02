@@ -113,6 +113,23 @@ Against the expansion's own FireRed-style (`_gba`) art, a vanilla ROM differs fo
 palettes 134, shiny palettes 78, icons 2. The 62 trainer pictures the expansion has equal FireRed's exactly; of 245 item
 icons 5 palettes and 2 pictures differ (Blue Orb, Red Orb, Metal Powder, Sacred Ash, Stardust).
 
+### Overworld sprites
+
+`--graphics` also carries the overworld sprite sheets (people, the player, Pikachu, objects) and the palette of each
+palette tag. The ROM's object event graphics table (152 entries) is found by structure: a run of pointers to
+`ObjectEventGraphicsInfo` structs. Each entry's pic table lists its frames, and the palette tag finds its colours in the
+palette table. In the tree the same graphic is found by constant name (a FireRed name that Emerald also has is taken as the
+expansion's `_FRLG` constant), and its `sPicTable_*` entries are matched with the ROM's entries one for one: each names a sheet
+PNG and a frame number (`overworld_ascending_frames` means the sheet's frames in order). Frames are stored in `-mwidth 2
+-mheight 4` order, one 16x32 frame after another, and the sheet PNG puts them side by side.
+
+A graphic is skipped (and listed under `frame_mismatch`) when the two pic tables do not have the same number of frames or the
+frame size differs, or when a frame number falls outside the sheet. Sheets built from several files (the Emerald running and
+walking pairs) are not written. Two graphics that share a sheet with different art are listed under `conflicts` and nothing
+is written for that file. Against a vanilla FireRed ROM 140 of 152 graphics match the expansion's pic tables and only
+Old Man 2 differs from the art the expansion already has; the rest are the Emerald-only or unusual entries the report lists
+(Town Map, Seagallop, S.S. Anne and a few where the frame counts differ).
+
 ## Vanilla FireRed against the expansion's data (dry run, pinned expansion commit)
 
 These are the expansion's own changes, not export errors. Counts are species, moves or items whose value differs.

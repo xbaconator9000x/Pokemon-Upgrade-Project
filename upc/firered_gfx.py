@@ -254,3 +254,102 @@ def read_item_icons(rom: Rom, count: int = ITEM_ICON_ENTRIES) -> dict[int, dict]
             g["pal"] = d
         out[i] = g
     return out
+
+
+# ---- overworld object event graphics ---------------------------------------------------------------------------------
+OBJ_GFX_ENTRIES = 152
+OBJ_SIZES = (8, 16, 32, 64, 128)
+
+
+def _plausible_obj_info(rom: Rom, p: int | None) -> bool:
+    """A 0x24 byte ObjectEventGraphicsInfo: size, width and height make sense and the four tables are ROM pointers."""
+    if p is None or p + 0x24 > rom.size:
+        return False
+    w, h = rom.s16(p + 8), rom.s16(p + 10)
+    return (w in OBJ_SIZES and h in OBJ_SIZES and all(rom.ptr_at(p + k) is not None for k in (0x10, 0x14, 0x18, 0x1C)))
+
+
+def anchor_object_graphics(rom: Rom) -> int:
+    """gObjectEventGraphicsInfoPointers: a run of 152 pointers to plausible info structs. The first entry (the player) is
+    the first info struct; the table is found as the run's start of at least 140 plausible entries."""
+    best = None
+    o = 0
+    while o + 4 * 140 <= rom.size:
+        if _plausible_obj_info(rom, rom.ptr_at(o)):
+            n = 1
+            while o + 4 * (n + 1) <= rom.size and _plausible_obj_info(rom, rom.ptr_at(o + 4 * n)):
+                n += 1
+            if n >= 140:
+                best = o
+                break
+            o += 4 * n
+        else:
+            o += 4
+    if best is None:
+        raise RomError("could not anchor the object event graphics table")
+    return best
+
+
+def anchor_object_palettes(rom: Rom) -> int:
+    """sObjectEventSpritePalettes: a run of `{ptr, tag, 0}` entries with tags in 0x1100 to 0x11FF."""
+    for m in re.finditer(rb"[\x00-\xff]{3}\x08[\x00-\xff]\x11\x00\x00", rom.data, re.S):
+        o = m.start()
+        if o % 4 or o + 8 > rom.size:
+            continue
+        if o >= 8 and rom.ptr_at(o - 8) is not None and rom.u16(o - 4) >> 8 == 0x11:
+            continue  # not the first entry
+        n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) >> 8 == 0x11 and rom.u16(p + 6) == 0)
+        if n >= 15:
+            return o
+    raise RomError("could not anchor the object event palette table")
+
+
+def read_object_graphics(rom: Rom, count: int = OBJ_GFX_ENTRIES) -> dict[int, dict]:
+    """object event graphics id -> {tag, w, h, sheet (frames side by side, raw 4bpp frame blocks), frames (distinct frame
+    pictures in the pic table), pal (32 bytes) or None}.  The sheet starts at the lowest picture of the entry's pic table
+    and runs on in frame-sized blocks; how many frames the sheet has is the tree's business (`frames` is only what the
+    table points at)."""
+    base = anchor_object_graphics(rom)
+    pals = {}
+    po = anchor_object_palettes(rom)
+    k = 0
+    while rom.ptr_at(po + 8 * k) is not None and rom.u16(po + 8 * k + 4) >> 8 == 0x11 and rom.u16(po + 8 * k + 6) == 0:
+        pals[rom.u16(po + 8 * k + 4)] = rom.ptr_at(po + 8 * k)
+        k += 1
+    rom.ledger.claim(base, 4 * count, "graphics", "object event graphics table")
+    rom.ledger.claim(po, 8 * k, "graphics", "object event palette table")
+    infos = [rom.ptr_at(base + 4 * i) for i in range(count)]
+    starts = sorted({q for q in (rom.ptr_at(p + 0x1C) for p in infos if p is not None) if q is not None})
+    out: dict[int, dict] = {}
+    for i, p in enumerate(infos):
+        if p is None:
+            continue
+        w, h = rom.s16(p + 8), rom.s16(p + 10)
+        images = rom.ptr_at(p + 0x1C)
+        if images is None:
+            continue
+        size = rom.u16(images + 4)
+        nxt = next((s for s in starts if s > images), images + 8 * 64)
+        pics = []
+        for j in range(min((nxt - images) // 8, 64)):
+            d = rom.ptr_at(images + 8 * j)
+            if d is None or rom.u16(images + 8 * j + 4) != size:
+                break
+            pics.append(d)
+        tag = rom.u16(p + 2)
+        g = {"tag": tag, "w": w, "h": h, "size": size, "pics": pics}
+        pp = pals.get(tag)
+        if pp is not None and pp + 32 <= rom.size:
+            g["pal"] = rom.raw(pp, 32)
+        out[i] = g
+    return out
+
+
+def object_sheet(rom: Rom, g: dict, frames: int) -> bytes | None:
+    """`frames` frame blocks from the lowest picture of the entry, or None if the picture table has no usable picture."""
+    if not g["pics"]:
+        return None
+    lo = min(g["pics"])
+    if lo + frames * g["size"] > rom.size:
+        return None
+    return rom.raw(lo, frames * g["size"])

@@ -54,6 +54,9 @@ def main(tree: Path, decomp: Path | None = None) -> int:
         mb = "graphics/items/icon_palettes/master_ball.pal"
         checks["Master Ball icon palette carries the edit"] = (jasc_to_gba_pal((tree / mb).read_text()) == jasc_to_gba_pal((decomp / mb).read_text())
                                                               and jasc_to_gba_pal((tree / mb).read_text())[8:10] == (0x3E0).to_bytes(2, "little"))
+        sp = "graphics/object_events/pics/people/red/red_normal.png"
+        got = png_to_tiles((tree / sp).read_bytes())[:32]
+        checks["Red's overworld sprite carries the edited tile"] = got == bytes([0x55]) * 32 == png_to_tiles((decomp / "graphics/object_events/pics/people/red_normal.png").read_bytes())[:32]
     for k, v in checks.items():
         print(("ok   " if v else "FAIL ") + k)
     return 0 if all(checks.values()) else 1

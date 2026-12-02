@@ -14,6 +14,7 @@ species' `.iconPalIndex` is set to the ROM's index in both of its configuration 
 
 from __future__ import annotations
 
+import json
 import re
 import struct
 import zlib
@@ -304,4 +305,121 @@ def export_item_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep["items_matched"] = seen
     rep["not_in_tree"] = rep["not_in_tree"][:20]
     rep["no_file"] = rep["no_file"][:20]
+    return _summarise(rep)
+
+
+def _object_tree_maps(tree: Path) -> dict:
+    """The expansion's object event wiring, by name: graphics constant -> info name; info -> (palette tag, pic table, w, h);
+    pic table -> [(pic symbol, frame width in tiles, frame height in tiles, frame number)] in order; pic symbol -> .png path
+    (only pictures built from one PNG); palette tag -> .pal path."""
+    d = tree / "src/data/object_events"
+    ptrs = {m[1]: m[2] for m in re.finditer(r"\[(OBJ_EVENT_GFX_\w+)\]\s*=\s*&(gObjectEventGraphicsInfo_\w+)", (d / "object_event_graphics_info_pointers.h").read_text())}
+    info = {}
+    for m in re.finditer(r"const struct ObjectEventGraphicsInfo (gObjectEventGraphicsInfo_\w+)\s*=\s*\{(.*?)\n\};", (d / "object_event_graphics_info.h").read_text(), re.S):
+        body = m[2]
+        tag, pics = re.search(r"\.paletteTag\s*=\s*(\w+)", body), re.search(r"\.images\s*=\s*(\w+)", body)
+        w, h = re.search(r"\.width\s*=\s*(\d+)", body), re.search(r"\.height\s*=\s*(\d+)", body)
+        if tag and pics and w and h:
+            info[m[1]] = (tag[1], pics[1], int(w[1]), int(h[1]))
+    tables = {}
+    for m in re.finditer(r"const struct SpriteFrameImage (sPicTable_\w+)\[\]\s*=\s*\{(.*?)\n\};", (d / "object_event_pic_tables.h").read_text(), re.S):
+        tables[m[1]] = [(e[0], int(e[1]), int(e[2]), int(e[3] or -1)) for e in re.findall(r"overworld_(?:frame|ascending_frames)\((\w+),\s*(\d+),\s*(\d+)(?:,\s*(\d+))?\)", m[2])]
+    g = (d / "object_event_graphics.h").read_text()
+    pics = {m[1]: m[2] for m in re.finditer(r"\b(gObjectEventPic_\w+)\[\]\s*=\s*INCGFX_U(?:16|32)\(\"(graphics/[^\"]+\.png)\"", g)}
+    pals = {m[1]: m[2] for m in re.finditer(r"\b(gObjectEventPal_\w+)\[\]\s*=\s*INCGFX_U16\(\"(graphics/[^\"]+\.pal)\"", g)}
+    mv = (tree / "src/event_object_movement.c").read_text()
+    tagpal = {m[2]: pals[m[1]] for m in re.finditer(r"\{\s*(gObjectEventPal_\w+)\s*,\s*(OBJ_EVENT_PAL_TAG_\w+)\s*\}", mv) if m[1] in pals}
+    return {"ptrs": ptrs, "info": info, "tables": tables, "pics": pics, "tagpal": tagpal}
+
+
+def _put_frame(tiles: bytearray, cols: int, f: int, tw: int, th: int, frame: bytes) -> None:
+    """Write frame number f (tw x th tiles in row order) into a sheet of `cols` tiles per row, frames side by side."""
+    for ty in range(th):
+        for tx in range(tw):
+            o = (ty * cols + f * tw + tx) * 32
+            tiles[o:o + 32] = frame[(ty * tw + tx) * 32:(ty * tw + tx + 1) * 32]
+
+
+def export_object_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """Overworld sprite frames and the palettes of their tags, by the graphics constant's name. The ROM's pic table entry j is
+    the tree's pic table entry j (the expansion's FRLG tables follow FireRed's); each entry names a sheet and a frame in it.
+    A graphic is carried only if the two tables have the same number of frames and the same frame size, and the sheet
+    PNG exists with a whole number of frames in one row."""
+    tree = Path(tree)
+    names = json.loads((Path(__file__).parent / "data" / "frlg_objgfx.json").read_text())
+    gfx = firered_gfx.read_object_graphics(rom)
+    m = _object_tree_maps(tree)
+    rep: dict = {"not_in_tree": [], "no_file": [], "frame_mismatch": []}
+    frames: dict[str, dict[int, tuple[bytes, int, int, str]]] = {}
+    pals: dict[str, tuple[bytes, str]] = {}
+    conflicts: set[str] = set()
+    seen = 0
+    for gid, g in gfx.items():
+        const = names["gfx"].get(str(gid))
+        if const and const + "_FRLG" in m["ptrs"]:  # the expansion marks the FireRed graphics that share a name with Emerald's
+            const += "_FRLG"
+        if not const or const not in m["ptrs"]:
+            if const:
+                rep["not_in_tree"].append(const)
+            continue
+        tag, table, w, h = m["info"].get(m["ptrs"][const], (None,) * 4)
+        entries = m["tables"].get(table)
+        if entries and len(entries) == 1 and entries[0][3] == -1:  # "ascending frames": the sheet's frames in order, as many as the ROM has
+            if any(b != g["pics"][0] + i * g["size"] for i, b in enumerate(g["pics"])):
+                entries = None
+            else:
+                entries = [(entries[0][0], entries[0][1], entries[0][2], i) for i in range(len(g["pics"]))]
+        if not entries or len(entries) != len(g["pics"]) or (g["w"], g["h"]) != (w, h):
+            rep["frame_mismatch"].append(const)
+            continue
+        if any(e[0] not in m["pics"] or not (tree / m["pics"][e[0]]).exists() or (e[1] * 8, e[2] * 8) != (w, h) for e in entries):
+            rep["no_file"].append(const)
+            continue
+        seen += 1
+        for (sym, tw, th, k), ptr in zip(entries, g["pics"]):
+            rel = m["pics"][sym]
+            fr = rom.raw(ptr, g["size"])
+            old = frames.setdefault(rel, {}).get(k)
+            if old is not None and old[0] != fr:
+                conflicts.add(rel)
+                old[3].append(const)
+                continue
+            frames[rel][k] = (fr, tw, th, [const])
+        pf = m["tagpal"].get(tag)
+        if pf and "pal" in g:
+            if pf in pals and pals[pf][0] != g["pal"]:
+                conflicts.add(pf)
+            pals.setdefault(pf, (g["pal"], const))
+    plan: dict[str, dict] = {}
+    for rel, fs in frames.items():
+        if rel in conflicts:
+            rep.setdefault("conflicts", []).append(f"{rel}: {', '.join(sorted({c for v in fs.values() for c in v[3]}))}")
+            continue
+        try:
+            pw, ph, _, _ = read_png((tree / rel).read_bytes())
+            tiles = bytearray(png_to_tiles((tree / rel).read_bytes()))
+        except (ValueError, zlib.error, struct.error):
+            rep["no_file"].append(rel)
+            continue
+        cols = pw // 8
+        ok = True
+        for k, (fr, tw, th, who) in fs.items():
+            if ph != th * 8 or pw % (tw * 8) or (k + 1) * tw > cols:
+                rep["frame_mismatch"].append(f"{rel} frame {k}")
+                ok = False
+                break
+            _put_frame(tiles, cols, k, tw, th, fr)
+        if ok:
+            plan[rel] = {"who": sorted({c for v in fs.values() for c in v[3]}), "tiles": bytes(tiles), "cols": cols, "pal": None}
+    for rel, (pal, who) in pals.items():
+        if rel in conflicts:
+            rep.setdefault("conflicts", []).append(f"{rel}: palette differs between tags that share it")
+            continue
+        plan[rel] = {"who": [who], "pal": pal}
+    diff = _apply_plan(tree, plan, rep, "object", dry_run)
+    rep["differences"] = {k.replace("object_", ""): v for k, v in diff.items()}
+    rep["graphics_matched"] = seen
+    rep["not_in_tree"] = rep["not_in_tree"][:20]
+    rep["no_file"] = rep["no_file"][:20]
+    rep["frame_mismatch"] = rep["frame_mismatch"][:20]
     return _summarise(rep)

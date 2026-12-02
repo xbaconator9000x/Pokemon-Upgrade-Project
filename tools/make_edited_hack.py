@@ -56,7 +56,12 @@ def main(root: Path) -> None:
     sub(gfx / "normal.pal", r"((?:[^\n]*\n){6})[^\n]*\n", r"\g<1>255 0 0\n", flags=re.S)
     # an item icon palette: the Master Ball's colour 4 turns bright green
     sub(root / "graphics/items/icon_palettes/master_ball.pal", r"((?:[^\n]*\n){7})[^\n]*\n", r"\g<1>0 255 0\n", flags=re.S)
-    print("applied 15 edits")
+    # an overworld sprite: the first tile of the player's first walking frame turns solid colour 5
+    red = root / "graphics/object_events/pics/people/red_normal.png"
+    tiles = bytearray(png_to_tiles(red.read_bytes()))
+    tiles[0:32] = bytes([0x55]) * 32
+    red.write_bytes(tiles_to_png(bytes(tiles), None, 18))
+    print("applied 16 edits")
 
 
 if __name__ == "__main__":

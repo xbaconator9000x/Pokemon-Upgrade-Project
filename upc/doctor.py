@@ -18,7 +18,7 @@ from .rom import Rom, RomError
 
 ORIGINAL_SIZE = 0x1000000
 KNOWN_NOT_EXPORTED = [
-    "overworld sprites, Pokedex, type icons and other interface graphics (species pictures, palettes, icons, footprints, trainer front pictures and item icons are carried)",
+    "Pokedex, type icons and other interface graphics, overworld sprite animations and picture offsets (species pictures, palettes, icons, footprints, trainer front pictures, item icons and overworld sprite sheets are carried)",
     "music and sound (songs, voicegroups, sound effects) and Pokemon cries",
     "species picture offsets and animations",
     "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",
@@ -73,6 +73,7 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
     _table(rep, "species_graphics", lambda: fg.read_species_graphics(rom))
     _table(rep, "trainer_graphics", lambda: fg.read_trainer_graphics(rom))
     _table(rep, "item_icons", lambda: fg.read_item_icons(rom))
+    _table(rep, "object_graphics", lambda: fg.read_object_graphics(rom))
     egg = _table(rep, "egg_moves", lambda: fd.read_egg_moves(rom))
     evo = _table(rep, "evolutions", lambda: fd.read_evolutions(rom))
     mdesc = _table(rep, "move_descriptions", lambda: fd.read_move_descriptions(rom))
@@ -173,7 +174,7 @@ def _dry_run(rom: Rom, tree: Path) -> dict:
                      ("moves_text", et.export_moves_text), ("items_text", et.export_items_text),
                      ("abilities_text", et.export_abilities_text), ("classes", et.export_classes), ("mapsec_names", et.export_mapsec_names),
                      ("tmhm_moves", el.export_tmhm_moves), ("move_effects", ee_.export_move_effects), ("graphics", eg_.export_graphics), ("trainer_graphics", eg_.export_trainer_graphics),
-                     ("item_graphics", eg_.export_item_graphics)):
+                     ("item_graphics", eg_.export_item_graphics), ("object_graphics", eg_.export_object_graphics)):
         try:
             out[name] = fn(rom, tree, dry_run=True)["difference_counts"]
         except Exception as e:
