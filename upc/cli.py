@@ -110,7 +110,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         a.maps = a.maps or "all"
         a.tilesets = True
     if a.data or a.all:
-        for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters", "music"):
+        for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters", "music", "region_map"):
             setattr(a, k, True)
     report = {"trainers": export.export_trainers(firered.read_trainers(rom), tree)}
     if a.music:
@@ -152,6 +152,12 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.encounters:
         from . import export_encounters as ee
         report["encounters"] = ee.export_encounters(rom, tree, dry_run=a.data_dry_run)
+    if a.region_map:
+        from . import export_region_map as er
+        try:
+            report["region_map"] = er.export_region_map(rom, tree, dry_run=a.data_dry_run)
+        except RomError as e:  # a rebuilt Town Map must not stop the rest of the export
+            report["region_map"] = {"failed": str(e), "difference_counts": {}}
     if a.text:
         from . import export_text as et
         report["species_text"] = et.export_species_text(rom, tree, dry_run=a.data_dry_run)
@@ -322,6 +328,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")
     p.add_argument("--music", action="store_true", help="carry over songs the hack added or edited (exact bytes) into data/upc_music.s and the song table")
     p.add_argument("--base", help="the vanilla ROM the hack is built on; lets --music find songs edited in place")
+    p.add_argument("--region-map", action="store_true", help="write the Town Map layout (which map section is in each square)")
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")

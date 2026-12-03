@@ -24,7 +24,7 @@ KNOWN_NOT_EXPORTED = [
     "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",
     "item hold effects, field and battle use, pockets (only price, name and description are carried)",
     "all machine code: engine changes, new battle mechanics, inserted routines",
-    "region map layout and map section names",
+    "region map section positions and sizes, region map graphics (the layout grids are carried by --region-map, section names by --text)",
 ]
 
 
@@ -179,18 +179,21 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
 
 
 def _dry_run(rom: Rom, tree: Path) -> dict:
-    from . import export_effects as ee_, export_graphics as eg_, export_encounters as ee, export_learnsets as el, export_species as es, export_text as et
+    from . import export_effects as ee_, export_graphics as eg_, export_encounters as ee, export_learnsets as el, export_region_map as er, export_species as es, export_text as et
     out = {}
     for name, fn in (("species", es.export_species), ("moves", es.export_moves), ("items", es.export_items),
                      ("level_up", el.export_level_up), ("egg_moves", el.export_egg_moves),
                      ("teachables", el.export_teachables), ("evolutions", el.export_evolutions),
                      ("encounters", ee.export_encounters), ("species_text", et.export_species_text),
                      ("moves_text", et.export_moves_text), ("items_text", et.export_items_text),
-                     ("abilities_text", et.export_abilities_text), ("classes", et.export_classes), ("mapsec_names", et.export_mapsec_names),
+                     ("abilities_text", et.export_abilities_text), ("classes", et.export_classes), ("mapsec_names", et.export_mapsec_names), ("region_map", er.export_region_map),
                      ("tmhm_moves", el.export_tmhm_moves), ("move_effects", ee_.export_move_effects), ("graphics", eg_.export_graphics), ("trainer_graphics", eg_.export_trainer_graphics),
                      ("item_graphics", eg_.export_item_graphics), ("object_graphics", eg_.export_object_graphics), ("pic_coords", eg_.export_pic_coords)):
         try:
-            out[name] = fn(rom, tree, dry_run=True)["difference_counts"]
+            r = fn(rom, tree, dry_run=True)
+            out[name] = r["difference_counts"]
+            if name == "region_map" and (r["conflicts"] or r["unmapped"]):  # {} alone would read as "all the same"
+                out[name] = {**out[name], "not_compared": len(r["conflicts"]) + len(r["unmapped"])}
         except Exception as e:
             out[name] = f"failed: {type(e).__name__}: {e}"
     return out
