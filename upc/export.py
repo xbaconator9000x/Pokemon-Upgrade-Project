@@ -63,7 +63,7 @@ def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
     gm = t["gender_music"]
     lines.append("Gender: " + ("Female" if gm & 0x80 else "Male"))
     lines.append("Music: " + _title(T["trainer_music"], gm & 0x7F, "music", report, "Serious"))
-    items = [_const("items", i, valid, report) for i in t["items"] if i]
+    items = [c for c in (_const("items", i, valid, report) for i in t["items"] if i) if c]
     if items:
         lines.append("Items: " + " / ".join(items))
     lines.append("Double Battle: " + ("Yes" if t["double_battle"] else "No"))
@@ -78,21 +78,29 @@ def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
     for mon in t["party"]:
         lines.append("")
         sp = _const("species", mon["species"], valid, report)
-        lines.append(sp + (" @ " + _const("items", mon["held_item"], valid, report) if mon.get("held_item") else ""))
+        held = _const("items", mon["held_item"], valid, report) if mon.get("held_item") else None
+        lines.append(sp + (" @ " + held if held else ""))
         lines.append(f"Level: {mon['level']}")
         iv = mon["iv"] * 31 // 255
         lines.append("IVs: " + " / ".join(f"{iv} {s}" for s in ("HP", "Atk", "Def", "SpA", "SpD", "Spe")))
         for m in mon.get("moves", []):
-            if m:
-                lines.append("- " + _const("moves", m, valid, report))
+            mv = _const("moves", m, valid, report) if m else None
+            if mv:
+                lines.append("- " + mv)
     return "\n".join(lines) + "\n"
 
 
-def _const(kind: str, i: int, valid: dict, report: dict) -> str:
+STAND_IN_SPECIES = "SPECIES_RATTATA"
+
+
+def _const(kind: str, i: int, valid: dict, report: dict) -> str | None:
+    """The tree's constant for an id, or None when the tree has none (reported). A species the tree does not have is
+    replaced by a stand-in so the party still compiles; unknown moves and items are left out."""
     name = TABLES[kind].get(str(i))
     if name is None or (valid.get(kind) and name not in valid[kind]):
         report.setdefault("unknown_" + kind, set()).add(name or i)
-    return name or f"{kind.upper()}_{i}"
+        return STAND_IN_SPECIES if kind == "species" else None
+    return name
 
 
 def export_trainers(trainers: list[dict], tree: Path) -> dict:

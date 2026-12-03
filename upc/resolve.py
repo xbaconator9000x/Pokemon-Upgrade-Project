@@ -136,6 +136,9 @@ def _resolve_static(hack: bytes, base: bytes, decomp: Path, tree: Path, rep: dic
         raw = hack[pat:pat + 32]
         rgb = [((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31) for v in struct.unpack("<16H", raw)]
         new, old = _indexed_png(tiles, 4, cols, rgb), f.read_bytes()
+        if not tiles or len(_png_pixels(new)) != len(_png_pixels(old)):
+            rep["skipped"].append(f"{rel}: picture size differs from the expansion's")
+            continue
         if _png_pixels(new) == _png_pixels(old) and png_palette(new) == png_palette(old):
             rep["unchanged"].append(rel)
             continue
@@ -188,6 +191,8 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                 same = new.splitlines()[3:3 + 16 * n] == f.read_bytes().splitlines()[3:3 + 16 * n]
             elif kind == "map":
                 new = lz77_decompress(hack, off)
+                if not new:
+                    raise ValueError("empty data in the hack")
                 same = new == f.read_bytes()
             else:
                 tiles = lz77_decompress(hack, off)
@@ -197,8 +202,12 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                 raw = pals.get(pal_name or "background", b"")
                 rgb = [((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31)
                        for v in struct.unpack(f"<{len(raw) // 2}H", raw)] if raw else []
+                if not tiles:
+                    raise ValueError("empty data in the hack")
                 new = _indexed_png(tiles, n, w // 8, rgb)
                 cols, px_new, px_old = w // 8, _png_pixels(new), _png_pixels(old)
+                if len(px_new) != len(px_old):        # the expansion's code expects this picture's size
+                    raise ValueError(f"picture is {len(px_new)} rows in the hack, {len(px_old)} in the expansion")
                 same = px_new == px_old
         except (ValueError, struct.error) as e:
             rep["skipped"].append(f"{name}: {e}")
