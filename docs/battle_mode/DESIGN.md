@@ -27,16 +27,6 @@ Verified: the build links, both tables are in the ROM at 0xE9C0 bytes each, and 
 Not yet verified: that the game reads the right table in battle, and that Classic values are right (a GEN_3 profile may be wrong for
 a switch whose lowest value is not GEN_3).
 
-## Remaining work, in order
-
-1. Same treatment for abilities, items, item_effects, types_info, battle_environment, contest_moves, then species_info (largest).
-2. The 50 `#if` uses in logic code.
-3. The runtime expression macros (`gUpcClassic`), with the profile and these generated from one list so they cannot drift.
-4. The choice screen: a menu after the title, storing the choice in the save (a flag), and calling `UpcSetBattleMode` after load and new game.
-5. Make the resolver generate all of this when it finds the hack's Battle Mode screen.
-6. Test: run the same battle in both modes in the emulator and compare damage and categories to the original hack.
-
-
 ## Status after step 1 (3 December)
 
 `upc/battle_mode.py` now does the table work for the pinned expansion tree: moves, abilities, items, types (and the type chart),
@@ -50,3 +40,83 @@ pointers point at the Modern copies. Not yet verified: that Classic mode is sele
 
 Still open: item effects (`data/pokemon/item_effects.h`, about 100 symbols, 10 switches), the 50 `#if` uses in logic code, the
 expression macros for the roughly 2,000 runtime uses, the choice screen and save flag, and a battle-level comparison with the original hack.
+
+## Status after steps 2 to 4 (3 December, scheduled run)
+
+This run had no ROMs and could not attach the expansion repository. Real-tree checks were done by the `battle-mode` job in
+`.github/workflows/decomps.yml`: the pinned expansion with both packs, `python3 -m upc battle-mode src --screen`, `make firered`,
+then `tools/selftest/battle_mode_smoke.c` in libmgba. It has no hack export in it.
+
+### Done
+
+- Item effects are compiled twice in `src/item.c` and the Classic items point at the Classic effects.
+- `GEN_LATEST` and `GEN_CHAMPIONS` were wrongly treated as switches by step 1 (the Classic profile set them to `GEN_3`). Fixed:
+  names starting with `GEN_` are left alone.
+- `I_REUSABLE_TMS` is a TRUE / FALSE setting, not a generation: TRUE in Modern, FALSE in the Classic profile (data only).
+- Code (`upc/battle_rules.py`): 504 expressions and 3 `#if` blocks in 48 files follow the mode.
+- The screen (`upc/battle_menu.py`), the save flag, the hooks, `resolve` support and the `battle-mode` command.
+
+### Decisions
+
+| Decision | Reason |
+|---|---|
+| Rewrite each use to `UPC_RT_X` instead of redefining `X` | static data, `case` labels, array sizes, enums and `#if` need a constant; the Modern value is still the config header's own |
+| `GetConfig(X)` becomes `(gUpcClassic ? GEN_3 : GetConfig(X))` | the expansion's accessor pastes its argument into a function name; most battle code uses it |
+| The choice is a flag, set means CLASSIC | old and new saves with a clear flag are MODERN. The tool picked `FLAG_UNUSED_0x4A7` on the pinned tree; a hack export could pick another |
+| A tree that already has the screen keeps its flag | changing it would lose the mode of existing saves |
+| MODERN also asks for confirmation ("Choose MODERN mode? For this game only.") | the hack text only gives the CLASSIC wording |
+| B does nothing on the first menu; the yes / no starts on NO | the new game has already been chosen; avoids choosing by accident |
+| A file-level guard around the field poison step is removed (`UNGUARD`) | Classic needs the step; the function must exist in both modes |
+
+### Converted by hand or by a special rule
+
+| Place | What |
+|---|---|
+| `src/field_control_avatar.c`, `OW_POISON_DAMAGE < GEN_5` | file-level guards removed, the call became a run-time `if` |
+| Metronome move count (`src/battle_move_resolution.c`) | a ladder declaring one variable in every branch is declared once and assigned per branch (generated) |
+
+### Stays Modern
+
+| Place | Switch | Reason |
+|---|---|---|
+| `src/pokemon.c` | `P_LVL_UP_LEARNSETS` | chooses which learnset files are included at file level. Classic movesets are therefore not done (see Remaining) |
+| `src/berry.c` | `OW_BERRY_*` | file-level tables and macros |
+| `src/ow_abilities.c` | `OW_SYNCHRONIZE_NATURE` | file-level definitions |
+| `src/battle_main.c` | `B_TRAINER_CLASS_POKE_BALLS` | static data |
+| `src/pokemon_storage_system.c`, `src/map_name_popup.c`, `src/pokemon_sprite_visualizer.c` | `OW_PC_MOVE_ORDER`, `OW_POPUP_GENERATION`, `B_ENEMY_MON_SHADOW_STYLE` | file-level; interface or debug only |
+| `src/fishing.c`, `src/item_use.c`, `src/battle_message.c`, `src/strings.c` | `I_FISHING_BITE_ODDS`, `I_EXP_SHARE_ITEM`, `B_OVERWORLD_SNOW`, `OW_POISON_DAMAGE` | file-level data or text |
+| `include/constants/rtc.h`, `items.h`, `pokemon.h` | `OW_TIMES_OF_DAY`, `B_CONFUSE_BERRIES_HEAL`, `P_LEGENDARY_PERFECT_IVS` | headers: constants used in other constant contexts |
+| `src/battle_anim_ice.c` | `B_UPDATED_MOVE_DATA` | animation only; the branch declares variables the converter will not rescope |
+| `src/daycare.c`, `src/fake_rtc.c`, `src/fishing.c`, `src/rtc.c` | uses not compared with a `GEN_` constant | passed as a value or macro argument; not reviewed one by one |
+
+The full list with line numbers is `upc_battle_mode_report.md`, written into the tree and kept in the CI artifact `battle-mode`.
+Not in that list: `static inline` functions in headers and any direct `GetConfigInternal(CONFIG_X)` call keep Modern values;
+neither was audited.
+
+### Verified
+
+- Unit tests, including host gcc compiles of converted code and of the item effect copies, run in both modes.
+- CI: the pinned tree with both packs and Battle Mode builds (ROM 82.29% used, EWRAM 260,480 bytes, 99.37%).
+- Emulator, for each choice: a new game shows the screen, it waits for input, the game reaches the overworld, `gUpcClassic`
+  and the move table pointer match the choice. Screenshots of the screen were looked at once and the text fits.
+
+### Not verified
+
+- Saving and continuing: that the flag restores the mode was never run.
+- Anything in a battle: damage, categories, abilities, items, or the AI in Classic mode. Only the move table pointer was read.
+- Field poison in Classic.
+- A real hack: `resolve` finding the screen in RC125 (it looks for BATTLE MODE, CLASSIC and MODERN in the game's text encoding),
+  and Battle Mode applied after a full export. The ROMs were not available.
+- Emerald mode with Battle Mode applied.
+
+## Remaining
+
+1. Run the full RC125 export, resolve and build locally, and compare battles in both modes with the original hack.
+2. Save, reset and Continue in each mode.
+3. Classic level-up learnsets: include the Gen III learnset file a second time and point the Classic species copy at it, after
+   deciding how that combines with the hack's exported learnsets.
+4. Check what the exporter writes into data guarded by switches: a value exported as a plain field is the same in both modes, so
+   Classic is "Gen III settings on top of the export", not necessarily the hack's own Classic data.
+5. Review the "stays Modern" rows that affect play (Synchronize nature, berries, Poke Balls by trainer class, egg cycles).
+
+EWRAM is 99.37% full before any hack export; keep new RAM use small.
