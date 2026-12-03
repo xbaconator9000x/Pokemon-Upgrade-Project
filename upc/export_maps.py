@@ -28,6 +28,8 @@ def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
         n = export_music.NEW_SONGS.get(v)
     if n is None:
         rep.setdefault("unmapped_" + kind, set()).add(v)
+        if kind == "music" and fallback is None:  # a bare number is not a song the build knows
+            return "MUS_NONE"
         return fallback if fallback is not None else str(v)
     return n
 

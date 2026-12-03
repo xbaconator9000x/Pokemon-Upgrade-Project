@@ -27,11 +27,11 @@ def anchor_wild_headers(rom: Rom) -> int:
     """gWildMonHeaders: 20-byte entries (group, num, 2 pad, 4 pointers that are null or ROM pointers) ended by
     0xFF 0xFF. The longest such chain in the ROM is the table (vanilla has 132 entries)."""
     d = rom.data
-    best, best_o = 0, -1
+    chains: list[tuple[int, int]] = []
     o = 0
     end = rom.size - HEADER
     while o < end:
-        if d[o + 2] == 0 and d[o + 3] == 0 and d[o] < 60 and d[o + 1] < 200 and (d[o + 7] in (0, 8)) and (d[o + 11] in (0, 8)):
+        if d[o + 2] == 0 and d[o + 3] == 0 and d[o] != 0xFF and d[o + 1] != 0xFF and (d[o + 7] in (0, 8)) and (d[o + 11] in (0, 8)):
             n = 0
             q = o
             while q + HEADER <= rom.size and d[q] != 0xFF and d[q + 2] == 0 and d[q + 3] == 0:
@@ -40,14 +40,15 @@ def anchor_wild_headers(rom: Rom) -> int:
                     break
                 n += 1
                 q += HEADER
-            if n > best and q + 1 < rom.size and d[q] == 0xFF and d[q + 1] == 0xFF:
-                best, best_o = n, o
+            if n >= 50 and q + 1 < rom.size and d[q] == 0xFF and d[q + 1] == 0xFF:
+                chains.append((n, o))
             o = q + 4 if n else o + 4
         else:
             o += 4
-    if best < 50:
+    if not chains:
         raise RomError("could not anchor wild encounter headers")
-    return best_o
+    pointed = set(rom.live([o for _, o in chains]))
+    return max((c for c in chains if c[1] in pointed), key=lambda c: (c[0], -c[1]))[1]
 
 
 def read_wild(rom: Rom) -> list[dict]:

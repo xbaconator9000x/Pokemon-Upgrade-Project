@@ -36,11 +36,20 @@ FR_EVO_METHODS = {1: "FRIENDSHIP", 2: "FRIENDSHIP_DAY", 3: "FRIENDSHIP_NIGHT", 4
                   11: "LEVEL_SILCOON", 12: "LEVEL_CASCOON", 13: "LEVEL_NINJASK", 14: "LEVEL_SHEDINJA", 15: "BEAUTY"}
 
 
+def _find_all(rom: Rom, sig: bytes) -> list[int]:
+    out, i = [], rom.find(sig)
+    while i >= 0 and len(out) < 64:
+        out.append(i)
+        i = rom.find(sig, i + 1)
+    return out
+
+
 def _find_one(rom: Rom, sig: bytes, what: str) -> int:
-    i = rom.find(sig)
-    if i < 0:
+    """The first place `sig` occurs that the ROM points at (the live copy of a moved table), else the first place."""
+    found = _find_all(rom, sig)
+    if not found:
         raise RomError(f"could not anchor {what}")
-    return i
+    return rom.live(found)[0]
 
 
 def anchor_level_up(rom: Rom) -> int:
@@ -65,7 +74,7 @@ def anchor_level_up(rom: Rom) -> int:
             start = i + 1
     if not votes:
         raise RomError("could not anchor level-up learnsets")
-    return max(votes, key=votes.get)
+    return max(rom.live(list(votes)), key=votes.get)
 
 
 def _plausible_ptr_table(rom: Rom, base: int, n: int) -> bool:
@@ -199,7 +208,7 @@ def _ptr_table_by_text(rom: Rom, firsts: list[tuple[str, int]], what: str) -> in
             start = i + 1
     if not votes:
         raise RomError(f"could not anchor {what}")
-    return max(votes, key=votes.get)
+    return max(rom.live(list(votes)), key=votes.get)
 
 
 def read_move_descriptions(rom: Rom) -> dict[int, str]:
@@ -225,15 +234,13 @@ def read_item_descriptions(rom: Rom) -> dict[int, str]:
 def read_species_to_dex(rom: Rom) -> list[int]:
     """National dex number per species id (index 0 is species 1 in the ROM; returned with a leading 0 for species 0)."""
     sig = struct.pack("<20H", *range(1, 21))
-    start = 0
-    while True:
-        i = rom.find(sig, start)
-        if i < 0:
-            raise RomError("could not anchor species to national dex table")
-        if rom.u16(i + 2 * 250) == 251 and rom.u16(i + 2 * 276) == 252:
-            rom.ledger.claim(i, 2 * (NUM_SPECIES - 1), "species_to_dex")
-            return [0] + [rom.u16(i + 2 * k) for k in range(NUM_SPECIES - 1)]
-        start = i + 1
+    found = [i for i in _find_all(rom, sig) if i + 2 * NUM_SPECIES <= rom.size
+             and rom.u16(i + 2 * 250) == 251 and rom.u16(i + 2 * 276) == 252]
+    if not found:
+        raise RomError("could not anchor species to national dex table")
+    i = rom.live(found)[0]
+    rom.ledger.claim(i, 2 * (NUM_SPECIES - 1), "species_to_dex")
+    return [0] + [rom.u16(i + 2 * k) for k in range(NUM_SPECIES - 1)]
 
 
 def read_dex_entries(rom: Rom) -> dict[int, dict]:
@@ -242,17 +249,21 @@ def read_dex_entries(rom: Rom) -> dict[int, dict]:
     start = 0
     to_dex = read_species_to_dex(rom)
     top = max(to_dex)
-    base = None
-    while base is None:
+    bases: list[int] = []
+    while len(bases) < 16:
         i = rom.find(cat, start)
         if i < 0:
-            raise RomError("could not anchor dex entries")
+            break
         # Bulbasaur, Ivysaur, Venusaur are entries 1 to 3 ("SEED", height and weight); one edited entry is tolerated
         for idx, (h, w) in ((1, (7, 69)), (2, (10, 130)), (3, (20, 1000))):
             if rom.u16(i + 12) == h and rom.u16(i + 14) == w and rom.ptr_at(i + 16) is not None:
-                base = i - idx * DEX_STRUCT
+                if i - idx * DEX_STRUCT >= 0 and i - idx * DEX_STRUCT not in bases:
+                    bases.append(i - idx * DEX_STRUCT)
                 break
         start = i + 1
+    if not bases:
+        raise RomError("could not anchor dex entries")
+    base = rom.live(bases)[0]
     out = {}
     for d in range(1, top + 1):
         o = base + d * DEX_STRUCT
@@ -279,7 +290,11 @@ def read_trainer_classes(rom: Rom) -> dict[int, dict]:
     # entry 0 is "{PKMN} TRAINER" (0x53 0x54 is the PKMN control code), and entry 1 repeats it
     t = bytes([0x53, 0x54, 0]) + text.encode("TRAINER")
     base = _find_one(rom, t, "trainer class names")
-    if rom.raw(base + CLASS_YOUNGSTER * CLASS_NAME_LEN, 9) != text.encode("YOUNGSTER", terminate=False):
+    youngster = text.encode("YOUNGSTER", terminate=False)
+    named = [b for b in _find_all(rom, t) if rom.raw(b + CLASS_YOUNGSTER * CLASS_NAME_LEN, 9) == youngster]
+    if named:
+        base = rom.live(named)[0]
+    if rom.raw(base + CLASS_YOUNGSTER * CLASS_NAME_LEN, 9) != youngster:
         raise RomError("trainer class names failed validation")
     mo = _find_one(rom, MONEY_SIG, "trainer class money")
     money = {}
@@ -304,19 +319,20 @@ def read_mapsec_names(rom: Rom) -> dict[int, str]:
     """map section id (88 = Pallet Town and up) -> name, from the pointer table sMapNames. Pallet Town's name is
     pointed at from several tables; the right one has Viridian City's name in the next slot."""
     pal, nxt = text.encode("PALLET TOWN"), text.encode("VIRIDIAN CITY")
-    j, i = -1, rom.find(pal)
-    while i >= 0 and j < 0:
+    tables: list[int] = []
+    i = rom.find(pal)
+    while i >= 0:
         ptr = struct.pack("<I", 0x08000000 + i)
         k = rom.find(ptr)
         while k >= 0:
             q = rom.ptr_at(k + 4)
             if q is not None and rom.raw(q, len(nxt)) == nxt:
-                j = k
-                break
+                tables.append(k)
             k = rom.find(ptr, k + 1)
         i = rom.find(pal, i + 1)
-    if j < 0:
+    if not tables:
         raise RomError("could not anchor map section names")
+    j = rom.live(tables)[0]
     from .export_maps import T as _T
     count = max(int(k) for k in _T["mapsec"]) + 1 - KANTO_MAPSEC_START
     out = {}

@@ -23,13 +23,6 @@ BASESTATS_STRUCT = 28
 MOVE_STRUCT = 12
 
 
-def _anchor(rom: Rom, sig: bytes, back: int, what: str) -> int:
-    i = rom.find(sig)
-    if i < 0 or i - back < 0:
-        raise RomError(f"could not anchor {what}")
-    return i - back
-
-
 def anchor_vote(rom: Rom, candidates: list[tuple[bytes, int]], what: str) -> int:
     """Find a table through several of its entries, so that a hack that edited one of the first few entries (a starter,
     say) is still found. `candidates` are (signature bytes, offset of that entry from the table start). Every place a
@@ -49,6 +42,12 @@ def anchor_vote(rom: Rom, candidates: list[tuple[bytes, int]], what: str) -> int
     if not votes:
         raise RomError(f"could not anchor {what}")
     best = max(votes.values())
+    # a moved table leaves its old copy behind: a start the ROM points at beats one it does not
+    refs = rom.referenced()
+    pointed = [o for o, v in votes.items() if o in refs and v >= min(2, best)]
+    if pointed:
+        top = max(votes[o] for o in pointed)
+        return min(o for o in pointed if votes[o] == top)
     winners = [o for o, v in votes.items() if v == best]
     if len(winners) > 1 and best == 1:
         # several unrelated one-vote places: the first entry's signature is the best evidence, as before
@@ -89,9 +88,35 @@ def anchor_items(rom: Rom) -> int:
     return o
 
 
+def _trainer_like(rom: Rom, o: int, n: int = 100) -> bool:
+    """An empty entry 0 followed by entries with a party of 1 to 6 behind a ROM pointer."""
+    if o < 0 or o + (n + 1) * TRAINER_STRUCT > rom.size or rom.u32(o + 32) != 0:
+        return False
+    bad = 0
+    for k in range(1, n + 1):
+        e = o + k * TRAINER_STRUCT
+        if not (rom.u8(e) < 4 and 0 < rom.u32(e + 32) <= 6 and rom.u32(e + 24) <= 1 and rom.ptr_at(e + 36) is not None):
+            bad += 1
+            if bad > n // 20:
+                return False
+    return True
+
+
 def anchor_trainers(rom: Rom) -> int:
-    # Trainer 104 is SAMMY in vanilla FireRed; name field is at +4.
-    return _anchor(rom, text.encode("SAMMY"), 4 + 104 * TRAINER_STRUCT, "trainers")
+    """Trainer 104 is SAMMY in vanilla FireRed (name field at +4). Every place the name occurs is checked for the shape of a
+    trainer table, since the word can also turn up in a hack's text. When the name was edited, or the table moved, a table
+    of that shape that the ROM points at is used."""
+    sig, back = text.encode("SAMMY"), 4 + 104 * TRAINER_STRUCT
+    named, i = [], rom.find(sig)
+    while i >= 0:
+        if _trainer_like(rom, i - back):
+            named.append(i - back)
+        i = rom.find(sig, i + 1)
+    refs = rom.referenced()
+    pointed = [o for o in named if o in refs] or [o for o in sorted(refs) if o % 4 == 0 and _trainer_like(rom, o)]
+    if pointed or named:
+        return (pointed or named)[0]
+    raise RomError("could not anchor trainers")
 
 
 def _hdr_ok(rom: Rom, o: int | None) -> bool:
@@ -110,20 +135,21 @@ def _hdr_ok(rom: Rom, o: int | None) -> bool:
 
 def anchor_map_groups(rom: Rom) -> int:
     """Find gMapGroups: a table of pointers to arrays of pointers to map headers."""
-    best_n, best_o = 0, -1
+    runs: list[tuple[int, int]] = []
     lo, hi = 0x100000, rom.size - 4  # modern-compiler builds place data elsewhere, so scan the whole ROM
     for o in range(lo, hi, 4):
         n = 0
-        while o + 4 * n + 4 <= rom.size and n < 64:
+        while o + 4 * n + 4 <= rom.size and n < 256:
             arr = rom.ptr_at(o + 4 * n)
             if arr is None or not _hdr_ok(rom, rom.ptr_at(arr)):
                 break
             n += 1
-        if n > best_n:
-            best_n, best_o = n, o
-    if best_n < 30:
+        if n >= 30:
+            runs.append((n, o))
+    if not runs:
         raise RomError("could not anchor map groups")
-    return best_o
+    pointed = set(rom.live([o for _, o in runs]))
+    return max((r for r in runs if r[1] in pointed), key=lambda r: (r[0], -r[1]))[1]
 
 
 # ---- readers ---------------------------------------------------------------
@@ -325,14 +351,16 @@ def read_maps(rom: Rom) -> dict:
     rom.ledger.claim(groups_off, 4 * len(arrays), "map_groups")
     maps, layouts = [], {}
     for g, arr in enumerate(arrays):
-        end = arrays[g + 1] if g + 1 < len(arrays) else None
+        # arrays need not be in group order (a hack moves the one it adds maps to): the nearest array above bounds this one
+        end = min((a for a in arrays if a > arr), default=None)
+        others = {rom.ptr_at(a) for k, a in enumerate(arrays) if k != g}
         n = 0
         while True:
             o = arr + 4 * n
             if end is not None and o >= end:
                 break
             h = rom.ptr_at(o)
-            if h is None or not _hdr_ok(rom, h):
+            if h is None or not _hdr_ok(rom, h) or (n and h in others):  # `others`: the old copy of a moved array
                 break
             n += 1
         rom.ledger.claim(arr, 4 * n, "map_group_array", f"group {g}")

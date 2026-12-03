@@ -50,18 +50,44 @@ def _pic_tables(rom: Rom) -> list[int]:
 
 
 def anchor_pics(rom: Rom) -> tuple[int, int]:
-    t = _pic_tables(rom)
-    if len(t) < 2:
+    # copies of one table (the old one a hack leaves behind when it moves it) share most pictures. Each family gives its live
+    # copy, and families are ordered by their lowest copy, which keeps front before back whichever of the two moved.
+    families: list[list[int]] = []
+    for o in _pic_tables(rom):
+        refs = rom.referenced()
+        fam = next((f for f in families if _same_entries(rom, f[0], o, 8)
+                    and any((c in refs) != (o in refs) for c in f)), None)
+        if fam:
+            fam.append(o)
+        else:
+            families.append([o])
+    if len(families) < 2:
         raise RomError("could not anchor front and back picture tables")
-    return t[0], t[1]
+    front, back = (rom.live(f)[-1] for f in families[:2])
+    return front, back
+
+
+def species_pic_entries(rom: Rom) -> int:
+    """Length of the live front picture table: 440 in the retail game (species plus Unown forms)."""
+    return _run(rom, anchor_pics(rom)[0], 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) == PIC_SIZE and rom.u16(p + 6) == k)
+
+
+def _same_entries(rom: Rom, a: int, b: int, stride: int, n: int = 100) -> bool:
+    """At least half of the pointers of entries 1 to n agree."""
+    if max(a, b) + stride * (n + 1) > rom.size:
+        return False
+    return 2 * sum(rom.u32(a + stride * k) == rom.u32(b + stride * k) for k in range(1, n + 1)) >= n
 
 
 def _pal_table(rom: Rom, base_tag: int) -> int:
     pat = rb"[\x00-\xff]{3}\x08" + re.escape((base_tag + 1).to_bytes(2, "little")) + rb"\x00\x00"
+    found = []
     for m in re.finditer(pat, rom.data, re.S):
         o = m.start() - 8
         if o >= 0 and o % 4 == 0 and _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) == base_tag + k) >= MIN_RUN:
-            return o
+            found.append(o)
+    if found:
+        return rom.live(found)[0]
     raise RomError(f"could not anchor the {'shiny ' if base_tag else ''}palette table")
 
 
@@ -85,18 +111,34 @@ def _ascending_ptrs(rom: Rom, o: int, first: int, n: int) -> bool:
 def anchor_icons(rom: Rom) -> int:
     """gMonIconTable sits directly before gMonIconPaletteIndices (440 entries of 4 bytes) in the vanilla layout; the
     candidate must be a run of ROM pointers, ascending over the first 250 species (the data is stored in species order)."""
-    o = anchor_icon_palette_indexes(rom) - 4 * ICON_TABLE_ENTRIES
-    if not _ascending_ptrs(rom, o, 1, 250):
+    idx = [anchor_icon_palette_indexes(rom)]
+    sig = ICON_PAL_WINDOWS[0][1]
+    i = rom.find(sig)
+    while i >= 0 and len(idx) < 16:  # every copy of the index table: the icon table may not have moved with it
+        idx.append(i - ICON_PAL_WINDOWS[0][0])
+        i = rom.find(sig, i + 1)
+    found = [o for o in (c - 4 * ICON_TABLE_ENTRIES for c in idx) if _ascending_ptrs(rom, o, 1, 250)]
+    if not found:
         raise RomError("could not anchor the icon table")
-    return o
+    old = found[0]
+    if old in rom.referenced():
+        return old
+    # not pointed at: the table was moved by itself; the live copy holds mostly the same pointers
+    first = [rom.u32(old + 4 * k) for k in (1, 2, 3)]
+    for p in sorted(rom.referenced()):
+        if p % 4 == 0 and p != old and p + 16 <= rom.size and any(rom.u32(p + 4 * k) == first[k - 1] for k in (1, 2, 3)) \
+                and _same_entries(rom, old, p, 4):
+            return p
+    return old
 
 
 def anchor_footprints(rom: Rom) -> int:
     """gMonFootprintTable: entry 0 repeats entry 1 (Bulbasaur), then pointers ascend through the species."""
     mv = memoryview(rom.data[: rom.size // 4 * 4]).cast("I")
-    for i in range(0, len(mv) - 260):
-        if mv[i] == mv[i + 1] and rom.is_ptr(mv[i]) and _ascending_ptrs(rom, i * 4, 1, 250):
-            return i * 4
+    found = [i * 4 for i in range(0, len(mv) - 260)
+             if mv[i] == mv[i + 1] and rom.is_ptr(mv[i]) and _ascending_ptrs(rom, i * 4, 1, 250)]
+    if found:
+        return rom.live(found)[0]
     raise RomError("could not anchor the footprint table")
 
 
@@ -106,10 +148,10 @@ def anchor_icon_palette_indexes(rom: Rom) -> int:
 
 def anchor_icon_palettes(rom: Rom) -> int:
     pat = rb"[\x00-\xff]{3}\x08" + ICON_PAL_TAG.to_bytes(2, "little") + rb"\x00\x00"
-    for m in re.finditer(pat, rom.data, re.S):
-        o = m.start()
-        if o % 4 == 0 and rom.ptr_at(o + 8) is not None and rom.u16(o + 12) == ICON_PAL_TAG + 1:
-            return o
+    found = [m.start() for m in re.finditer(pat, rom.data, re.S)
+             if m.start() % 4 == 0 and rom.ptr_at(m.start() + 8) is not None and rom.u16(m.start() + 12) == ICON_PAL_TAG + 1]
+    if found:
+        return rom.live(found)[0]
     raise RomError("could not anchor the icon palette table")
 
 
@@ -171,19 +213,24 @@ ITEM_ICON_ENTRIES = 375
 def _trainer_table_runs(rom: Rom) -> tuple[tuple[int, int], tuple[int, int]]:
     """((front offset, entries), (palette offset, entries)) of the longest runs. A hack that adds trainer pictures repoints the
     tables to a longer copy in free space and leaves the old copy behind, so the longest run is the live one."""
-    front = pal = (None, 0)
+    fronts, pals = [], []
     for m in re.finditer(rb"[\x00-\xff]{3}\x08[\x00\x10]\x08\x01\x00", rom.data, re.S):
         o = m.start() - 8
         if o >= 0 and o % 4 == 0:
             n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) in (0x800, 0x1000) and rom.u16(p + 6) == k)
-            if 100 <= n < MIN_RUN and n > front[1]:
-                front = (o, n)
+            if 100 <= n < MIN_RUN:
+                fronts.append((o, n))
     for m in re.finditer(rb"[\x00-\xff]{3}\x08\x01\x00\x00\x00", rom.data, re.S):
         o = m.start() - 8
         if o >= 0 and o % 4 == 0:
             n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) == k)
-            if 100 <= n < MIN_RUN and n > pal[1]:
-                pal = (o, n)
+            if 100 <= n < MIN_RUN:
+                pals.append((o, n))
+
+    def best(runs):
+        pointed = set(rom.live([o for o, _ in runs]))
+        return max((r for r in runs if r[0] in pointed), key=lambda r: r[1], default=(None, 0))
+    front, pal = best(fronts), best(pals)
     if front[0] is None or pal[0] is None:
         raise RomError("could not anchor the trainer picture tables")
     return front, pal
@@ -237,6 +284,7 @@ def anchor_item_icons(rom: Rom) -> int:
         return o + 8 <= size and lz_ok(rom.u32(o), ITEM_ICON_SIZE) and lz_ok(rom.u32(o + 4), 32)
 
     mv = memoryview(data[: size // 4 * 4]).cast("I")
+    found: list[int] = []
     for i in range(len(mv) - 2):
         a = mv[i]
         if not base <= a < base + size or not ok(i * 4):
@@ -248,7 +296,9 @@ def anchor_item_icons(rom: Rom) -> int:
             n += 1
         # a few entries (the unused slots and the TM/HM icons) may differ, so the run only has to be long
         if n >= 200:
-            return i * 4
+            found.append(i * 4)
+    if found:
+        return rom.live(found)[0]
     raise RomError("could not anchor the item icon table")
 
 
@@ -284,7 +334,7 @@ def _plausible_obj_info(rom: Rom, p: int | None) -> bool:
 def anchor_object_graphics(rom: Rom) -> int:
     """gObjectEventGraphicsInfoPointers: a run of 152 pointers to plausible info structs. The first entry (the player) is
     the first info struct; the table is found as the run's start of at least 140 plausible entries."""
-    best = None
+    found: list[int] = []
     o = 0
     while o + 4 * 140 <= rom.size:
         if _plausible_obj_info(rom, rom.ptr_at(o)):
@@ -292,18 +342,18 @@ def anchor_object_graphics(rom: Rom) -> int:
             while o + 4 * (n + 1) <= rom.size and _plausible_obj_info(rom, rom.ptr_at(o + 4 * n)):
                 n += 1
             if n >= 140:
-                best = o
-                break
+                found.append(o)
             o += 4 * n
         else:
             o += 4
-    if best is None:
+    if not found:
         raise RomError("could not anchor the object event graphics table")
-    return best
+    return rom.live(found)[0]
 
 
 def anchor_object_palettes(rom: Rom) -> int:
     """sObjectEventSpritePalettes: a run of `{ptr, tag, 0}` entries with tags in 0x1100 to 0x11FF."""
+    found = []
     for m in re.finditer(rb"[\x00-\xff]{3}\x08[\x00-\xff]\x11\x00\x00", rom.data, re.S):
         o = m.start()
         if o % 4 or o + 8 > rom.size:
@@ -312,7 +362,9 @@ def anchor_object_palettes(rom: Rom) -> int:
             continue  # not the first entry
         n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) >> 8 == 0x11 and rom.u16(p + 6) == 0)
         if n >= 15:
-            return o
+            found.append(o)
+    if found:
+        return rom.live(found)[0]
     raise RomError("could not anchor the object event palette table")
 
 

@@ -17,8 +17,10 @@ _DATA = Path(__file__).parent / "data"
 
 def tileset_names(revision: int, game_code: str = "BPRE") -> dict[int, str]:
     """Tileset header offset -> the expansion's name, for retail FireRed of that revision (0 = v1.0, 1 = v1.1) and game code (BPRE FireRed, BPGE LeafGreen). The tables are
-    built from each vanilla ROM's own layouts by build_tileset_table; an unknown revision falls back to v1.0."""
+    built from each vanilla ROM's own layouts by build_tileset_table; an unknown revision falls back to v1.0 of the same game."""
     f = _DATA / f"frlg_tileset_offsets_{game_code.lower()}_rev{revision}.json"
+    if not f.exists():  # an unlisted revision: the same game's v1.0 is the nearest
+        f = _DATA / f"frlg_tileset_offsets_{game_code.lower()}_rev0.json"
     if not f.exists():
         f = _DATA / "frlg_tileset_offsets_bpre_rev0.json"
     return {int(k, 16): v for k, v in json.loads(f.read_text()).items()}

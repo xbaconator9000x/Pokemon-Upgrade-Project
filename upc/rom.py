@@ -59,6 +59,7 @@ class Rom:
         self.maker = data[0xB0:0xB2].decode("ascii", "replace")
         self.revision = data[0xBC]
         self.ledger = Ledger()
+        self._refs: set[int] | None = None
 
     @classmethod
     def load(cls, path: str | Path) -> "Rom":
@@ -73,6 +74,20 @@ class Rom:
     @property
     def is_firered_family(self) -> bool:
         return self.game_code in ("BPRE", "BPGE")
+
+    def referenced(self) -> set[int]:
+        """File offsets that some aligned word of the ROM points at (built once). A hack that moves or lengthens a table
+        repoints the code to the new copy and usually leaves the old one behind, so this tells the live copy apart."""
+        if self._refs is None:
+            lo, hi = ROM_BASE, ROM_BASE + self.size
+            words = struct.unpack(f"<{self.size // 4}I", self.data[: self.size // 4 * 4])
+            self._refs = {v - lo for v in words if lo <= v < hi}
+        return self._refs
+
+    def live(self, candidates: list[int]) -> list[int]:
+        """The candidates the ROM points at, or all of them when it points at none."""
+        refs = self.referenced() if candidates else set()
+        return [c for c in candidates if c in refs] or list(candidates)
 
     # raw access -----------------------------------------------------------
     def u8(self, o: int) -> int:

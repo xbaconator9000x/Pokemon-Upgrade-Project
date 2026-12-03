@@ -26,7 +26,7 @@ def find_song_table(rom: bytes, minimum: int = 300):
     words = array.array("I")
     words.frombytes(rom[: n * 4])
     size = len(rom)
-    best = (0, 0)
+    runs = []
     i = 0
     while i < n - 2:
         w = words[i]
@@ -38,12 +38,22 @@ def find_song_table(rom: bytes, minimum: int = 300):
                     break
                 cnt += 1
                 j += 2
-            if cnt >= minimum and cnt > best[1]:
-                best = (i * 4, cnt)
+            if cnt >= minimum:
+                runs.append((i * 4, cnt))
             i = max(i + 1, j - 1) if cnt >= 3 else i + 1
         else:
             i += 1
-    return best
+    # a hack that adds songs moves the table and usually leaves the old one: prefer the copy the ROM points at
+    pointed = [r for r in runs if _pointed_at(rom, r[0])]
+    return max(pointed or runs, key=lambda r: r[1], default=(0, 0))
+
+
+def _pointed_at(rom: bytes, off: int) -> bool:
+    want = (0x08000000 + off).to_bytes(4, "little")
+    i = rom.find(want)
+    while i >= 0 and i % 4:
+        i = rom.find(want, i + 1)
+    return i >= 0
 
 
 def _regions(ranges):
@@ -143,6 +153,7 @@ def emit_asm(r: bytes, regions, slots, entry_labels: dict[str, int]) -> str:
 
 def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: bool = False) -> dict:
     rep: dict = {"table": None, "new": [], "edited": [], "skipped": []}
+    NEW_SONGS.clear()  # constants of an earlier ROM in this process must not leak into this one
     off, count = find_song_table(rom)
     if not count:
         rep["skipped"].append("no song table found")
@@ -200,6 +211,10 @@ def _register(tree: Path, todo, rep: dict) -> None:
     adds, defs = [], []
     for i, s, ms, me, kind in todo:
         label = f"upc_song_{i}"
+        if re.search(rf"\bsong\s+{label}\s*,", text):  # carried by an earlier export of this tree
+            if kind == "new":
+                NEW_SONGS[i] = f"MUS_UPC_{i}"
+            continue
         if kind == "new":
             const = f"MUS_UPC_{i}"
             defs.append(f"#define {const:<27} {next_id}")
