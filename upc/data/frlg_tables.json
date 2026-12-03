@@ -1195,6 +1195,8 @@
 "99": "SPECIES_KINGLER"
 },
 "trainer_class": {
+"0": "Pkmn Trainer 1",
+"1": "Pkmn Trainer 2",
 "10": "Hex Maniac",
 "100": "Tuber Frlg",
 "101": "Pkmn Breeder Frlg",
