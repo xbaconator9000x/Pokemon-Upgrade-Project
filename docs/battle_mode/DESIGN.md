@@ -137,7 +137,7 @@ Psychic special, Earthquake physical in both. All eight match Gen III and the la
 
 Move power reads the same in both modes for this hack: Flamethrower is 95 in both tables because the exporter writes the hack's own
 values as plain fields (open item 4). So Classic currently means "Gen III rules in code, the hack's data in the tables".
-The self-test is not kept in the tree. Still not run: a real battle, and save then continue.
+The self-test is not kept in the tree. Save then continue was checked earlier; a real battle is below.
 
 ### Save and Continue (3 December, evening)
 
@@ -157,3 +157,14 @@ What this means for the port: our Classic and Modern come from the expansion's r
 screen's text promises, but the hack's own Modern data (for example its stats and movesets) has not been extracted. The exporter writes
 the hack's values into the tables, so both modes carry the hack's data, and Flamethrower reads 95 in both. Finding the hack's alternate
 Modern tables, if it keeps them in ROM, is a separate piece of work and is listed under Remaining.
+
+
+## A real battle in both modes
+
+`tools/test_battle_patch.py` (test only, never part of a conversion) makes SELECT start a wild battle in the chosen mode: the player gets a level 12 Charmander and meets a level 8 Pidgey. `tools/emu_script.c` drives it with `tools/emu_battle.keys` (new game, save, soft reset, Continue, SELECT, then A presses). Both ROMs were built from the same converted tree.
+
+Result: in Classic and in Modern the battle starts, the intro and send-out play, the FIGHT menu lists Scratch, Growl and Ember with PP and type, moves resolve, HP bars drop, the opponent uses Tackle and Sand Attack, accuracy drops show their messages, and the turn loop returns to the command menu. No crash or garbled text in either mode. Screenshots: `docs/img/battle_classic.png` and `docs/img/battle_modern.png`.
+
+One thing that looks like a bug and is not: in one run the Charmander "began to nap" instead of attacking. That is the disobedience check for a gifted level 12 Pokémon with no badges, which happens in both modes (the random numbers differ between the two runs).
+
+This is a smoke test of one battle each. It does not compare damage numbers, and it does not yet reach the cases where the modes differ (critical hits, abilities, held items, switch rules), so the data and rule differences are still verified by the unit tests and the data diff, not by play.
