@@ -232,6 +232,7 @@ jobs:
           git -C src add -A -N
           git -C src diff --stat | tail -5
           git -C src diff -- . ':!upc_battle_mode_report.md' > battle-mode.patch
+          mkdir -p ref && (cd src && grep -rl "GetConfig\b\|UpdatePoisonStepCounter\|EventScript_FieldPoison" include src data | grep -i "config\|poison\|field_control" | xargs -I{} cp --parents {} ../ref/) || true
           exit $status
       - name: Build FireRed mode
         if: always()
@@ -265,6 +266,7 @@ jobs:
             build-battle-mode.log
             bm-smoke-*.txt
             shots-battle-mode/
+            ref/
 
   export-check:
     # The main feature, proven end to end: build a vanilla FireRed ROM from the pret decomp, read it with upc,

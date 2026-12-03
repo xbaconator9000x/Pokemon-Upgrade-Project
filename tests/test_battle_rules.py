@@ -118,3 +118,21 @@ def test_converted_code_compiles_and_follows_the_mode(tmp_path):
     subprocess.run(["gcc", "-I", str(t / "include"), str(t / "src/code.c"), str(t / "main_test.c"), "-o", str(t / "x")], check=True)
     # the last two are blocks the converter refuses, so they keep the Modern result in both modes
     assert subprocess.run([str(t / "x")], capture_output=True, text=True).stdout == "1 1 100 3 5 7;0 0 1 0 5 7;"
+
+
+def test_calls_to_functions_that_exist_only_sometimes_keep_the_compile_time_block(tmp_path):
+    t = _tree(tmp_path)
+    (t / "src/code.c").write_text('#include "global.h"\n#if B_A < GEN_5\nstatic void Old(void);\n#endif\n'
+                                  "void F(void)\n{\n#if B_A < GEN_5\n    Old();\n#endif\n}\n")
+    r = br.apply(t)
+    assert r["blocks"] == 0 and "only exists" in r["left_if"][1][3]
+
+
+def test_a_hand_listed_guard_is_removed_so_the_block_can_follow_the_mode(tmp_path, monkeypatch):
+    t = _tree(tmp_path)
+    (t / "src/code.c").write_text('#include "global.h"\n#if B_A < GEN_5\nstatic void Old(void);\n#endif\n'
+                                  "void F(void)\n{\n#if B_A < GEN_5\n    Old();\n#endif\n}\n")
+    monkeypatch.setattr(br, "UNGUARD", [("src/code.c", "B_A < GEN_5")])
+    assert br.apply(t)["blocks"] == 1
+    out = (t / "src/code.c").read_text()
+    assert "#if" not in out and "if (UPC_RT_B_A < GEN_5)" in out

@@ -21,6 +21,12 @@ from pathlib import Path
 HEADER = "upc_runtime_rules.h"
 REPORT = "upc_battle_mode_report.md"
 
+# Converted by hand: file-level guards removed so the code they hold exists in both modes and the use inside a function can
+# follow the choice. (file, condition); only plain #if ... #endif blocks.
+UNGUARD = [("src/field_control_avatar.c", "OW_POISON_DAMAGE < GEN_5")]
+
+_FUNC = re.compile(r"^[ \t]*(?:static\s+)?(?:\w+[\s\*]+)+(\w+)\s*\(", re.M)
+
 _MASK = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
 _OP = r"(?:<=|>=|==|!=|(?<![<-])<(?!<)|(?<![->])>(?!>))"
 _DECL = re.compile(r"(?:^|[;{}])\s*(?:const\s+)?(?:u8|u16|u32|u64|s8|s16|s32|s64|bool8|bool16|bool32|int|unsigned|char|(?:struct|enum|union)\s+\w+)(?:\s+|\s*\*+\s*)\w+\s*(?:=|;|\[|,)")
@@ -169,7 +175,35 @@ def _blocks(directives):
                 break
 
 
-def convert_blocks(text: str, names: set[str]) -> tuple[str, int]:
+def unguard(text: str, condition: str) -> str:
+    """Drop the #if and #endif lines of every file-level block with exactly this condition."""
+    while True:
+        _, directives, context = scan(text)
+        for i, j in _blocks(directives):
+            parts = directives[i:j + 1]
+            if len(parts) == 2 and parts[0][2] == "if" and parts[0][3] == condition and not context_at(context, parts[0][0])[0]:
+                a, b = parts
+                text = text[:a[0]] + text[a[1] + 1:b[0]] + text[b[1] + 1:]
+                break
+        else:
+            return text
+
+
+def guarded_functions(text: str, names: set[str]) -> set[str]:
+    """Functions declared or defined at file level only for some values of a switch: a run-time branch cannot call them."""
+    code, directives, context = scan(text)
+    found: set[str] = set()
+    for i, j in _blocks(directives):
+        parts = directives[i:j + 1]
+        if context_at(context, parts[0][0])[0] or not any(_uses(p[3], names) for p in parts[:-1]):
+            continue
+        branches = [set(_FUNC.findall(code[p[1]:parts[k + 1][0]])) for k, p in enumerate(parts[:-1])]
+        everywhere = set.intersection(*branches) if any(p[2] == "else" for p in parts) else set()
+        found |= set.union(*branches) - everywhere
+    return found
+
+
+def convert_blocks(text: str, names: set[str], guarded: set[str] = frozenset()) -> tuple[str, int]:
     """Turn the safe #if blocks into run-time ifs. Inner blocks go first, so an outer one can follow."""
     count = 0
     while True:
@@ -178,7 +212,7 @@ def convert_blocks(text: str, names: set[str]) -> tuple[str, int]:
             parts = directives[i:j + 1]
             if parts[0][2] != "if" or not any(_uses(p[3], names) for p in parts[:-1]):
                 continue
-            if not _block_problem(code, context, parts, names):
+            if not _block_problem(code, context, parts, names, guarded):
                 out = []
                 indent = _indent(text, parts[1][0] if text[parts[0][1]:parts[1][0]].strip() else parts[0][0])
                 for k, p in enumerate(parts[:-1]):
@@ -200,7 +234,7 @@ def _indent(text: str, at: int) -> str:
     return "    "
 
 
-def _block_problem(code: str, context, parts, names: set[str]) -> str:
+def _block_problem(code: str, context, parts, names: set[str], guarded: set[str] = frozenset()) -> str:
     inside, why = context_at(context, parts[0][0])
     if not inside:
         return "outside a function body: needs a compile-time value"
@@ -213,7 +247,10 @@ def _block_problem(code: str, context, parts, names: set[str]) -> str:
     if not before or before[-1] not in ";{}" or re.match(r"else\b", after):
         return "the block is part of a larger statement"
     for k, p in enumerate(parts[:-1]):
-        problem = _branch_problem(code[p[1]:parts[k + 1][0]])
+        body = code[p[1]:parts[k + 1][0]]
+        problem = _branch_problem(body)
+        if not problem and guarded & set(re.findall(r"\b(\w+)\s*\(", body)):
+            problem = "calls a function that only exists for the Modern value"
         if problem:
             return problem
     return ""
@@ -269,6 +306,17 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
     names = set(order)
     rep = {"blocks": 0, "expressions": 0, "files": 0, "left_if": [], "left_expr": []}
     files = [f for d in ("src", "include") if (tree / d).exists() for f in sorted((tree / d).rglob("*.[ch]"))]
+    guarded: set[str] = set()
+    sources = {}
+    for f in files:
+        rel = f.relative_to(tree).as_posix()
+        text = f.read_text()
+        for path, condition in UNGUARD:
+            if path == rel:
+                text = unguard(text, condition)
+        sources[rel] = text
+        if not rel.startswith(("src/data/", "include/config/")):
+            guarded |= guarded_functions(text, names)
     for f in files:
         rel = f.relative_to(tree).as_posix()
         if rel.startswith(("src/data/", "include/config/")) or f.name.startswith("upc_"):
@@ -277,13 +325,13 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
         if not any(w in names for w in re.findall(r"\b[A-Z]\w*\b", original)):
             continue
         header = f.suffix == ".h"
-        text = original
+        text = sources[rel]
         if not header:
-            text, nb = convert_blocks(text, names)
+            text, nb = convert_blocks(text, names, guarded)
             text, ne, left = rewrite_expressions(text, names)
             rep["blocks"] += nb
             rep["expressions"] += ne
-            if text != original:
+            if "UPC_RT_" in text and text != original:
                 text = _add_include(text)
                 rep["files"] += 1
                 # line numbers for the report are those of the finished file
@@ -292,7 +340,7 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
         pre = []
         for k, d in enumerate(directives):
             if d[2] in ("if", "ifdef", "ifndef", "elif") and _uses(d[3], names):
-                reason = "header file: stays Modern" if header else _why_left(code, context, directives, k, names)
+                reason = "header file: stays Modern" if header else _why_left(code, context, directives, k, names, guarded)
                 pre.append((rel, text.count("\n", 0, d[0]) + 1, d[3], reason))
         rep["left_if"] += pre
         if not header:
@@ -310,10 +358,10 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
     return rep
 
 
-def _why_left(code, context, directives, k, names) -> str:
+def _why_left(code, context, directives, k, names, guarded) -> str:
     for i, j in _blocks(directives):
         if i <= k < j:
-            return _block_problem(code, context, directives[i:j + 1], names) or "#ifdef form: stays Modern"
+            return _block_problem(code, context, directives[i:j + 1], names, guarded) or "#ifdef form: stays Modern"
     inside, _ = context_at(context, directives[k][0])
     return "holds other preprocessor lines: stays Modern" if inside else "outside a function body: needs a compile-time value"
 
