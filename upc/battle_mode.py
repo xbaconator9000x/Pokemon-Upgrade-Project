@@ -29,6 +29,11 @@ TABLES = [
     ("src/pokemon.c", "data/pokemon/species_info.h", ["gSpeciesInfo"]),
 ]
 
+# Item effects are arrays the items table points at, not a table with a public name: the Classic items copy must point at
+# Classic effects, so the effects are compiled twice and renamed inside the Classic items copy.
+EFFECTS = "data/pokemon/item_effects.h"
+ITEMS = "data/items.h"
+
 # Files whose static initialisers take addresses inside a table (they need the symbol, not the pointer). They use the Modern copy.
 PINS = {"src/pokedex.c": ["gTypesInfo"], "src/union_room.c": ["gTypesInfo"]}
 
@@ -95,6 +100,7 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
     pushes = "".join(f'#pragma push_macro("{n}")\n' for n in names)
     pops = "".join(f'#pragma pop_macro("{n}")\n' for n in names)
     all_tables: list[str] = []
+    effects = _apply_effects(tree, pushes, pops, rep, dry_run)
     for host, data, tables in TABLES:
         hp = tree / host
         src = hp.read_text()
@@ -111,8 +117,14 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
         block = f"/* UPC_BATTLE_MODE_BEGIN {data} */\n" + "".join(f'#pragma push_macro("{t}")\n#undef {t}\n' for t in tables)
         block += "".join(rename(t, "Modern") for t in tables) + inc + "\n" + "".join(f"#undef {t}\n" for t in tables)
         block += pushes + '#include "config/upc_classic_profile.h"\n'
-        block += "".join(rename(t, "Classic") for t in tables) + "".join(rename(s, "_Classic") for s in syms) + inc + "\n"
-        block += "".join(f"#undef {t}\n" for t in tables) + "".join(f"#undef {s}\n" for s in syms) + pops
+        extra: list[str] = []
+        if data == ITEMS and effects:
+            extra, externs, why = _effect_links(src, inc, host, effects)
+            if why:
+                rep["failed"].append(why)
+            block += externs
+        block += "".join(rename(t, "Classic") for t in tables) + "".join(rename(s, "_Classic") for s in syms + extra) + inc + "\n"
+        block += "".join(f"#undef {t}\n" for t in tables) + "".join(f"#undef {s}\n" for s in syms + extra) + pops
         block += "".join(f'#pragma pop_macro("{t}")\n' for t in tables)
         block += f"/* UPC_BATTLE_MODE_END {data} */"
         if not dry_run:
@@ -155,6 +167,51 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
             _pin_modern(tree / host, tabs)
     rep["declared"] = [t for t, _ in decls]
     return rep
+
+
+def _apply_effects(tree: Path, pushes: str, pops: str, rep: dict, dry_run: bool):
+    """Compile the item effects twice in whichever source file includes them. Returns (host, symbols) or None."""
+    if not (tree / "src" / EFFECTS).exists():
+        return None
+    inc = f'#include "{EFFECTS}"'
+    hosts = [f for f in sorted((tree / "src").glob("*.c")) if re.search("^" + re.escape(inc), f.read_text(), flags=re.M)]
+    if len(hosts) != 1:
+        rep["failed"].append(f"{EFFECTS}: expected one source file to include it, found {len(hosts)}")
+        return None
+    host = "src/" + hosts[0].name
+    syms = top_level_symbols(tree, EFFECTS)
+    src = hosts[0].read_text()
+    if "UPC_BATTLE_MODE_BEGIN " + EFFECTS in src:
+        rep["tables"].append(f"{EFFECTS} (already)")
+    else:
+        block = f"/* UPC_BATTLE_MODE_BEGIN {EFFECTS} */\n{inc}\n" + pushes + '#include "config/upc_classic_profile.h"\n'
+        block += "".join(f"#define {s} {s}_Classic\n" for s in syms) + inc + "\n"
+        block += "".join(f"#undef {s}\n" for s in syms) + pops + f"/* UPC_BATTLE_MODE_END {EFFECTS} */"
+        if not dry_run:
+            hosts[0].write_text(re.sub("^" + re.escape(inc), lambda m: block, src, count=1, flags=re.M))
+        rep["tables"].append(EFFECTS)
+    text = (tree / "src" / EFFECTS).read_text()
+    defs = {}
+    for s in syms:
+        m = re.search(r"^((?:static\s+)?const\s+\w+)\s+" + s + r"\s*\[", text, flags=re.M)
+        defs[s] = m.group(1) if m else None
+    return host, defs
+
+
+def _effect_links(src: str, items_inc: str, items_host: str, effects):
+    """What the Classic items copy needs to point at the Classic effects: (names to rename, extern declarations, problem)."""
+    host, defs = effects
+    if host == items_host:
+        begin = src.find("UPC_BATTLE_MODE_BEGIN " + EFFECTS)
+        at = begin if begin >= 0 else src.find(f'#include "{EFFECTS}"')
+        if at > src.find(items_inc):
+            return [], "", f"{items_host}: {EFFECTS} is included after {ITEMS}; Classic items keep the Modern effects"
+        return list(defs), "", ""
+    bad = [s for s, t in defs.items() if t is None or t.startswith("static")]
+    if bad:
+        return [], "", f"{EFFECTS}: cannot declare {', '.join(bad[:5])} from {items_host}; Classic items keep the Modern effects"
+    externs = "".join(f"extern {t} {s}_Classic[];\n" for s, t in defs.items())
+    return list(defs), externs, ""
 
 
 _EXT = re.compile(r"extern\s+((?:const\s+)?[\w\s]+?)\s+(\w+)((?:\[[^\]]*\])+)\s*;")

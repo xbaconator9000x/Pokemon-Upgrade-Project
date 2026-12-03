@@ -1,3 +1,8 @@
+import shutil
+import subprocess
+
+import pytest
+
 from upc import battle_mode as bm
 
 
@@ -44,3 +49,55 @@ def test_apply_wraps_the_include_and_is_idempotent(tmp_path):
         assert (t / "src/host.c").read_text() == host and r2["failed"] == []
     finally:
         bm.TABLES = old
+
+
+def _effects_tree(tmp_path, same_host):
+    t = tmp_path
+    (t / "include/config").mkdir(parents=True)
+    (t / "include/config/item.h").write_text("#define I_HEAL GEN_LATEST\n")
+    (t / "src/data/pokemon").mkdir(parents=True)
+    (t / "src/data/pokemon/item_effects.h").write_text(
+        "#if I_HEAL >= GEN_7\nconst u8 gItemEffect_Potion[1] = {60};\n#else\nconst u8 gItemEffect_Potion[1] = {20};\n#endif\n")
+    (t / "src/data/items.h").write_text("const struct Item gItemsInfo[] =\n{\n    [0] = { .effect = gItemEffect_Potion },\n};\n")
+    (t / "include/item.h").write_text("extern const struct Item gItemsInfo[1];\n")
+    eff, items = '#include "data/pokemon/item_effects.h"\n', '#include "data/items.h"\n'
+    head = '#include "global.h"\n'
+    if same_host:
+        (t / "src/item.c").write_text(head + eff + items)
+    else:
+        (t / "src/item.c").write_text(head + "extern const u8 gItemEffect_Potion[];\n" + items)
+        (t / "src/pokemon.c").write_text(head + eff)
+    return t
+
+
+GLOBAL_H = """#include <stddef.h>
+#include <stdint.h>
+typedef uint8_t u8; typedef uint8_t bool8; typedef int bool32;
+#define EWRAM_DATA
+#define TRUE 1
+#define FALSE 0
+#define GEN_3 3
+#define GEN_7 7
+#define GEN_LATEST 9
+#include "config/item.h"
+struct Item { const u8 *effect; };
+#include "item.h"
+"""
+
+
+@pytest.mark.skipif(not shutil.which("gcc"), reason="needs a host gcc")
+@pytest.mark.parametrize("same_host", [True, False])
+def test_item_effects_follow_the_mode_when_compiled(tmp_path, monkeypatch, same_host):
+    t = _effects_tree(tmp_path, same_host)
+    monkeypatch.setattr(bm, "TABLES", [("src/item.c", "data/items.h", ["gItemsInfo"])])
+    r = bm.apply(t)
+    assert r["failed"] == []
+    before = (t / "src/item.c").read_text()
+    assert bm.apply(t)["failed"] == [] and (t / "src/item.c").read_text() == before
+    (t / "include/global.h").write_text(GLOBAL_H)
+    (t / "main_test.c").write_text(
+        '#include <stdio.h>\n#include "global.h"\n#include "upc_battle_mode.h"\nint main(void){UpcSetBattleMode(1);int a=gItemsInfo[0].effect[0];'
+        'UpcSetBattleMode(0);printf("%d %d",a,gItemsInfo[0].effect[0]);return 0;}\n')
+    srcs = [str(p) for p in (t / "src").glob("*.c")]
+    subprocess.run(["gcc", "-I", str(t / "include"), "-I", str(t / "src"), *srcs, str(t / "main_test.c"), "-o", str(t / "x")], check=True)
+    assert subprocess.run([str(t / "x")], capture_output=True, text=True).stdout == "60 20"
