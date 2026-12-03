@@ -120,3 +120,10 @@ neither was audited.
 5. Review the "stays Modern" rows that affect play (Synchronize nature, berries, Poke Balls by trainer class, egg cycles).
 
 EWRAM is 99.37% full before any hack export; keep new RAM use small.
+
+### Checked on the real hack (3 December, evening)
+
+RC125 exported onto the pinned tree with both packs, `upc resolve` (which found the hack's Battle Mode screen by itself and applied
+the rules to 8 tables), and `make firered`: builds, ROM 84.24%, EWRAM 99.36%. In the emulator (`tools/emu_battle_mode_choice.c`,
+which presses the keys for each choice): choosing CLASSIC leaves the move table pointer on the Classic copy, choosing MODERN on the
+Modern copy. Not yet run: a battle in either mode, and save then continue.
