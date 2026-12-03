@@ -333,6 +333,30 @@ jobs:
           ok = len(r.get('regions', {})) == 4 and not (r.get('failed') or r.get('conflicts') or r.get('unmapped') or r['difference_counts'])
           raise SystemExit(0 if ok else 1)
           "
+      - name: Region map layout - an edited square arrives in the expansion's file
+        run: |
+          python3 - "$RUNNER_TEMP/vanilla.gba" "$RUNNER_TEMP/moved.gba" <<'EOF'
+          import sys
+          from upc import export_region_map as rm
+          from upc.rom import Rom
+          rom = Rom.load(sys.argv[1])
+          # Pallet Town sits at (4,11) of the Kanto map layer; put a second Pallet Town square at (0,0)
+          kanto = [o for o, g in rm.find_grids(rom).items() if g[11 * rm.WIDTH + 4] == 88]
+          assert len(kanto) == 1, kanto
+          data = bytearray(rom.data)
+          data[kanto[0]] = 88
+          open(sys.argv[2], "wb").write(data)
+          EOF
+          mkdir -p moved/src moved/include && cp -r src/src/data moved/src/data && cp -r src/include/constants moved/include/constants
+          python3 -m upc export "$RUNNER_TEMP/moved.gba" moved --report moved.json --region-map > /dev/null
+          python3 -m upc export "$RUNNER_TEMP/moved.gba" moved --report moved-after.json --region-map --data-dry-run > /dev/null
+          python3 -c "
+          import json
+          a, b = (json.load(open(f))['region_map'] for f in ('moved.json', 'moved-after.json'))
+          print(a['differences'], b['difference_counts'])
+          raise SystemExit(0 if a['difference_counts'] == {'region_map_square': 1} and not b['difference_counts'] else 1)
+          "
+          diff -r src/src/data/region_map moved/src/data/region_map | cut -c1-120 || true
       - name: Doctor - every table found, nothing unexpected unmapped (vanilla ROM)
         run: |
           python3 -m upc doctor "$RUNNER_TEMP/vanilla.gba" src --json doctor.json | tee doctor.txt || true
