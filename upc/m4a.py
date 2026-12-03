@@ -115,7 +115,10 @@ class VoiceGroup:
 
 def sample_size(r: bytes, a: int) -> int:
     """A WaveData is a 16 byte header (type, status, freq, loop, size) then size+1 bytes of data."""
-    return 16 + struct.unpack_from("<I", r, a + 12)[0] + 1
+    n = struct.unpack_from("<I", r, a + 12)[0]
+    if struct.unpack_from("<H", r, a)[0] == 1:          # compressed (cries): 33 byte blocks of 64 samples
+        return 16 + -(-(n + 1) // 64) * 33
+    return 16 + n + 1
 
 
 VOICE_KINDS = {0x00, 0x01, 0x02, 0x03, 0x04, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x10, 0x40, 0x80}

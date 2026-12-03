@@ -117,6 +117,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_music
         base = Path(a.base).read_bytes() if a.base else None
         report["music"] = export_music.export_music(rom.data, tree, base=base, dry_run=a.data_dry_run)
+        report["cries"] = export_music.export_cries(rom.data, tree, base, dry_run=a.data_dry_run)
     if a.maps:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))

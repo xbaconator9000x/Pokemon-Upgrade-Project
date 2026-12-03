@@ -43,3 +43,16 @@ def test_collect_rebases_every_pointer():
     assert ".4byte upc_blob_000200" in asm       # the sample
     assert ".4byte upc_blob_000180" in asm       # the GOTO
     assert "0x08" not in asm.replace("0x08000", "")
+
+
+def test_cry_const_and_compressed_size():
+    assert export_music.cry_const("SPECIES_MR_MIME") == "Cry_MrMime"
+    r = bytearray(64)
+    struct.pack_into("<HHIII", r, 0, 1, 0, 0x1000, 0, 127)       # compressed, 128 samples = 2 blocks
+    assert m4a.sample_size(bytes(r), 0) == 16 + 2 * 33
+
+
+def test_find_cry_table_run():
+    ent = bytes([0x20, 60, 0, 0]) + struct.pack("<I", 0x08000000 + 8) + bytes([0xFF, 0, 0xFF, 0])
+    r = b"\0" * 8 + ent * 5
+    assert export_music.find_cry_table(r, minimum=5) == (8, 5)

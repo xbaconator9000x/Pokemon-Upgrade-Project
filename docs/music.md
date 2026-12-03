@@ -13,3 +13,7 @@ How it works:
 Checked on the Jessie & James hack: 39 new and 19 edited songs, 1.6 MB of data. The built ROM's songs match the hack's song data byte for byte (pointers aside), and the game boots.
 
 Not done: other versions (LeafGreen, v1.1) are untested for music, the expansion's own `.mid` files for edited songs are left in place (unused), and the sound effect player settings for new songs use the hack's values as they are.
+
+## Cries
+
+`export_cries` (run with `--music`) finds the hack's cry table by scanning for a run of cry voices, aligns it to the vanilla table, and replaces the expansion's cry for each species whose sample changed (forward and reverse). Compressed and uncompressed samples both work. On the Jessie & James hack that is Pikachu, Mareep, Wobbuffet and Spoink. Species the hack added need their own cry entries and are not handled yet.
