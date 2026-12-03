@@ -110,9 +110,13 @@ def cmd_export(a: argparse.Namespace) -> int:
         a.maps = a.maps or "all"
         a.tilesets = True
     if a.data or a.all:
-        for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters"):
+        for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters", "music"):
             setattr(a, k, True)
     report = {"trainers": export.export_trainers(firered.read_trainers(rom), tree)}
+    if a.music:
+        from . import export_music
+        base = Path(a.base).read_bytes() if a.base else None
+        report["music"] = export_music.export_music(rom.data, tree, base=base, dry_run=a.data_dry_run)
     if a.maps:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))
@@ -315,6 +319,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--all", action="store_true", help="everything: all maps with scripts and tilesets, trainers, and every --data exporter")
     p.add_argument("--learnsets", action="store_true", help="write level-up learnsets, egg moves and TM/HM/tutor compatibility")
     p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")
+    p.add_argument("--music", action="store_true", help="carry over songs the hack added or edited (exact bytes) into data/upc_music.s and the song table")
+    p.add_argument("--base", help="the vanilla ROM the hack is built on; lets --music find songs edited in place")
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")

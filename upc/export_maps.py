@@ -23,6 +23,9 @@ FACING = ["BG_EVENT_PLAYER_FACING_ANY", "BG_EVENT_PLAYER_FACING_NORTH", "BG_EVEN
 
 def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
     n = T[kind].get(str(v))
+    if n is None and kind == "music":
+        from . import export_music
+        n = export_music.NEW_SONGS.get(v)
     if n is None:
         rep.setdefault("unmapped_" + kind, set()).add(v)
         return fallback if fallback is not None else str(v)

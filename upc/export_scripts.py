@@ -356,7 +356,8 @@ class Plan:
         return None
 
     def song_name(self, sid: int) -> str | None:
-        return self.values["categories"]["song"].get(str(sid))
+        from . import export_music
+        return self.values["categories"]["song"].get(str(sid)) or export_music.NEW_SONGS.get(sid)
 
     def label_for(self, v: int, kind: str) -> str:
         n = (kind, self.rom.off(v))
