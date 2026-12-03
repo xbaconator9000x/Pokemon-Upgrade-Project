@@ -69,7 +69,8 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
     names: list[str] = []
     for x in maps["maps"]:
         key = f"{x['group']}.{x['num']}"
-        if key in T["maps"]:
+        known_map = key in T["maps"]
+        if known_map and str(x["layout_id"]) in T["layouts"]:
             continue
         name = new_map_name(x["group"], x["num"]) + "_Frlg"
         const = f"MAP_UPC_MAP_{x['group']}_{x['num']}"
@@ -97,6 +98,8 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
                  "layout_version": "frlg"}
             T["layouts"][str(lid)] = {"exp": e, "exp_id": e["id"]}
             rep["new_layouts"] += 1
+        if known_map:          # an existing map the hack moved onto a new layout: only the layout is new
+            continue
         entry = {"const": const, "dir": name[:-5], "exp_const": const,
                           "exp": {"bgs": [], "coords": [], "objects": [], "layout": f"LAYOUT_UPC_{lid}", "name": name}}
         T["maps"][key] = entry

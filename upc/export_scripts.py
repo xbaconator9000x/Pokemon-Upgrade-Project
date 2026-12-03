@@ -124,7 +124,11 @@ class Plan:
         self.ctx_hint = type("Hint", (), {"item": False, "setvar": None})()
         from .export import expansion_constants
         self.valid = {"vars": expansion_constants(self.tree, "vars.h", "VAR_") | expansion_constants(self.tree, "vars_frlg.h", "VAR_"),
-                      "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_")}
+                      "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_"),
+                      "songs": expansion_constants(self.tree, "songs.h", "MUS_") | expansion_constants(self.tree, "songs.h", "SE_"),
+                      "items": expansion_constants(self.tree, "items.h", "ITEM_")}
+        tms = self.tree / "include/constants/tms_hms.h"
+        self.valid["tm_moves"] = set(re.findall(r"F\((\w+)\)", tms.read_text())) if tms.exists() else set()
         self.reserved = self._reserved_labels()
         self.reserved_local = self._reserved_locals()
         self.reserved_local_hdr = self._reserved_locals(headers_only=True)
@@ -352,8 +356,26 @@ class Plan:
                     if v < 0x4000:  # 0x4000 and up are variables, which stay as numbers
                         self.rep.setdefault("unmapped_value", []).append(f"{cmd}.{arg}={v} ({cat})")
                     return None
-                return name
+                return self._defined(cat, name, v)
         return None
+
+    def _defined(self, cat: str, name: str, v: int) -> str | None:
+        """`name` if the tree defines it, else a close spelling or the numbered form, else None (reported)."""
+        if cat == "song" and self.valid["songs"]:
+            for c in (name, name.replace("MUS_", "MUS_RG_", 1), name.replace("MUS_RS_", "MUS_", 1), name.replace("SE_", "SE_RG_", 1)):
+                if c in self.valid["songs"]:
+                    return c
+            self.rep.setdefault("unmapped_value", []).append(f"song {name} ({v})")
+            return None
+        if cat == "item" and (name.startswith(("ITEM_TM_", "ITEM_HM_"))) and self.valid["tm_moves"]:
+            if name[8:] in self.valid["tm_moves"]:
+                return name
+            # the hack changed which moves are TMs: refer to the item by its number (TM01 is item 289, HM01 item 339)
+            if 289 <= v <= 338:
+                return f"ITEM_TM{v - 288:02d}"
+            if 339 <= v <= 346:
+                return f"ITEM_HM{v - 338:02d}"
+        return name
 
     def song_name(self, sid: int) -> str | None:
         from . import export_music

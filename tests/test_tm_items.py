@@ -47,3 +47,15 @@ def test_removed_tm_block_goes_and_new_one_is_cloned(tmp_path, monkeypatch):
 def test_unchanged_list_leaves_items_alone(tmp_path):
     tree = _tree(tmp_path)
     assert el.sync_tm_items(tree, ["A"] * 58, ["A"] * 58) == {"removed": [], "added": []}
+
+
+def test_removed_tm_names_become_aliases(tmp_path):
+    (tmp_path / "include/constants").mkdir(parents=True)
+    h = tmp_path / "include/constants/items.h"
+    h.write_text("enum {};\n\n#endif  // GUARD\n")
+    el._alias_removed_tms(tmp_path, [("THIEF", 45), ("CUT", 52)])
+    text = h.read_text()
+    assert "#define ITEM_TM_THIEF ITEM_TM46" in text and "#define ITEM_HM_CUT ITEM_HM03" in text
+    assert text.rstrip().endswith("#endif  // GUARD")
+    el._alias_removed_tms(tmp_path, [("THIEF", 45)])
+    assert text == h.read_text()          # idempotent

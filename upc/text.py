@@ -23,12 +23,12 @@ TERMINATOR = 0xFF
 
 
 def decode(data: bytes) -> str:
-    """Decode up to the 0xFF terminator. Unknown bytes become {XX}."""
+    """Decode up to the 0xFF terminator. Unknown bytes become ? (an escape the expansion does not know would not compile)."""
     out = []
     for b in data:
         if b == TERMINATOR:
             break
-        out.append(DECODE.get(b, "{%02X}" % b))
+        out.append(DECODE.get(b, "?"))
     return "".join(out)
 
 
@@ -102,7 +102,7 @@ def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
                 n += k
             if name is None:
                 problems.append(f"no charmap name for {seq}")
-                out.append("{" + " ".join([seq] + args) + "}")
+                out.append("?")            # a code the expansion's charmap lacks would not compile
             else:
                 name = _RENAME.get(name, name)
                 out.append("{" + " ".join([name] + args) + "}")
@@ -111,7 +111,7 @@ def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
         ch = _CHARS.get(b)
         if ch is None:
             problems.append(f"unmapped byte {b:02X}")
-            ch = "{%02X}" % b
+            ch = "?"
         out.append(ch)
         i += 1
     return "".join(out), problems

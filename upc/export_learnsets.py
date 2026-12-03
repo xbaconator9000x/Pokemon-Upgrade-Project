@@ -439,4 +439,22 @@ def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = Fa
             rep["added"].append(n)
     if not dry_run and (rep["removed"] or rep["added"]):
         path.write_text(text)
+        _alias_removed_tms(tree, [(o, slot) for slot, (o, n) in enumerate(zip(old, new)) if o != n and o not in new])
     return rep
+
+
+def _alias_removed_tms(tree: Path, gone: list[tuple[str, int]]) -> None:
+    """The expansion's own (Hoenn) maps still give ITEM_TM_<old move>. Point those names at the item that took the slot."""
+    hdr = tree / "include/constants/items.h"
+    if not hdr.exists() or not gone:
+        return
+    text = hdr.read_text()
+    lines = []
+    for move, slot in gone:
+        name = f"ITEM_TM_{move}" if slot < fd.NUM_TM else f"ITEM_HM_{move}"
+        item = f"ITEM_TM{slot + 1:02d}" if slot < fd.NUM_TM else f"ITEM_HM{slot - fd.NUM_TM + 1:02d}"
+        if f"#define {name} " not in text:
+            lines.append(f"#define {name} {item}  // the hack's TM list no longer has this move")
+    if lines:
+        i = text.rfind("#endif")
+        hdr.write_text(text[:i] + "\n".join(lines) + "\n\n" + text[i:])
