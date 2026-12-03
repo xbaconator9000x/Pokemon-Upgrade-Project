@@ -18,7 +18,7 @@ from .rom import Rom, RomError
 
 ORIGINAL_SIZE = 0x1000000
 KNOWN_NOT_EXPORTED = [
-    "Pokedex, type icons and other interface graphics, overworld sprite animations and the Pokedex picture offsets (species pictures, palettes, icons, footprints, trainer front pictures, item icons and overworld sprite sheets are carried)",
+    "Pokedex, type icons and other interface graphics (upc resolve carries them, given the vanilla build and its map), overworld sprite animations and the Pokedex picture offsets (species pictures, palettes, icons, footprints, trainer front pictures, item icons and overworld sprite sheets are carried)",
     "sound effect changes in the sound driver, and Pokemon cries (songs the hack added or edited are carried by --music)",
     "species picture animations (the front and back picture sizes and offsets are carried)",
     "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",

@@ -385,6 +385,10 @@ jobs:
           # Expected differences are the expansion's own changes: its cable club tileset has 640 tiles where FireRed's has 384,
           # and one Celadon City metatile uses a different cycling road behavior (see docs/progress_2026-11-30.md).
           python3 tools/compare_tilesets.py stock_tree scratch --only-from export-report-all-maps.json --out tileset-diff.json --expect-different gTileset_CableClub_Frlg,gTileset_CeladonCity
+      - name: Interface graphics - assets located, vanilla changes nothing, edited art arrives
+        run: |
+          map=$(ls fr/pokefirered_modern.map fr/*.map | head -1)
+          python3 tools/check_interface.py "$RUNNER_TEMP/vanilla.gba" "$map" fr src --out interface-check.json
       - name: Build FireRed mode with exported data
         working-directory: src
         run: |
@@ -524,6 +528,7 @@ jobs:
             build-*.log
             ql-smoke.txt
             npc-smoke.txt
+            interface-check.json
             script-compare.json
             translation_issues_export.json
             shots-npc/

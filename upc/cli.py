@@ -188,6 +188,19 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     rep = resolve.resolve_title_screen(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run, Path(a.decomp) if a.decomp else Path(a.map).parent)
     for w in rep["written"]:
         print(f"title screen: {w['symbol']} from {w['from_offset']} -> {w['file']}")
+    from . import resolve_interface
+    decomp = Path(a.decomp) if a.decomp else Path(a.map).parent
+    ires = resolve_interface.resolve_interface(hack, base, Path(a.map).read_text(), Path(a.tree), decomp, a.dry_run)
+    for w in ires["written"]:
+        print(f"interface: {w['symbol']} from {w['from_offset']} -> {w['file']} (found by {w['by']})"
+              + (f", size {w['size'][0]} -> {w['size'][1]} bytes: check it" if "size" in w else ""))
+    for s in ires["skipped"]:
+        print(f"interface: left alone: {s}")
+    print(f"interface: {ires['assets']} assets located ({len(ires['not_located'])} not), {ires['changed']} changed by the hack, "
+          f"{len(ires['written'])} files {'would change' if a.dry_run else 'written'}, {len(ires['unchanged'])} already match, {len(ires['skipped'])} left alone")
+    if a.report:
+        import json
+        Path(a.report).write_text(json.dumps({"interface": ires, "title_screen": rep}, indent=1))
     from . import resolve_newgame
     found = resolve_newgame.analyse(hack, base, Path(a.map).read_text())
     res = resolve_newgame.apply(Path(a.tree), found, a.dry_run)
@@ -343,13 +356,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--classify", action="store_true", help="sort every changed function (data, constant, retarget, hook, logic), group the hooks by block of new code, and decode the hack's mode dispatch hooks")
     p.add_argument("--markdown", help="with --classify: write the result as a Markdown report")
     p.set_defaults(fn=cmd_codediff)
-    p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen) into the converted tree")
+    p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen, interface graphics, new game) into the converted tree")
     p.add_argument("rom", help="the hack ROM")
     p.add_argument("tree", help="the converted pokeemerald-expansion tree")
     p.add_argument("--base", required=True, help="the vanilla ROM the hack is built on")
     p.add_argument("--map", required=True, help="that build's pokefirered.map")
     p.add_argument("--decomp", help="the pokefirered checkout the map came from (default: the map's folder); finds assets that have no symbol")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--report", help="write the title screen and interface graphics results as JSON here")
     p.set_defaults(fn=cmd_resolve)
     p = sub.add_parser("battle-mode", help="compile both rule sets into a converted tree and choose between them at run time")
     p.add_argument("tree", help="the converted pokeemerald-expansion tree")
