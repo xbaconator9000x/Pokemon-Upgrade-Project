@@ -288,7 +288,7 @@ def _read_events(rom: Rom, ev: int) -> dict:
     rom.ledger.claim(ev, 20, "map_events")
     objs, warps, coords, bgs = [], [], [], []
     p = rom.ptr_at(ev + 4)
-    if p is not None and n_obj:
+    if p is not None and n_obj and p + 24 * n_obj <= len(rom.data):
         rom.ledger.claim(p, 24 * n_obj, "object_events")
         for k in range(n_obj):
             o = p + 24 * k
@@ -302,7 +302,7 @@ def _read_events(rom: Rom, ev: int) -> dict:
                 }
             )
     p = rom.ptr_at(ev + 8)
-    if p is not None and n_warp:
+    if p is not None and n_warp and p + 8 * n_warp <= len(rom.data):
         rom.ledger.claim(p, 8 * n_warp, "warp_events")
         for k in range(n_warp):
             o = p + 8 * k
@@ -313,7 +313,7 @@ def _read_events(rom: Rom, ev: int) -> dict:
                 }
             )
     p = rom.ptr_at(ev + 12)
-    if p is not None and n_coord:
+    if p is not None and n_coord and p + 16 * n_coord <= len(rom.data):
         rom.ledger.claim(p, 16 * n_coord, "coord_events")
         for k in range(n_coord):
             o = p + 16 * k
@@ -325,7 +325,7 @@ def _read_events(rom: Rom, ev: int) -> dict:
                 }
             )
     p = rom.ptr_at(ev + 16)
-    if p is not None and n_bg:
+    if p is not None and n_bg and p + 12 * n_bg <= len(rom.data):
         rom.ledger.claim(p, 12 * n_bg, "bg_events")
         for k in range(n_bg):
             o = p + 12 * k
