@@ -218,6 +218,25 @@ def cmd_codediff(a: argparse.Namespace) -> int:
         if a.report:
             Path(a.report).write_text(json.dumps(fol, indent=1))
         return 0
+    if a.classify:
+        from . import classify
+        cls = classify.classify(base, hack, map_text)
+        cl = classify.clusters(base, hack, map_text)
+        dp = classify.dispatches(base, hack, map_text)
+        sm = classify.summary(cls)
+        print(f"{len(cls)} changed functions: " + ", ".join(f"{v} {k}" for k, v in sorted(sm["functions"].items(), key=lambda kv: classify.ORDER.index(kv[0]))))
+        print(f"{len(cl)} blocks of new code (one per added feature):")
+        for g in cl:
+            print(f"  0x{g['start']:06X}-0x{g['end']:06X}  {len(g['hooks']):2d} hooks  {', '.join(g['areas'])}")
+        if dp["getter"]:
+            print(f"Battle Mode as code: {len(dp['functions'])} hooks ask {dp['getter_symbol']} and run the original or a replacement")
+            for f in dp["functions"]:
+                print(f"  {f['function']:34s} in {f['module']:28s} modern code at 0x{f['modern']:06X}" if f["modern"] else f"  {f['function']} (legs not decoded)")
+        if a.markdown:
+            Path(a.markdown).write_text(classify.markdown(cls, cl, dp))
+        if a.report:
+            Path(a.report).write_text(json.dumps({"functions": cls, "blocks": cl, "dispatch": dp}, indent=1))
+        return 0
     if a.disasm:
         fr = codediff.function_ranges(map_text, {f for v in res.values() for f in v["functions"]} if a.disasm == "all" else {a.disasm}, len(base))
         for n, (lo, hi) in sorted(fr.items(), key=lambda kv: kv[1]):
@@ -306,6 +325,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--disasm", help="print the Thumb instructions that differ for this function, or 'all'")
     p.add_argument("--follow", action="store_true", help="per changed function: which data it now points at, and which hooks jump into new code")
     p.add_argument("--report", help="write the per module result as JSON")
+    p.add_argument("--classify", action="store_true", help="sort every changed function (data, constant, retarget, hook, logic), group the hooks by block of new code, and decode the hack's mode dispatch hooks")
+    p.add_argument("--markdown", help="with --classify: write the result as a Markdown report")
     p.set_defaults(fn=cmd_codediff)
     p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen) into the converted tree")
     p.add_argument("rom", help="the hack ROM")
