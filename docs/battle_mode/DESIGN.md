@@ -35,3 +35,18 @@ a switch whose lowest value is not GEN_3).
 4. The choice screen: a menu after the title, storing the choice in the save (a flag), and calling `UpcSetBattleMode` after load and new game.
 5. Make the resolver generate all of this when it finds the hack's Battle Mode screen.
 6. Test: run the same battle in both modes in the emulator and compare damage and categories to the original hack.
+
+
+## Status after step 1 (3 December)
+
+`upc/battle_mode.py` now does the table work for the pinned expansion tree: moves, abilities, items, types (and the type chart),
+battle environments, contest effects and species are each compiled twice (Classic profile, Modern), reached through
+`gXActive` pointers and set by `UpcSetBattleMode()`. Files that take addresses inside a table in a static initialiser (`PINS`) and
+the ROM headers use the Modern copy.
+
+Verified on RC125 exported onto the pinned tree with both packs: it builds, ROM use goes from 82.43% to 84.20% (about 600 KB),
+EWRAM from 260,440 to 260,476 bytes, the converted game boots to the same start room as before, and after boot all five checked
+pointers point at the Modern copies. Not yet verified: that Classic mode is selectable and plays correctly (no screen sets it yet).
+
+Still open: item effects (`data/pokemon/item_effects.h`, about 100 symbols, 10 switches), the 50 `#if` uses in logic code, the
+expression macros for the roughly 2,000 runtime uses, the choice screen and save flag, and a battle-level comparison with the original hack.
