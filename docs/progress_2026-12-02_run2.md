@@ -24,3 +24,16 @@ this container; CI installs it.
 **What remains.** Re-run the full build and emulator comparison on RC125 to confirm the start room and the four new tilesets;
 priorities 3 to 5 (early screens, hook classification into data setters versus logic and feature packs, unmapped trainer classes
 and the 66 sanitised names) are untouched. The dynamic palette engine and battle patch stay candidates for feature packs.
+
+## Checked afterwards, with the ROMs (3 December, interactive)
+
+The scheduled run was blind; its tileset work was tested against RC125 and needed three fixes:
+- Tilesets are now named by their header offset, from a table built from the vanilla v1.0 ROM (`upc/data/frlg_tileset_offsets.json`),
+  not by the vanilla layout id. The hack repoints vanilla layouts at other tilesets, which put two offsets under one name (56 conflicts,
+  the wrong tile data won). Layouts now follow the hack's tileset (8 changed); conflicts are 0.
+- The four hack-made tilesets export as `gTileset_Upc_<offset>` and the build links.
+- Map sections are validated against `region_map_sections.json` (the header on disk is stale); unknown ones become `MAPSEC_NONE`.
+
+Verified: clean expansion tree with both packs, full export and resolve, `make firered` builds, and in the emulator the start room matches
+the original hack (same beds, floor and walls). Known gap: the table assumes a v1.0 based hack; v1.1 offsets differ. One tileset
+(`IslandHarbor`) still fails to decode ("not an LZ77 stream"). The overnight run's guess about metatile counts was not the cause.

@@ -52,3 +52,9 @@ def test_register_makes_new_tilesets_for_hack_made_offsets(tmp_path):
     rep = export_newmaps.register({"layouts": [lay], "maps": [{"group": 43, "num": 9, "layout_id": 8, "layout_offset": 100}]},
                                   tmp_path, {"maps": {}, "layouts": {}}, [{}], rom=make_rom())
     assert rep["new_tilesets"]
+
+
+def test_tileset_names_follow_the_vanilla_offset_table():
+    # 0x2d4c74 is gTileset_GenericBuilding1 in retail v1.0 and 0x2d4c8c is the lab: a hack that repoints a layout follows the offset
+    assert export_newmaps.TILESET_NAMES[0x2d4c74] == "gTileset_GenericBuilding1"
+    assert export_newmaps.TILESET_NAMES[0x2d4c8c] == "gTileset_Lab_Frlg"

@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+# tileset header offset in retail FireRed v1.0 -> the expansion's name for it (built from the vanilla ROM's own layouts)
+TILESET_NAMES: dict[int, str] = {int(k, 16): v for k, v in json.loads((Path(__file__).parent / "data" / "frlg_tileset_offsets.json").read_text()).items()}
 GROUP = "gMapGroup_UpcHack_Frlg"
 FALLBACK_TILESETS = ("gTileset_General_Frlg", "gTileset_GenericBuilding1")
 
@@ -36,13 +38,7 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
     """Add every map in `maps` that `T` does not know. `T` is the exporter's table (mutated); `extra_tables` are other
     {"g.n": const} lookups to update (translate's, the encounter exporter's). Returns a report."""
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
-    known: dict[int, str] = {}
-    for x in maps["maps"]:
-        L = T["layouts"].get(str(x["layout_id"]))
-        l = lay_by_off.get(x["layout_offset"])
-        if L and L["exp"] and l and f"{x['group']}.{x['num']}" in T["maps"]:
-            known[l["primary_tileset_offset"]] = L["exp"]["primary_tileset"]
-            known[l["secondary_tileset_offset"]] = L["exp"]["secondary_tileset"]
+    known: dict[int, str] = dict(TILESET_NAMES)
     rep = {"new_maps": 0, "new_layouts": 0, "new_tilesets": [], "new_tileset_defs": []}
     names: list[str] = []
     for x in maps["maps"]:

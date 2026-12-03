@@ -29,6 +29,19 @@ def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
     return n
 
 
+from . import export_newmaps  # noqa: E402
+
+
+def _mapsec_ids(tree: Path) -> set[str]:
+    """The map sections the build defines. The expansion generates include/constants/region_map_sections.h from this JSON,
+    so the JSON is the authority (the header on disk can be stale)."""
+    f = tree / "src/data/region_map/region_map_sections.json"
+    try:
+        return {m["id"] for m in json.loads(f.read_text())["map_sections"]}
+    except (OSError, ValueError, KeyError):
+        return set()
+
+
 def _checked(name: str, valid_key: str, rep: dict, fallback: str, alts=()) -> str:
     """A constant the target tree defines: the name itself, an alternative spelling (the expansion's MUS_RG_ songs), or the
     fallback, reported. No check when the tree's constants are unknown."""
@@ -253,12 +266,12 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     tree = Path(tree)
     rep: dict = {}
     if new_maps and only is None:  # a hack's own maps: give them names, a layout and a group so everything below treats them like any map
-        from . import export_encounters, export_newmaps, translate
+        from . import export_encounters, translate
         rep["new_maps"] = export_newmaps.register(maps, tree, T, [translate._MAP_NAMES, export_encounters.MAPS], rom=rom if tilesets else None)
     from .export import expansion_constants
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
-    VALID["mapsec"] = expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
+    VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
     layouts_path = tree / "data/layouts/layouts.json"
     layouts = json.loads(layouts_path.read_text())
     by_id = {l["id"]: l for l in layouts["layouts"]}
@@ -297,6 +310,12 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
             if lay["border_offset"] is not None:
                 (tree / e["border_filepath"]).write_bytes(rom.raw(lay["border_offset"], 2 * e.get("border_width", 2) * e.get("border_height", 2)))
             e["width"], e["height"] = w, h
+            # the hack's layout decides which tileset a map uses, whatever the vanilla layout id said
+            for rk, ek in (("primary_tileset_offset", "primary_tileset"), ("secondary_tileset_offset", "secondary_tileset")):
+                nm = export_newmaps.TILESET_NAMES.get(lay[rk])
+                if nm and nm != e.get(ek):
+                    rep.setdefault("tileset_follows_hack", set()).add(f"{e['id']}: {e.get(ek)} -> {nm}")
+                    e[ek] = nm
             tile_pairs.append((lay, e))
             if lid["exp_id"] not in by_id:
                 layouts["layouts"].append(e)
