@@ -31,7 +31,7 @@ def make_rom(grids, referenced=None):
 
 def c_grid(symbol, squares):
     g = grid(squares)
-    rows = ["    {" + ", ".join(rm.section_name(v) for v in g[y * rm.WIDTH:(y + 1) * rm.WIDTH]) + "}, // row"
+    rows = ["    {" + ", ".join(rm.section_name(v) for v in g[y * rm.WIDTH:(y + 1) * rm.WIDTH]) + ", MAPSEC_NONE" * 6 + "}, // row"
             for y in range(rm.HEIGHT)]
     return f"static const u8 {symbol}[MAP_HEIGHT][MAP_WIDTH] = {{\n" + "\n".join(rows) + "\n};\n"
 

@@ -6,7 +6,7 @@ word in the ROM points at it, every byte is a Kanto/Sevii section id (88 to 197,
 are empty and a few different sections appear. A repointed grid is therefore followed to its new home.
 
 Tree side. The expansion keeps the map layer only, one `[MAP_HEIGHT][MAP_WIDTH]` initialiser of `MAPSEC_*` names per
-region under `src/data/region_map/`. Arrays that are mostly not Kanto/Sevii sections (the Hoenn map) are ignored. Each
+region under `src/data/region_map/`, 28 columns wide (Emerald's width) with FireRed's 22 on the left. Arrays that are mostly not Kanto/Sevii sections (the Hoenn map) are ignored. Each
 ROM grid is paired with the tree grid its map layer most resembles, and only squares that differ are rewritten, so
 formatting and comments stay. Anything that cannot be paired without guessing is reported, not written. The ROM's
 dungeon layer has no grid in the tree; its squares are listed in the report.
@@ -99,13 +99,14 @@ def tree_grids(tree: Path) -> tuple[list[dict], list[str]]:
             body = src[d.end():src.find(";", d.end())]
             try:
                 rows = _parse(_TOKEN.finditer(src, d.end()))
-                if len(rows) != HEIGHT or any(len(r) != WIDTH for r in rows):
-                    raise ValueError(f"{len(rows)} rows of {sorted({len(r) for r in rows})} squares, expected {HEIGHT} of {WIDTH}")
+                widths = {len(r) for r in rows}
+                if len(rows) != HEIGHT or len(widths) != 1 or min(widths) < WIDTH:
+                    raise ValueError(f"{len(rows)} rows of {sorted(widths)} squares, expected {HEIGHT} of at least {WIDTH}")
             except (ValueError, TypeError) as e:
                 if _is_frlg(re.findall(r"MAPSEC_\w+", body)):
                     unread.append(f"{f.relative_to(tree)}: {d[1]} ({e})")
                 continue
-            cells = [c for row in rows for c in row]
+            cells = [c for row in rows for c in row[:WIDTH]]  # the ROM's map is the left 22 columns
             if _is_frlg([c[0] for c in cells]):
                 grids.append({"path": f, "symbol": d[1], "cells": cells})
     return grids, unread
