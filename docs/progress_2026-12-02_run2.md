@@ -37,3 +37,7 @@ The scheduled run was blind; its tileset work was tested against RC125 and neede
 Verified: clean expansion tree with both packs, full export and resolve, `make firered` builds, and in the emulator the start room matches
 the original hack (same beds, floor and walls). Known gap: the table assumes a v1.0 based hack; v1.1 offsets differ. One tileset
 (`IslandHarbor`) still fails to decode ("not an LZ77 stream"). The overnight run's guess about metatile counts was not the cause.
+
+### v1.1 table
+
+Tileset names now come from a table per ROM revision (`frlg_tileset_offsets_rev0.json`, `_rev1.json`), chosen by the ROM's revision byte. Both are built from the vanilla ROMs' own layouts with `export_newmaps.build_tileset_table`; the v1.1 ROM is the decomp's `make firered_rev1`. All 61 tilesets move between revisions. Checked: a vanilla v1.1 export gives no new maps, no tileset conflicts and no errors. LeafGreen (BPGE) needs its own pair of tables, and `codediff`/`resolve` need the matching decomp map for the revision.

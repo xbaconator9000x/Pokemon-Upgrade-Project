@@ -56,5 +56,11 @@ def test_register_makes_new_tilesets_for_hack_made_offsets(tmp_path):
 
 def test_tileset_names_follow_the_vanilla_offset_table():
     # 0x2d4c74 is gTileset_GenericBuilding1 in retail v1.0 and 0x2d4c8c is the lab: a hack that repoints a layout follows the offset
-    assert export_newmaps.TILESET_NAMES[0x2d4c74] == "gTileset_GenericBuilding1"
-    assert export_newmaps.TILESET_NAMES[0x2d4c8c] == "gTileset_Lab_Frlg"
+    assert export_newmaps.tileset_names(0)[0x2d4c74] == "gTileset_GenericBuilding1"
+    assert export_newmaps.tileset_names(0)[0x2d4c8c] == "gTileset_Lab_Frlg"
+
+
+def test_v1_1_table_exists_and_differs_in_offsets():
+    r0, r1 = export_newmaps.tileset_names(0), export_newmaps.tileset_names(1)
+    assert set(r0.values()) == set(r1.values())  # the same tilesets
+    assert r0 != r1                              # at different offsets

@@ -12,8 +12,32 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-# tileset header offset in retail FireRed v1.0 -> the expansion's name for it (built from the vanilla ROM's own layouts)
-TILESET_NAMES: dict[int, str] = {int(k, 16): v for k, v in json.loads((Path(__file__).parent / "data" / "frlg_tileset_offsets.json").read_text()).items()}
+_DATA = Path(__file__).parent / "data"
+
+
+def tileset_names(revision: int) -> dict[int, str]:
+    """Tileset header offset -> the expansion's name, for retail FireRed of that revision (0 = v1.0, 1 = v1.1). The tables are
+    built from each vanilla ROM's own layouts by build_tileset_table; an unknown revision falls back to v1.0."""
+    f = _DATA / f"frlg_tileset_offsets_rev{revision}.json"
+    if not f.exists():
+        f = _DATA / "frlg_tileset_offsets_rev0.json"
+    return {int(k, 16): v for k, v in json.loads(f.read_text()).items()}
+
+
+def build_tileset_table(rom, maps: dict, T: dict) -> dict[str, str]:
+    """Read a vanilla ROM's layouts: every tileset header offset against the name the expansion table gives it."""
+    lo = {l["offset"]: l for l in maps["layouts"]}
+    tab: dict[str, str] = {}
+    for x in maps["maps"]:
+        L, l = T["layouts"].get(str(x["layout_id"])), lo.get(x["layout_offset"])
+        if not (L and L["exp"] and l):
+            continue
+        for off, nm in ((l["primary_tileset_offset"], L["exp"]["primary_tileset"]), (l["secondary_tileset_offset"], L["exp"]["secondary_tileset"])):
+            if tab.setdefault(hex(off), nm) != nm:
+                raise ValueError(f"{hex(off)} is named both {tab[hex(off)]} and {nm}")
+    return tab
+
+
 GROUP = "gMapGroup_UpcHack_Frlg"
 FALLBACK_TILESETS = ("gTileset_General_Frlg", "gTileset_GenericBuilding1")
 
@@ -34,11 +58,11 @@ def new_map_name(group: int, num: int) -> str:
     return f"UpcMap{group}_{num}"
 
 
-def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False, rom=None) -> dict:
+def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False, rom=None, rom_revision: int = 0) -> dict:
     """Add every map in `maps` that `T` does not know. `T` is the exporter's table (mutated); `extra_tables` are other
     {"g.n": const} lookups to update (translate's, the encounter exporter's). Returns a report."""
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
-    known: dict[int, str] = dict(TILESET_NAMES)
+    known: dict[int, str] = dict(tileset_names(rom_revision))
     rep = {"new_maps": 0, "new_layouts": 0, "new_tilesets": [], "new_tileset_defs": []}
     names: list[str] = []
     for x in maps["maps"]:
