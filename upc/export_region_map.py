@@ -100,10 +100,10 @@ def tree_grids(tree: Path) -> tuple[list[dict], list[str]]:
             try:
                 rows = _parse(_TOKEN.finditer(src, d.end()))
                 if len(rows) != HEIGHT or any(len(r) != WIDTH for r in rows):
-                    raise ValueError("shape")
-            except (ValueError, TypeError):
+                    raise ValueError(f"{len(rows)} rows of {sorted({len(r) for r in rows})} squares, expected {HEIGHT} of {WIDTH}")
+            except (ValueError, TypeError) as e:
                 if _is_frlg(re.findall(r"MAPSEC_\w+", body)):
-                    unread.append(f"{f.relative_to(tree)}: {d[1]}")
+                    unread.append(f"{f.relative_to(tree)}: {d[1]} ({e})")
                 continue
             cells = [c for row in rows for c in row]
             if _is_frlg([c[0] for c in cells]):
