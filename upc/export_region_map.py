@@ -1,0 +1,194 @@
+"""Region map layout: which map section sits in each square of the Town Map.
+
+ROM side. FireRed keeps one grid per region (Kanto, Sevii 1-3, Sevii 4-5, Sevii 6-7), each `u8 [2][15][22]` (map layer,
+dungeon layer) of map section ids, and the code loads each grid's address directly. A grid is found by structure: a
+word in the ROM points at it, every byte is a Kanto/Sevii section id (88 to 197, 197 being MAPSEC_NONE), most squares
+are empty and a few different sections appear. A repointed grid is therefore followed to its new home.
+
+Tree side. Any three-dimensional initialiser of `MAPSEC_*` names with that shape under `src/data/region_map/` or in
+`src/region_map.c`. Each ROM grid is paired with the tree grid it most resembles, and only squares that differ are
+rewritten, so formatting and comments stay. Anything that cannot be paired without guessing is reported, not written.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from .export_learnsets import _diff, _finish
+from .export_maps import T as MT, _mapsec_ids
+from .rom import ROM_BASE, Rom, RomError
+
+LAYERS, HEIGHT, WIDTH = 2, 15, 22
+GRID_SIZE = LAYERS * HEIGHT * WIDTH
+FIRST_ID, NONE_ID = 88, 197
+LAYER_NAMES = ("map", "dungeon")
+MIN_SCORE = 0.3  # how alike a ROM grid and a tree grid must be to count as the same region
+_VALID_BYTES = bytes(range(FIRST_ID, NONE_ID + 1))
+
+
+def _looks_like_grid(b: bytes) -> bool:
+    if len(b) != GRID_SIZE:
+        return False
+    empty = b.count(NONE_ID)
+    return GRID_SIZE // 2 <= empty <= GRID_SIZE - 3 and not b.translate(None, _VALID_BYTES) and len(set(b) - {NONE_ID}) >= 3
+
+
+def find_grids(rom: Rom) -> dict[int, bytes]:
+    """offset -> the 660 bytes of every referenced region map grid."""
+    out: dict[int, bytes] = {}
+    data = rom.data
+    for o in range(0, len(data) - 3, 4):
+        if data[o + 3] not in (8, 9):
+            continue
+        p = int.from_bytes(data[o:o + 4], "little") - ROM_BASE
+        if 0 <= p <= len(data) - GRID_SIZE and p not in out and _looks_like_grid(data[p:p + GRID_SIZE]):
+            out[p] = data[p:p + GRID_SIZE]
+    if not out:
+        raise RomError("could not find region map layout grids")
+    for p in out:
+        rom.ledger.claim(p, GRID_SIZE, "region_map_layout")
+    return dict(sorted(out.items()))
+
+
+def section_name(v: int) -> str | None:
+    return "MAPSEC_NONE" if v == NONE_ID else MT["mapsec"].get(str(v))
+
+
+# ---- the tree's C initialisers -------------------------------------------------------------------------------------
+_DECL = re.compile(r"\b(\w+)\s*(?:\[[^\]\[;{}]*\]\s*){3}=\s*\{")
+_TOKEN = re.compile(r"\{|\}|,|\[\s*\w+\s*\]\s*=|\w+|\S")
+
+
+def _blank_comments(s: str) -> str:
+    return re.sub(r"//[^\n]*|/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m[0]), s, flags=re.S)
+
+
+def _parse(tokens, depth: int):
+    """The inside of a brace as a list in index order. Leaves are (name, start, end)."""
+    items: dict[int, object] = {}
+    index = 0
+    for m in tokens:
+        t = m[0]
+        if t == "}":
+            if sorted(items) != list(range(len(items))):
+                raise ValueError("gaps in initialiser")
+            return [items[i] for i in range(len(items))]
+        if t == ",":
+            continue
+        if t.startswith("["):
+            label = t[1:t.index("]")].strip()
+            known = {"LAYER_MAP": 0, "LAYER_DUNGEON": 1}
+            if depth != 0 or label not in known:
+                raise ValueError(f"designator {label}")
+            index = known[label]
+            continue
+        if t == "{" and depth < 2:
+            items[index] = _parse(tokens, depth + 1)
+        elif depth == 2 and t.startswith("MAPSEC_"):
+            items[index] = (t, m.start(), m.end())
+        else:
+            raise ValueError(f"unexpected {t!r}")
+        index += 1
+    raise ValueError("unterminated initialiser")
+
+
+def tree_grids(tree: Path) -> tuple[list[dict], list[str]]:
+    """Every layout grid in the tree, plus the names of arrays that hold map sections but could not be read."""
+    tree = Path(tree)
+    files = sorted((tree / "src/data/region_map").rglob("*.h")) + sorted((tree / "src/data/region_map").rglob("*.c"))
+    files.append(tree / "src/region_map.c")
+    grids, unread = [], []
+    for f in files:
+        if not f.is_file():
+            continue
+        src = _blank_comments(f.read_text())
+        for d in _DECL.finditer(src):
+            try:
+                cells = _parse(_TOKEN.finditer(src, d.end()), 0)
+                if len(cells) != LAYERS or any(len(l) != HEIGHT or any(len(r) != WIDTH for r in l) for l in cells):
+                    raise ValueError("shape")
+            except (ValueError, TypeError):
+                end = src.find(";", d.end())
+                if "MAPSEC_" in src[d.end():end]:
+                    unread.append(f"{f.relative_to(tree)}: {d[1]}")
+                continue
+            grids.append({"path": f, "symbol": d[1], "cells": [c for layer in cells for row in layer for c in row]})
+    return grids, unread
+
+
+# ---- pairing and writing -------------------------------------------------------------------------------------------
+def similarity(rom_names: list, tree_names: list[str]) -> float:
+    """The better of: share of occupied squares that agree, and share of section names both grids use."""
+    used = [(a, b) for a, b in zip(rom_names, tree_names) if a != "MAPSEC_NONE" or b != "MAPSEC_NONE"]
+    squares = sum(a == b for a, b in used) / len(used) if used else 0.0
+    sa, sb = set(rom_names) - {"MAPSEC_NONE", None}, set(tree_names) - {"MAPSEC_NONE"}
+    names = len(sa & sb) / len(sa | sb) if sa | sb else 0.0
+    return max(squares, names)
+
+
+def pair_grids(found: dict[int, bytes], grids: list[dict]) -> tuple[dict[int, int], list[str]]:
+    """tree grid index -> ROM offset. A tree grid with several plausible ROM grids is only paired when one of them is
+    clearly a different region's; two live candidates for one region are reported."""
+    names = {p: [section_name(v) for v in b] for p, b in found.items()}
+    scores = {(i, p): similarity(names[p], [c[0] for c in g["cells"]]) for i, g in enumerate(grids) for p in found}
+    best: dict[int, list[int]] = {}
+    for p in found:  # every ROM grid belongs to at most one region: the one it resembles most
+        if grids:
+            i = max(range(len(grids)), key=lambda i: scores[i, p])
+            if scores[i, p] >= MIN_SCORE:
+                best.setdefault(i, []).append(p)
+    pairs, problems = {}, []
+    for i, g in enumerate(grids):
+        c = best.get(i, [])
+        if len({found[p] for p in c}) == 1:
+            pairs[i] = c[0]
+        elif c:
+            problems.append(f"{g['symbol']}: several ROM grids look like it ({', '.join(f'0x{p:x}' for p in c)})")
+        else:
+            problems.append(f"{g['symbol']}: no ROM grid looks like it")
+    taken = {p for c in best.values() for p in c}
+    problems += [f"ROM grid at 0x{p:x}: no matching region in the tree" for p in found if p not in taken]
+    return pairs, problems
+
+
+def export_region_map(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    tree = Path(tree)
+    rep: dict = {"unmapped": [], "conflicts": []}
+    grids, unread = tree_grids(tree)
+    if unread:
+        rep["unparsed"] = unread
+    if not grids:
+        rep["conflicts"].append("the tree has no region map layout grid this exporter can read; nothing written")
+        return _finish(rep)
+    found = find_grids(rom)
+    pairs, problems = pair_grids(found, grids)
+    rep["conflicts"] += problems
+    rep["regions"] = {grids[i]["symbol"]: f"0x{p:x}" for i, p in pairs.items()}
+    defined = _mapsec_ids(tree)
+    edits: dict[Path, list] = {}
+    moved: set[str] = set()
+    for i, p in pairs.items():
+        g = grids[i]
+        for n, (v, (old, start, end)) in enumerate(zip(found[p], g["cells"])):
+            new = section_name(v)
+            layer, rest = divmod(n, HEIGHT * WIDTH)
+            y, x = divmod(rest, WIDTH)
+            where = f"{g['symbol']} {LAYER_NAMES[layer]} ({x},{y})"
+            if new is None or (defined and new != "MAPSEC_NONE" and new not in defined):
+                rep["unmapped"].append(f"{where}: section {v}")
+                continue
+            if new == old:
+                continue
+            _diff(rep, "region_map_square", f"{where} {old} -> {new}")
+            moved |= {old, new} - {"MAPSEC_NONE"}
+            edits.setdefault(g["path"], []).append((start, end, new))
+    if moved:  # their entries in region_map_sections.json (x, y, width, height) are not rewritten
+        rep["check_positions"] = sorted(moved)
+    if not dry_run:
+        for path, changes in edits.items():
+            text = path.read_text()
+            for start, end, new in sorted(changes, reverse=True):
+                text = text[:start] + new + text[end:]
+            path.write_text(text)
+    return _finish(rep)
