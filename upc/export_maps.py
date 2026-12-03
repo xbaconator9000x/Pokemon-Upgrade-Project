@@ -267,12 +267,12 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     rep: dict = {}
     if new_maps and only is None:  # a hack's own maps: give them names, a layout and a group so everything below treats them like any map
         from . import export_encounters, translate
-        rep["new_maps"] = export_newmaps.register(maps, tree, T, [translate._MAP_NAMES, export_encounters.MAPS], rom=rom if tilesets else None, rom_revision=rom.revision)
+        rep["new_maps"] = export_newmaps.register(maps, tree, T, [translate._MAP_NAMES, export_encounters.MAPS], rom=rom if tilesets else None, rom_revision=rom.revision, game_code=rom.game_code)
     from .export import expansion_constants
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
     VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
-    ts_names = export_newmaps.tileset_names(rom.revision)
+    ts_names = export_newmaps.tileset_names(rom.revision, rom.game_code)
     layouts_path = tree / "data/layouts/layouts.json"
     layouts = json.loads(layouts_path.read_text())
     by_id = {l["id"]: l for l in layouts["layouts"]}

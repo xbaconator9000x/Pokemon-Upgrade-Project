@@ -64,3 +64,9 @@ def test_v1_1_table_exists_and_differs_in_offsets():
     r0, r1 = export_newmaps.tileset_names(0), export_newmaps.tileset_names(1)
     assert set(r0.values()) == set(r1.values())  # the same tilesets
     assert r0 != r1                              # at different offsets
+
+
+def test_every_revision_and_version_has_a_table():
+    tabs = [export_newmaps.tileset_names(r, c) for c in ("BPRE", "BPGE") for r in (0, 1)]
+    assert all(len(t) >= 60 for t in tabs)
+    assert len({tuple(sorted(t)) for t in tabs}) >= 3  # offsets differ between builds

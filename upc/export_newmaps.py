@@ -15,12 +15,12 @@ from pathlib import Path
 _DATA = Path(__file__).parent / "data"
 
 
-def tileset_names(revision: int) -> dict[int, str]:
-    """Tileset header offset -> the expansion's name, for retail FireRed of that revision (0 = v1.0, 1 = v1.1). The tables are
+def tileset_names(revision: int, game_code: str = "BPRE") -> dict[int, str]:
+    """Tileset header offset -> the expansion's name, for retail FireRed of that revision (0 = v1.0, 1 = v1.1) and game code (BPRE FireRed, BPGE LeafGreen). The tables are
     built from each vanilla ROM's own layouts by build_tileset_table; an unknown revision falls back to v1.0."""
-    f = _DATA / f"frlg_tileset_offsets_rev{revision}.json"
+    f = _DATA / f"frlg_tileset_offsets_{game_code.lower()}_rev{revision}.json"
     if not f.exists():
-        f = _DATA / "frlg_tileset_offsets_rev0.json"
+        f = _DATA / "frlg_tileset_offsets_bpre_rev0.json"
     return {int(k, 16): v for k, v in json.loads(f.read_text()).items()}
 
 
@@ -58,11 +58,11 @@ def new_map_name(group: int, num: int) -> str:
     return f"UpcMap{group}_{num}"
 
 
-def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False, rom=None, rom_revision: int = 0) -> dict:
+def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False, rom=None, rom_revision: int = 0, game_code: str = "BPRE") -> dict:
     """Add every map in `maps` that `T` does not know. `T` is the exporter's table (mutated); `extra_tables` are other
     {"g.n": const} lookups to update (translate's, the encounter exporter's). Returns a report."""
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
-    known: dict[int, str] = dict(tileset_names(rom_revision))
+    known: dict[int, str] = dict(tileset_names(rom_revision, game_code))
     rep = {"new_maps": 0, "new_layouts": 0, "new_tilesets": [], "new_tileset_defs": []}
     names: list[str] = []
     for x in maps["maps"]:
