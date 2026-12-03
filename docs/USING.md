@@ -12,6 +12,8 @@ obtained ROM. Nothing here ships a ROM and nothing uploads one.
 - A FireRed or LeafGreen ROM (BPRE or BPGE, any revision). Hacks work when their data tables keep the usual structure; a
   table moved to free space is followed when the ROM points at the new copy. See `upc doctor` below.
 
+The short version is the quick start in the README, which uses `upc port` to run steps 3 and 5 together.
+
 ## 1. Get the expansion at the pinned commit and apply the two packs
 
 The exporter and the packs are tested against one commit, recorded in `packs/quest_log/expansion/BASE_COMMIT`. Use it.
@@ -44,7 +46,7 @@ python3 -m upc doctor /path/to/your.gba /path/to/expansion
 item, trainer class or map the constant tables do not know), and flags signs of binary hacks: an expanded ROM, scripts that
 do not decode with vanilla commands, a table whose first entries were edited so it could not be anchored. With the
 expansion path it also dry-runs every exporter and prints how many fields would change. It always lists what is never
-carried (sound, machine code, and what only `upc resolve` carries). Exit status 1 means something would be lost. `--json FILE` writes the full report.
+carried (machine code, some sound, and what only `upc resolve` carries). Exit status 1 means something would be lost. `--json FILE` writes the full report.
 
 A clean vanilla FireRed ROM still reports a handful of unmapped trainer entries (one trainer class and four trainer pictures
 that FireRed defines and the expansion has no constant for); everything else is found and mapped.
@@ -57,7 +59,7 @@ python3 -m upc export /path/to/your.gba /path/to/expansion --all --report export
 
 `--all` runs, in order: trainers; every map with its scripts, text and movement; the maps' tilesets; species, moves and item
 values; move effects and secondary effect chances; species, trainer and item graphics; learnsets, egg moves and TM/HM and tutor compatibility; evolutions; wild encounters; names, descriptions, dex text,
-trainer class names and prize money. Graphics replace the expansion's own art for everything the ROM has (see
+trainer class names and prize money; the Town Map layout; and music, plus cries when you give `--base`. Graphics replace the expansion's own art for everything the ROM has (see
 [data_export.md](data_export.md)); `--data --data-dry-run` shows how much would change first, and the single flags
 (`--effects`, `--graphics`) let you leave a part out. A JSON summary of every step is printed (and written with `--report`).
 Pieces can also be run alone: `--maps all --tilesets`, `--data` (every data table), or one of `--species --moves --items
@@ -99,7 +101,8 @@ it, so look at these). A line with "size ... check it" means the hack's data is 
   trainers are not.
 - A table that cannot be found is reported as `failed` for that step; the other exporters still run and the exit status is 1.
 - `resolve` and `codediff` refuse a `--base` of another game or revision.
-- Export songs a hack added with `--music` (part of `--all`); without it, maps that use them get `MUS_NONE`.
+- Songs a hack added come across with `--music` (part of `--all`); without it, maps that use them get `MUS_NONE`. Songs it edited
+  and cries it replaced also need `--base vanilla.gba`.
 - `export` moves data, scripts and the graphics it lists; interface graphics go through `resolve` (above). Sound
   effects and all machine code do not move (see the status table in the README and `upc doctor`).
 - A hack that edits the first entries of a table (for example renames the first species) can stop that table from being
