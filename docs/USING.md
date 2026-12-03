@@ -9,8 +9,8 @@ obtained ROM. Nothing here ships a ROM and nothing uploads one.
 - Python 3.10 or newer (no other packages).
 - The ARM toolchain the expansion needs: `gcc-arm-none-eabi`, `binutils-arm-none-eabi`, `libnewlib-arm-none-eabi`, `libpng-dev`
   (on Debian or Ubuntu: `sudo apt-get install gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`).
-- A FireRed or LeafGreen ROM (BPRE or BPGE, any revision). Hacks work when their data tables are in the usual layout, see
-  `upc doctor` below.
+- A FireRed or LeafGreen ROM (BPRE or BPGE, any revision). Hacks work when their data tables keep the usual structure; a
+  table moved to free space is followed when the ROM points at the new copy. See `upc doctor` below.
 
 ## 1. Get the expansion at the pinned commit and apply the two packs
 
@@ -94,6 +94,12 @@ it, so look at these). A line with "size ... check it" means the hack's data is 
 
 ## Known limits
 
+- Table sizes are the retail ones: 412 species, 743 trainers, 355 moves, 375 items. `doctor` says when the species
+  picture table, the trainer table or the song table is longer. Added maps and songs are carried; added species and
+  trainers are not.
+- A table that cannot be found is reported as `failed` for that step; the other exporters still run and the exit status is 1.
+- `resolve` and `codediff` refuse a `--base` of another game or revision.
+- Export songs a hack added with `--music` (part of `--all`); without it, maps that use them get `MUS_NONE`.
 - `export` moves data, scripts and the graphics it lists; interface graphics go through `resolve` (above). Sound
   effects and all machine code do not move (see the status table in the README and `upc doctor`).
 - A hack that edits the first entries of a table (for example renames the first species) can stop that table from being
