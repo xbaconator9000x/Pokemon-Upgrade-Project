@@ -7,6 +7,8 @@ The source is rewritten one use at a time, instead of redefining B_X itself, bec
 (#if, static initialisers, case labels, array sizes, enums). Those keep the original name and so stay Modern. Only these change:
 
   * inside a function body, a switch compared with a GEN_ constant becomes UPC_RT_B_X;
+  * GetConfig(B_X), the expansion's own accessor for a switch, becomes (gUpcClassic ? GEN_3 : GetConfig(B_X)). Its argument
+    is pasted into a function name, so it cannot take the UPC_RT_ form. Pokemon switches are named there without the P_;
   * inside a function body, a self-contained #if / #elif / #else block of whole statements whose conditions use only switches
     and GEN_ constants becomes if / else if / else.
 
@@ -259,10 +261,21 @@ def _block_problem(code: str, context, parts, names: set[str], guarded: set[str]
 def rewrite_expressions(text: str, names: set[str]) -> tuple[str, int, list[tuple[int, str, str]]]:
     """Returns (new text, number rewritten, [(line, switch, reason it was left)])."""
     code, directives, context = scan(text)
-    edits, left = [], []
+    edits, left, spans = [], [], []
+    for m in re.finditer(r"\bGetConfig\s*\(\s*(\w+)\s*\)", code):
+        arg = m.group(1)
+        name = arg if arg in names else "P_" + arg if "P_" + arg in names else None
+        if name:
+            spans.append(m.span())
+            if context_at(context, m.start())[0]:
+                edits.append((*m.span(), f"(gUpcClassic ? GEN_3 : {text[m.start():m.end()]})"))
+            else:
+                left.append((code.count("\n", 0, m.start()) + 1, name, "outside a function body (static data, array size or enum)"))
+    # a second run must not wrap what the first one wrapped
+    edits = [e for e in edits if not code[:e[0]].rstrip().endswith("gUpcClassic ? GEN_3 :")]
     for m in re.finditer(r"\b[A-Za-z_]\w*\b", code):
         n = m.group(0)
-        if n not in names:
+        if n not in names or any(a <= m.start() < b for a, b in spans):
             continue
         inside, why = context_at(context, m.start())
         start = max(code.rfind(c, 0, m.start()) for c in ";{}") + 1
@@ -285,9 +298,9 @@ def rewrite_expressions(text: str, names: set[str]) -> tuple[str, int, list[tupl
         if why:
             left.append((code.count("\n", 0, m.start()) + 1, n, why))
         else:
-            edits.append(m.span())
-    for a, b in reversed(edits):
-        text = text[:a] + "UPC_RT_" + text[a:b] + text[b:]
+            edits.append((*m.span(), "UPC_RT_" + n))
+    for a, b, new in sorted(edits, reverse=True):
+        text = text[:a] + new + text[b:]
     return text, len(edits), left
 
 
@@ -322,7 +335,7 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
         if rel.startswith(("src/data/", "include/config/")) or f.name.startswith("upc_"):
             continue
         original = f.read_text()
-        if not any(w in names for w in re.findall(r"\b[A-Z]\w*\b", original)):
+        if "GetConfig" not in original and not any(w in names for w in re.findall(r"\b[A-Z]\w*\b", original)):
             continue
         header = f.suffix == ".h"
         text = sources[rel]
@@ -331,7 +344,7 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
             text, ne, left = rewrite_expressions(text, names)
             rep["blocks"] += nb
             rep["expressions"] += ne
-            if "UPC_RT_" in text and text != original:
+            if ("UPC_RT_" in text or "gUpcClassic" in text) and text != original:
                 text = _add_include(text)
                 rep["files"] += 1
                 # line numbers for the report are those of the finished file

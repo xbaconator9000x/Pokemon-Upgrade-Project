@@ -136,3 +136,11 @@ def test_a_hand_listed_guard_is_removed_so_the_block_can_follow_the_mode(tmp_pat
     assert br.apply(t)["blocks"] == 1
     out = (t / "src/code.c").read_text()
     assert "#if" not in out and "if (UPC_RT_B_A < GEN_5)" in out
+
+
+def test_the_config_accessor_is_wrapped_once():
+    src = "int F(void)\n{\n    return GetConfig(B_A) >= GEN_5 && GetConfig(EXP) && GetConfig(OTHER);\n}\n"
+    out, n, left = br.rewrite_expressions(src, NAMES | {"P_EXP"})
+    assert n == 2 and left == [] and "(gUpcClassic ? GEN_3 : GetConfig(B_A)) >= GEN_5" in out
+    assert "(gUpcClassic ? GEN_3 : GetConfig(EXP))" in out and " GetConfig(OTHER)" in out
+    assert br.rewrite_expressions(out, NAMES | {"P_EXP"})[:2] == (out, 0)
