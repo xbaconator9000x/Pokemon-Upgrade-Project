@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test only: make a converted tree start a wild battle when SELECT is pressed in the overworld, in a chosen Battle Mode.
 
-    python3 tools/test_battle_patch.py <tree> modern|classic
+    python3 tools/battle_test_patch.py <tree> modern|classic
     make firered -C <tree>
 
 It gives the player a level 12 Charmander and starts a level 8 wild Pidgey. Drive it with tools/emu_script.c and

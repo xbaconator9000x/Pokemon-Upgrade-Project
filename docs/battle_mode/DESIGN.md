@@ -161,7 +161,7 @@ Modern tables, if it keeps them in ROM, is a separate piece of work and is liste
 
 ## A real battle in both modes
 
-`tools/test_battle_patch.py` (test only, never part of a conversion) makes SELECT start a wild battle in the chosen mode: the player gets a level 12 Charmander and meets a level 8 Pidgey. `tools/emu_script.c` drives it with `tools/emu_battle.keys` (new game, save, soft reset, Continue, SELECT, then A presses). Both ROMs were built from the same converted tree.
+`tools/battle_test_patch.py` (test only, never part of a conversion) makes SELECT start a wild battle in the chosen mode: the player gets a level 12 Charmander and meets a level 8 Pidgey. `tools/emu_script.c` drives it with `tools/emu_battle.keys` (new game, save, soft reset, Continue, SELECT, then A presses). Both ROMs were built from the same converted tree.
 
 Result: in Classic and in Modern the battle starts, the intro and send-out play, the FIGHT menu lists Scratch, Growl and Ember with PP and type, moves resolve, HP bars drop, the opponent uses Tackle and Sand Attack, accuracy drops show their messages, and the turn loop returns to the command menu. No crash or garbled text in either mode. Screenshots: `docs/img/battle_classic.png` and `docs/img/battle_modern.png`.
 
