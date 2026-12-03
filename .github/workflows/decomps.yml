@@ -327,6 +327,8 @@ jobs:
         run: |
           python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report region-map.json --region-map --data-dry-run > /dev/null
           ls src/src/data/region_map
+          for f in src/src/data/region_map/region_map_layout*.h; do echo "== $f"; wc -l "$f"; head -n 14 "$f" | cut -c1-200; done
+          grep -n "region_map_layout\|sRegionMapSections\|sRegionMap_\|MapSectionLayout\|sMapSectionTopLeft\|sMapSectionDimensions" src/src/region_map.c src/src/data/region_map/*.h | head -40
           python3 -c "
           import json
           r = json.load(open('region-map.json'))['region_map']
