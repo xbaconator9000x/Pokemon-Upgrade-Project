@@ -105,6 +105,9 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
     effects = _apply_effects(tree, pushes, pops, rep, dry_run)
     for host, data, tables in TABLES:
         hp = tree / host
+        if not hp.exists():
+            rep["failed"].append(f"{host}: not found")
+            continue
         src = hp.read_text()
         if "UPC_BATTLE_MODE_BEGIN " + data in src:
             rep["tables"].append(f"{data} (already)")

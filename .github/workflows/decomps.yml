@@ -200,6 +200,72 @@ jobs:
             ql-smoke.txt
             build-selftest.log
 
+  battle-mode:
+    # Battle Mode on the pinned expansion with both packs: compile both rule sets, add the CLASSIC / MODERN screen,
+    # build FireRed mode, then choose each mode in the emulator.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3 cmake ninja-build zlib1g-dev libzip-dev
+      - name: Fetch pinned expansion commit and apply packs
+        run: |
+          base=$(cat packs/quest_log/expansion/BASE_COMMIT)
+          git init -q src
+          git -C src fetch -q --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+          git -C src checkout -q FETCH_HEAD
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/quest_log/expansion/hooks.patch"
+          cp -r packs/quest_log/expansion/new/. src/
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/help_system/expansion/hooks.patch"
+          cp -r packs/help_system/expansion/new/. src/
+          xargs -a packs/help_system/expansion/delete.txt -I{} rm -f "src/{}"
+          touch src/.histignore
+          git -C src add -A
+      - name: Apply Battle Mode
+        run: |
+          set -o pipefail
+          status=0
+          python3 -m upc battle-mode src --screen 2>&1 | tee battle-mode.txt || status=1
+          cp src/upc_battle_mode_report.md . || true
+          git -C src add -A -N
+          git -C src diff --stat | tail -5
+          git -C src diff -- . ':!upc_battle_mode_report.md' > battle-mode.patch
+          exit $status
+      - name: Build FireRed mode
+        if: always()
+        run: |
+          (cd src && make firered -k -j$(nproc) -O > "$GITHUB_WORKSPACE/build-battle-mode.log" 2>&1) || { grep -B3 -A6 "error:\|Error " build-battle-mode.log | head -150; exit 1; }
+          tail -8 build-battle-mode.log
+      - name: Choose each mode in the emulator
+        run: |
+          git clone -q --depth 1 https://github.com/mgba-emu/mgba.git /tmp/mgba
+          cmake -S /tmp/mgba -B /tmp/mgba/build -G Ninja -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DUSE_FFMPEG=OFF -DUSE_DISCORD_RPC=OFF -DUSE_SQLITE3=OFF -DUSE_EPOXY=OFF -DUSE_LUA=OFF -DUSE_EDITLINE=OFF -DBUILD_TEST=OFF -DBUILD_EXAMPLE=OFF -DBUILD_SUITE=OFF -DBUILD_SHARED=ON >/dev/null
+          cmake --build /tmp/mgba/build -j$(nproc) > mgba-build.txt 2>&1 || tail -20 mgba-build.txt
+          DEFS=$(ninja -C /tmp/mgba/build -t commands | grep "src/gba/core.c" | head -1 | grep -o " -D[^ ]*" | tr "\n" " ")
+          gcc -g -O0 $DEFS tools/selftest/battle_mode_smoke.c -I/tmp/mgba/include -I/tmp/mgba/build/include -L/tmp/mgba/build -lmgba -o /tmp/bm_smoke
+          arm-none-eabi-nm src/pokefirered.elf > nm.txt
+          addr() { awk -v s="$1" '$3==s {print "0x" $1; exit}' nm.txt; }
+          mkdir -p shots-battle-mode
+          status=0
+          for choice in 0 1; do
+            LD_LIBRARY_PATH=/tmp/mgba/build timeout 600 /tmp/bm_smoke src/pokefirered.gba $(addr gMain) $(addr CB2_BattleModeMenuMain) $(addr CB2_Overworld) $(addr gUpcClassic) $(addr gMovesInfoActive) $(addr gMovesInfoModern) $(addr gMovesInfoClassic) $choice shots-battle-mode > bm-smoke-$choice.txt 2>&1 || status=1
+            cat bm-smoke-$choice.txt | grep -a "INFO\|CHECK\|RESULT"
+          done
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: battle-mode
+          path: |
+            battle-mode.txt
+            battle-mode.patch
+            upc_battle_mode_report.md
+            build-battle-mode.log
+            bm-smoke-*.txt
+            shots-battle-mode/
+
   export-check:
     # The main feature, proven end to end: build a vanilla FireRed ROM from the pret decomp, read it with upc,
     # export the content into a fresh pokeemerald-expansion checkout (both packs applied), build that in FRLG

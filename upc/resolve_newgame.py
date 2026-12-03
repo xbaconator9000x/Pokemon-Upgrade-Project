@@ -21,6 +21,8 @@ def analyse(hack: bytes, base: bytes, map_text: str) -> dict:
     syms = codediff.parse_symbols(map_text)
     rng = codediff.function_ranges(map_text, {"StartNewGameScene", "NewGameInitData"}, len(base))
     out: dict = {}
+    if has_battle_mode_screen(hack, base):
+        out["battle_mode_screen"] = True
     if "StartNewGameScene" in rng:
         lo, hi = rng["StartNewGameScene"]
         for c in codediff.literal_changes(base, hack, syms, lo, min(hi, lo + 0x40)):
@@ -47,6 +49,12 @@ def analyse(hack: bytes, base: bytes, map_text: str) -> dict:
         if w[0] and w[0] != w[1]:
             out["start_warp"] = w[0]
     return out
+
+
+def has_battle_mode_screen(hack: bytes, base: bytes) -> bool:
+    """The hack added a CLASSIC / MODERN choice: its menu words are in the hack and not in the base."""
+    words = [text.encode(w, terminate=False) for w in ("BATTLE MODE", "CLASSIC", "MODERN")]
+    return words[0] not in base and all(w in hack for w in words)
 
 
 RIVAL_CLASSES = (81, 89, 90)  # TRAINER_CLASS_RIVAL_EARLY, RIVAL_LATE, CHAMPION in FireRed
@@ -153,4 +161,14 @@ def apply(tree: Path, found: dict, dry_run: bool = False) -> dict:
             if n != t and not dry_run:
                 f.write_text(n)
         (done if ok else failed).append(f"default player name {found['player_name']}")
+    if found.get("battle_mode_screen"):
+        from . import battle_menu, battle_mode
+        rules = battle_mode.apply(tree, dry_run)
+        (failed if rules["failed"] else done).append(
+            "Battle Mode rules: " + "; ".join(rules["failed"]) if rules["failed"] else f"Battle Mode rules ({len(rules['declared'])} tables)")
+        screen = battle_menu.apply(tree, dry_run)
+        # a dry run has not written the new game path the screen hooks into
+        if not dry_run:
+            done += screen["applied"]
+            failed += screen["failed"]
     return {"applied": done, "failed": failed}

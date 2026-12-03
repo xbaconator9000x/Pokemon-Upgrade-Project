@@ -236,6 +236,24 @@ def cmd_codediff(a: argparse.Namespace) -> int:
 ROM_BASE_STR = "0x08"
 
 
+def cmd_battle_mode(a: argparse.Namespace) -> int:
+    """Apply Battle Mode to a tree without a hack ROM (resolve does this itself when the hack has the screen)."""
+    from . import battle_mode, resolve_newgame
+    tree = Path(a.tree)
+    if a.screen:
+        res = resolve_newgame.apply(tree, {"skips_oak_intro": True, "battle_mode_screen": True}, a.dry_run)
+        print("\n".join([f"applied: {d}" for d in res["applied"]] + [f"failed: {d}" for d in res["failed"]]))
+        return 1 if res["failed"] else 0
+    rep = battle_mode.apply(tree, a.dry_run)
+    code = rep.get("code", {})
+    print(f"tables: {', '.join(rep['tables'])}")
+    print(f"code: {code.get('blocks', 0)} #if blocks and {code.get('expressions', 0)} expressions converted in {code.get('files', 0)} files; "
+          f"{len(code.get('left_if', []))} #if and {len(code.get('left_expr', []))} other uses stay Modern")
+    for d in rep["failed"]:
+        print(f"failed: {d}")
+    return 1 if rep["failed"] else 0
+
+
 def cmd_doctor(a: argparse.Namespace) -> int:
     from . import doctor
     rom = Rom.load(a.rom)
@@ -293,6 +311,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--decomp", help="the pokefirered checkout the map came from (default: the map's folder); finds assets that have no symbol")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_resolve)
+    p = sub.add_parser("battle-mode", help="compile both rule sets into a converted tree and choose between them at run time")
+    p.add_argument("tree", help="the converted pokeemerald-expansion tree")
+    p.add_argument("--screen", action="store_true", help="also start new games with the CLASSIC / MODERN screen, skipping the Oak intro")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(fn=cmd_battle_mode)
     p = sub.add_parser("doctor", help="report what in a ROM cannot be mapped or exported (unmapped constants, hack signs)")
     p.add_argument("rom")
     p.add_argument("tree", nargs="?", help="optional expansion checkout: also dry-run every exporter against it")
