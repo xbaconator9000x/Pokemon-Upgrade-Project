@@ -194,7 +194,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     from . import resolve_strings
     sres = resolve_strings.apply(Path(a.tree), resolve_strings.changed_strings(hack, base, Path(a.map).read_text()), a.dry_run)
     print(f"text: {len(sres['written'])} strings the hack rewrote {'would be' if a.dry_run else 'are'} carried over, "
-          f"{len(sres['kept'])} kept (the expansion words them differently), {len(sres['missing'])} have no matching string in the expansion")
+          f"{len(sres['kept'])} kept (the expansion words them differently), {len(sres['missing'])} have no matching string in the expansion "
+          f"({len(sres['ambiguous'])} of those match several unrelated places and are left alone)")
     print(f"title screen: {len(rep['written'])} files {'would change' if a.dry_run else 'written'}, {len(rep['unchanged'])} already match, {len(rep['skipped'])} skipped")
     return 0
 

@@ -55,3 +55,20 @@ def test_repeated_wording_is_rewritten_everywhere_when_the_hack_agrees(tmp_path)
     (tmp_path / "src/m.c").write_text('static const u8 sA[] = _("OPTION");\nstatic const u8 sB[] = _("OPTION");\n')
     rs.apply(tmp_path, ch)
     assert '_("OPTION")' in (tmp_path / "src/m.c").read_text()
+
+
+def test_one_change_with_several_unrelated_matches_is_left_alone(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "include").mkdir()
+    (tmp_path / "src/m.c").write_text('x = COMPOUND_STRING("BLACK");\ny = COMPOUND_STRING("BLACK");\n')
+    rep = rs.apply(tmp_path, [{"name": "gText_Black", "old": "BLACK", "new": "GRAY"}])
+    assert rep["ambiguous"] == ["gText_Black"] and rep["written"] == []
+    assert (tmp_path / "src/m.c").read_text().count('"BLACK"') == 2
+
+
+def test_compound_string_and_curly_apostrophe_match(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "include").mkdir()
+    (tmp_path / "src/m.c").write_text("t[] = { COMPOUND_STRING(\"A POKéMON's on the hook!\") };\n")
+    rep = rs.apply(tmp_path, [{"name": "gText_Hook", "old": "A POKéMON’s on the hook!", "new": "Got one!"}])
+    assert rep["written"] == ["gText_Hook (by text)"] and 'COMPOUND_STRING("Got one!")' in (tmp_path / "src/m.c").read_text()
