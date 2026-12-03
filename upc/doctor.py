@@ -74,6 +74,10 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
     from . import firered_gfx as fg
     _table(rep, "species_graphics", lambda: fg.read_species_graphics(rom))
     _table(rep, "trainer_graphics", lambda: fg.read_trainer_graphics(rom))
+    try:
+        pic_count = fg.trainer_pic_count(rom)
+    except Exception:  # noqa: BLE001 - the table check above already reports it
+        pic_count = 148
     _table(rep, "item_icons", lambda: fg.read_item_icons(rom))
     _table(rep, "object_graphics", lambda: fg.read_object_graphics(rom))
     _table(rep, "pic_coordinates", lambda: fg.read_pic_coords(rom))
@@ -100,7 +104,8 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
         if str(t["id"]) not in TABLES["trainers"] or not t["name"] or not t["party"] or t["trainer_class"] < 57:
             continue  # unnamed slots and the Emerald-era trainers left in the table (classes below 57) are never exported
         _unmapped("trainer_class", [t["trainer_class"]], u, "trainers")
-        _unmapped("trainer_pic", [t["pic"]], u, "trainers")
+        if t["pic"] >= pic_count:  # pictures inside the ROM's own table are registered by the export
+            _unmapped("trainer_pic", [t["pic"]], u, "trainers")
         _unmapped("trainer_music", [t["gender_music"] & 0x7F], u, "trainers")
         _unmapped("items", t["items"], u, "trainer bag items")
         for m in t["party"]:

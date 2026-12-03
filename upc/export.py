@@ -56,7 +56,10 @@ def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
         name = name[:TRAINER_NAME_LENGTH]
     lines = [f"=== {const} ===", f"Name: {name}"]
     lines.append("Class: " + _title(T["trainer_class"], t["trainer_class"], "class", report, "Pkmn Trainer 1"))
-    lines.append("Pic: " + _title(T["trainer_pic"], t["pic"], "pic", report, "Hiker Frlg"))
+    if str(t["pic"]) not in T["trainer_pic"]:
+        lines.append(f"Pic: Upc {t['pic']}")  # a picture the hack added; export_graphics registers TRAINER_PIC_UPC_<id>
+    else:
+        lines.append("Pic: " + _title(T["trainer_pic"], t["pic"], "pic", report, "Hiker Frlg"))
     gm = t["gender_music"]
     lines.append("Gender: " + ("Female" if gm & 0x80 else "Male"))
     lines.append("Music: " + _title(T["trainer_music"], gm & 0x7F, "music", report, "Serious"))

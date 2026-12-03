@@ -168,32 +168,44 @@ ITEM_ICON_SIZE = 0x120    # 24x24 pixels, 4bpp
 ITEM_ICON_ENTRIES = 375
 
 
-def anchor_trainer_pics(rom: Rom) -> tuple[int, int]:
-    """gTrainerFrontPicTable (`{ptr, 0x800 or 0x1000, id}`) and gTrainerFrontPicPaletteTable (`{ptr, id}`): runs of about 150
-    entries, told apart from the species tables (about 440) by their length."""
-    front = pal = None
+def _trainer_table_runs(rom: Rom) -> tuple[tuple[int, int], tuple[int, int]]:
+    """((front offset, entries), (palette offset, entries)) of the longest runs. A hack that adds trainer pictures repoints the
+    tables to a longer copy in free space and leaves the old copy behind, so the longest run is the live one."""
+    front = pal = (None, 0)
     for m in re.finditer(rb"[\x00-\xff]{3}\x08[\x00\x10]\x08\x01\x00", rom.data, re.S):
         o = m.start() - 8
         if o >= 0 and o % 4 == 0:
             n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) in (0x800, 0x1000) and rom.u16(p + 6) == k)
-            if 100 <= n < MIN_RUN:
-                front = o
-                break
+            if 100 <= n < MIN_RUN and n > front[1]:
+                front = (o, n)
     for m in re.finditer(rb"[\x00-\xff]{3}\x08\x01\x00\x00\x00", rom.data, re.S):
         o = m.start() - 8
         if o >= 0 and o % 4 == 0:
             n = _run(rom, o, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) == k)
-            if 100 <= n < MIN_RUN:
-                pal = o
-                break
-    if front is None or pal is None:
+            if 100 <= n < MIN_RUN and n > pal[1]:
+                pal = (o, n)
+    if front[0] is None or pal[0] is None:
         raise RomError("could not anchor the trainer picture tables")
     return front, pal
 
 
-def read_trainer_graphics(rom: Rom, count: int = TRAINER_PIC_COUNT) -> dict[int, dict]:
+def anchor_trainer_pics(rom: Rom) -> tuple[int, int]:
+    """gTrainerFrontPicTable (`{ptr, 0x800 or 0x1000, id}`) and gTrainerFrontPicPaletteTable (`{ptr, id}`): runs of about 150
+    entries, told apart from the species tables (about 440) by their length."""
+    (f, _), (p, _) = _trainer_table_runs(rom)
+    return f, p
+
+
+def trainer_pic_count(rom: Rom) -> int:
+    """How many trainer pictures the ROM has: 148 in the retail game, more in a hack that added some."""
+    (_, nf), (_, np) = _trainer_table_runs(rom)
+    return min(nf, np)
+
+
+def read_trainer_graphics(rom: Rom, count: int | None = None) -> dict[int, dict]:
     """trainer picture id -> {pic (first 0x800 bytes of 4bpp tiles: the 64x64 picture), pal (32 bytes)}."""
     front, pal = anchor_trainer_pics(rom)
+    count = trainer_pic_count(rom) if count is None else count
     rom.ledger.claim(front, 8 * count, "graphics", "trainer pictures")
     rom.ledger.claim(pal, 8 * count, "graphics", "trainer palettes")
     out = {}

@@ -204,3 +204,19 @@ def test_trainer_and_item_tables_are_found_and_read():
     assert fg.anchor_item_icons(r) == 0x1000
     ic = fg.read_item_icons(r, count=205)
     assert len(ic[204]["icon"]) == 0x120 and ic[0]["pal"] == bytes(32)
+
+
+def test_registering_hack_trainer_pictures_edits_the_tree_and_is_repeatable(tmp_path):
+    from upc import export_graphics as eg
+    (tmp_path / "include/constants").mkdir(parents=True)
+    (tmp_path / "src/data/graphics").mkdir(parents=True)
+    (tmp_path / "include/constants/trainers.h").write_text("enum {\n    TRAINER_PIC_NONE,\n    TRAINER_PIC_COUNT,\n};\n")
+    (tmp_path / "src/data/graphics/trainers.h").write_text(
+        "const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =\n{\n    [TRAINER_PIC_NONE] =\n    {\n    },\n};\n")
+    assert eg.register_trainer_pics(tmp_path, [148, 149]) == [148, 149]
+    assert eg.register_trainer_pics(tmp_path, [148, 149]) == []
+    c = (tmp_path / "include/constants/trainers.h").read_text()
+    assert c.index("TRAINER_PIC_UPC_148") < c.index("TRAINER_PIC_UPC_149") < c.index("TRAINER_PIC_COUNT")
+    g = (tmp_path / "src/data/graphics/trainers.h").read_text()
+    assert "[TRAINER_PIC_UPC_149] =" in g and "front_pics/upc_148.png" in g and g.rstrip().endswith("};")
+    assert g.index("gTrainerFrontPic_Upc148[]") < g.index("gTrainerPicInfo[")

@@ -237,6 +237,42 @@ def _want(plan: dict, rel: str, who: str, **fields) -> None:
     cur["who"].append(who)
 
 
+FRLG_TRAINER_PICS = 148  # pictures the retail game has; a hack's own start after these
+NEW_PIC_DIR = "graphics/trainers/front_pics"
+
+
+def new_pic_constant(pid: int) -> str:
+    return f"TRAINER_PIC_UPC_{pid}"
+
+
+def register_trainer_pics(tree: Path, ids: list[int], dry_run: bool = False) -> list[int]:
+    """Make the expansion know trainer pictures the hack added (ids from 148): a constant before TRAINER_PIC_COUNT, the
+    two pointers and an entry in gTrainerPicInfo. Returns the ids newly registered. Safe to run again."""
+    if not ids:
+        return []
+    tree = Path(tree)
+    consts = tree / "include/constants/trainers.h"
+    gfx = tree / "src/data/graphics/trainers.h"
+    ct, gt = consts.read_text(), gfx.read_text()
+    todo = [i for i in ids if new_pic_constant(i) not in ct]
+    if not todo:
+        return []
+    ct = ct.replace("    TRAINER_PIC_COUNT,", "".join(f"    {new_pic_constant(i)},\n" for i in todo) + "    TRAINER_PIC_COUNT,", 1)
+    decls = "".join(
+        f'const u32 gTrainerFrontPic_Upc{i}[] = INCGFX_U32("{NEW_PIC_DIR}/upc_{i}.png", ".4bpp.smol");\n'
+        f'const u16 gTrainerPalette_Upc{i}[] = INCGFX_U16("{NEW_PIC_DIR}/upc_{i}.png", ".gbapal");\n\n' for i in todo)
+    marker = "const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] ="
+    entries = "".join(f"    [{new_pic_constant(i)}] =\n    {{\n        .frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_Upc{i}, gTrainerPalette_Upc{i}),\n    }},\n" for i in todo)
+    if marker not in gt or not gt.rstrip().endswith("};"):
+        raise ValueError("src/data/graphics/trainers.h is not shaped the way the exporter expects")
+    gt = gt.replace(marker, decls + marker, 1)
+    gt = gt.rstrip()[:-2] + entries + "};\n"
+    if not dry_run:
+        consts.write_text(ct)
+        gfx.write_text(gt)
+    return todo
+
+
 def export_trainer_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     """Trainer front pictures and their palettes into the files `src/data/graphics/trainers.h` names (a palette that
     the expansion takes from the PNG itself is written into the PNG)."""
@@ -268,6 +304,11 @@ def export_trainer_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict
         else:
             _want(plan, sym[ps], name, tiles=g["pic"], cols=8, pal=None)
             _want(plan, sym[pl], name, pal=g["pal"])
+    # pictures the hack added: registered as new constants, one PNG each (the palette lives in the PNG)
+    new_ids = [pid for pid, g in gfx.items() if (pid >= FRLG_TRAINER_PICS or str(pid) not in TABLES["trainer_pic"]) and pid > 0 and "pic" in g and "pal" in g]
+    rep["new_trainer_pics"] = register_trainer_pics(tree, new_ids, dry_run)
+    for pid in new_ids:
+        _want(plan, f"{NEW_PIC_DIR}/upc_{pid}.png", new_pic_constant(pid), tiles=gfx[pid]["pic"], cols=8, pal=gfx[pid]["pal"])
     plan = {k: v for k, v in plan.items() if v.get("tiles") is not None or v.get("pal") is not None or v.get("conflict")}
     diff = _apply_plan(tree, plan, rep, "trainer", dry_run)
     rep["differences"] = {k.replace("trainer_", ""): v for k, v in diff.items()}
