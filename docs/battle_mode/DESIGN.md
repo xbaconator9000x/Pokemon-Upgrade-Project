@@ -23,7 +23,7 @@ needs the rules to exist twice.
   EWRAM variables are zeroed; `AgbMain` does it. The ROM header's `.moves` field points at the Modern table (it needs a constant).
 
 Verified: the build links, both tables are in the ROM at 0xE9C0 bytes each, and 2,022 of their bytes differ. ROM use goes from
-82.6% to 82.6% (about 60 KB per extra table; species_info will be the large one). EWRAM grows by 4 bytes (99.35% used already).
+82.43% to 82.63% (about 69 KB for the second move table; species_info will be the large one). EWRAM grows by 4 bytes (99.35% used already).
 Not yet verified: that the game reads the right table in battle, and that Classic values are right (a GEN_3 profile may be wrong for
 a switch whose lowest value is not GEN_3).
 
