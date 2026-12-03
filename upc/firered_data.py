@@ -89,24 +89,38 @@ def _plausible_ptr_table(rom: Rom, base: int, n: int) -> bool:
     return True
 
 
+def _level_up_list(rom: Rom, p: int, sp: int, wide: bool) -> tuple[list[tuple[int, int]], int]:
+    """One species' list. The retail format is a u16 per move (level << 9 | move) ending in 0xFFFF; some hacks (Unbound) use
+    three bytes per move (u16 move, u8 level) ending in an entry whose level byte is 0xFF."""
+    lst, n, step = [], 0, 3 if wide else 2
+    while p + step * n + step <= rom.size:
+        v = rom.u16(p + step * n)
+        if (rom.u8(p + 3 * n + 2) == 0xFF) if wide else (v == LEVEL_UP_END):
+            n += 1
+            break
+        lst.append((rom.u8(p + 3 * n + 2), v) if wide else (v >> 9, v & 0x1FF))
+        n += 1
+        if n > 100:
+            raise RomError(f"runaway level-up learnset for species {sp}")
+    return lst, step * n
+
+
 def read_level_up(rom: Rom) -> dict[int, list[tuple[int, int]]]:
     """species id -> [(level, move id)] in ROM order."""
     base = anchor_level_up(rom)
     rom.ledger.claim(base, 4 * NUM_SPECIES, "level_up_learnset_table")
     out: dict[int, list[tuple[int, int]]] = {}
+    wide = False
     for sp in range(1, NUM_SPECIES):
         p = rom.ptr_at(base + 4 * sp)
-        lst = []
-        n = 0
-        while p + 2 * n + 2 <= rom.size:
-            v = rom.u16(p + 2 * n)
-            n += 1
-            if v == LEVEL_UP_END:
-                break
-            lst.append((v >> 9, v & 0x1FF))
-            if n > 100:
-                raise RomError(f"runaway level-up learnset for species {sp}")
-        rom.ledger.claim(p, 2 * n, "level_up_learnset", f"species {sp}")
+        try:
+            lst, size = _level_up_list(rom, p, sp, wide)
+        except RomError:
+            if wide or sp != 1:
+                raise
+            wide = True
+            lst, size = _level_up_list(rom, p, sp, wide)
+        rom.ledger.claim(p, size, "level_up_learnset", f"species {sp}")
         out[sp] = lst
     return out
 
@@ -301,12 +315,16 @@ def read_trainer_classes(rom: Rom) -> dict[int, dict]:
     # entry 0 is "{PKMN} TRAINER" (0x53 0x54 is the PKMN control code), and entry 1 repeats it
     t = bytes([0x53, 0x54, 0]) + text.encode("TRAINER")
     base = _find_one(rom, t, "trainer class names")
-    youngster = text.encode("YOUNGSTER", terminate=False)
-    named = [b for b in _find_all(rom, t) if rom.raw(b + CLASS_YOUNGSTER * CLASS_NAME_LEN, 9) == youngster]
+    def ok(b):
+        return b is not None and b + (CLASS_YOUNGSTER + 1) * CLASS_NAME_LEN <= rom.size and \
+            text.decode(rom.raw(b + CLASS_YOUNGSTER * CLASS_NAME_LEN, 9)).lower() == "youngster"
+    named = [b for b in _find_all(rom, t) if ok(b)]
     if named:
         base = rom.live(named)[0]
-    if rom.raw(base + CLASS_YOUNGSTER * CLASS_NAME_LEN, 9) != youngster:
-        raise RomError("trainer class names failed validation")
+    if not ok(base):
+        base = literals.lookup(rom, "find:trainer class names")      # a hack that edited or moved the names
+        if not ok(base):
+            raise RomError("trainer class names failed validation")
     mo = _find_one(rom, MONEY_SIG, "trainer class money")
     money = {}
     q = mo

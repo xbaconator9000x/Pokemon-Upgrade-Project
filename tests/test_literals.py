@@ -38,3 +38,21 @@ def test_code_words_vote_for_the_address(monkeypatch):
         data[slot:slot + 4] = (0x08000000 + target).to_bytes(4, "little")
     monkeypatch.setattr(literals, "_cache", {"BPRE0": {"k": [0x100, 0x104, 0x108]}})
     assert literals.lookup(Rom(bytes(data)), "k") == 0x400
+
+
+def test_wide_level_up_format():
+    from upc import firered_data
+    data = bytearray(0x1000)
+    data[0xAC:0xB0] = b"BPRE"
+    data[0x100:0x100 + 12] = bytes([33, 0, 1, 45, 0, 5, 0, 0, 0xFF, 0, 0, 0])
+    lst, size = firered_data._level_up_list(Rom(bytes(data)), 0x100, 1, True)
+    assert lst == [(1, 33), (5, 45)] and size == 9
+
+
+def test_standard_level_up_format():
+    from upc import firered_data
+    data = bytearray(0x1000)
+    data[0xAC:0xB0] = b"BPRE"
+    data[0x100:0x106] = (((1 << 9) | 33).to_bytes(2, "little") + (((7 << 9) | 45)).to_bytes(2, "little") + b"\xff\xff")
+    lst, size = firered_data._level_up_list(Rom(bytes(data)), 0x100, 1, False)
+    assert lst == [(1, 33), (7, 45)] and size == 6
