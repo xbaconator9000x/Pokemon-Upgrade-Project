@@ -55,3 +55,7 @@ and nothing in save block 1. That byte is probably the stored choice, but I have
 What the expansion offers: the same rule differences exist, but as build-time settings (`B_PHYSICAL_SPECIAL_SPLIT` and the other generation
 switches in `include/config/`). Porting this needs a feature pack: a runtime setting, the choice screen, and the generation switches that
 differ turned into runtime checks. That is a design decision (which switches MODERN flips), so it is not started.
+
+## Strings the hack rewrote in place
+
+`upc resolve` now carries over text the hack changed in place. It handles C literals (`NAME[] = _("...")`) and the asm text files in `data/text/*.inc` (a label plus `.string` lines ending in `$`). Matching is by name, or by the original text when only one declaration has it. On the test hack the save prompt now reads "Save your game?" and the overwrite prompt follows the hack. Not yet covered: the main menu "OPTIONS" label, which is a static in `src/main_menu.c`.
