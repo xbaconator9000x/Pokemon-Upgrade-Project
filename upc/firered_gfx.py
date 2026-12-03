@@ -232,7 +232,12 @@ def _trainer_table_runs(rom: Rom) -> tuple[tuple[int, int], tuple[int, int]]:
         return max((r for r in runs if r[0] in pointed), key=lambda r: r[1], default=(None, 0))
     front, pal = best(fronts), best(pals)
     if front[0] is None or pal[0] is None:
-        raise RomError("could not anchor the trainer picture tables")
+        from . import literals
+        f, q = literals.lookup(rom, "anchor_trainer_pics#0"), literals.lookup(rom, "anchor_trainer_pics#1")
+        if f is None or q is None:
+            raise RomError("could not anchor the trainer picture tables")
+        front = (f, _run(rom, f, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) in (0x800, 0x1000) and rom.u16(p + 6) == k))
+        pal = (q, _run(rom, q, 8, lambda p, k: rom.ptr_at(p) is not None and rom.u16(p + 4) == k))
     return front, pal
 
 

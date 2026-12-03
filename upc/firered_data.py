@@ -12,6 +12,7 @@ import struct
 
 from . import firered, text
 from .firered import anchor_vote
+from . import literals
 from .rom import Rom, RomError
 
 NUM_SPECIES = firered.NUM_SPECIES
@@ -46,10 +47,12 @@ def _find_all(rom: Rom, sig: bytes) -> list[int]:
 
 def _find_one(rom: Rom, sig: bytes, what: str) -> int:
     """The first place `sig` occurs that the ROM points at (the live copy of a moved table), else the first place."""
-    found = _find_all(rom, sig)
-    if not found:
-        raise RomError(f"could not anchor {what}")
-    return rom.live(found)[0]
+    def find():
+        found = _find_all(rom, sig)
+        if not found:
+            raise RomError(f"could not anchor {what}")
+        return rom.live(found)[0]
+    return literals.track(rom, "find:" + what, find)
 
 
 def anchor_level_up(rom: Rom) -> int:
@@ -188,7 +191,7 @@ def read_evolutions(rom: Rom) -> dict[int, list[dict]]:
     return out
 
 
-def _ptr_table_by_text(rom: Rom, firsts: list[tuple[str, int]], what: str) -> int:
+def _ptr_table_by_text_sig(rom: Rom, firsts: list[tuple[str, int]], what: str) -> int:
     """A table of pointers to strings: `firsts` are (beginning of a string, its index). Every pointer to such a string
     votes for the table start, so one edited string does not hide the table."""
     votes: dict[int, int] = {}
@@ -209,6 +212,10 @@ def _ptr_table_by_text(rom: Rom, firsts: list[tuple[str, int]], what: str) -> in
     if not votes:
         raise RomError(f"could not anchor {what}")
     return max(rom.live(list(votes)), key=votes.get)
+
+
+def _ptr_table_by_text(rom: Rom, firsts: list[tuple[str, int]], what: str) -> int:
+    return literals.track(rom, "text:" + what, lambda: _ptr_table_by_text_sig(rom, firsts, what))
 
 
 def read_move_descriptions(rom: Rom) -> dict[int, str]:
@@ -234,11 +241,13 @@ def read_item_descriptions(rom: Rom) -> dict[int, str]:
 def read_species_to_dex(rom: Rom) -> list[int]:
     """National dex number per species id (index 0 is species 1 in the ROM; returned with a leading 0 for species 0)."""
     sig = struct.pack("<20H", *range(1, 21))
-    found = [i for i in _find_all(rom, sig) if i + 2 * NUM_SPECIES <= rom.size
-             and rom.u16(i + 2 * 250) == 251 and rom.u16(i + 2 * 276) == 252]
-    if not found:
-        raise RomError("could not anchor species to national dex table")
-    i = rom.live(found)[0]
+    def find():
+        found = [i for i in _find_all(rom, sig) if i + 2 * NUM_SPECIES <= rom.size
+                 and rom.u16(i + 2 * 250) == 251 and rom.u16(i + 2 * 276) == 252]
+        if not found:
+            raise RomError("could not anchor species to national dex table")
+        return rom.live(found)[0]
+    i = literals.track(rom, "species_to_dex", find)
     rom.ledger.claim(i, 2 * (NUM_SPECIES - 1), "species_to_dex")
     return [0] + [rom.u16(i + 2 * k) for k in range(NUM_SPECIES - 1)]
 
@@ -261,9 +270,11 @@ def read_dex_entries(rom: Rom) -> dict[int, dict]:
                     bases.append(i - idx * DEX_STRUCT)
                 break
         start = i + 1
-    if not bases:
-        raise RomError("could not anchor dex entries")
-    base = rom.live(bases)[0]
+    def pick():
+        if not bases:
+            raise RomError("could not anchor dex entries")
+        return rom.live(bases)[0]
+    base = literals.track(rom, "dex_entries", pick)
     out = {}
     for d in range(1, top + 1):
         o = base + d * DEX_STRUCT
@@ -330,9 +341,11 @@ def read_mapsec_names(rom: Rom) -> dict[int, str]:
                 tables.append(k)
             k = rom.find(ptr, k + 1)
         i = rom.find(pal, i + 1)
-    if not tables:
-        raise RomError("could not anchor map section names")
-    j = rom.live(tables)[0]
+    def pick():
+        if not tables:
+            raise RomError("could not anchor map section names")
+        return rom.live(tables)[0]
+    j = literals.track(rom, "mapsec_names", pick)
     from .export_maps import T as _T
     count = max(int(k) for k in _T["mapsec"]) + 1 - KANTO_MAPSEC_START
     out = {}

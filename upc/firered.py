@@ -7,7 +7,7 @@ first entries of a table will fail its anchor; that is reported, not guessed.
 
 from __future__ import annotations
 
-from . import text
+from . import literals, text
 from .rom import Rom, RomError
 
 NUM_SPECIES = 412
@@ -24,6 +24,10 @@ MOVE_STRUCT = 12
 
 
 def anchor_vote(rom: Rom, candidates: list[tuple[bytes, int]], what: str) -> int:
+    return literals.track(rom, "vote:" + what, lambda: _anchor_vote_sig(rom, candidates, what))
+
+
+def _anchor_vote_sig(rom: Rom, candidates: list[tuple[bytes, int]], what: str) -> int:
     """Find a table through several of its entries, so that a hack that edited one of the first few entries (a starter,
     say) is still found. `candidates` are (signature bytes, offset of that entry from the table start). Every place a
     signature occurs votes for the table start it implies; the start with most votes wins and needs at least one."""
