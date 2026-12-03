@@ -112,60 +112,62 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.data or a.all:
         for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters", "music", "region_map"):
             setattr(a, k, True)
-    report = {"trainers": export.export_trainers(firered.read_trainers(rom), tree)}
+    report: dict = {}
+
+    def step(name: str, fn) -> None:
+        """One exporter. A table that a hack rebuilt must not stop the rest of the export."""
+        try:
+            report[name] = fn()
+        except Exception as e:  # noqa: BLE001 - reported, and the exit status says so
+            report[name] = {"failed": f"{type(e).__name__}: {e}", "difference_counts": {}}
+            print(f"error: {name}: {type(e).__name__}: {e}", file=sys.stderr)
+
+    dry = a.data_dry_run
+    step("trainers", lambda: export.export_trainers(firered.read_trainers(rom), tree))
     if a.music:
         from . import export_music
         base = Path(a.base).read_bytes() if a.base else None
-        report["music"] = export_music.export_music(rom.data, tree, base=base, dry_run=a.data_dry_run)
-        report["cries"] = export_music.export_cries(rom.data, tree, base, dry_run=a.data_dry_run)
+        step("music", lambda: export_music.export_music(rom.data, tree, base=base, dry_run=dry))
+        step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
     if a.maps:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))
-        report["maps"] = export_maps.export_maps(rom, firered.read_maps(rom), tree, only, scripts=not a.no_scripts, tilesets=a.tilesets, remap_behaviors=not a.raw_behaviors)
-    data = [(k, getattr(a, k)) for k in ("species", "moves", "items") if getattr(a, k)]
+        step("maps", lambda: export_maps.export_maps(rom, firered.read_maps(rom), tree, only, scripts=not a.no_scripts, tilesets=a.tilesets, remap_behaviors=not a.raw_behaviors))
+    data = [k for k in ("species", "moves", "items") if getattr(a, k)]
     if data:
         from . import export_species
-        for k, _ in data:
-            report[k] = getattr(export_species, "export_" + k)(rom, tree, dry_run=a.data_dry_run)
-    if (a.maps or a.all) and not a.no_scripts and not a.data_dry_run:
+        for k in data:
+            step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry))
+    if (a.maps or a.all) and not a.no_scripts and not dry and "failed" not in report.get("maps", {}):
         from . import sanitize
-        report["sanitize"] = sanitize.sanitize(tree, only=set((report.get("maps") or {}).get("written_maps") or []) or None)
+        step("sanitize", lambda: sanitize.sanitize(tree, only=set((report.get("maps") or {}).get("written_maps") or []) or None))
+
+    def run(module, names):
+        for key, fn in names:
+            step(key, lambda fn=fn: getattr(module, fn)(rom, tree, dry_run=dry))
     if a.graphics:
         from . import export_graphics
-        report["graphics"] = export_graphics.export_graphics(rom, tree, dry_run=a.data_dry_run)
-        report["trainer_graphics"] = export_graphics.export_trainer_graphics(rom, tree, dry_run=a.data_dry_run)
-        report["item_graphics"] = export_graphics.export_item_graphics(rom, tree, dry_run=a.data_dry_run)
-        report["pic_coords"] = export_graphics.export_pic_coords(rom, tree, dry_run=a.data_dry_run)
-        report["object_graphics"] = export_graphics.export_object_graphics(rom, tree, dry_run=a.data_dry_run)
+        run(export_graphics, [("graphics", "export_graphics"), ("trainer_graphics", "export_trainer_graphics"),
+                              ("item_graphics", "export_item_graphics"), ("pic_coords", "export_pic_coords"),
+                              ("object_graphics", "export_object_graphics")])
     if a.effects:
         from . import export_effects
-        report["move_effects"] = export_effects.export_move_effects(rom, tree, dry_run=a.data_dry_run)
+        run(export_effects, [("move_effects", "export_move_effects")])
     if a.learnsets or a.evolutions:
         from . import export_learnsets as el
         if a.learnsets:
-            report["level_up"] = el.export_level_up(rom, tree, dry_run=a.data_dry_run)
-            report["egg_moves"] = el.export_egg_moves(rom, tree, dry_run=a.data_dry_run)
-            report["tmhm_moves"] = el.export_tmhm_moves(rom, tree, dry_run=a.data_dry_run)
-            report["teachables"] = el.export_teachables(rom, tree, dry_run=a.data_dry_run)
+            run(el, [(k, "export_" + k) for k in ("level_up", "egg_moves", "tmhm_moves", "teachables")])
         if a.evolutions:
-            report["evolutions"] = el.export_evolutions(rom, tree, dry_run=a.data_dry_run)
+            run(el, [("evolutions", "export_evolutions")])
     if a.encounters:
         from . import export_encounters as ee
-        report["encounters"] = ee.export_encounters(rom, tree, dry_run=a.data_dry_run)
+        run(ee, [("encounters", "export_encounters")])
     if a.region_map:
         from . import export_region_map as er
-        try:
-            report["region_map"] = er.export_region_map(rom, tree, dry_run=a.data_dry_run)
-        except RomError as e:  # a rebuilt Town Map must not stop the rest of the export
-            report["region_map"] = {"failed": str(e), "difference_counts": {}}
+        run(er, [("region_map", "export_region_map")])
     if a.text:
         from . import export_text as et
-        report["species_text"] = et.export_species_text(rom, tree, dry_run=a.data_dry_run)
-        report["moves_text"] = et.export_moves_text(rom, tree, dry_run=a.data_dry_run)
-        report["items_text"] = et.export_items_text(rom, tree, dry_run=a.data_dry_run)
-        report["abilities_text"] = et.export_abilities_text(rom, tree, dry_run=a.data_dry_run)
-        report["classes"] = et.export_classes(rom, tree, dry_run=a.data_dry_run)
-        report["mapsec_names"] = et.export_mapsec_names(rom, tree, dry_run=a.data_dry_run)
+        run(et, [(k, "export_" + k) for k in ("species_text", "moves_text", "items_text", "abilities_text", "classes", "mapsec_names")])
     sc = (report.get("maps") or {}).get("scripts")
     if sc and "translation_issues" in sc:
         issues = sc.pop("translation_issues")
@@ -177,6 +179,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         Path(a.report).write_text(text)
     print(text)
     bad = [k for k in report["trainers"] if k.startswith(("unknown_", "unmapped_"))]
+    bad += [k for k, v in report.items() if isinstance(v, dict) and "failed" in v]
     return 1 if bad else 0
 
 
@@ -185,6 +188,10 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     from . import resolve
     base = Path(a.base).read_bytes()
     hack = Path(a.rom).read_bytes()
+    wrong = resolve.base_mismatch(hack, base)
+    if wrong:
+        print(f"error: {wrong}", file=sys.stderr)
+        return 2
     rep = resolve.resolve_title_screen(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run, Path(a.decomp) if a.decomp else Path(a.map).parent)
     for w in rep["written"]:
         print(f"title screen: {w['symbol']} from {w['from_offset']} -> {w['file']}")
@@ -227,8 +234,13 @@ def cmd_resolve(a: argparse.Namespace) -> int:
 def cmd_codediff(a: argparse.Namespace) -> int:
     """Which decomp modules (title screen, main menu, ...) a hack ROM changed against the matching vanilla ROM."""
     from . import codediff
+    from . import resolve
     base = Path(a.base).read_bytes()
     hack = Path(a.rom).read_bytes()
+    wrong = resolve.base_mismatch(hack, base)
+    if wrong:
+        print(f"error: {wrong}", file=sys.stderr)
+        return 2
     map_text = Path(a.map).read_text()
     res = codediff.diff(base, hack, map_text)
     if a.follow:

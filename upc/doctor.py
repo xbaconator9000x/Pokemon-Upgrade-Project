@@ -47,6 +47,31 @@ def _unmapped(kind: str, ids, bucket: dict, where: str) -> None:
             bucket.setdefault(kind, {}).setdefault(where, set()).add(i)
 
 
+def _extensions(rom: Rom, trainers: list | None) -> list[str]:
+    """Tables a hack made longer than the retail ones. The readers have fixed retail sizes, so say what is left behind."""
+    from . import export_music, firered_gfx as fg
+    out = []
+    try:
+        n = fg.species_pic_entries(rom)
+        if n > fg.ICON_TABLE_ENTRIES:
+            out.append(f"the species picture table has {n} entries, retail has {fg.ICON_TABLE_ENTRIES}: species the hack added "
+                       "are not carried")
+    except RomError:
+        pass  # the species graphics table check reports it
+    if trainers:
+        end, extra = trainers[0]["offset"] + len(trainers) * firered.TRAINER_STRUCT, 0
+        while end + firered.TRAINER_STRUCT <= rom.size and rom.u8(end) < 4 and 0 < rom.u32(end + 32) <= 6 \
+                and rom.u32(end + 24) <= 1 and rom.ptr_at(end + 36) is not None:
+            end, extra = end + firered.TRAINER_STRUCT, extra + 1
+        if extra:
+            out.append(f"{extra} trainers follow the {firered.NUM_TRAINERS} retail ones: they are not carried")
+    _, songs = export_music.find_song_table(rom.data)
+    if songs > export_music.VANILLA_IDS:
+        out.append(f"the song table has {songs} entries, retail has {export_music.VANILLA_IDS}: the added songs need "
+                   "export --music")
+    return out
+
+
 def run(rom: Rom, tree: Path | None = None) -> dict:
     rep: dict = {"rom": {"file": rom.name, "game_code": rom.game_code, "revision": rom.revision, "size": rom.size,
                          "sha1": rom.sha1, "identified": rom.known_name},
@@ -89,6 +114,9 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
     classes = _table(rep, "trainer_classes", lambda: fd.read_trainer_classes(rom))
     from . import export_encounters as ee
     wild = _table(rep, "wild_encounters", lambda: ee.read_wild(rom))
+
+    for note in _extensions(rom, trainers):
+        rep["hack_signs"].append(note)
 
     u: dict = {}
     for s in species or []:

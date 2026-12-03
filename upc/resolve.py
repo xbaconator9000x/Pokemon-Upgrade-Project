@@ -36,6 +36,17 @@ def game_version(rom: bytes) -> str:
     return "leafgreen" if rom[0xAC:0xAF] == b"BPG" else "firered"
 
 
+def base_mismatch(hack: bytes, base: bytes) -> str | None:
+    """Why `base` cannot be the ROM `hack` was built on: another game or another revision. Every offset the resolvers
+    compare would be wrong, and they would write garbage into the tree."""
+    def ident(r: bytes) -> str:
+        return f"{r[0xAC:0xB0].decode('ascii', 'replace')} revision {r[0xBC]}" if len(r) > 0xBC else "not a GBA ROM"
+    if ident(hack) != ident(base):
+        return (f"the hack is {ident(hack)} but --base is {ident(base)}: give the vanilla ROM of the same game and revision, "
+                "with the linker map of that build")
+    return None
+
+
 def title_assets(version: str) -> dict:
     return {k: (v[0].replace("/firered/", f"/{version}/"), v[1], v[2]) for k, v in TITLE_ASSETS.items()}
 
