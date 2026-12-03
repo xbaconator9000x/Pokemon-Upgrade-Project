@@ -30,11 +30,12 @@ Step 1 works for vanilla FireRed, and step 3 (export into the expansion's FireRe
 | Export level-up learnsets, egg moves, TM/HM move lists, TM/HM and tutor compatibility, evolutions | working behind `--learnsets` and `--evolutions`, same proof (compatibility goes through the expansion's own teachable-moves helper, see docs/data_export.md) |
 | Export wild encounters (land, water, rock smash, fishing) | working, equals the expansion's own FireRed data for vanilla, proven in CI |
 | Export names, descriptions, dex text, held items, body colour, trainer class names and prize money, region map names | working behind `--text`, same proof |
+| Export the Town Map layout (which map section is in each square) | working behind `--region-map`, checked in CI against vanilla FireRed and an edited copy |
 | `upc doctor`: tables found, unmapped constants, signs of binary hacks | working, run in CI on the vanilla ROM |
 | One command pipeline (`upc export ROM TREE --all`) and a quick start | working, see [docs/USING.md](docs/USING.md) |
 | Export move effects and secondary effect chances (FireRed effect ids to the expansion's `EFFECT_*` and `additionalEffects`), King's Rock | working behind `--effects`, proven in CI: zero remaining differences after export, an edited hack's changed effect and chance arrive, `doctor` lists unmapped effect ids (see docs/data_export.md) |
 | Export species pictures (front, back, palettes, party icons, footprints), trainer front pictures, item icons, overworld sprite sheets and picture sizes and offsets | working behind `--graphics`, proven in CI: zero remaining differences, an edited sprite, palette and item palette arrive, a picture of an exported Pokemon (summary screen) is taken in the built game |
-| Item hold and use effects, overworld sprite animations, trainer back pictures, interface graphics, species picture offsets, cries, music and sound, region map layout | not exported (known gaps, listed by `upc doctor`) |
+| Item hold and use effects, overworld sprite animations, trainer back pictures, interface graphics, species picture offsets, cries, music and sound, region map section positions and dungeon layer | not exported (known gaps, listed by `upc doctor`) |
 | Identifying binary hacks (CFRU, DPE and custom code) | stretch goal |
 
 ## Usage

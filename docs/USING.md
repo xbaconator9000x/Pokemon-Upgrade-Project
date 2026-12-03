@@ -61,7 +61,7 @@ trainer class names and prize money. Graphics replace the expansion's own art fo
 [data_export.md](data_export.md)); `--data --data-dry-run` shows how much would change first, and the single flags
 (`--effects`, `--graphics`) let you leave a part out. A JSON summary of every step is printed (and written with `--report`).
 Pieces can also be run alone: `--maps all --tilesets`, `--data` (every data table), or one of `--species --moves --items
---learnsets --evolutions --encounters --text`. Add `--data-dry-run` to any data flag to write nothing and list the fields
+--learnsets --evolutions --encounters --text --region-map`. Add `--data-dry-run` to any data flag to write nothing and list the fields
 that differ between the ROM and the tree. A second export of the same ROM changes nothing, and a dry run after an export
 reports no differences; both are checked in CI.
 

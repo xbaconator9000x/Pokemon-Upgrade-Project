@@ -33,6 +33,7 @@ all of them.
 | Abilities | name and description | `abilities.h` | AI ratings, flags |
 | Trainer classes | class name and prize money of the FRLG classes | `battle_main.c` (`gTrainerClasses`) | ball choice |
 | Map sections | region map names | `region_map_sections.json` | positions and sizes |
+| Region map layout (`--region-map`) | which map section is in each square of the four FRLG Town Maps | `region_map_layout_{kanto,sevii123,sevii45,sevii67}.h` | the dungeon layer, section positions and sizes, map graphics |
 
 Only top-level fields are edited, every branch of an `#if` that sets a field gets the ROM value, constants are written by
 name (`TYPE_FIRE`, `GROWTH_FAST`, `MON_GENDERLESS`, `ITEM_*`, `MOVE_*`). Species, moves and items that FireRed knows under an
@@ -169,8 +170,28 @@ the dry run again and requires zero remaining differences in every row above, an
 cover the expression evaluator, field edits, readers on synthetic ROM tables, evolution mapping, learnset round trips, text
 comparison and writing, encounters, trainer classes and the doctor.
 
+## Region map layout
+
+The ROM keeps four grids of `[2][15][22]` section ids (map layer, dungeon layer). They are found by structure (a pointer
+to 660 bytes of Kanto/Sevii ids, mostly empty), so a grid a hack has moved is followed. The expansion keeps only the map
+layer, as `[15][28]` grids with FireRed's 22 columns on the left. Each ROM grid is paired with the tree grid it most
+resembles and only differing squares are rewritten.
+
+The report also has:
+
+- `conflicts`: a region that could not be paired without guessing (two live grids look like it, or none does, as with a
+  completely new map). Nothing is written for that region.
+- `unmapped`: squares holding a section the tree does not define. They are left as they were.
+- `check_positions`: sections whose squares changed. Check their `x`, `y`, `width` and `height` by hand, as these are
+  not rewritten.
+- `dungeon_layer`: every occupied square of the ROM's dungeon layer, for hand comparison. The exporter reads no grid for
+  it from the tree and writes none.
+
+CI runs it on vanilla FireRed (four regions paired, no differences) and on a copy with one edited square (the square
+arrives, then no differences remain).
+
 ## Not carried (known gaps)
 
 Item hold and use effects, the expansion's other move flags, overworld sprites, trainer back pictures, Pokedex and
-other interface graphics, species picture offsets and animations, cries, music, the region map layout, and all machine
+other interface graphics, species picture offsets and animations, cries, music, region map section positions and the dungeon layer, and all machine
 code. `upc doctor` lists these on every run.
