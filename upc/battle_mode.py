@@ -10,13 +10,15 @@ table this module:
     copies still reachable as gMovesInfoModern and gMovesInfoClassic;
   * generates UpcSetBattleMode(), which points every active pointer at one copy.
 
-Switches used as expressions in code (if (B_X >= GEN_5)) are handled separately; see docs/battle_mode/DESIGN.md.
+Switches used in code (if (B_X >= GEN_5) and #if) are handled by upc.battle_rules; see docs/battle_mode/DESIGN.md.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+
+from . import battle_rules
 
 # host file, data file it includes, public tables that file defines
 TABLES = [
@@ -166,6 +168,7 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
         for host, tabs in PINS.items():
             _pin_modern(tree / host, tabs)
     rep["declared"] = [t for t, _ in decls]
+    rep["code"] = battle_rules.apply(tree, dry_run)
     return rep
 
 
@@ -253,10 +256,10 @@ def _write_support(tree: Path, decls) -> None:
     for t, (_, typ, dims) in decls:
         rows = re.findall(r"\[[^\]]*\]", dims)
         lines.append(f"EWRAM_DATA {typ} *{t}Active = NULL;" if len(rows) == 1 else f"EWRAM_DATA {typ} (*{t}Active){''.join(rows[1:])} = NULL;")
-    lines += ["", "static EWRAM_DATA bool8 sClassic = FALSE;", "", "void UpcSetBattleMode(bool32 modern)", "{", "    sClassic = modern == 0;"]
+    lines += ["", "EWRAM_DATA bool8 gUpcClassic = FALSE;", "", "void UpcSetBattleMode(bool32 modern)", "{", "    gUpcClassic = modern == 0;"]
     for t, _ in decls:
         lines.append(f"    {t}Active = modern ? {t}Modern : {t}Classic;")
-    lines += ["}", "", "bool32 UpcIsModernBattleMode(void)", "{", "    return !sClassic;", "}", ""]
+    lines += ["}", "", "bool32 UpcIsModernBattleMode(void)", "{", "    return !gUpcClassic;", "}", ""]
     (tree / "src/upc_battle_mode.c").write_text("\n".join(lines))
 
 
