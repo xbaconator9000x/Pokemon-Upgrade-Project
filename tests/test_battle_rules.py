@@ -161,6 +161,11 @@ def test_a_ladder_declaring_one_variable_and_a_local_declaration_both_convert(tm
     assert subprocess.run([str(t / "x")], capture_output=True, text=True).stdout == "7 2;3 0;"
 
 
+def test_a_struct_member_with_the_same_name_is_not_a_later_use():
+    src = "void F(void)\n{\n#if B_A >= GEN_7\n    int x = 5;\n    g(x);\n#endif\n    s->x = s2.x;\n}\n"
+    assert br.convert_blocks(src, NAMES)[1] == 1
+
+
 def test_a_declaration_that_later_code_names_is_refused():
     src = "int F(void)\n{\n#if B_A >= GEN_7\n    int y = 5;\n#endif\n    return y;\n}\n"
     assert br.convert_blocks(src, NAMES)[1] == 0

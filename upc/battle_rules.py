@@ -162,7 +162,7 @@ def _branch_problem(body: str, later: str = "") -> str:
     declared = [m.group(0) for m in _DECL.finditer(top)]
     # a variable declared in a branch gets a narrower scope; that only matters if the function names it again afterwards
     if declared and (any("," in d for d in declared) or
-                     any(re.search(r"\b" + re.findall(r"\w+", d)[-1] + r"\b", later) for d in declared)):
+                     any(re.search(r"(?<!\.)(?<!->)\b" + re.findall(r"\w+", d)[-1] + r"\b", later) for d in declared)):
         return "a branch declares variables that later code may use"
     return ""
 
