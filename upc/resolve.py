@@ -16,7 +16,8 @@ from . import codediff
 from .export_tilesets import _chunk, lz77_decompress, png_palette, read_png
 
 TITLE = "graphics/title_screen_frlg"
-# decomp symbol -> (tree file, kind, bits per pixel / palette count)
+# decomp symbol -> (tree file, kind, bits per pixel / palette count). The FireRed and LeafGreen title screens keep their art in
+# different folders of the tree; `title_assets(version)` swaps the folder.
 TITLE_ASSETS = {
     "gGraphics_TitleScreen_GameTitleLogoPals": (f"{TITLE}/firered/game_title_logo.pal", "pal", 13),
     "gGraphics_TitleScreen_GameTitleLogoTiles": (f"{TITLE}/firered/game_title_logo.png", "tiles", 8),
@@ -28,6 +29,15 @@ TITLE_ASSETS = {
     "gGraphics_TitleScreen_CopyrightPressStartTiles": (f"{TITLE}/copyright_press_start.png", "tiles", 4),
     "gGraphics_TitleScreen_CopyrightPressStartMap": (f"{TITLE}/copyright_press_start.bin", "map", 0),
 }
+
+
+def game_version(rom: bytes) -> str:
+    """'leafgreen' for a LeafGreen ROM (game code BPG*), else 'firered'."""
+    return "leafgreen" if rom[0xAC:0xAF] == b"BPG" else "firered"
+
+
+def title_assets(version: str) -> dict:
+    return {k: (v[0].replace("/firered/", f"/{version}/"), v[1], v[2]) for k, v in TITLE_ASSETS.items()}
 
 
 def _pal_text(raw: bytes, count: int, keep: str | None) -> str:
@@ -75,9 +85,11 @@ def _png_pixels(png: bytes) -> list[list[int]]:
 # Assets compiled into title_screen.c as static INCBINs have no symbol in the map. They are found by their content: the decomp's
 # own file bytes, searched for in the vanilla ROM, give the place a hack edits in place.
 # (compressed tiles, palette, tree PNG that carries both, tiles per row)
-TITLE_STATIC = [
-    ("graphics/title_screen/firered/flames.4bpp.lz", "graphics/title_screen/firered/flames.gbapal", f"{TITLE}/firered/flames.png", 2),
-]
+TITLE_STATIC_BY_VERSION = {
+    "firered": [("graphics/title_screen/firered/flames.4bpp.lz", "graphics/title_screen/firered/flames.gbapal", f"{TITLE}/firered/flames.png", 2)],
+    "leafgreen": [("graphics/title_screen/leafgreen/leaves.4bpp.lz", "graphics/title_screen/leafgreen/leaves.gbapal", f"{TITLE}/leafgreen/leaves.png", 2)],
+}
+TITLE_STATIC = TITLE_STATIC_BY_VERSION["firered"]
 
 
 def _follow_pointer(base: bytes, hack: bytes, off: int) -> int:
@@ -94,8 +106,8 @@ def _follow_pointer(base: bytes, hack: bytes, off: int) -> int:
     return off
 
 
-def _resolve_static(hack: bytes, base: bytes, decomp: Path, tree: Path, rep: dict, dry_run: bool) -> None:
-    for lz, pal, rel, cols in TITLE_STATIC:
+def _resolve_static(hack: bytes, base: bytes, decomp: Path, tree: Path, rep: dict, dry_run: bool, version: str = "firered") -> None:
+    for lz, pal, rel, cols in TITLE_STATIC_BY_VERSION[version]:
         f = tree / rel
         if not f.exists() or not (decomp / lz).exists() or not (decomp / pal).exists():
             rep["skipped"].append(rel)
@@ -144,11 +156,13 @@ def title_pointers(base: bytes, hack: bytes, map_text: str) -> dict[str, int]:
 def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False, decomp: Path | None = None) -> dict:
     ptr = title_pointers(base, hack, map_text)
     rep = {"written": [], "unchanged": [], "skipped": []}
+    version = game_version(hack)
+    assets = title_assets(version)
     pals: dict[str, bytes] = {}
-    for name, (rel, kind, n) in TITLE_ASSETS.items():
+    for name, (rel, kind, n) in assets.items():
         if name in ptr and kind == "pal":
             pals[rel.rsplit("/", 1)[1].split(".")[0]] = hack[ptr[name]:ptr[name] + 32 * n]
-    for name, (rel, kind, n) in TITLE_ASSETS.items():
+    for name, (rel, kind, n) in assets.items():
         if name not in ptr:
             rep["skipped"].append(name)
             continue
@@ -185,7 +199,7 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
         if not dry_run:
             f.write_bytes(new)
     if decomp:
-        _resolve_static(hack, base, decomp, tree, rep, dry_run)
+        _resolve_static(hack, base, decomp, tree, rep, dry_run, version)
     return rep
 
 

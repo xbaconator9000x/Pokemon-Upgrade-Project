@@ -72,3 +72,21 @@ def test_compound_string_and_curly_apostrophe_match(tmp_path):
     (tmp_path / "src/m.c").write_text("t[] = { COMPOUND_STRING(\"A POKéMON's on the hook!\") };\n")
     rep = rs.apply(tmp_path, [{"name": "gText_Hook", "old": "A POKéMON’s on the hook!", "new": "Got one!"}])
     assert rep["written"] == ["gText_Hook (by text)"] and 'COMPOUND_STRING("Got one!")' in (tmp_path / "src/m.c").read_text()
+
+
+def test_title_screen_assets_follow_the_game_version():
+    from upc import resolve
+    rom = bytearray(0x100)
+    rom[0xAC:0xB0] = b"BPGE"
+    assert resolve.game_version(bytes(rom)) == "leafgreen"
+    rom[0xAC:0xB0] = b"BPRE"
+    assert resolve.game_version(bytes(rom)) == "firered"
+    lg = resolve.title_assets("leafgreen")
+    assert lg["gGraphics_TitleScreen_BoxArtMonTiles"][0].endswith("/leafgreen/box_art_mon.png")
+    assert resolve.title_assets("firered")["gGraphics_TitleScreen_BoxArtMonTiles"][0].endswith("/firered/box_art_mon.png")
+    assert lg["gGraphics_TitleScreen_CopyrightPressStartTiles"][0].endswith("title_screen_frlg/copyright_press_start.png")
+
+
+def test_resume_music_control_code_decodes():
+    src, problems = text.to_source(bytes([0xBB, 0xFC, 0x18, 0xBC, 0xFF]))
+    assert problems == [] and "{RESUME_MUSIC}" in src
