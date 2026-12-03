@@ -44,7 +44,7 @@ python3 -m upc doctor /path/to/your.gba /path/to/expansion
 item, trainer class or map the constant tables do not know), and flags signs of binary hacks: an expanded ROM, scripts that
 do not decode with vanilla commands, a table whose first entries were edited so it could not be anchored. With the
 expansion path it also dry-runs every exporter and prints how many fields would change. It always lists what is never
-carried (overworld sprites and interface graphics, sound, machine code). Exit status 1 means something would be lost. `--json FILE` writes the full report.
+carried (sound, machine code, and what only `upc resolve` carries). Exit status 1 means something would be lost. `--json FILE` writes the full report.
 
 A clean vanilla FireRed ROM still reports a handful of unmapped trainer entries (one trainer class and four trainer pictures
 that FireRed defines and the expansion has no constant for); everything else is found and mapped.
@@ -78,10 +78,24 @@ make firered -j$(nproc)
 
 The result is `pokefirered.gba`. A first build takes a while (graphics conversion); later builds are incremental.
 
+## 5. Title screen, interface graphics and other hand-resolved changes
+
+With the vanilla ROM the hack is built on and a pokefirered build of it (the linker map and the built `graphics/` files):
+
+```
+python3 -m upc resolve /path/to/hack.gba /path/to/expansion --base vanilla.gba --map pokefirered/pokefirered.map --dry-run --report resolve.json
+```
+
+Besides the title screen, new game changes and text, this carries interface graphics: the Pokedex, type icons, menus and
+the rest of the art under the decomp's `graphics/` that no exporter owns. Only art the hack changed is written. Each line
+says how the tree file was found: `content` (a file holds the vanilla picture), or `symbol` / `path` (the expansion redrew
+it, so look at these). A line with "size ... check it" means the hack's data is a different length from vanilla's.
+"left alone" lines and `not_located` in the report are what still needs doing by hand.
+
 ## Known limits
 
-- Only data and scripts move. Graphics outside the exported tilesets, music, sound and all machine code do not (see the
-  status table in the README and `upc doctor`).
+- `export` moves data, scripts and the graphics it lists; interface graphics go through `resolve` (above). Sound
+  effects and all machine code do not move (see the status table in the README and `upc doctor`).
 - A hack that edits the first entries of a table (for example renames the first species) can stop that table from being
   anchored; `doctor` says which one. Open an issue with the report.
 - Wild encounters, learnsets, evolutions and names are written for every species and map the expansion has a constant for.
