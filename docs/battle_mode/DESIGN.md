@@ -127,3 +127,14 @@ RC125 exported onto the pinned tree with both packs, `upc resolve` (which found 
 the rules to 8 tables), and `make firered`: builds, ROM 84.24%, EWRAM 99.36%. In the emulator (`tools/emu_battle_mode_choice.c`,
 which presses the keys for each choice): choosing CLASSIC leaves the move table pointer on the Classic copy, choosing MODERN on the
 Modern copy. Not yet run: a battle in either mode, and save then continue.
+
+### Move categories in both modes (3 December, evening)
+
+A temporary self-test in the converted RC125 build called `GetBattleMoveCategory` for eight moves in each mode and the results were read
+from RAM in the emulator. Classic follows type, Modern follows the move: Bite and Crunch (dark) special in Classic and physical in
+Modern; Shadow Ball (ghost), Gust (flying) and Sludge Bomb (poison) physical in Classic and special in Modern; Flamethrower and
+Psychic special, Earthquake physical in both. All eight match Gen III and the latest generation respectively.
+
+Move power reads the same in both modes for this hack: Flamethrower is 95 in both tables because the exporter writes the hack's own
+values as plain fields (open item 4). So Classic currently means "Gen III rules in code, the hack's data in the tables".
+The self-test is not kept in the tree. Still not run: a real battle, and save then continue.
