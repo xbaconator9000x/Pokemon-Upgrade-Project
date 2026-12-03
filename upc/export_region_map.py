@@ -5,9 +5,11 @@ dungeon layer) of map section ids, and the code loads each grid's address direct
 word in the ROM points at it, every byte is a Kanto/Sevii section id (88 to 197, 197 being MAPSEC_NONE), most squares
 are empty and a few different sections appear. A repointed grid is therefore followed to its new home.
 
-Tree side. Any three-dimensional initialiser of `MAPSEC_*` names with that shape under `src/data/region_map/` or in
-`src/region_map.c`. Each ROM grid is paired with the tree grid it most resembles, and only squares that differ are
-rewritten, so formatting and comments stay. Anything that cannot be paired without guessing is reported, not written.
+Tree side. The expansion keeps the map layer only, one `[MAP_HEIGHT][MAP_WIDTH]` initialiser of `MAPSEC_*` names per
+region under `src/data/region_map/`. Arrays that are mostly not Kanto/Sevii sections (the Hoenn map) are ignored. Each
+ROM grid is paired with the tree grid its map layer most resembles, and only squares that differ are rewritten, so
+formatting and comments stay. Anything that cannot be paired without guessing is reported, not written. The ROM's
+dungeon layer has no grid in the tree; its squares are listed in the report.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from .rom import ROM_BASE, Rom, RomError
 LAYERS, HEIGHT, WIDTH = 2, 15, 22
 GRID_SIZE = LAYERS * HEIGHT * WIDTH
 FIRST_ID, NONE_ID = 88, 197
-LAYER_NAMES = ("map", "dungeon")
+MAP_SIZE = HEIGHT * WIDTH
 MIN_SCORE = 0.3  # how alike a ROM grid and a tree grid must be to count as the same region
 _VALID_BYTES = bytes(range(FIRST_ID, NONE_ID + 1))
 
@@ -56,7 +58,7 @@ def section_name(v: int) -> str | None:
 
 
 # ---- the tree's C initialisers -------------------------------------------------------------------------------------
-_DECL = re.compile(r"\b(\w+)\s*(?:\[[^\]\[;{}]*\]\s*){3}=\s*\{")
+_DECL = re.compile(r"\b(\w+)\s*(?:\[[^\]\[;{}]*\]\s*){2}=\s*\{")
 _TOKEN = re.compile(r"\{|\}|,|\[\s*\w+\s*\]\s*=|\w+|\S")
 
 
@@ -64,56 +66,48 @@ def _blank_comments(s: str) -> str:
     return re.sub(r"//[^\n]*|/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m[0]), s, flags=re.S)
 
 
-def _parse(tokens, depth: int):
-    """The inside of a brace as a list in index order. Leaves are (name, start, end)."""
-    items: dict[int, object] = {}
-    index = 0
+def _parse(tokens, depth: int = 0) -> list:
+    """The inside of a brace as a list. Leaves are (name, start, end)."""
+    items: list = []
     for m in tokens:
         t = m[0]
         if t == "}":
-            if sorted(items) != list(range(len(items))):
-                raise ValueError("gaps in initialiser")
-            return [items[i] for i in range(len(items))]
-        if t == ",":
-            continue
-        if t.startswith("["):
-            label = t[1:t.index("]")].strip()
-            known = {"LAYER_MAP": 0, "LAYER_DUNGEON": 1}
-            if depth != 0 or label not in known:
-                raise ValueError(f"designator {label}")
-            index = known[label]
-            continue
-        if t == "{" and depth < 2:
-            items[index] = _parse(tokens, depth + 1)
-        elif depth == 2 and t.startswith("MAPSEC_"):
-            items[index] = (t, m.start(), m.end())
-        else:
+            return items
+        if t == "{" and depth == 0:
+            items.append(_parse(tokens, 1))
+        elif depth == 1 and t.startswith("MAPSEC_"):
+            items.append((t, m.start(), m.end()))
+        elif t != ",":
             raise ValueError(f"unexpected {t!r}")
-        index += 1
     raise ValueError("unterminated initialiser")
 
 
+def _is_frlg(names: list[str]) -> bool:
+    ours = {MT["mapsec"].get(str(v)) for v in range(FIRST_ID, NONE_ID)}
+    used = [n for n in names if n != "MAPSEC_NONE"]
+    return bool(used) and 2 * sum(n in ours for n in used) > len(used)
+
+
 def tree_grids(tree: Path) -> tuple[list[dict], list[str]]:
-    """Every layout grid in the tree, plus the names of arrays that hold map sections but could not be read."""
+    """Every Kanto/Sevii layout grid in the tree, plus the names of arrays of map sections that could not be read."""
     tree = Path(tree)
-    files = sorted((tree / "src/data/region_map").rglob("*.h")) + sorted((tree / "src/data/region_map").rglob("*.c"))
-    files.append(tree / "src/region_map.c")
+    files = sorted((tree / "src/data/region_map").rglob("*.h"))
     grids, unread = [], []
     for f in files:
-        if not f.is_file():
-            continue
         src = _blank_comments(f.read_text())
         for d in _DECL.finditer(src):
+            body = src[d.end():src.find(";", d.end())]
             try:
-                cells = _parse(_TOKEN.finditer(src, d.end()), 0)
-                if len(cells) != LAYERS or any(len(l) != HEIGHT or any(len(r) != WIDTH for r in l) for l in cells):
+                rows = _parse(_TOKEN.finditer(src, d.end()))
+                if len(rows) != HEIGHT or any(len(r) != WIDTH for r in rows):
                     raise ValueError("shape")
             except (ValueError, TypeError):
-                end = src.find(";", d.end())
-                if "MAPSEC_" in src[d.end():end]:
+                if _is_frlg(re.findall(r"MAPSEC_\w+", body)):
                     unread.append(f"{f.relative_to(tree)}: {d[1]}")
                 continue
-            grids.append({"path": f, "symbol": d[1], "cells": [c for layer in cells for row in layer for c in row]})
+            cells = [c for row in rows for c in row]
+            if _is_frlg([c[0] for c in cells]):
+                grids.append({"path": f, "symbol": d[1], "cells": cells})
     return grids, unread
 
 
@@ -130,7 +124,7 @@ def similarity(rom_names: list, tree_names: list[str]) -> float:
 def pair_grids(found: dict[int, bytes], grids: list[dict]) -> tuple[dict[int, int], list[str]]:
     """tree grid index -> ROM offset. A tree grid with several plausible ROM grids is only paired when one of them is
     clearly a different region's; two live candidates for one region are reported."""
-    names = {p: [section_name(v) for v in b] for p, b in found.items()}
+    names = {p: [section_name(v) for v in b[:MAP_SIZE]] for p, b in found.items()}
     scores = {(i, p): similarity(names[p], [c[0] for c in g["cells"]]) for i, g in enumerate(grids) for p in found}
     best: dict[int, list[int]] = {}
     for p in found:  # every ROM grid belongs to at most one region: the one it resembles most
@@ -141,7 +135,7 @@ def pair_grids(found: dict[int, bytes], grids: list[dict]) -> tuple[dict[int, in
     pairs, problems = {}, []
     for i, g in enumerate(grids):
         c = best.get(i, [])
-        if len({found[p] for p in c}) == 1:
+        if len({found[p][:MAP_SIZE] for p in c}) == 1:
             pairs[i] = c[0]
         elif c:
             problems.append(f"{g['symbol']}: several ROM grids look like it ({', '.join(f'0x{p:x}' for p in c)})")
@@ -170,11 +164,12 @@ def export_region_map(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     moved: set[str] = set()
     for i, p in pairs.items():
         g = grids[i]
-        for n, (v, (old, start, end)) in enumerate(zip(found[p], g["cells"])):
+        for n, v in enumerate(found[p][MAP_SIZE:]):
+            if v != NONE_ID:
+                rep.setdefault("dungeon_layer", []).append(f"{g['symbol']} ({n % WIDTH},{n // WIDTH}) {section_name(v) or v}")
+        for n, (v, (old, start, end)) in enumerate(zip(found[p][:MAP_SIZE], g["cells"])):
             new = section_name(v)
-            layer, rest = divmod(n, HEIGHT * WIDTH)
-            y, x = divmod(rest, WIDTH)
-            where = f"{g['symbol']} {LAYER_NAMES[layer]} ({x},{y})"
+            where = f"{g['symbol']} ({n % WIDTH},{n // WIDTH})"
             if new is None or (defined and new != "MAPSEC_NONE" and new not in defined):
                 rep["unmapped"].append(f"{where}: section {v}")
                 continue

@@ -31,14 +31,9 @@ def make_rom(grids, referenced=None):
 
 def c_grid(symbol, squares):
     g = grid(squares)
-    layers = []
-    for layer, label in enumerate(("LAYER_MAP", "LAYER_DUNGEON")):
-        rows = []
-        for y in range(rm.HEIGHT):
-            start = layer * rm.HEIGHT * rm.WIDTH + y * rm.WIDTH
-            rows.append("        {" + ", ".join(rm.section_name(v) for v in g[start:start + rm.WIDTH]) + "}, // row")
-        layers.append(f"    [{label}] =\n    {{\n" + "\n".join(rows) + "\n    },")
-    return f"static const u8 {symbol}[LAYER_COUNT][MAP_HEIGHT][MAP_WIDTH] = {{\n" + "\n".join(layers) + "\n};\n"
+    rows = ["    {" + ", ".join(rm.section_name(v) for v in g[y * rm.WIDTH:(y + 1) * rm.WIDTH]) + "}, // row"
+            for y in range(rm.HEIGHT)]
+    return f"static const u8 {symbol}[MAP_HEIGHT][MAP_WIDTH] = {{\n" + "\n".join(rows) + "\n};\n"
 
 
 def make_tree(tmp_path):
@@ -46,6 +41,8 @@ def make_tree(tmp_path):
     d.mkdir(parents=True)
     (d / "layout_kanto.h").write_text(c_grid("sKanto", KANTO))
     (d / "layout_sevii.h").write_text(c_grid("sSevii", SEVII))
+    hoenn = c_grid("sHoenn", {}).replace("MAPSEC_NONE", "MAPSEC_ROUTE_101", 5)
+    (d / "layout_hoenn.h").write_text(hoenn)
     ids = sorted({rm.section_name(v) for v in [*KANTO.values(), *SEVII.values(), 92]})
     (d / "region_map_sections.json").write_text(json.dumps({"map_sections": [{"id": i} for i in ids]}))
     return tmp_path
@@ -68,11 +65,12 @@ def test_moved_and_added_squares_are_written(tmp_path):
     hack = dict(KANTO)
     del hack[0, 4, 4]
     hack[0, 5, 4] = 90   # moved
-    hack[1, 2, 2] = 92   # added on the dungeon layer
+    hack[0, 2, 2] = 92   # added
     rom = make_rom([grid(hack), grid(SEVII)])
     before = read(tree)
     rep = rm.export_region_map(rom, tree, dry_run=True)
     assert rep["difference_counts"] == {"region_map_square": 3} and read(tree) == before
+    assert rep["dungeon_layer"] == ["sKanto (7,3) MAPSEC_CERULEAN_CITY"]  # listed, the tree has no such layer
     rm.export_region_map(rom, tree)
     after = read(tree)
     assert after["layout_kanto.h"] == c_grid("sKanto", hack)  # formatting and comments kept
