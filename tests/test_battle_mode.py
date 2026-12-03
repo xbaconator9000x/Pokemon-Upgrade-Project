@@ -101,3 +101,13 @@ def test_item_effects_follow_the_mode_when_compiled(tmp_path, monkeypatch, same_
     srcs = [str(p) for p in (t / "src").glob("*.c")]
     subprocess.run(["gcc", "-I", str(t / "include"), "-I", str(t / "src"), *srcs, str(t / "main_test.c"), "-o", str(t / "x")], check=True)
     assert subprocess.run([str(t / "x")], capture_output=True, text=True).stdout == "60 20"
+
+
+def test_generation_names_are_not_switches_and_reusable_tms_follow_the_mode(tmp_path):
+    t = _tree(tmp_path)
+    (t / "include/config/general.h").write_text("#define GEN_LATEST GEN_9\n")
+    (t / "include/config/item.h").write_text("#define I_REUSABLE_TMS FALSE // note\n")
+    assert bm.profile_names(t) == ["B_A", "B_B"]
+    bm.set_modern_flags(t)
+    assert "#define I_REUSABLE_TMS TRUE // note" in (t / "include/config/item.h").read_text()
+    assert "#define I_REUSABLE_TMS FALSE" in bm.profile_text([], bm.flag_names(t))

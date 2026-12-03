@@ -232,7 +232,7 @@ jobs:
           git -C src add -A -N
           git -C src diff --stat | tail -5
           git -C src diff -- . ':!upc_battle_mode_report.md' > battle-mode.patch
-          mkdir -p ref && (cd src && ls include/config_changes.h include/constants/config_changes.h src/config_changes.c src/battle_move_resolution.c src/battle_anim_ice.c src/pokemon.c | xargs -I{} cp --parents {} ../ref/) || true
+          mkdir -p ref && (cd src && ls include/config_changes.h include/constants/config_changes.h src/config_changes.c src/battle_move_resolution.c src/battle_anim_ice.c src/pokemon.c include/config/item.h src/item.c src/data/pokemon/item_effects.h | xargs -I{} cp --parents {} ../ref/) || true
           exit $status
       - name: Build FireRed mode
         if: always()

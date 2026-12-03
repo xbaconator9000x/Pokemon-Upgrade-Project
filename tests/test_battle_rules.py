@@ -88,15 +88,15 @@ def test_constant_contexts_and_unsafe_blocks_are_left_and_listed(tmp_path):
     for kept in ("#define SIZE (B_A >=", "sTable[] = { B_A >=", "#if B_A >= GEN_7\nstatic const int sFile", "sIn = B_A >=",
                  "case B_A >=", "// B_A in a comment", '"B_A >= GEN_7"'):
         assert kept in out
-    assert r["blocks"] == 3
+    assert r["blocks"] == 4  # three plain blocks, and the one-variable ladder in Declares
     reasons = " ".join(x[3] for x in r["left_if"])
-    assert "declares variables" in reasons and "larger statement" in reasons and "outside a function" in reasons
+    assert "larger statement" in reasons and "outside a function" in reasons
     assert "case label" in " ".join(x[3] for x in r["left_expr"])
     assert br.apply(t)["blocks"] == 0 and (t / "src/code.c").read_text() == out
 
 
 def test_macro_arguments_are_not_rewritten():
-    src = "int F(void)\n{\n    return GetConfig(B_A);\n}\n"
+    src = "int F(void)\n{\n    return SOME_MACRO(B_A);\n}\n"
     out, n, left = br.rewrite_expressions(src, NAMES)
     assert out == src and n == 0 and "by hand" in left[0][2]
 
@@ -116,8 +116,8 @@ def test_converted_code_compiles_and_follows_the_mode(tmp_path):
         '#include <stdio.h>\n#include "global.h"\nbool8 gUpcClassic;\nint Expr(void),Reversed(void),Block(int),Nested(void),Declares(void),PartOfIf(int);\n'
         'int main(void){for(int c=0;c<2;c++){gUpcClassic=c;printf("%d %d %d %d %d %d;",Expr(),Reversed(),Block(0),Nested(),Declares(),PartOfIf(1));}return 0;}\n')
     subprocess.run(["gcc", "-I", str(t / "include"), str(t / "src/code.c"), str(t / "main_test.c"), "-o", str(t / "x")], check=True)
-    # the last two are blocks the converter refuses, so they keep the Modern result in both modes
-    assert subprocess.run([str(t / "x")], capture_output=True, text=True).stdout == "1 1 100 3 5 7;0 0 1 0 5 7;"
+    # the last one is a block the converter refuses, so it keeps the Modern result in both modes
+    assert subprocess.run([str(t / "x")], capture_output=True, text=True).stdout == "1 1 100 3 5 7;0 0 1 0 6 7;"
 
 
 def test_calls_to_functions_that_exist_only_sometimes_keep_the_compile_time_block(tmp_path):
@@ -144,3 +144,23 @@ def test_the_config_accessor_is_wrapped_once():
     assert n == 2 and left == [] and "(gUpcClassic ? GEN_3 : GetConfig(B_A)) >= GEN_5" in out
     assert "(gUpcClassic ? GEN_3 : GetConfig(EXP))" in out and " GetConfig(OTHER)" in out
     assert br.rewrite_expressions(out, NAMES | {"P_EXP"})[:2] == (out, 0)
+
+
+@pytest.mark.skipif(not shutil.which("gcc"), reason="needs a host gcc")
+def test_a_ladder_declaring_one_variable_and_a_local_declaration_both_convert(tmp_path):
+    t = _tree(tmp_path)
+    (t / "src/code.c").write_text(
+        '#include "global.h"\nint Ladder(void)\n{\n#if B_A >= GEN_7\n    const int n = 7;\n#elif B_A >= GEN_5\n    const int n = 5;\n'
+        '#else\n    const int n = 3;\n#endif\n    return n;\n}\nint Local(void)\n{\n    int r = 0;\n#if B_A >= GEN_7\n    int y = 2;\n    r = y;\n'
+        '#endif\n    return r;\n}\n')
+    assert br.apply(t)["blocks"] == 2
+    (t / "include/global.h").write_text("typedef unsigned char bool8;\n#define GEN_3 3\n#define GEN_5 5\n#define GEN_7 7\n#define GEN_LATEST 9\n#include \"config/battle.h\"\n")
+    (t / "m.c").write_text('#include <stdio.h>\n#include "global.h"\nbool8 gUpcClassic;int Ladder(void),Local(void);\n'
+                           'int main(void){for(int c=0;c<2;c++){gUpcClassic=c;printf("%d %d;",Ladder(),Local());}return 0;}\n')
+    subprocess.run(["gcc", "-I", str(t / "include"), str(t / "src/code.c"), str(t / "m.c"), "-o", str(t / "x")], check=True)
+    assert subprocess.run([str(t / "x")], capture_output=True, text=True).stdout == "7 2;3 0;"
+
+
+def test_a_declaration_that_later_code_names_is_refused():
+    src = "int F(void)\n{\n#if B_A >= GEN_7\n    int y = 5;\n#endif\n    return y;\n}\n"
+    assert br.convert_blocks(src, NAMES)[1] == 0

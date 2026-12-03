@@ -136,7 +136,7 @@ def _condition(arg: str, names: set[str]) -> str | None:
     return re.sub(r"\b[A-Za-z_]\w*\b", lambda w: "UPC_RT_" + w.group(0) if w.group(0) in names else w.group(0), arg)
 
 
-def _branch_problem(body: str) -> str:
+def _branch_problem(body: str, later: str = "") -> str:
     s = body.strip()
     for a, b in ("{}", "()", "[]"):
         depth = 0
@@ -159,7 +159,10 @@ def _branch_problem(body: str) -> str:
         return "a branch holds case labels"
     if re.search(r"\bstatic\b", s):
         return "a branch declares static data"
-    if _DECL.search(top):
+    declared = [m.group(0) for m in _DECL.finditer(top)]
+    # a variable declared in a branch gets a narrower scope; that only matters if the function names it again afterwards
+    if declared and (any("," in d for d in declared) or
+                     any(re.search(r"\b" + re.findall(r"\w+", d)[-1] + r"\b", later) for d in declared)):
         return "a branch declares variables that later code may use"
     return ""
 
@@ -236,6 +239,37 @@ def _indent(text: str, at: int) -> str:
     return "    "
 
 
+def _rest_of_function(code: str, context, at: int) -> str:
+    end = next((p for p, inside, _ in context if p > at and not inside), len(code))
+    return code[at:end]
+
+
+_ONE_DECL = re.compile(r"\s*((?:const\s+)?(?:enum\s+|struct\s+)?\w+)\s+(\w+)\s*=\s*([^;{}]+);\s*")
+
+
+def hoist_ladders(text: str, names: set[str]) -> str:
+    """#if / #elif / #else where every branch declares the same variable: declare it once above, assign in the branches."""
+    while True:
+        code, directives, context = scan(text)
+        for i, j in _blocks(directives):
+            parts = directives[i:j + 1]
+            if parts[0][2] != "if" or parts[-2][2] != "else" or not context_at(context, parts[0][0])[0]:
+                continue
+            if any(p[2] != "else" and (_condition(p[3], names) is None or not _uses(p[3], names)) for p in parts[:-1]):
+                continue
+            found = [_ONE_DECL.fullmatch(text[p[1] + 1:parts[k + 1][0]]) for k, p in enumerate(parts[:-1])]
+            if not all(found) or len({(m[1], m[2]) for m in found}) != 1:
+                continue
+            typ, var = found[0][1].removeprefix("const "), found[0][2]
+            for k in range(len(found) - 1, -1, -1):
+                a, b = parts[k][1] + 1, parts[k + 1][0]
+                text = text[:a] + f"        {var} = {found[k][3].strip()};\n" + text[b:]
+            text = text[:parts[0][0]] + f"    {typ} {var};\n" + text[parts[0][0]:]
+            break
+        else:
+            return text
+
+
 def _block_problem(code: str, context, parts, names: set[str], guarded: set[str] = frozenset()) -> str:
     inside, why = context_at(context, parts[0][0])
     if not inside:
@@ -250,7 +284,7 @@ def _block_problem(code: str, context, parts, names: set[str], guarded: set[str]
         return "the block is part of a larger statement"
     for k, p in enumerate(parts[:-1]):
         body = code[p[1]:parts[k + 1][0]]
-        problem = _branch_problem(body)
+        problem = _branch_problem(body, _rest_of_function(code, context, parts[-1][1]))
         if not problem and guarded & set(re.findall(r"\b(\w+)\s*\(", body)):
             problem = "calls a function that only exists for the Modern value"
         if problem:
@@ -340,7 +374,7 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
         header = f.suffix == ".h"
         text = sources[rel]
         if not header:
-            text, nb = convert_blocks(text, names, guarded)
+            text, nb = convert_blocks(hoist_ladders(text, names), names, guarded)
             text, ne, left = rewrite_expressions(text, names)
             rep["blocks"] += nb
             rep["expressions"] += ne
