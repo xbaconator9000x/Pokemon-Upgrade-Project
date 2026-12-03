@@ -41,3 +41,17 @@ the original hack (same beds, floor and walls). Known gap: the table assumes a v
 ### v1.1 table
 
 Tileset names now come from a table per ROM revision (`frlg_tileset_offsets_bpre_rev0.json`, `_bpre_rev1.json`), chosen by the ROM's revision byte. Both are built from the vanilla ROMs' own layouts with `export_newmaps.build_tileset_table`; the v1.1 ROM is the decomp's `make firered_rev1`. All 61 tilesets move between revisions. Checked: a vanilla v1.1 export gives no new maps, no tileset conflicts and no errors. All four retail builds (FireRed and LeafGreen, v1.0 and v1.1) have tables, each checked with a clean vanilla export. Still open: `codediff`/`resolve` need the matching decomp map for the revision.
+
+## Battle Mode screen (found 3 December)
+
+Comparing early frames of the original hack with the converted build in the emulator shows a screen the conversion drops: after the title,
+the hack asks for BATTLE MODE, CLASSIC or MODERN, with a yes/no confirmation. The hack's own text says CLASSIC is Gen III rules
+(physical or special by type), and MODERN is the physical/special split with updates: TMs can be reused, and stats and movesets match
+the latest generation. The code is hack-added (a menu in free space around 0xED3400 to 0xED5800).
+
+What a choice changes, measured by running both paths and diffing RAM (`tools/emu_choice_diff.c`): one byte at 0x0203FBEC goes from 0 to 1 for MODERN,
+and nothing in save block 1. That byte is probably the stored choice, but I have not yet shown that the battle code reads it.
+
+What the expansion offers: the same rule differences exist, but as build-time settings (`B_PHYSICAL_SPECIAL_SPLIT` and the other generation
+switches in `include/config/`). Porting this needs a feature pack: a runtime setting, the choice screen, and the generation switches that
+differ turned into runtime checks. That is a design decision (which switches MODERN flips), so it is not started.
