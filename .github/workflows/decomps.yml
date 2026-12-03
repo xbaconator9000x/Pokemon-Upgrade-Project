@@ -323,6 +323,17 @@ jobs:
           for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics', 'trainer_graphics', 'item_graphics'):
               print(k, d[k].get(k + '_matched'), 'matched; fields that differ:', d[k]['difference_counts'])
           "
+      - name: Region map layout - four regions paired, vanilla equals the expansion (dry run)
+        run: |
+          python3 -m upc export "$RUNNER_TEMP/vanilla.gba" src --report region-map.json --region-map --data-dry-run > /dev/null
+          ls src/src/data/region_map
+          python3 -c "
+          import json
+          r = json.load(open('region-map.json'))['region_map']
+          print(json.dumps(r, indent=1))
+          ok = len(r.get('regions', {})) == 4 and not (r.get('failed') or r.get('conflicts') or r.get('unmapped') or r['difference_counts'])
+          raise SystemExit(0 if ok else 1)
+          "
       - name: Doctor - every table found, nothing unexpected unmapped (vanilla ROM)
         run: |
           python3 -m upc doctor "$RUNNER_TEMP/vanilla.gba" src --json doctor.json | tee doctor.txt || true
@@ -421,7 +432,7 @@ jobs:
           python3 -c "
           import json
           d = json.load(open('data-after.json'))
-          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'encounters', 'move_effects', 'graphics', 'trainer_graphics', 'item_graphics') if d[k]['difference_counts']}
+          left = {k: d[k]['difference_counts'] for k in ('species', 'moves', 'items', 'level_up', 'egg_moves', 'tmhm_moves', 'teachables', 'evolutions', 'species_text', 'moves_text', 'items_text', 'abilities_text', 'classes', 'mapsec_names', 'region_map', 'encounters', 'move_effects', 'graphics', 'trainer_graphics', 'item_graphics') if d[k]['difference_counts']}
           print('fields still different after the export (must be none):', left)
           raise SystemExit(1 if left else 0)
           "
@@ -465,6 +476,7 @@ jobs:
           name: export-check
           path: |
             data-diff.json
+            region-map.json
             doctor.json
             doctor.txt
             data-export.json
