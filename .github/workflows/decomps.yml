@@ -598,3 +598,43 @@ jobs:
             hack-doctor.txt
             hack-export.json
             hack-after.json
+
+  port-check:
+    # The README quick start as a stranger runs it: doctor, `upc port` into a fresh expansion checkout, then build.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+      - name: Build vanilla FireRed ROM from pret/pokefirered
+        run: |
+          git clone -q --depth 1 https://github.com/pret/pokefirered.git fr
+          make -C fr firered MODERN=1 -j$(nproc) -O > build-fr.log 2>&1 || { tail -30 build-fr.log; exit 1; }
+      - name: Fetch pinned expansion commit and apply packs
+        run: |
+          base=$(cat packs/quest_log/expansion/BASE_COMMIT)
+          git init -q src
+          git -C src fetch -q --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+          git -C src checkout -q FETCH_HEAD
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/quest_log/expansion/hooks.patch"
+          cp -r packs/quest_log/expansion/new/. src/
+          git -C src apply --whitespace=nowarn "$GITHUB_WORKSPACE/packs/help_system/expansion/hooks.patch"
+          cp -r packs/help_system/expansion/new/. src/
+          xargs -a packs/help_system/expansion/delete.txt -I{} rm -f "src/{}"
+      - name: Doctor, then port
+        run: |
+          python3 -m upc doctor fr/pokefirered_modern.gba src || true
+          python3 -m upc port fr/pokefirered_modern.gba src --base fr/pokefirered_modern.gba --map fr/pokefirered_modern.map --decomp fr
+      - name: Build the ported tree
+        working-directory: src
+        run: make firered -j$(nproc) -O > ../build-port.log 2>&1 || { tail -40 ../build-port.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: port-check-reports
+          path: |
+            upc-reports/**/*.json
+            upc-reports/**/*.log
+            build-port.log
