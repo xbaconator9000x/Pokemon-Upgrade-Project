@@ -324,9 +324,22 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     return 1 if (rep["problems"] or rep["unmapped"] or rep["hack_signs"]) else 0
 
 
+def cmd_port(a: argparse.Namespace) -> int:
+    from . import port
+    return port.run(a.rom, a.tree, a.base, a.map, a.decomp, a.reports)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="upc", description="Pokemon Upgrade Project")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("port", help="the one command version: export everything, resolve if it can, then say how to build")
+    p.add_argument("rom", help="the FireRed or LeafGreen hack")
+    p.add_argument("tree", help="a pokeemerald-expansion checkout")
+    p.add_argument("--base", help="the vanilla ROM the hack is built on (finds edited songs and cries, needed by resolve)")
+    p.add_argument("--map", help="the linker map of that vanilla build (needed by resolve)")
+    p.add_argument("--decomp", help="a built pokefirered checkout; its map and ROM are picked up to suit the hack's game and revision")
+    p.add_argument("--reports", help="folder for reports and logs (default: upc-reports/<rom name>)")
+    p.set_defaults(fn=cmd_port)
     p = sub.add_parser("inspect", help="identify a ROM")
     p.add_argument("rom")
     p.set_defaults(fn=cmd_inspect)
