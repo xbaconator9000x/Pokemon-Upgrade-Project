@@ -138,3 +138,22 @@ Psychic special, Earthquake physical in both. All eight match Gen III and the la
 Move power reads the same in both modes for this hack: Flamethrower is 95 in both tables because the exporter writes the hack's own
 values as plain fields (open item 4). So Classic currently means "Gen III rules in code, the hack's data in the tables".
 The self-test is not kept in the tree. Still not run: a real battle, and save then continue.
+
+### Save and Continue (3 December, evening)
+
+Run with the scripted harness (`tools/emu_script.c`: key script, screenshots, soft reset, RAM dump) on the converted RC125 build:
+choose CLASSIC, walk to the bedroom, save from the start menu, soft reset, Continue: the move table pointer is on the Classic copy.
+The same with MODERN gives the Modern copy. The Classic result is the meaningful one, because a reset boots on Modern. The saved
+games were made and read within one emulator session on a fresh save; no older save was tried.
+
+### How the original hack stores and uses the choice (read from its code)
+
+The hack keeps the choice in a small structure at 0x0203FBE8 (a marker word, then the choice byte at +4) until it can write it to a
+game variable (the variable is set to a marker value with the choice in the low bit). One function (around 0xFD1000) returns the mode:
+it uses the RAM structure when the marker matches and the variable otherwise. The code that reads the mode lives in the hack's
+battle patches. So the hack implements MODERN as code patches plus data in ROM, not as the expansion's generation switches.
+
+What this means for the port: our Classic and Modern come from the expansion's rules (Gen III versus latest), which is what the
+screen's text promises, but the hack's own Modern data (for example its stats and movesets) has not been extracted. The exporter writes
+the hack's values into the tables, so both modes carry the hack's data, and Flamethrower reads 95 in both. Finding the hack's alternate
+Modern tables, if it keeps them in ROM, is a separate piece of work and is listed under Remaining.
