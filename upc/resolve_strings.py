@@ -165,13 +165,26 @@ def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
             # the expansion may call it something else; accept a declaration with exactly the original text, if there is one
             decl = re.compile(r"(\b\w+\s*\[\]\s*=\s*_\(\s*)\"" + re.escape(c["old"]) + r"\"(\s*\))")
             hits = [(f, m) for f, t in texts.items() for m in decl.finditer(t)]
-            if len(hits) == 1 and len(c["old"]) >= 4:
-                f, m = hits[0]
-                t = texts[f]
-                texts[f] = t[:m.start(0)] + m.group(1) + '"' + _esc(c["new"]) + '"' + m.group(2) + t[m.end(0):]
+            # several declarations with the same wording are fine when the hack gave every vanilla string
+            # with that wording the same new text (the expansion keeps its own static copies, e.g. the main menu)
+            same = {x["new"] for x in changed if x["old"] == c["old"]} == {c["new"]}
+            if hits and len(c["old"]) >= 4 and (len(hits) == 1 or same):
+                for f, m in reversed(sorted(hits, key=lambda h: (str(h[0]), h[1].start()))):
+                    t = texts[f]
+                    texts[f] = t[:m.start(0)] + m.group(1) + '"' + _esc(c["new"]) + '"' + m.group(2) + t[m.end(0):]
                 rep["written"].append(c["name"] + " (by text)")
             else:
                 rep["missing"].append(c["name"])
+    # the expansion keeps private copies of some strings (static in main_menu.c); when the hack gave every
+    # vanilla string with a wording one new text, any leftover declaration with the old wording follows
+    for old in {c["old"] for c in changed}:
+        news = {c["new"] for c in changed if c["old"] == old}
+        if len(news) != 1 or len(old) < 4:
+            continue
+        new = news.pop()
+        decl = re.compile(r"(\bstatic\s+const\s+u8\s+\w+\s*\[\]\s*=\s*_\(\s*)\"" + re.escape(old) + r"\"(\s*\))")
+        for f, t in texts.items():
+            texts[f] = decl.sub(lambda m: m.group(1) + '"' + _esc(new) + '"' + m.group(2), t)
     if not dry_run:
         for f, t in texts.items():
             if t != f.read_text():

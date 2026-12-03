@@ -27,3 +27,31 @@ def test_apply_rewrites_only_the_original_wording(tmp_path):
     assert rep["written"] == ["gText_Save"] and rep["kept"] == ["gText_Keep"]
     assert '_("Save your game?")' in (tmp_path / "src/a.c").read_text() and '_("custom")' in (tmp_path / "src/a.c").read_text()
     assert rs.apply(tmp_path, ch)["written"] == []  # second run: the text is already the hack's, so it is "kept"
+
+
+def test_inc_text_block_is_rewritten_with_line_splits(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "include").mkdir()
+    (tmp_path / "data/text").mkdir(parents=True)
+    f = tmp_path / "data/text/save.inc"
+    f.write_text('gText_Confirm::\n\t.string "Would you like to save the game?$"\n\ngText_Over::\n\t.string "There is already a file.\\n"\n\t.string "Okay?$"\n')
+    ch = [{"name": "gText_WouldSave", "old": "Would you like to save the game?", "new": "Save your game?"},
+          {"name": "gText_Over", "old": "There is already a file.\\nOkay?", "new": "A save exists.\\nOverwrite?"}]
+    rep = rs.apply(tmp_path, ch)
+    assert sorted(rep["written"]) == ["gText_Over", "gText_WouldSave (by text)"]
+    out = f.read_text()
+    assert '.string "Save your game?$"' in out
+    assert '.string "A save exists.\\n"\n\t.string "Overwrite?$"' in out
+
+
+def test_repeated_wording_is_rewritten_everywhere_when_the_hack_agrees(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "include").mkdir()
+    (tmp_path / "src/m.c").write_text('static const u8 sA[] = _("OPTION");\nstatic const u8 sB[] = _("OPTION");\n')
+    ch = [{"name": "gText_X", "old": "OPTION", "new": "OPTIONS"}, {"name": "gText_Y", "old": "OPTION", "new": "OPTIONS"}]
+    rs.apply(tmp_path, ch)
+    assert (tmp_path / "src/m.c").read_text().count('_("OPTIONS")') == 2
+    ch[1]["new"] = "SETTINGS"
+    (tmp_path / "src/m.c").write_text('static const u8 sA[] = _("OPTION");\nstatic const u8 sB[] = _("OPTION");\n')
+    rs.apply(tmp_path, ch)
+    assert '_("OPTION")' in (tmp_path / "src/m.c").read_text()
