@@ -370,4 +370,73 @@ def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             out = out[:m.start(2)] + body + out[m.end(2):]
     if not dry_run and out != text:
         path.write_text(out)
+    old_all = re.findall(r"F\((\w+)\)", "".join(m[2] for m in (re.search(r"(#define " + mac + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", text) for mac in ("FOREACH_TM", "FOREACH_HM")) if m))
+    if old_all and old_all != names:
+        rep["items"] = sync_tm_items(tree, old_all, names, dry_run)
     return _finish(rep)
+
+
+def _block_span(text: str, header: str):
+    """(start, end) of the `    [HEADER] =\\n    {...},\\n` entry, or None. Braces are counted, so nested initialisers are fine."""
+    m = re.search(r"^    \[" + re.escape(header) + r"\] =\s*\n    \{", text, re.M)
+    if not m:
+        return None
+    depth, i = 0, m.end() - 1
+    while i < len(text):
+        c = text[i]
+        depth += c == "{"
+        depth -= c == "}"
+        i += 1
+        if depth == 0:
+            break
+    j = text.find("\n", i)
+    return m.start(), (j + 1 if j >= 0 else i)
+
+
+def _move_description(moves_info: str, move: str) -> str | None:
+    span = _block_span(moves_info, f"MOVE_{move}")
+    if not span:
+        return None
+    m = re.search(r"        \.description = COMPOUND_STRING\(.*?\),\n", moves_info[span[0]:span[1]], re.S)
+    return m.group(0) if m else None
+
+
+def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = False) -> dict:
+    """items.h has one explicit block per TM move. When a hack changes which moves are TMs and HMs, blocks for moves that left
+    the list no longer compile (their constant is gone) and moves that joined have no block. The block of the move that
+    left from the same slot is reused (name TMnn, price) with the new move's description."""
+    rep = {"removed": [], "added": []}
+    path = tree / "src/data/items.h"
+    if not path.exists() or old == new:
+        return rep
+    text = path.read_text()
+    info = (tree / "src/data/moves_info.h").read_text() if (tree / "src/data/moves_info.h").exists() else ""
+    n_tm = fd.NUM_TM
+    template: dict[str, str] = {}
+    for slot, (o, n) in enumerate(zip(old, new)):
+        if o != n:
+            span = _block_span(text, f"ITEM_{'TM' if slot < n_tm else 'HM'}_{o}")
+            if span:
+                template[n] = text[span[0]:span[1]]
+    for slot, (o, n) in enumerate(zip(old, new)):
+        if o == n:
+            continue
+        kind = "TM" if slot < n_tm else "HM"
+        if o not in new:
+            span = _block_span(text, f"ITEM_{kind}_{o}")
+            if span:
+                text = text[:span[0]] + text[span[1]:]
+                rep["removed"].append(o)
+        if _block_span(text, f"ITEM_{kind}_{n}") is None and n in template and n != "NONE":
+            blk = template[n].replace(f"ITEM_{kind}_{o}]", f"ITEM_{kind}_{n}]", 1)
+            blk = re.sub(r'\.name = ITEM_NAME\("[^"]*"\)', f'.name = ITEM_NAME("{kind}{slot + 1 if slot < n_tm else slot - n_tm + 1:02d}")', blk, count=1)
+            desc = _move_description(info, n)
+            if desc:
+                blk = re.sub(r"        \.description = COMPOUND_STRING\(.*?\),\n", lambda _: desc, blk, count=1, flags=re.S)
+            m = re.search(r"^    \[ITEM_TM_CASE\]|^    \[ITEM_HM_CUT\]", text, re.M)
+            at = m.start() if m else len(text)
+            text = text[:at] + blk + "\n" + text[at:]
+            rep["added"].append(n)
+    if not dry_run and (rep["removed"] or rep["added"]):
+        path.write_text(text)
+    return rep

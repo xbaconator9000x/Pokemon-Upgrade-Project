@@ -268,6 +268,9 @@ def export_move_effects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             diff.setdefault("argument", []).append(name)
             if not dry_run:
                 body = body[:ao[0].start()] + body[ao[0].end() + 1:]
+        if want["argument"] and not dry_run:
+            # `.argument.field = ...` lines of the old effect would override the new `.argument = {...}` (override-init error)
+            body = re.sub(r"^ {1,8}\.argument\.\w+\s*=.*,[ \t]*\n", "", body, flags=re.M)
         # secondary and other additional effects
         spans = additional_spans(body)
         wl = _canon_entries(want["additional"], env)
