@@ -1,0 +1,66 @@
+--- a/include/move.h	2026-12-03 16:47:08.183643807 +1000
++++ b/include/move.h	2026-12-03 19:29:46.347781871 +1000
+@@ -229,7 +229,11 @@
+     const u8 *battleAnimScript;
+ };
+ 
+-extern const struct MoveInfo gMovesInfo[MOVES_COUNT_ALL];
++extern const struct MoveInfo gMovesInfoModern[MOVES_COUNT_ALL];
++extern const struct MoveInfo gMovesInfoClassic[MOVES_COUNT_ALL];
++extern const struct MoveInfo *gMovesInfoActive;
++#define gMovesInfo gMovesInfoActive
++void UpcSetBattleMode(bool32 modern);
+ extern const u8 gNotDoneYetDescription[];
+ extern const struct BattleMoveEffect gBattleMoveEffects[];
+ 
+--- a/src/move.c	2026-12-03 16:47:08.463395354 +1000
++++ b/src/move.c	2026-12-03 19:29:46.347598014 +1000
+@@ -3,4 +3,19 @@
+ #include "main.h"
+ #include "move.h"
+ 
++#undef gMovesInfo
++#define gMovesInfo gMovesInfoModern
+ #include "data/moves_info.h"
++#undef gMovesInfo
++#include "config/upc_classic_profile.h"
++#define gNotDoneYetDescription gNotDoneYetDescription_Classic
++#define gMovesInfo gMovesInfoClassic
++#include "data/moves_info.h"
++#undef gMovesInfo
++EWRAM_DATA const struct MoveInfo *gMovesInfoActive = NULL;
++
++void UpcSetBattleMode(bool32 modern)
++{
++    gMovesInfoActive = modern ? gMovesInfoModern : gMovesInfoClassic;
++}
++
+--- a/src/main.c	2026-12-03 16:47:08.758217130 +1000
++++ b/src/main.c	2026-12-03 19:29:49.221078235 +1000
+@@ -24,6 +24,7 @@
+ #include "text.h"
+ #include "intro.h"
+ #include "main.h"
++#include "move.h"
+ #include "trainer_hill.h"
+ #include "test_runner.h"
+ #include "constants/rgb.h"
+@@ -93,6 +94,7 @@
+ 
+ void AgbMain(void)
+ {
++    UpcSetBattleMode(TRUE); // Battle Mode: Modern until the player or the save says otherwise
+     *(vu16 *)BG_PLTT = RGB_WHITE; // Set the backdrop to white on startup
+     InitGpuRegManager();
+     REG_WAITCNT = WAITCNT_PREFETCH_ENABLE
+--- a/src/rom_header_gf.c	2026-12-03 16:47:08.471395355 +1000
++++ b/src/rom_header_gf.c	2026-12-03 19:29:38.435306540 +1000
+@@ -154,7 +154,7 @@
+     //.abilityNames = gAbilityNames, //handled in gAbilitiesInfo
+     //.abilityDescriptions = gAbilityDescriptionPointers, //handled in gAbilitiesInfo
+     .items = gItemsInfo,
+-    .moves = gMovesInfo,
++    .moves = gMovesInfoModern,
+     //.ballGfx = gBallSpriteSheets, //handled in gPokeBalls
+     //.ballPalettes = gBallSpritePalettes, //handled in gPokeBalls
+     .gcnLinkFlagsOffset = offsetof(struct SaveBlock2, gcnLinkFlags),
