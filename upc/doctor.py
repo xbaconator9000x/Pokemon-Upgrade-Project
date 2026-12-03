@@ -19,7 +19,7 @@ from .rom import Rom, RomError
 ORIGINAL_SIZE = 0x1000000
 KNOWN_NOT_EXPORTED = [
     "Pokedex, type icons and other interface graphics, overworld sprite animations and the Pokedex picture offsets (species pictures, palettes, icons, footprints, trainer front pictures, item icons and overworld sprite sheets are carried)",
-    "music and sound (songs, voicegroups, sound effects) and Pokemon cries",
+    "sound effect changes in the sound driver, and Pokemon cries (songs the hack added or edited are carried by --music)",
     "species picture animations (the front and back picture sizes and offsets are carried)",
     "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",
     "item hold effects, field and battle use, pockets (only price, name and description are carried)",
@@ -125,17 +125,19 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
                 u.setdefault("evolution_methods", {}).setdefault("evolutions", set()).add(e["method"])
             elif e["method"] in (6, 7):
                 _unmapped("items", [e["param"]], u, "evolution items")
+    added_wild = set()
     for w in wild or []:
         if f"{w['group']}.{w['num']}" not in __import__("upc.export_encounters", fromlist=["MAPS"]).MAPS:
-            u.setdefault("maps", {}).setdefault("wild encounter headers", set()).add(f"{w['group']}.{w['num']}")
+            added_wild.add(f"{w['group']}.{w['num']}")
         for k in ("land_mons", "water_mons", "rock_smash_mons", "fishing_mons"):
             if k in w:
                 _unmapped("species", [m["species"] for m in w[k]["mons"]], u, "wild encounters")
     from .export_maps import T as MT
+    added = set()
     for m in (maps or {}).get("maps", []):
         if f"{m['group']}.{m['num']}" not in MT["maps"]:
-            u.setdefault("maps", {}).setdefault("map headers", set()).add(f"{m['group']}.{m['num']}")
-        if str(m["music"]) not in MT["music"] and m["music"] != 0xFFFF:
+            added.add(f"{m['group']}.{m['num']}")
+        if str(m["music"]) not in MT["music"] and m["music"] != 0xFFFF and m["music"] < 347:
             u.setdefault("music", {}).setdefault("map headers", set()).add(m["music"])
         if str(m["weather"]) not in MT["weather"]:
             u.setdefault("weather", {}).setdefault("map headers", set()).add(m["weather"])
@@ -146,6 +148,10 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
             if str(cid) not in TABLES["trainer_class"]:
                 u.setdefault("trainer_class", {}).setdefault("class names", set()).add(cid)
     rep["unmapped"] = {k: {w: sorted(map(str, v))[:20] for w, v in d.items()} for k, d in u.items()}
+    if added_wild:
+        rep.setdefault("info", []).append(f"{len(added_wild)} wild encounter headers belong to those added maps and are carried with them")
+    if added:
+        rep.setdefault("info", []).append(f"{len(added)} maps are not in the FireRed map list (added by the hack); the new-maps export (--maps all) carries them")
 
     # scripts: commands and specials the translator does not know are the usual mark of a script-engine hack
     if maps:
