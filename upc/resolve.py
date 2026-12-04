@@ -206,6 +206,10 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                     raise ValueError("empty data in the hack")
                 new = _indexed_png(tiles, n, w // 8, rgb)
                 cols, px_new, px_old = w // 8, _png_pixels(new), _png_pixels(old)
+                if len(px_new) < len(px_old):         # a shorter picture is padded with blank rows to the size the code expects
+                    tiles = tiles + bytes((len(px_old) - len(px_new)) * w * n // 8)
+                    new = _indexed_png(tiles, n, w // 8, rgb)
+                    px_new = _png_pixels(new)
                 if len(px_new) != len(px_old):        # the expansion's code expects this picture's size
                     raise ValueError(f"picture is {len(px_new)} rows in the hack, {len(px_old)} in the expansion")
                 same = px_new == px_old
