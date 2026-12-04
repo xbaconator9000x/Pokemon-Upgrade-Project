@@ -100,8 +100,7 @@ def anchor_move_names(rom: Rom) -> int:
 
 
 def anchor_items(rom: Rom) -> int:
-    o = anchor_vote(rom, [(text.encode("MASTER BALL"), ITEM_STRUCT), (text.encode("ULTRA BALL"), 2 * ITEM_STRUCT),
-                          (text.encode("GREAT BALL"), 3 * ITEM_STRUCT)], "items")
+    o = anchor_names(rom, ["master ball", "ultra ball", "great ball"], ITEM_STRUCT, "items")
     # item 1's id field sits right after the 14-byte name
     if rom.u16(o + ITEM_STRUCT + 14) != 1:
         raise RomError("item table anchor failed validation")

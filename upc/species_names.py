@@ -82,13 +82,13 @@ def hack_names(rom: Rom) -> dict[int, str]:
     return out
 
 
-def _read_names(rom: Rom, base: int, size: int, first_gap: int, vanilla_cap: int) -> dict[int, str]:
+def _read_names(rom: Rom, base: int, size: int, first_gap: int, vanilla_cap: int, stride: int | None = None) -> dict[int, str]:
     """id -> name from a table of fixed-size names, until it runs into other data (past vanilla_cap only for title case tables)."""
     out: dict[int, str] = {}
     bad = 0
     upper = None
     for i in range(1, MAX_SPECIES):
-        o = base + i * size
+        o = base + i * (stride or size)
         if o + size > rom.size:
             break
         raw = rom.raw(o, size)
@@ -128,14 +128,16 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
     """Moves and abilities the same way: a hack's Gen 4+ ids are matched to the expansion's constants by name."""
     from . import export_species, firered_data
     rep: dict = {}
-    sets = (("moves", TABLES["moves"], firered.anchor_move_names, firered.MOVE_NAME_LEN, 355,
+    sets = (("items", TABLES["items"], firered.anchor_items, 14, firered.NUM_ITEMS,
+             [tree / "src/data/items.h"], r"^    \[(ITEM_\w+)\]\s*=", r'\.name\s*=\s*(?:ITEM_NAME|_)\("([^"]*)"\)'),
+            ("moves", TABLES["moves"], firered.anchor_move_names, firered.MOVE_NAME_LEN, 355,
              [tree / "src/data/moves_info.h"], r"^    \[(MOVE_\w+)\]\s*=", r'\.name\s*=\s*COMPOUND_STRING\("([^"]*)"\)'),
             ("abilities", export_species.ST["abilities"], lambda r: firered.anchor_names(r, ["stench", "drizzle", "speed boost"], firered_data.ABILITY_NAME_LEN, "ability names"),
              firered_data.ABILITY_NAME_LEN, firered_data.NUM_ABILITIES,
              [tree / "src/data/abilities.h"], r"^    \[(ABILITY_\w+)\]\s*=", r'\.name\s*=\s*_\("([^"]*)"\)'))
     for kind, table, anchor, size, cap, files, head, name in sets:
         try:
-            names = _read_names(rom, anchor(rom), size, cap, cap)
+            names = _read_names(rom, anchor(rom), size, cap, cap, firered.ITEM_STRUCT if kind == "items" else None)
         except RomError as e:
             rep[kind] = {"failed": str(e)}
             continue
@@ -148,7 +150,10 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
                     r["unmatched"].append(f"{i} {nm}")
                 continue
             r["matched"] += 1
-            if table.get(str(i)) != const and norm(nm) != norm(known_name(known, table.get(str(i)))):
+            cur = table.get(str(i), "")
+            if cur and norm(cur.split("_", 1)[-1]) == norm(nm):  # ITEM_UP_GRADE already is "Up-Grade"
+                continue
+            if table.get(str(i)) != const and norm(nm) != norm(known_name(known, cur)):
                 r["renumbered"].append(f"{i} {nm} -> {const}")
                 table[str(i)] = const
         r["renumbered"], r["unmatched"] = r["renumbered"][:300], r["unmatched"][:100]
@@ -178,7 +183,8 @@ def apply(rom: Rom, tree: Path) -> dict:
                 rep["unmatched"].append(f"{i} {nm}")
             continue
         rep["matched"] += 1
-        if of.get(table.get(str(i), "")) == norm(nm):  # the id already holds a species of that name (a form, say)
+        cur = table.get(str(i), "")
+        if of.get(cur) == norm(nm) or (cur and norm(cur.split("_", 1)[-1]) == norm(nm)):  # the id already holds that species
             continue
         if table.get(str(i)) != const:
             rep["renumbered"].append(f"{i} {nm} -> {const}")
