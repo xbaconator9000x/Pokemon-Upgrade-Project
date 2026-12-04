@@ -82,6 +82,86 @@ def hack_names(rom: Rom) -> dict[int, str]:
     return out
 
 
+def _read_names(rom: Rom, base: int, size: int, first_gap: int, vanilla_cap: int) -> dict[int, str]:
+    """id -> name from a table of fixed-size names, until it runs into other data (past vanilla_cap only for title case tables)."""
+    out: dict[int, str] = {}
+    bad = 0
+    upper = None
+    for i in range(1, MAX_SPECIES):
+        o = base + i * size
+        if o + size > rom.size:
+            break
+        raw = rom.raw(o, size)
+        end = raw.find(b"\xff")
+        s = text.decode(raw[:end + 1]).strip() if end > 0 else ""
+        if end <= 0 or not re.fullmatch(r"[A-Za-z0-9 .'’♀♂:!?\-é/]+", s) or set(s) <= {"?", "-"}:
+            bad += 1
+            if i > first_gap and bad >= 8:
+                break
+            continue
+        bad = 0
+        if upper is None:
+            upper = s.isupper()
+        if upper and i >= vanilla_cap:  # a vanilla style table ends there; what follows is another table
+            break
+        out[i] = s
+    return out
+
+
+def _tree_names(files: list[Path], head: str, name: str, prefix: str) -> dict[str, str]:
+    """normalised name -> constant, the shortest constant when several share a name."""
+    out: dict[str, str] = {}
+    for f in files:
+        t = f.read_text(errors="ignore")
+        heads = list(re.finditer(head, t, re.M))
+        for h, nxt in zip(heads, heads[1:] + [None]):
+            body = t[h.end():nxt.start() if nxt else len(t)]
+            n = re.search(name, body)
+            if n:
+                k = norm(n[1])
+                if k and (k not in out or len(h[1]) < len(out[k])):
+                    out[k] = h[1]
+    return out
+
+
+def apply_moves(rom: Rom, tree: Path) -> dict:
+    """Moves and abilities the same way: a hack's Gen 4+ ids are matched to the expansion's constants by name."""
+    from . import export_species, firered_data
+    rep: dict = {}
+    sets = (("moves", TABLES["moves"], firered.anchor_move_names, firered.MOVE_NAME_LEN, 355,
+             [tree / "src/data/moves_info.h"], r"^    \[(MOVE_\w+)\]\s*=", r'\.name\s*=\s*COMPOUND_STRING\("([^"]*)"\)'),
+            ("abilities", export_species.ST["abilities"], lambda r: firered.anchor_names(r, ["stench", "drizzle", "speed boost"], firered_data.ABILITY_NAME_LEN, "ability names"),
+             firered_data.ABILITY_NAME_LEN, firered_data.NUM_ABILITIES,
+             [tree / "src/data/abilities.h"], r"^    \[(ABILITY_\w+)\]\s*=", r'\.name\s*=\s*_\("([^"]*)"\)'))
+    for kind, table, anchor, size, cap, files, head, name in sets:
+        try:
+            names = _read_names(rom, anchor(rom), size, cap, cap)
+        except RomError as e:
+            rep[kind] = {"failed": str(e)}
+            continue
+        known = _tree_names([f for f in files if f.exists()], head, name, kind)
+        r = rep[kind] = {"hack": len(names), "matched": 0, "renumbered": [], "unmatched": []}
+        for i, nm in names.items():
+            const = known.get(norm(nm))
+            if const is None:
+                if i >= cap:
+                    r["unmatched"].append(f"{i} {nm}")
+                continue
+            r["matched"] += 1
+            if table.get(str(i)) != const and norm(nm) != norm(known_name(known, table.get(str(i)))):
+                r["renumbered"].append(f"{i} {nm} -> {const}")
+                table[str(i)] = const
+        r["renumbered"], r["unmatched"] = r["renumbered"][:300], r["unmatched"][:100]
+    return rep
+
+
+def known_name(known: dict[str, str], const: str | None) -> str:
+    for k, c in known.items():
+        if c == const:
+            return k
+    return ""
+
+
 def apply(rom: Rom, tree: Path) -> dict:
     """Update the shared id -> constant table from the hack's names. Returns what changed."""
     names = hack_names(rom)

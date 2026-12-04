@@ -73,27 +73,30 @@ def anchor_moves(rom: Rom) -> int:
                              (bytes([0, 15, 0, 85, 10]), 3 * MOVE_STRUCT)], "moves")
 
 
-def anchor_species_names(rom: Rom) -> int:
-    """Vanilla names are upper case; many hacks write them in title case."""
+def anchor_names(rom: Rom, first: list[str], size: int, what: str) -> int:
+    """A names table through its first three entries (ids 1, 2, 3), in the vanilla upper case or a hack's title case. The best
+    match must really hold those names (two of three, since a hack may edit one), or a stray copy elsewhere would win."""
     def find() -> int:
         last = None
         for conv in (str.upper, str.title):
             try:
-                o = _anchor_vote_sig(rom, [(text.encode(conv(n)), k * SPECIES_NAME_LEN)
-                                           for k, n in ((1, "bulbasaur"), (2, "ivysaur"), (3, "venusaur"))], "species names")
-                if sum(text.decode(rom.raw(o + k * SPECIES_NAME_LEN, SPECIES_NAME_LEN)).strip().lower().startswith(n)
-                       for k, n in ((1, "bulbasaur"), (2, "ivysaur"), (3, "venusaur"))) >= 2:  # one may be edited
+                o = _anchor_vote_sig(rom, [(text.encode(conv(n)), (k + 1) * size) for k, n in enumerate(first)], what)
+                if sum(text.decode(rom.raw(o + (k + 1) * size, size)).strip().lower().startswith(n.lower())
+                       for k, n in enumerate(first)) >= 2:
                     return o
-                last = RomError("species names: the best match does not hold the first three names")
+                last = RomError(f"{what}: the best match does not hold the first names")
             except RomError as e:
                 last = e
         raise last
-    return literals.track(rom, "vote:species names", find)
+    return literals.track(rom, "vote:" + what, find)
+
+
+def anchor_species_names(rom: Rom) -> int:
+    return anchor_names(rom, ["bulbasaur", "ivysaur", "venusaur"], SPECIES_NAME_LEN, "species names")
 
 
 def anchor_move_names(rom: Rom) -> int:
-    return anchor_vote(rom, [(text.encode("POUND"), MOVE_NAME_LEN), (text.encode("KARATE CHOP"), 2 * MOVE_NAME_LEN),
-                             (text.encode("DOUBLE SLAP"), 3 * MOVE_NAME_LEN)], "move names")
+    return anchor_names(rom, ["pound", "karate chop", "double slap"], MOVE_NAME_LEN, "move names")
 
 
 def anchor_items(rom: Rom) -> int:

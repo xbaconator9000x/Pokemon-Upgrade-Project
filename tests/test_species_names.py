@@ -16,3 +16,11 @@ def test_tree_species_prefers_base_and_alias(tmp_path):
         '    [SPECIES_FOO_MEGA] =\n    {\n        .speciesName = _("Foo"),\n    },\n')
     of: dict = {}
     assert sn.tree_species(tmp_path, of)["foo"] == "SPECIES_FOO" and of["SPECIES_FOO"] == "foo"
+
+
+def test_tree_names_picks_the_shortest_constant(tmp_path):
+    f = tmp_path / "moves_info.h"
+    f.write_text('    [MOVE_HIDDEN_POWER_FIRE] =\n    {\n        .name = COMPOUND_STRING("Hidden Power"),\n    },\n'
+                 '    [MOVE_HIDDEN_POWER] =\n    {\n        .name = COMPOUND_STRING("Hidden Power"),\n    },\n')
+    out = sn._tree_names([f], r"^    \[(MOVE_\w+)\]\s*=", r'\.name\s*=\s*COMPOUND_STRING\("([^"]*)"\)', "moves")
+    assert out == {"hiddenpower": "MOVE_HIDDEN_POWER"}

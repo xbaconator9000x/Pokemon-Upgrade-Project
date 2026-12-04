@@ -384,8 +384,7 @@ ABILITY_NAME_LEN = 13
 
 def read_abilities(rom: Rom) -> dict[int, dict]:
     """ability id -> {name, description}; names are 13 bytes each, descriptions a pointer table."""
-    base = anchor_vote(rom, [(text.encode("STENCH"), ABILITY_NAME_LEN), (text.encode("DRIZZLE"), 2 * ABILITY_NAME_LEN),
-                             (text.encode("SPEED BOOST"), 3 * ABILITY_NAME_LEN)], "ability names")
+    base = firered.anchor_names(rom, ["stench", "drizzle", "speed boost"], ABILITY_NAME_LEN, "ability names")
     j = _ptr_table_by_text(rom, [("Helps repel wild", 1), ("Summons rain in battle", 2), ("Gradually boosts", 3)], "ability descriptions")
     rom.ledger.claim(base, ABILITY_NAME_LEN * NUM_ABILITIES, "ability_names")
     rom.ledger.claim(j, 4 * NUM_ABILITIES, "ability_descriptions")
