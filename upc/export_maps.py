@@ -248,9 +248,10 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     translate.specials.load_tree(tree)
     translate.UNMAPPED_MAP_REFS.clear()
     plan = xs.Plan(rom, maps, decoded, T, tree, only)
-    names = plan.selected_names()
-    stock = xs.stock_blocks_of(tree, names)  # read before the files are replaced
     files, srep = plan.render()
+    # only the maps whose script file is written are replaced: a map the hack's table lacks keeps its stock scripts
+    names = {Path(rel).parent.name for rel in files if rel.startswith("data/maps/") and rel.endswith("/scripts.inc")}
+    stock = xs.stock_blocks_of(tree, names)  # read before the files are replaced
     for rel, text in files.items():
         p = Path(tree) / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -270,23 +271,27 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
 
 
 def _drop_missing_localids(tree: Path) -> list[str]:
-    """heal_locations.json names the nurse object of each Pokemon Center by LOCALID_*. A hack that removed or renumbered that
-    object leaves a name nothing defines, so it is set to 0 (no respawn NPC) and reported."""
-    f = tree / "src/data/heal_locations.json"
-    if not f.exists():
-        return []
+    """LOCALID_* names are defined by the objects of a map. heal_locations.json names each Pokemon Center's nurse and a clone
+    object names the object it copies. A hack that removed or renumbered such an object leaves a name nothing defines, so it is
+    set to 0 and reported."""
     defined: set[str] = set()
-    for mp in (tree / "data/maps").glob("*/map.json"):
+    maps = list((tree / "data/maps").glob("*/map.json"))
+    for mp in maps:
         defined.update(re.findall(r'"local_id":\s*"(\w+)"', mp.read_text()))
     for h in (tree / "include").rglob("*.h"):
         defined.update(re.findall(r"#define\s+(LOCALID_\w+)", h.read_text(errors="ignore")))
-    text = f.read_text()
-    gone = sorted({n for n in re.findall(r'"respawn_npc":\s*"(LOCALID_\w+)"', text) if n not in defined})
-    for n in gone:
-        text = text.replace(f'"{n}"', '"0"')
-    if gone:
-        f.write_text(text)
-    return gone
+    targets = [tree / "src/data/heal_locations.json"] + maps
+    pat = re.compile(r'("(?:respawn_npc|target_local_id)":\s*)"(LOCALID_\w+)"')
+    gone: set[str] = set()
+    for f in targets:
+        if not f.exists():
+            continue
+        text = f.read_text()
+        bad = {m[2] for m in pat.finditer(text) if m[2] not in defined}
+        if bad:
+            gone |= bad
+            f.write_text(pat.sub(lambda m: m[0] if m[2] not in bad else f'{m[1]}"0"', text))
+    return sorted(gone)
 
 
 def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True, tilesets: bool = False, remap_behaviors: bool = True, new_maps: bool = True) -> dict:
@@ -317,6 +322,9 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
         _VALID_ITEMS.update(re.findall(r"\b(ITEM_[A-Z0-9_]+)\b", ih.read_text()))
     from . import translate as _t0
     _t0.VALID_MAPS = {v.get("exp_const") or v["const"] for v in T["maps"].values() if v.get("exp")} | {"MAP_DYNAMIC", "MAP_NONE"}
+    from . import text as _text
+    cm = tree / "charmap.txt"
+    _text.KNOWN_NAMES = set(re.findall(r"^(\w+)\s*=", cm.read_text(), re.M)) if cm.exists() else None
     if scripts:
         plan, script_rep = _export_scripts(rom, maps, tree, only, rep)
     for m in maps["maps"]:
@@ -351,6 +359,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
             tile_pairs.append((lay, e))
             if lid["exp_id"] not in by_id:
                 layouts["layouts"].append(e)
+                by_id[lid["exp_id"]] = e
         else:
             rep.setdefault("layout_not_exported", []).append(ent["const"])
         done += 1
@@ -362,6 +371,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
         from .export_tilesets import export_tilesets
         tile_rep = export_tilesets(rom, tile_pairs, tree, [l for l, _ in tile_pairs], remap_behaviors=remap_behaviors)
     _t0.VALID_MAPS = None
+    _text.KNOWN_NAMES = None
     gone = _drop_missing_localids(tree)
     if gone:
         rep["dropped_localids"] = gone

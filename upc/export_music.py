@@ -267,7 +267,10 @@ def find_cry_table(rom: bytes, kinds=(0x00, 0x20), minimum: int = 300):
 
 def _cry_sig(r: bytes, off: int, i: int):
     kind = r[off + 12 * i]
-    p = m4a.u32(r, off + 12 * i + 4) - 0x08000000
+    w = m4a.u32(r, off + 12 * i + 4)
+    if not m4a.is_ptr(w, len(r)):  # an empty cry slot
+        return kind, b""
+    p = w - 0x08000000
     n = min(m4a.sample_size(r, p), 0x40000)
     return kind, bytes(r[p:p + n])
 

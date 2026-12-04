@@ -640,6 +640,10 @@ def reconcile(tree: Path, stock_blocks: dict[str, str], new_labels: set[str], ex
         for labels, body in split_blocks(f.read_text()):
             if labels and (any(l in new_labels for l in labels) or (set(TOKEN_RE.findall(body)) & gone)):
                 rep["pruned_blocks"] += 1
+                if not any(l in new_labels for l in labels):  # pruned only for what it points at: a map we did not export may still use it
+                    for l in labels:
+                        stock_blocks = {**stock_blocks, l: body}
+                        gone = gone | {l}
                 continue
             keep.append(body)
         f.write_text("\n".join(keep) + "\n")

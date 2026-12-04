@@ -137,6 +137,13 @@ def _hdr_ok(rom: Rom, o: int | None) -> bool:
     return (music < 0x1000 or music == 0xFFFF) and lid < 0x400
 
 
+def _group_ok(rom: Rom, arr: int | None) -> bool:
+    """A map group array: points at a map header, or is a freed array a hack left in the table (an empty group)."""
+    if arr is None:
+        return False
+    return _hdr_ok(rom, rom.ptr_at(arr)) or (arr + 4 <= rom.size and rom.u32(arr) in (0xF7F7F7F7, 0xFFFFFFFF))
+
+
 def anchor_map_groups(rom: Rom) -> int:
     """Find gMapGroups: a table of pointers to arrays of pointers to map headers."""
     runs: list[tuple[int, int]] = []
@@ -145,15 +152,37 @@ def anchor_map_groups(rom: Rom) -> int:
         n = 0
         while o + 4 * n + 4 <= rom.size and n < 256:
             arr = rom.ptr_at(o + 4 * n)
-            if arr is None or not _hdr_ok(rom, rom.ptr_at(arr)):
+            if not _group_ok(rom, arr):
                 break
             n += 1
-        if n >= 30:
+        while n and not _hdr_ok(rom, rom.ptr_at(rom.ptr_at(o + 4 * (n - 1)))):  # a freed array at the end is not a group
+            n -= 1
+        if n >= 20 and _hdr_ok(rom, rom.ptr_at(rom.ptr_at(o))):
             runs.append((n, o))
     if not runs:
         raise RomError("could not anchor map groups")
+    runs = [(n, o) for n, o in runs if _arrays_are_headers(rom, o, n)] or runs
     pointed = set(rom.live([o for _, o in runs]))
     return max((r for r in runs if r[1] in pointed), key=lambda r: (r[0], -r[1]))[1]
+
+
+def _hole(rom: Rom, o: int) -> bool:
+    """A slot a hack cleared in a group array (a deleted map)."""
+    return o + 4 <= rom.size and rom.u32(o) in (0xFFFFFFFF, 0xF7F7F7F7, 0)
+
+
+def _arrays_are_headers(rom: Rom, o: int, n: int) -> bool:
+    """In a real group table every word of every array points at a map header. A run inside one group array (whose words are
+    headers, not arrays) passes the loose per-entry test but fails this one."""
+    arrs = sorted({rom.ptr_at(o + 4 * i) for i in range(n)} - {None})
+    good = tot = 0
+    for k, a in enumerate(arrs):
+        if rom.u32(a) in (0xF7F7F7F7, 0xFFFFFFFF):
+            continue
+        end = arrs[k + 1] if k + 1 < len(arrs) else a + 4 * 64
+        tot += 1
+        good += all(_hole(rom, a + 4 * j) or _hdr_ok(rom, rom.ptr_at(a + 4 * j)) for j in range(max(1, min(256, (end - a) // 4))))
+    return tot > 0 and good >= 0.8 * tot
 
 
 # ---- readers ---------------------------------------------------------------
@@ -349,9 +378,11 @@ def read_maps(rom: Rom) -> dict:
     arrays = []
     while True:
         a = rom.ptr_at(groups_off + 4 * len(arrays))
-        if a is None or not _hdr_ok(rom, rom.ptr_at(a)):
+        if not _group_ok(rom, a):
             break
         arrays.append(a)
+    while arrays and not _hdr_ok(rom, rom.ptr_at(arrays[-1])):
+        arrays.pop()
     rom.ledger.claim(groups_off, 4 * len(arrays), "map_groups")
     maps, layouts = [], {}
     for g, arr in enumerate(arrays):
@@ -364,12 +395,20 @@ def read_maps(rom: Rom) -> dict:
             if end is not None and o >= end:
                 break
             h = rom.ptr_at(o)
+            if h is None and _hole(rom, o) and (end is not None or any(
+                    (q := rom.ptr_at(o + 4 * k)) is not None and _hdr_ok(rom, q) for k in range(1, 64))):
+                n += 1  # a deleted map; the group goes on after it
+                continue
             if h is None or not _hdr_ok(rom, h) or (n and h in others):  # `others`: the old copy of a moved array
                 break
             n += 1
+        while n and rom.ptr_at(arr + 4 * (n - 1)) is None:
+            n -= 1
         rom.ledger.claim(arr, 4 * n, "map_group_array", f"group {g}")
         for m in range(n):
             h = rom.ptr_at(arr + 4 * m)
+            if h is None:  # the hole keeps its number so later maps keep theirs
+                continue
             rom.ledger.claim(h, 28, "map_header", f"{g}.{m}")
             lay_off = rom.ptr_at(h)
             ev_off = rom.ptr_at(h + 4)

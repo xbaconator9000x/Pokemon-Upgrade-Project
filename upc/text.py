@@ -60,6 +60,9 @@ _FC_ARGS = {0x01: 1, 0x02: 1, 0x03: 1, 0x04: 3, 0x05: 1, 0x06: 1, 0x07: 0, 0x08:
 FONT_NAMES = {0: "FONT_SMALL", 1: "FONT_NORMAL", 2: "FONT_NORMAL", 3: "FONT_NORMAL", 4: "FONT_MALE", 5: "FONT_FEMALE"}
 
 
+KNOWN_NAMES: set[str] | None = None  # control code names the target tree's charmap defines; None = trust the names
+
+
 def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
     """Decode a FireRed string to the text a `.string "..."` line in the expansion takes (without quotes
     or terminator). Returns (text, problems); control codes without a name are kept as raw `{XX XX}`.
@@ -103,6 +106,9 @@ def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
             if name is None:
                 problems.append(f"no charmap name for {seq}")
                 out.append("?")            # a code the expansion's charmap lacks would not compile
+            elif KNOWN_NAMES is not None and _RENAME.get(name, name) not in KNOWN_NAMES:
+                problems.append(f"{name} is not in the target charmap")
+                out.append("?")
             else:
                 name = _RENAME.get(name, name)
                 out.append("{" + " ".join([name] + args) + "}")

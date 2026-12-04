@@ -341,6 +341,24 @@ def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
 
 
 # ---- the TM and HM move lists ------------------------------------------------------------------------------------
+def _unique_tmhm(names: list[str], old: list[str], rep: dict) -> list[str]:
+    """Each F(MOVE) makes an enumerator, so a move can only appear once. A slot the hack leaves empty or repeats keeps a move the
+    expansion had in the list that nothing else uses."""
+    out, seen = list(names), set()
+    spare = [o for o in old if o not in names and o != "NONE"]
+    for i, n in enumerate(out):
+        if n == "NONE" or n in seen:
+            pick = old[i] if i < len(old) and old[i] not in seen and old[i] not in out else (spare.pop(0) if spare else None)
+            if pick is None:
+                continue
+            rep.setdefault("duplicate_slots", []).append(f"slot {i}")
+            out[i] = pick
+            if pick in spare:
+                spare.remove(pick)
+        seen.add(out[i])
+    return out
+
+
 def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     """Which move each TM and HM teaches: the F(MOVE) entries of FOREACH_TM and FOREACH_HM in tms_hms.h (the item
     constants and names are generated from them)."""
@@ -357,6 +375,9 @@ def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         names.append(n[len("MOVE_"):])
     path = tree / "include/constants/tms_hms.h"
     text = path.read_text()
+    names = _unique_tmhm(names, [x for mac in ("FOREACH_TM", "FOREACH_HM")
+                                 for mm in [re.search(r"(#define " + mac + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", text)] if mm
+                                 for x in re.findall(r"F\((\w+)\)", mm[2])], rep)
     out = text
     for macro, want in (("FOREACH_TM", names[:fd.NUM_TM]), ("FOREACH_HM", names[fd.NUM_TM:])):
         m = re.search(r"(#define " + macro + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", out)

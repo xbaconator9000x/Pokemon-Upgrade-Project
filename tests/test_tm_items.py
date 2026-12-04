@@ -109,3 +109,21 @@ def test_checked_movement_type():
         assert m._checked("MOVEMENT_TYPE_FACE_DOWN", "movement", rep, "MOVEMENT_TYPE_NONE") == "MOVEMENT_TYPE_FACE_DOWN"
     finally:
         m.VALID.pop("movement", None)
+
+
+def test_unique_tmhm_slots():
+    from upc import export_learnsets as el
+    out = el._unique_tmhm(["A", "NONE", "NONE", "A"], ["X", "Y", "Z", "W"], {})
+    assert len(set(out)) == 4 and out[0] == "A"
+
+
+def test_unknown_control_code_name_becomes_placeholder():
+    from upc import text
+    data = bytes([0xFD, 0x08, 0xFF])
+    try:
+        text.KNOWN_NAMES = {"PLAYER"}
+        assert text.to_source(data)[0] == "?"
+        text.KNOWN_NAMES = {"EVIL_TEAM"}
+        assert text.to_source(data)[0] == "{EVIL_TEAM}"
+    finally:
+        text.KNOWN_NAMES = None
