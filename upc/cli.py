@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -121,6 +122,8 @@ def cmd_export(a: argparse.Namespace) -> int:
         except Exception as e:  # noqa: BLE001 - reported, and the exit status says so
             report[name] = {"failed": f"{type(e).__name__}: {e}", "difference_counts": {}}
             print(f"error: {name}: {type(e).__name__}: {e}", file=sys.stderr)
+            if os.environ.get("UPC_TRACE"):
+                import traceback; traceback.print_exc()
 
     dry = a.data_dry_run
     step("trainers", lambda: export.export_trainers(firered.read_trainers(rom), tree))

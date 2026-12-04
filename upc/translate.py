@@ -19,6 +19,7 @@ _MAP_NAMES = {k: v["const"] for k, v in _json.loads((_Path(__file__).parent / "d
 
 
 UNMAPPED_MAP_REFS: set[tuple[int, int]] = set()
+VALID_MAPS: set[str] | None = None  # the map constants the target tree defines; None = trust the FireRed names
 
 
 def _map_ref(group: int, num: int) -> str:
@@ -26,7 +27,7 @@ def _map_ref(group: int, num: int) -> str:
     if group == 0x7F and num == 0x7F:
         return "MAP_DYNAMIC"
     name = _MAP_NAMES.get(f"{group}.{num}")
-    if name:
+    if name and (VALID_MAPS is None or name in VALID_MAPS):
         return name
     # a map the expansion does not have (a hack's own): a named placeholder that compiles and is listed for the exporter's report
     ref = f"MAP_UPC_UNMAPPED_{group}_{num}"

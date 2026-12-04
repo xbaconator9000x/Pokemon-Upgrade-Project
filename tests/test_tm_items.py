@@ -59,3 +59,53 @@ def test_removed_tm_names_become_aliases(tmp_path):
     assert text.rstrip().endswith("#endif  // GUARD")
     el._alias_removed_tms(tmp_path, [("THIEF", 45)])
     assert text == h.read_text()          # idempotent
+
+
+def test_description_with_preprocessor_branches():
+    from upc import export_learnsets as el
+    blk = ('        .description = COMPOUND_STRING(\n            "a\\n"\n'
+           '        #if X\n            "b."),\n        #else\n            "c."),\n        #endif\n'
+           '        .pocket = POCKET_TM_HM,\n')
+    m = el._DESC.search(blk)
+    assert m and m.group(0).rstrip().endswith("#endif")
+
+
+def test_hex_helper_handles_missing_tileset():
+    from upc import export_newmaps as n
+    assert n._hx(None) == "none" and n._hx(255) == "0xff"
+
+
+def test_missing_localid_in_heal_locations(tmp_path):
+    from upc import export_maps as m
+    (tmp_path / "src/data").mkdir(parents=True)
+    (tmp_path / "data/maps/A").mkdir(parents=True)
+    (tmp_path / "include").mkdir()
+    (tmp_path / "data/maps/A/map.json").write_text('{"object_events":[{"local_id": "LOCALID_KEEP"}]}')
+    (tmp_path / "src/data/heal_locations.json").write_text('{"a":{"respawn_npc": "LOCALID_KEEP"},"b":{"respawn_npc": "LOCALID_LOST"}}')
+    assert m._drop_missing_localids(tmp_path) == ["LOCALID_LOST"]
+    t = (tmp_path / "src/data/heal_locations.json").read_text()
+    assert "LOCALID_KEEP" in t and "LOCALID_LOST" not in t
+
+
+def test_map_ref_checks_target_tree():
+    from upc import translate as t
+    name = t._MAP_NAMES["3.0"]
+    try:
+        t.VALID_MAPS = {"MAP_SOMETHING_ELSE"}
+        assert t._map_ref(3, 0).startswith("MAP_UPC_UNMAPPED_")
+        t.VALID_MAPS = {name}
+        assert t._map_ref(3, 0) == name
+    finally:
+        t.VALID_MAPS = None
+        t.UNMAPPED_MAP_REFS.clear()
+
+
+def test_checked_movement_type():
+    from upc import export_maps as m
+    m.VALID["movement"] = {"MOVEMENT_TYPE_NONE", "MOVEMENT_TYPE_FACE_DOWN"}
+    rep = {}
+    try:
+        assert m._checked("MOVEMENT_TYPE_GONE", "movement", rep, "MOVEMENT_TYPE_NONE") == "MOVEMENT_TYPE_NONE"
+        assert m._checked("MOVEMENT_TYPE_FACE_DOWN", "movement", rep, "MOVEMENT_TYPE_NONE") == "MOVEMENT_TYPE_FACE_DOWN"
+    finally:
+        m.VALID.pop("movement", None)

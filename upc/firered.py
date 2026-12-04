@@ -377,9 +377,12 @@ def read_maps(rom: Rom) -> dict:
             con_off = rom.ptr_at(h + 12)
             if lay_off not in layouts:
                 w, ht = rom.s32(lay_off), rom.s32(lay_off + 4)
+                implausible = not (0 < w <= 1024 and 0 < ht <= 1024)
+                if implausible:  # the header's layout pointer lands on other data: keep the map, with a 1x1 stand-in layout
+                    w = ht = 1
                 rom.ledger.claim(lay_off, 24, "map_layout")
                 layouts[lay_off] = {
-                    "offset": lay_off, "width": w, "height": ht,
+                    "offset": lay_off, "width": w, "height": ht, "implausible": implausible,
                     "border_offset": rom.ptr_at(lay_off + 8),
                     "blockdata_offset": rom.ptr_at(lay_off + 12),
                     "primary_tileset_offset": rom.ptr_at(lay_off + 16),

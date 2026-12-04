@@ -393,11 +393,15 @@ def _block_span(text: str, header: str):
     return m.start(), (j + 1 if j >= 0 else i)
 
 
+# a description runs to the next field, because it can hold #if branches that each end in "),"
+_DESC = re.compile(r"        \.description = COMPOUND_STRING\(.*?\n(?=        \.\w+ =)", re.S)
+
+
 def _move_description(moves_info: str, move: str) -> str | None:
     span = _block_span(moves_info, f"MOVE_{move}")
     if not span:
         return None
-    m = re.search(r"        \.description = COMPOUND_STRING\(.*?\),\n", moves_info[span[0]:span[1]], re.S)
+    m = _DESC.search(moves_info[span[0]:span[1]])
     return m.group(0) if m else None
 
 
@@ -432,7 +436,7 @@ def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = Fa
             blk = re.sub(r'\.name = ITEM_NAME\("[^"]*"\)', f'.name = ITEM_NAME("{kind}{slot + 1 if slot < n_tm else slot - n_tm + 1:02d}")', blk, count=1)
             desc = _move_description(info, n)
             if desc:
-                blk = re.sub(r"        \.description = COMPOUND_STRING\(.*?\),\n", lambda _: desc, blk, count=1, flags=re.S)
+                blk = _DESC.sub(lambda _: desc, blk, count=1)
             m = re.search(r"^    \[ITEM_TM_CASE\]|^    \[ITEM_HM_CUT\]", text, re.M)
             at = m.start() if m else len(text)
             text = text[:at] + blk + "\n" + text[at:]

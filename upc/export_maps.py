@@ -131,6 +131,9 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
     if m.get("connections") is not None:
         out["connections"] = []
         for c in m["connections"]:
+            if c["direction"] not in DIRS:  # not a real connection (a hack's table that runs on into other data)
+                rep.setdefault("dropped_connections", []).append(f"{m.get('name', '?')} direction {c['direction']}")
+                continue
             tgt = T["maps"].get(f"{c['group']}.{c['map']}")
             out["connections"].append({"map": _cname(tgt, c["group"], c["map"]), "offset": c["offset"],
                                        "direction": DIRS.get(c["direction"], str(c["direction"]))})
@@ -156,7 +159,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
         d.update({
             "type": "object", "graphics_id": "0" if o["graphics_id"] == 0 else _name("gfx", o["graphics_id"], rep),
             "x": o["x"], "y": o["y"], "elevation": o["elevation"],
-            "movement_type": _name("movement", o["movement_type"], rep),
+            "movement_type": _checked(_name("movement", o["movement_type"], rep), "movement", rep, "MOVEMENT_TYPE_NONE"),
             "movement_range_x": o["movement_range"] & 0xF, "movement_range_y": o["movement_range"] >> 4,
             "trainer_type": _name("trainer_type", o["trainer_type"], rep),
             "trainer_sight_or_berry_tree_id": str(o["trainer_range_or_berry"]),
@@ -266,6 +269,26 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     return plan, srep
 
 
+def _drop_missing_localids(tree: Path) -> list[str]:
+    """heal_locations.json names the nurse object of each Pokemon Center by LOCALID_*. A hack that removed or renumbered that
+    object leaves a name nothing defines, so it is set to 0 (no respawn NPC) and reported."""
+    f = tree / "src/data/heal_locations.json"
+    if not f.exists():
+        return []
+    defined: set[str] = set()
+    for mp in (tree / "data/maps").glob("*/map.json"):
+        defined.update(re.findall(r'"local_id":\s*"(\w+)"', mp.read_text()))
+    for h in (tree / "include").rglob("*.h"):
+        defined.update(re.findall(r"#define\s+(LOCALID_\w+)", h.read_text(errors="ignore")))
+    text = f.read_text()
+    gone = sorted({n for n in re.findall(r'"respawn_npc":\s*"(LOCALID_\w+)"', text) if n not in defined})
+    for n in gone:
+        text = text.replace(f'"{n}"', '"0"')
+    if gone:
+        f.write_text(text)
+    return gone
+
+
 def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True, tilesets: bool = False, remap_behaviors: bool = True, new_maps: bool = True) -> dict:
     """Write map.json, layouts.json entries and block data for the selected MAP_ constants (None = all)."""
     tree = Path(tree)
@@ -276,6 +299,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     from .export import expansion_constants
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
+    VALID["movement"] = expansion_constants(tree, "event_object_movement.h", "MOVEMENT_TYPE_")
     VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
     ts_names = export_newmaps.tileset_names(rom.revision, rom.game_code)
     layouts_path = tree / "data/layouts/layouts.json"
@@ -291,6 +315,8 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     ih = Path(tree) / "include/constants/items.h"
     if ih.exists():
         _VALID_ITEMS.update(re.findall(r"\b(ITEM_[A-Z0-9_]+)\b", ih.read_text()))
+    from . import translate as _t0
+    _t0.VALID_MAPS = {v.get("exp_const") or v["const"] for v in T["maps"].values() if v.get("exp")} | {"MAP_DYNAMIC", "MAP_NONE"}
     if scripts:
         plan, script_rep = _export_scripts(rom, maps, tree, only, rep)
     for m in maps["maps"]:
@@ -335,6 +361,10 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     if tilesets:
         from .export_tilesets import export_tilesets
         tile_rep = export_tilesets(rom, tile_pairs, tree, [l for l, _ in tile_pairs], remap_behaviors=remap_behaviors)
+    _t0.VALID_MAPS = None
+    gone = _drop_missing_localids(tree)
+    if gone:
+        rep["dropped_localids"] = gone
     out = {k: (sorted(map(str, set(v))) if k.startswith("unmapped_") else v) for k, v in rep.items()}
     for k in list(out):
         if isinstance(out[k], list) and k not in ("unmapped",) and not k.startswith("unmapped_"):

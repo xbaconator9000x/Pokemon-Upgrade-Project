@@ -56,6 +56,10 @@ def _is_tileset(rom, off) -> bool:
         return False
 
 
+def _hx(v) -> str:
+    return hex(v) if isinstance(v, int) else "none"
+
+
 def new_map_name(group: int, num: int) -> str:
     return f"UpcMap{group}_{num}"
 
@@ -80,7 +84,7 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
             pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
             if rom is not None:  # a tileset the hack made: a new expansion tileset named by its ROM offset
                 for off, sec_flag in ((l["primary_tileset_offset"], False), (l["secondary_tileset_offset"], True)):
-                    if off not in known and _is_tileset(rom, off):
+                    if off is not None and off not in known and _is_tileset(rom, off):
                         tname = f"Upc_{off:x}"
                         if not dry_run:
                             from .export_tilesets import add_new_tileset
@@ -89,7 +93,7 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
                         rep["new_tileset_defs"].append(f"gTileset_{tname} <- {hex(off)}")
                 pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
             if pri is None or sec is None:
-                rep["new_tilesets"].append(f"{name}: {hex(l['primary_tileset_offset'])} / {hex(l['secondary_tileset_offset'])}")
+                rep["new_tilesets"].append(f"{name}: {_hx(l['primary_tileset_offset'])} / {_hx(l['secondary_tileset_offset'])}")
             d = f"Upc_Layout_{lid}_Frlg"
             e = {"id": f"LAYOUT_UPC_{lid}", "name": f"Upc_Layout_{lid}_Layout", "width": l["width"], "height": l["height"],
                  "border_width": 2, "border_height": 2, "primary_tileset": pri or FALLBACK_TILESETS[0],
