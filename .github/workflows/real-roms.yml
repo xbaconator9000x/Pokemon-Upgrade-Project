@@ -1,0 +1,33 @@
+# Runs the ROM-backed tests against clean ROMs kept in a private repo, so no ROM is ever in this one.
+# It does nothing until the repository secret TEST_ROMS_TOKEN exists: a fine-grained token with read-only
+# "Contents" access to xbaconator9000x/TESTING-ENVIRONMENT.
+name: real-roms
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "upc/**"
+      - "tests/**"
+
+jobs:
+  roms:
+    runs-on: ubuntu-latest
+    env:
+      TEST_ROMS_TOKEN: ${{ secrets.TEST_ROMS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when there is no token
+        if: env.TEST_ROMS_TOKEN == ''
+        run: echo "TEST_ROMS_TOKEN is not set, so the ROM-backed tests are skipped."
+      - name: Fetch the clean ROMs
+        if: env.TEST_ROMS_TOKEN != ''
+        run: |
+          git clone --depth 1 "https://x-access-token:${TEST_ROMS_TOKEN}@github.com/xbaconator9000x/TESTING-ENVIRONMENT.git" roms
+          echo "UPC_ROM_V10=$PWD/$(ls roms/*Squirrels*.gba | head -1)" >> "$GITHUB_ENV"
+          echo "UPC_ROM_V11=$PWD/$(ls roms/*'Fire Red'*'V1.1'*.gba roms/*Ultra*Violet*.gba 2>/dev/null | head -1)" >> "$GITHUB_ENV"
+      - name: Test
+        if: env.TEST_ROMS_TOKEN != ''
+        run: |
+          python3 -m pip install pytest pillow
+          python3 -m pytest tests -q
