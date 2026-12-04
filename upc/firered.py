@@ -74,8 +74,21 @@ def anchor_moves(rom: Rom) -> int:
 
 
 def anchor_species_names(rom: Rom) -> int:
-    return anchor_vote(rom, [(text.encode("BULBASAUR"), SPECIES_NAME_LEN), (text.encode("IVYSAUR"), 2 * SPECIES_NAME_LEN),
-                             (text.encode("VENUSAUR"), 3 * SPECIES_NAME_LEN)], "species names")
+    """Vanilla names are upper case; many hacks write them in title case."""
+    def find() -> int:
+        last = None
+        for conv in (str.upper, str.title):
+            try:
+                o = _anchor_vote_sig(rom, [(text.encode(conv(n)), k * SPECIES_NAME_LEN)
+                                           for k, n in ((1, "bulbasaur"), (2, "ivysaur"), (3, "venusaur"))], "species names")
+                if sum(text.decode(rom.raw(o + k * SPECIES_NAME_LEN, SPECIES_NAME_LEN)).strip().lower().startswith(n)
+                       for k, n in ((1, "bulbasaur"), (2, "ivysaur"), (3, "venusaur"))) >= 2:  # one may be edited
+                    return o
+                last = RomError("species names: the best match does not hold the first three names")
+            except RomError as e:
+                last = e
+        raise last
+    return literals.track(rom, "vote:species names", find)
 
 
 def anchor_move_names(rom: Rom) -> int:

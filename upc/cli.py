@@ -126,6 +126,8 @@ def cmd_export(a: argparse.Namespace) -> int:
                 import traceback; traceback.print_exc()
 
     dry = a.data_dry_run
+    from . import species_names
+    step("species_names", lambda: species_names.apply(rom, tree))  # first: every exporter reads the id -> constant table it updates
     step("trainers", lambda: export.export_trainers(firered.read_trainers(rom), tree))
     if a.music:
         from . import export_music

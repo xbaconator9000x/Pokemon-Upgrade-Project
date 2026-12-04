@@ -1,0 +1,108 @@
+"""Species identified by name.
+
+A hack's species ids need not be FireRed's: Unbound and others number species past 412, and some reorder the ones below. The
+expansion names every species (`.speciesName = _("Pikachu")`), and a hack's names table is readable, so a hack id is matched to
+an expansion constant by name. The result replaces the id -> constant table that every exporter shares, so trainers, wild
+encounters, scripts and learnsets all follow it.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import firered, text
+from .export import TABLES
+from .rom import Rom, RomError
+
+MAX_SPECIES = 2048
+
+
+def norm(name: str) -> str:
+    """Names compared without case, spaces or punctuation; the gender signs stay distinct (Nidoran)."""
+    return re.sub(r"[^a-z0-9]", "", name.replace("♀", "f").replace("♂", "m").lower())
+
+
+def tree_species(tree: Path, all_names: dict | None = None) -> dict[str, str]:
+    """normalised name -> SPECIES_ constant of the expansion. A form (SPECIES_VENUSAUR_MEGA is also named Venusaur) loses to
+    the base species: the one declared first in species.h."""
+    order: dict[str, int] = {}
+    sh = tree / "include/constants/species.h"
+    if sh.exists():
+        for i, c in enumerate(re.findall(r"#define\s+(SPECIES_\w+)\s", sh.read_text())):
+            order.setdefault(c, i)
+    based = {c for _, c in re.findall(r"(SPECIES_\w+)\s*=\s*(SPECIES_\w+)\s*,", sh.read_text())} if sh.exists() else set()
+    out: dict[str, tuple[tuple[int, int, int], str]] = {}
+    d = tree / "src/data/pokemon/species_info"
+    for f in sorted(d.glob("*.h")) if d.exists() else []:
+        t = f.read_text(errors="ignore")
+        heads = list(re.finditer(r"^    \[(SPECIES_\w+)\]\s*=", t, re.M))
+        for h, nxt in zip(heads, heads[1:] + [None]):
+            body = t[h.end():nxt.start() if nxt else len(t)]
+            n = re.search(r'\.speciesName\s*=\s*_\("([^"]*)"\)', body)  # the species' own name, up to the next species
+            if not n:
+                continue
+            k = norm(n[1])
+            if all_names is not None:
+                all_names[h[1]] = k
+            rank = (h[1] not in based, len(h[1]), order.get(h[1], 1 << 30))  # the base species: aliased as SPECIES_X, else the shortest name
+            if k and (k not in out or rank < out[k][0]):
+                out[k] = (rank, h[1])
+    alias: dict[str, str] = {}  # SPECIES_CASTFORM = SPECIES_CASTFORM_NORMAL: the species info lives under the longer name
+    if sh.exists():
+        for a, c in re.findall(r"(SPECIES_\w+)\s*=\s*(SPECIES_\w+)\s*,", sh.read_text()):
+            if a not in alias.values():
+                alias.setdefault(c, a)
+    if all_names is not None:
+        for c, a in alias.items():
+            if c in all_names:
+                all_names.setdefault(a, all_names[c])
+    return {k: (alias[v[1]] if v[1] in alias and len(alias[v[1]]) < len(v[1]) else v[1]) for k, v in out.items()}
+
+
+def hack_names(rom: Rom) -> dict[int, str]:
+    """id -> name from the hack's species names table, as far as it reads as names."""
+    base = firered.anchor_species_names(rom)
+    n = firered.SPECIES_NAME_LEN
+    out: dict[int, str] = {}
+    bad = 0
+    for i in range(1, MAX_SPECIES):
+        o = base + i * n
+        if o + n > rom.size:
+            break
+        raw = rom.raw(o, n)
+        end = raw.find(b"\xff")
+        s = text.decode(raw[:end + 1]).strip() if end > 0 else ""
+        if end <= 0 or not re.fullmatch(r"[A-Za-z0-9 .'’♀♂:!?\-é]+", s) or set(s) <= {"?", "-"}:
+            bad += 1
+            if i > 400 and bad >= 8:  # past the real names the table runs into other data
+                break
+            continue
+        bad = 0
+        out[i] = s
+    return out
+
+
+def apply(rom: Rom, tree: Path) -> dict:
+    """Update the shared id -> constant table from the hack's names. Returns what changed."""
+    names = hack_names(rom)
+    if names.get(1, "").isupper():  # a vanilla style table: what follows the 411th name is another table
+        names = {i: n for i, n in names.items() if i < firered.NUM_SPECIES}
+    of: dict[str, str] = {}
+    known = tree_species(tree, of)
+    table = TABLES["species"]
+    rep: dict = {"hack_species": len(names), "matched": 0, "renumbered": [], "unmatched": []}
+    for i, nm in names.items():
+        const = known.get(norm(nm))
+        if const is None:
+            if i >= firered.NUM_SPECIES:
+                rep["unmatched"].append(f"{i} {nm}")
+            continue
+        rep["matched"] += 1
+        if of.get(table.get(str(i), "")) == norm(nm):  # the id already holds a species of that name (a form, say)
+            continue
+        if table.get(str(i)) != const:
+            rep["renumbered"].append(f"{i} {nm} -> {const}")
+            table[str(i)] = const
+    rep["unmatched"] = rep["unmatched"][:200]
+    rep["renumbered"] = rep["renumbered"][:400]
+    return rep
