@@ -176,7 +176,10 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
     for name, (rel, kind, n) in assets.items():
         if name in ptr and kind == "pal":
             pals[rel.rsplit("/", 1)[1].split(".")[0]] = hack[ptr[name]:ptr[name] + 32 * n]
+    pending: list[tuple[str, str, str, int, bytes, bool]] = []  # (group, rel, symbol, offset, data, same)
+    bad_groups: set[str] = set()
     for name, (rel, kind, n) in assets.items():
+        group = rel.rsplit("/", 1)[1].split(".")[0]  # a picture, its palette and its tilemap are used together
         if name not in ptr:
             rep["skipped"].append(name)
             continue
@@ -215,13 +218,18 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                 same = px_new == px_old
         except (ValueError, struct.error) as e:
             rep["skipped"].append(f"{name}: {e}")
+            bad_groups.add(group)
             continue
-        if same:
+        pending.append((group, rel, name, off, new, same))
+    for group, rel, name, off, new, same in pending:
+        if group in bad_groups:
+            rep["skipped"].append(f"{name}: left as the expansion has it, because its picture could not be carried")
+        elif same:
             rep["unchanged"].append(rel)
-            continue
-        rep["written"].append({"file": rel, "symbol": name, "from_offset": f"0x{off:06X}"})
-        if not dry_run:
-            f.write_bytes(new)
+        else:
+            rep["written"].append({"file": rel, "symbol": name, "from_offset": f"0x{off:06X}"})
+            if not dry_run:
+                (tree / rel).write_bytes(new)
     if decomp:
         _resolve_static(hack, base, decomp, tree, rep, dry_run, version)
     return rep
