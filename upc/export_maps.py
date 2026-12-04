@@ -21,7 +21,12 @@ FACING = ["BG_EVENT_PLAYER_FACING_ANY", "BG_EVENT_PLAYER_FACING_NORTH", "BG_EVEN
           "BG_EVENT_PLAYER_FACING_EAST", "BG_EVENT_PLAYER_FACING_WEST"]
 
 
+TREE_VARS: dict[int, str] | None = None  # var value -> the name the target tree gives it
+
+
 def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
+    if kind == "vars" and TREE_VARS is not None:
+        return TREE_VARS.get(v) or hex(v)
     n = T[kind].get(str(v))
     if n is None and kind == "music":
         from . import export_music
@@ -303,6 +308,12 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
         rep["new_maps"] = export_newmaps.register(maps, tree, T, [translate._MAP_NAMES, export_encounters.MAPS], rom=rom if tilesets else None, rom_revision=rom.revision, game_code=rom.game_code)
     from .export import expansion_constants
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
+    global TREE_VARS
+    vh = tree / "include/constants/vars.h"
+    TREE_VARS = {}
+    if vh.exists():
+        for n, val in re.findall(r"#define\s+(VAR_\w+)\s+(0x[0-9A-Fa-f]+)", vh.read_text()):
+            TREE_VARS.setdefault(int(val, 16), n)
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
     VALID["movement"] = expansion_constants(tree, "event_object_movement.h", "MOVEMENT_TYPE_")
     VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")

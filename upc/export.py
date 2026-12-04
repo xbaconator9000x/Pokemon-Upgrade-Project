@@ -76,6 +76,10 @@ def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
     if mug:
         lines.append("Mugshot: " + mug)
     for mon in t["party"]:
+        if not (1 <= mon["level"] <= 100 and mon["iv"] <= 255 and mon["species"] != 0):
+            # not a party member: the hack's trainer table points at other data here
+            report.setdefault("bad_party_entries", []).append(const)
+            continue
         lines.append("")
         sp = _const("species", mon["species"], valid, report)
         held = _const("items", mon["held_item"], valid, report) if mon.get("held_item") else None
@@ -87,6 +91,8 @@ def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
             mv = _const("moves", m, valid, report) if m else None
             if mv:
                 lines.append("- " + mv)
+    if not any(l.startswith("SPECIES_") for l in lines):  # the format needs at least one member
+        lines += ["", STAND_IN_SPECIES, "Level: 1"]
     return "\n".join(lines) + "\n"
 
 

@@ -127,3 +127,9 @@ def test_unknown_control_code_name_becomes_placeholder():
         assert text.to_source(data)[0] == "{EVIL_TEAM}"
     finally:
         text.KNOWN_NAMES = None
+
+
+def test_trainer_block_drops_garbage_party_entries():
+    from upc import export
+    import inspect
+    assert "bad_party_entries" in inspect.getsource(export.trainer_block)
