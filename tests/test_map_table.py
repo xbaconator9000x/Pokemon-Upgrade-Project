@@ -83,3 +83,12 @@ def test_untouched_lookup_names_the_table():
 
 def test_without_the_lookup_the_rom_is_searched():
     assert firered.map_group_table(Rom(bytes(world(0x140000, 0, [2] * 24)))) == (0x140000, 0, False)
+
+
+def test_vanilla_var_names_survive_a_tree_that_defines_them_by_expression():
+    from upc import export_maps as em
+    tree = em._tree_vars("#define VARS_START 0x4000\n#define VAR_TEMP_0 (VARS_START + 0x0)\n"
+                         "#define VAR_NEW_NAME 0x4050\n#define VAR_REUSED 0x4060\n")
+    assert em._var_name(0x4000, "VAR_TEMP_0", *tree) == "VAR_TEMP_0"
+    assert em._var_name(0x4050, "VAR_GONE", *tree) == "VAR_NEW_NAME"
+    assert em._var_name(0x4070, "VAR_REUSED", *tree) == "0x4070"

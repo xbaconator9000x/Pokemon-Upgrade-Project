@@ -21,12 +21,25 @@ FACING = ["BG_EVENT_PLAYER_FACING_ANY", "BG_EVENT_PLAYER_FACING_NORTH", "BG_EVEN
           "BG_EVENT_PLAYER_FACING_EAST", "BG_EVENT_PLAYER_FACING_WEST"]
 
 
-TREE_VARS: dict[int, str] | None = None  # var value -> the name the target tree gives it
+TREE_VARS: tuple[dict[str, int], set[str]] | None = None  # the target tree's numbered vars, and every var it defines
+
+
+def _tree_vars(text: str) -> tuple[dict[str, int], set[str]]:
+    numbered = {n: int(v, 16) for n, v in re.findall(r"#define\s+(VAR_\w+)\s+(0x[0-9A-Fa-f]+)", text)}
+    return numbered, set(re.findall(r"#define\s+(VAR_\w+)", text))
+
+
+def _var_name(v: int, vanilla: str | None, numbered: dict[str, int], defined: set[str]) -> str:
+    """The retail name where the tree defines it (it may do so as an expression, as for the temporary vars), unless the tree
+    gives that name another number. Otherwise the tree's own name for the number."""
+    if vanilla in defined and numbered.get(vanilla, v) == v:
+        return vanilla
+    return next((n for n, x in numbered.items() if x == v), hex(v))
 
 
 def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
     if kind == "vars" and TREE_VARS is not None:
-        return TREE_VARS.get(v) or hex(v)
+        return _var_name(v, T[kind].get(str(v)), *TREE_VARS)
     n = T[kind].get(str(v))
     if n is None and kind == "music":
         from . import export_music
@@ -310,10 +323,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
     global TREE_VARS
     vh = tree / "include/constants/vars.h"
-    TREE_VARS = {}
-    if vh.exists():
-        for n, val in re.findall(r"#define\s+(VAR_\w+)\s+(0x[0-9A-Fa-f]+)", vh.read_text()):
-            TREE_VARS.setdefault(int(val, 16), n)
+    TREE_VARS = _tree_vars(vh.read_text() if vh.exists() else "")
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
     VALID["movement"] = expansion_constants(tree, "event_object_movement.h", "MOVEMENT_TYPE_")
     VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
