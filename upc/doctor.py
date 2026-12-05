@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import firered, firered_data as fd, scripts, translate
+from . import emerald, firered, firered_data as fd, scripts, translate
 from .export import TABLES
 from .export_effects import EFFECTS
 from .rom import Rom, RomError
@@ -76,8 +76,14 @@ def run(rom: Rom, tree: Path | None = None) -> dict:
     rep: dict = {"rom": {"file": rom.name, "game_code": rom.game_code, "revision": rom.revision, "size": rom.size,
                          "sha1": rom.sha1, "identified": rom.known_name},
                  "tables": {}, "unmapped": {}, "hack_signs": [], "problems": []}
+    if rom.is_rse_family:
+        rep["info"] = []
+        emerald.report(rom, rep)
+        if tree is not None:
+            rep["info"].append("the tree was ignored: there is no dry run for this game yet")
+        return rep
     if not rom.is_firered_family:
-        rep["problems"].append(f"{rom.game_code} is not a FireRed/LeafGreen ROM, nothing can be exported")
+        rep["problems"].append(f"{rom.game_code} is not a FireRed/LeafGreen or Ruby/Sapphire/Emerald ROM, nothing can be exported")
         rep["not_exported"] = []
         rep["verdict"] = "cannot export this ROM"
         return rep
@@ -237,6 +243,10 @@ def render(rep: dict) -> str:
     if rep["tables"]:
         ok = [n for n, i in rep["tables"].items() if i["found"]]
         L.append(f"tables   found {len(ok)} of {len(rep['tables'])}: " + ", ".join(ok))
+    for n, t in rep["tables"].items():
+        if "offset" in t:  # the Ruby/Sapphire/Emerald reader says where each table is and how long
+            sample = f" ({', '.join(t['sample'])})" if t.get("sample") else ""
+            L.append(f"TABLE    {n}: 0x{t['offset']:x}, {t['entries']} entries{sample}")
     for p in rep["problems"]:
         L.append(f"PROBLEM  {p}")
     for kind, d in rep["unmapped"].items():

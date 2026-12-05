@@ -149,7 +149,8 @@ def _hdr_ok(rom: Rom, o: int | None) -> bool:
         return False
     if rom.u32(o + 12) != 0 and con is None:
         return False
-    return (music < 0x1000 or music == 0xFFFF) and lid < 0x400
+    no_music = (0xFFFF, 0x7FFF) if rom.is_rse_family else (0xFFFF,)  # Ruby, Sapphire and Emerald also use 0x7FFF
+    return (music < 0x1000 or music in no_music) and lid < 0x400
 
 
 def _group_ok(rom: Rom, arr: int | None) -> bool:

@@ -13,6 +13,9 @@ ROM_BASE = 0x08000000
 KNOWN_ROMS = {
     "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc": "FireRed (USA) v1.0 [BPRE rev0]",
     "dd5945db9b930750cb39d00c84da8571feebf417": "FireRed (USA) v1.1 [BPRE rev1]",
+    "f3ae088181bf583e55daf962a92bb46f4f1d07b7": "Emerald (USA, Europe) [BPEE rev0]",
+    "610b96a9c9a7d03d2bafb655e7560ccff1a6d894": "Ruby (USA, Europe) v1.1 [AXVE rev1]",
+    "89b45fb172e6b55d51fc0e61989775187f6fe63c": "Sapphire (USA, Europe) rev 2 [AXPE rev2]",
 }
 
 
@@ -74,6 +77,10 @@ class Rom:
     @property
     def is_firered_family(self) -> bool:
         return self.game_code in ("BPRE", "BPGE")
+
+    @property
+    def is_rse_family(self) -> bool:
+        return self.game_code in ("BPEE", "AXVE", "AXPE")
 
     def referenced(self) -> set[int]:
         """File offsets that some aligned word of the ROM points at (built once). A hack that moves or lengthens a table

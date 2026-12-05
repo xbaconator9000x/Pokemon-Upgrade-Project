@@ -1,0 +1,147 @@
+"""Minimal Ruby, Sapphire and Emerald (AXVE, AXPE, BPEE) reader: find the main tables and say what was found.
+
+It reuses the name based anchors of upc/firered.py, since the species (11 byte), move and ability (13 byte) names, items
+(44 bytes), base stats, move data, trainer and map header layouts are the ones FireRed has. Only the table lengths differ.
+Nothing is exported from these games yet.
+"""
+
+from __future__ import annotations
+
+from . import firered as fr, species_names, text
+from .rom import Rom, RomError
+
+ABILITY_NAME_LEN = 13
+NUM_SPECIES = 412
+NUM_MOVES = 355
+NUM_ABILITIES = 78
+NUM_ITEMS = {"BPEE": 377, "AXVE": 349, "AXPE": 349}
+NUM_TRAINERS = {"BPEE": 855, "AXVE": 694, "AXPE": 694}
+NUM_MAPS = {"BPEE": 518, "AXVE": 394, "AXPE": 394}
+NUM_MAP_GROUPS = 34
+
+
+def _fits(rom: Rom, o: int, size: int, what: str) -> int:
+    if o + size > rom.size:
+        raise RomError(f"{what}: the table runs past the end of the ROM")
+    return o
+
+
+def _check_data(rom: Rom, o: int, stride: int, first: list[bytes], what: str) -> int:
+    """The data anchors accept a single matching entry, which in a rebuilt hack can be chance. Two of the first three
+    entries must sit at the retail stride."""
+    if sum(rom.raw(o + (k + 1) * stride, len(s)) == s for k, s in enumerate(first)) < 2:
+        raise RomError(f"{what}: only a chance match, the first entries are not at the retail spacing (changed layout?)")
+    return o
+
+
+def _names(rom: Rom, o: int, size: int, retail: int, what: str) -> dict:
+    """A names table; `entries` runs past the retail count when a title case hack made it longer."""
+    _fits(rom, o, retail * size, what)
+    names = species_names._read_names(rom, o, size, retail - 12, retail)
+    return {"offset": o, "entries": max(retail, max(names, default=0) + 1), "retail": retail,
+            "sample": [text.decode(rom.raw(o + k * size, size)) for k in (1, 2, 3)]}
+
+
+def species_name_table(rom: Rom) -> dict:
+    return _names(rom, fr.anchor_species_names(rom), fr.SPECIES_NAME_LEN, NUM_SPECIES, "species names")
+
+
+def move_name_table(rom: Rom) -> dict:
+    return _names(rom, fr.anchor_move_names(rom), fr.MOVE_NAME_LEN, NUM_MOVES, "move names")
+
+
+def ability_name_table(rom: Rom) -> dict:
+    o = fr.anchor_names(rom, ["stench", "drizzle", "speed boost"], ABILITY_NAME_LEN, "ability names")
+    return _names(rom, o, ABILITY_NAME_LEN, NUM_ABILITIES, "ability names")
+
+
+def base_stats_table(rom: Rom) -> dict:
+    o = _check_data(rom, fr.anchor_base_stats(rom), fr.BASESTATS_STRUCT,
+                    [bytes([45, 49, 49, 45, 65, 65, 12, 3]), bytes([60, 62, 63, 60, 80, 80, 12, 3]),
+                     bytes([80, 82, 83, 80, 100, 100, 12, 3])], "base stats")
+    _fits(rom, o, NUM_SPECIES * fr.BASESTATS_STRUCT, "base stats")
+    return {"offset": o, "entries": NUM_SPECIES, "retail": NUM_SPECIES}
+
+
+def move_data_table(rom: Rom) -> dict:
+    o = _check_data(rom, fr.anchor_moves(rom), fr.MOVE_STRUCT,
+                    [bytes([0, 40, 0, 100, 35]), bytes([43, 50, 1, 100, 25]), bytes([0, 15, 0, 85, 10])], "move data")
+    _fits(rom, o, NUM_MOVES * fr.MOVE_STRUCT, "move data")
+    return {"offset": o, "entries": NUM_MOVES, "retail": NUM_MOVES}
+
+
+def item_table(rom: Rom) -> dict:
+    o, retail = fr.anchor_items(rom), NUM_ITEMS[rom.game_code]
+    _fits(rom, o, retail * fr.ITEM_STRUCT, "items")
+    n = retail
+    while o + (n + 1) * fr.ITEM_STRUCT <= rom.size and rom.u16(o + n * fr.ITEM_STRUCT + 14) == n:
+        n += 1
+    return {"offset": o, "entries": n, "retail": retail,
+            "sample": [text.decode(rom.raw(o + k * fr.ITEM_STRUCT, 14)) for k in (1, 2, 3)]}
+
+
+def trainer_table(rom: Rom) -> dict:
+    o = fr.anchor_trainers(rom)
+    n = 1
+    while o + (n + 1) * fr.TRAINER_STRUCT <= rom.size:
+        e = o + n * fr.TRAINER_STRUCT
+        if not (rom.u8(e) < 4 and 0 < rom.u32(e + 32) <= 6 and rom.u32(e + 24) <= 1 and rom.ptr_at(e + 36) is not None):
+            break
+        n += 1
+    return {"offset": o, "entries": n, "retail": NUM_TRAINERS[rom.game_code],
+            "sample": [text.decode(rom.raw(o + k * fr.TRAINER_STRUCT + 4, 12)) for k in (1, 2, 3)]}
+
+
+def map_table(rom: Rom) -> dict:
+    m = fr.read_maps(rom)
+    return {"offset": m["group_table_offset"], "entries": len(m["maps"]), "retail": NUM_MAPS[rom.game_code],
+            "groups": m["groups"]}
+
+
+TABLES = {
+    "species_names": species_name_table,
+    "base_stats": base_stats_table,
+    "move_names": move_name_table,
+    "move_data": move_data_table,
+    "ability_names": ability_name_table,
+    "items": item_table,
+    "trainers": trainer_table,
+    "maps": map_table,
+}
+
+
+def report(rom: Rom, rep: dict) -> dict:
+    """Fill a doctor report for a Ruby, Sapphire or Emerald ROM."""
+    rep["info"] = ["Ruby/Sapphire/Emerald support is a reader only: nothing is exported from this game yet, "
+                   "and scripts, learnsets, evolutions, graphics and encounters are not checked"]
+    if rom.size > 0x1000000:
+        rep["hack_signs"].append(f"ROM is {rom.size // 1024 // 1024} MB, the original is 16 MB (expanded ROM)")
+    if not rom.known_name:
+        rep["info"].append("hash is not a known clean retail dump (a hack, a decomp build or an unlisted dump)")
+    for name, fn in TABLES.items():
+        try:
+            t = fn(rom)
+        except Exception as e:  # one damaged table must not stop the rest of the report
+            msg = str(e) if isinstance(e, RomError) else f"{type(e).__name__}: {e}"
+            rep["tables"][name] = {"found": False, "error": msg}
+            rep["problems"].append(f"{name}: {msg}")
+            continue
+        rep["tables"][name] = {"found": True, **t}
+        if t["entries"] > t["retail"]:
+            rep["hack_signs"].append(f"{name}: {t['entries']} entries, retail has {t['retail']}")
+        elif t["entries"] < t["retail"]:
+            rep["hack_signs"].append(f"{name}: only {t['entries']} entries read, retail has {t['retail']}")
+    maps = rep["tables"]["maps"]
+    if maps["found"] and maps["groups"] != NUM_MAP_GROUPS:
+        rep["hack_signs"].append(f"{maps['groups']} map groups, retail has {NUM_MAP_GROUPS}")
+    rep["not_exported"] = []
+    found = sum(t["found"] for t in rep["tables"].values())
+    if found < len(TABLES):
+        rep["verdict"] = f"partly readable: {found} of {len(TABLES)} tables found; nothing can be exported yet"
+    elif rep["hack_signs"]:
+        rep["verdict"] = "all tables found, with signs of changes; nothing can be exported yet"
+    elif rom.known_name:
+        rep["verdict"] = "clean retail ROM, all tables found; nothing can be exported yet"
+    else:
+        rep["verdict"] = "all tables found; nothing can be exported yet"
+    return rep

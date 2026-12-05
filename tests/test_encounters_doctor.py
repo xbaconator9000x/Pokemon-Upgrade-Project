@@ -63,8 +63,8 @@ def test_trainer_class_lines(tmp_path, monkeypatch):
 
 def test_doctor_rejects_other_games():
     d = bytearray(0x200)
-    d[0xAC:0xB0] = b"AXVE"
-    rep = doctor.run(Rom(bytes(d), "ruby.gba"))
+    d[0xAC:0xB0] = b"AFEE"
+    rep = doctor.run(Rom(bytes(d), "other.gba"))
     assert rep["problems"] and "not a FireRed" in rep["problems"][0]
     assert "verdict" not in rep or True
 

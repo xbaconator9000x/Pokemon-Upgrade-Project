@@ -42,6 +42,9 @@ cd pokemon-upgrade-project
 python3 -m upc doctor /path/to/your.gba /path/to/expansion
 ```
 
+On Ruby, Sapphire and Emerald `doctor` only reports the main tables it can find (names, base stats, move data, items,
+trainers, maps). Nothing can be exported from those games yet.
+
 `doctor` finds every table the exporter reads, lists values that have no counterpart in the expansion (a species, move,
 item, trainer class or map the constant tables do not know), and flags signs of binary hacks: an expanded ROM, scripts that
 do not decode with vanilla commands, a table whose first entries were edited so it could not be anchored. With the
