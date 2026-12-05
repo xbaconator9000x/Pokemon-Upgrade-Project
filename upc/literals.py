@@ -90,6 +90,11 @@ def _data() -> dict:
     return _cache
 
 
+def slots(rom: Rom, key: str) -> list[int]:
+    """The retail places of the code words for `key` in this game and revision."""
+    return _data().get(version_key(rom), {}).get(key, [])
+
+
 def lookup(rom: Rom, key: str) -> int | None:
     """The address the code words for `key` agree on (the most common valid pointer), or None."""
     slots = _data().get(version_key(rom), {}).get(key)

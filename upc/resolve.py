@@ -147,6 +147,43 @@ def _resolve_static(hack: bytes, base: bytes, decomp: Path, tree: Path, rep: dic
             f.write_bytes(new)
 
 
+def _flip_tile(tile: bytes, bpp: int, h: bool, v: bool) -> bytes:
+    rows = [tile[y * bpp:(y + 1) * bpp] for y in range(8)]  # a row of 8 pixels is `bpp` bytes
+    if h:
+        rows = [bytes((b & 15) << 4 | b >> 4 if bpp == 4 else b for b in row[::-1]) for row in rows]
+    return b"".join(rows[::-1] if v else rows)
+
+
+def repack_tiles(tiles: bytes, tilemap: bytes, bpp: int, capacity: int) -> tuple[bytes, bytes]:
+    """Fit a longer picture into `capacity` tiles without changing what is on screen: keep only the tiles the tilemap shows,
+    store copies and mirror images once, and point the tilemap at the new places. Tile 0 stays first. Raises ValueError
+    when the picture still does not fit, or when the tilemap shows tiles that are not in the picture."""
+    per = 8 * bpp
+    count = len(tiles) // per
+    kept: list[bytes] = []
+    seen: dict[bytes, tuple[int, int]] = {}  # tile as shown -> (new index, flip bits)
+
+    def place(i: int) -> tuple[int, int]:
+        tile = tiles[i * per:(i + 1) * per]
+        if tile not in seen:
+            for h, v in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                seen.setdefault(_flip_tile(tile, bpp, h, v), (len(kept), h << 10 | v << 11))
+            kept.append(tile)
+        return seen[tile]
+
+    if count:
+        place(0)
+    out = []
+    for e in struct.unpack(f"<{len(tilemap) // 2}H", tilemap[:len(tilemap) // 2 * 2]):
+        if e & 0x3FF >= count:
+            raise ValueError(f"its tilemap shows tile {e & 0x3FF}, past the picture's {count}")
+        i, flips = place(e & 0x3FF)
+        out.append((e & 0xFC00 ^ flips) | i)
+    if len(kept) > capacity:
+        raise ValueError(f"it shows {len(kept)} different tiles, the expansion has room for {capacity}")
+    return b"".join(kept) + bytes((capacity - len(kept)) * per), struct.pack(f"<{len(out)}H", *out)
+
+
 def title_pointers(base: bytes, hack: bytes, map_text: str) -> dict[str, int]:
     """Where the hack points each title screen asset: symbol -> file offset. A symbol no code word names stays where the base has it."""
     syms = {n: a for a, n in codediff.parse_symbols(map_text)}
@@ -178,6 +215,7 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
             pals[rel.rsplit("/", 1)[1].split(".")[0]] = hack[ptr[name]:ptr[name] + 32 * n]
     pending: list[tuple[str, str, str, int, bytes, bool]] = []  # (group, rel, symbol, offset, data, same)
     bad_groups: set[str] = set()
+    remapped: dict[str, bytes] = {}  # tilemaps rewritten because their picture was repacked
     for name, (rel, kind, n) in assets.items():
         group = rel.rsplit("/", 1)[1].split(".")[0]  # a picture, its palette and its tilemap are used together
         if name not in ptr:
@@ -193,7 +231,7 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                 new = _pal_text(hack[off:off + 32 * n], n, f.read_text()).encode()
                 same = new.splitlines()[3:3 + 16 * n] == f.read_bytes().splitlines()[3:3 + 16 * n]
             elif kind == "map":
-                new = lz77_decompress(hack, off)
+                new = remapped.get(name) or lz77_decompress(hack, off)
                 if not new:
                     raise ValueError("empty data in the hack")
                 same = new == f.read_bytes()
@@ -211,6 +249,18 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                 cols, px_new, px_old = w // 8, _png_pixels(new), _png_pixels(old)
                 if len(px_new) < len(px_old):         # a shorter picture is padded with blank rows to the size the code expects
                     tiles = tiles + bytes((len(px_old) - len(px_new)) * w * n // 8)
+                    new = _indexed_png(tiles, n, w // 8, rgb)
+                    px_new = _png_pixels(new)
+                if len(px_new) > len(px_old):         # a longer picture must be repacked, along with its tilemap
+                    size = f"picture is {len(px_new)} rows in the hack, {len(px_old)} in the expansion"
+                    partner = name.removesuffix("Tiles") + "Map"
+                    if partner not in ptr or not (tree / assets[partner][0]).exists():
+                        raise ValueError(f"{size}, and it has no tilemap to repack it with")
+                    try:
+                        tiles, remapped[partner] = repack_tiles(tiles, lz77_decompress(hack, ptr[partner]), n,
+                                                                w * len(px_old) // 64)
+                    except ValueError as e:
+                        raise ValueError(f"{size}, and {e}") from None
                     new = _indexed_png(tiles, n, w // 8, rgb)
                     px_new = _png_pixels(new)
                 if len(px_new) != len(px_old):        # the expansion's code expects this picture's size

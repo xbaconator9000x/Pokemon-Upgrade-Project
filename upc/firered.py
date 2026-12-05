@@ -8,7 +8,7 @@ first entries of a table will fail its anchor; that is reported, not guessed.
 from __future__ import annotations
 
 from . import literals, text
-from .rom import Rom, RomError
+from .rom import ROM_BASE, Rom, RomError
 
 NUM_SPECIES = 412  # the retail count; a hack can have more, see species_count
 NUM_MOVES = 355
@@ -138,12 +138,14 @@ def anchor_trainers(rom: Rom) -> int:
     raise RomError("could not anchor trainers")
 
 
-def _hdr_ok(rom: Rom, o: int | None) -> bool:
+def _hdr_ok(rom: Rom, o: int | None, bare: bool = False) -> bool:
+    """Whether `o` looks like a map header. `bare` also takes a map with no events at all, which hacks add; it is only used
+    once the group table is known, since it makes a search of the whole ROM too easy to satisfy."""
     if o is None or o + 28 > rom.size:
         return False
     lay, ev, sc, con = (rom.ptr_at(o + 4 * i) for i in range(4))
     music, lid = rom.u16(o + 16), rom.u16(o + 18)
-    if lay is None or ev is None:
+    if lay is None or (ev is None and not (bare and rom.u32(o + 4) == 0)):
         return False
     if rom.u32(o + 8) != 0 and sc is None:  # hack-added maps often have no map script table at all
         return False
@@ -153,15 +155,99 @@ def _hdr_ok(rom: Rom, o: int | None) -> bool:
     return (music < 0x1000 or music in no_music) and lid < 0x400
 
 
-def _group_ok(rom: Rom, arr: int | None) -> bool:
+def _group_ok(rom: Rom, arr: int | None, bare: bool = False) -> bool:
     """A map group array: points at a map header, or is a freed array a hack left in the table (an empty group)."""
     if arr is None:
         return False
-    return _hdr_ok(rom, rom.ptr_at(arr)) or (arr + 4 <= rom.size and rom.u32(arr) in (0xF7F7F7F7, 0xFFFFFFFF))
+    return _hdr_ok(rom, rom.ptr_at(arr), bare) or (arr + 4 <= rom.size and rom.u32(arr) in (0xF7F7F7F7, 0xFFFFFFFF))
+
+
+# Overworld_GetMapHeaderByGroupAndId as every retail FireRed and LeafGreen compiles it; its literal word follows at once
+_GET_MAP_HEADER = bytes.fromhex("00040904034a800b80180068890b091808687047")
 
 
 def anchor_map_groups(rom: Rom) -> int:
     """Find gMapGroups: a table of pointers to arrays of pointers to map headers."""
+    return map_group_table(rom)[0]
+
+
+def map_group_table(rom: Rom) -> tuple[int, int, bool]:
+    """(offset, key, rebuilt) of the map group table. Each word of the table XOR the key is a pointer to a group array; the key is 0
+    unless a hack scrambled the table. The game's own map header lookup is asked first, since a hack that rebuilds the table
+    can leave an old one behind that looks just as good. The whole ROM is searched only when that lookup says nothing. `rebuilt` means the hack replaced the lookup itself."""
+    found = _groups_from_code(rom)
+    if found:
+        return found
+    return literals.track(rom, "anchor_map_groups", lambda: _scan_map_groups(rom)), 0, False
+
+
+def _group_array(rom: Rom, table: int, key: int, i: int) -> int | None:
+    o = table + 4 * i
+    if o < 0 or o + 4 > rom.size:
+        return None
+    v = rom.u32(o) ^ key
+    return rom.off(v) if rom.is_ptr(v) else None
+
+
+def _group_arrays(rom: Rom, table: int, key: int) -> list[int]:
+    """The group arrays: walk until the table stops pointing at valid ones. A freed array at the end is not a group."""
+    arrays: list[int] = []
+    while len(arrays) < 256:
+        a = _group_array(rom, table, key, len(arrays))
+        if not _group_ok(rom, a, True):
+            break
+        arrays.append(a)
+    while arrays and not _hdr_ok(rom, rom.ptr_at(arrays[-1]), True):
+        arrays.pop()
+    return arrays
+
+
+def _thumb_literals(rom: Rom, o: int, limit: int = 32) -> list[int]:
+    """The words a short Thumb function loads from its literal pool, up to its first return."""
+    out = []
+    for p in range(o, min(o + 2 * limit, rom.size - 1), 2):
+        op = rom.u16(p)
+        if op & 0xF800 == 0x4800:  # ldr rd, [pc, #imm]
+            q = ((p + 4) & ~3) + 4 * (op & 0xFF)
+            if q + 4 <= rom.size:
+                out.append(rom.u32(q))
+        if op & 0xFF87 == 0x4700:  # bx
+            break
+    return out
+
+
+def _groups_from_code(rom: Rom) -> tuple[int, int, bool] | None:
+    """Read the table from Overworld_GetMapHeaderByGroupAndId, at its retail place. Either the function is untouched and its
+    literal names the table, or the hack overwrote its start with a jump (`ldr rN, [pc]; bx rN`) to a replacement, whose
+    literals hold the table and, when the table is scrambled, the XOR key."""
+    candidates: list[tuple[int, int, bool]] = []
+    for slot in literals.slots(rom, "anchor_map_groups"):
+        fn = slot - len(_GET_MAP_HEADER)
+        if fn < 0 or slot + 4 > rom.size:
+            continue
+        if rom.raw(fn, len(_GET_MAP_HEADER)) == _GET_MAP_HEADER:
+            t = rom.ptr_at(slot)
+            if t is not None:
+                candidates.append((t, 0, False))
+            continue
+        op = rom.u16(fn)
+        if fn % 4 or op & 0xF8FF != 0x4800 or rom.u16(fn + 2) != 0x4700 | (op >> 8 & 7) << 3:
+            continue
+        target = rom.ptr_at(fn + 4)
+        if target is None:
+            continue
+        words = _thumb_literals(rom, target & ~1)
+        tables = [rom.off(w) for w in words if rom.is_ptr(w) and w % 4 == 0]
+        candidates += [(t, k, True) for t in tables for k in [0] + [w for w in words if w != rom.off(t) + ROM_BASE]]
+    best, size = None, 0
+    for t, k, rebuilt in candidates:
+        arrays = _group_arrays(rom, t, k)
+        if len(arrays) >= 20 and len(arrays) > size:
+            best, size = (t, k, rebuilt), len(arrays)
+    return best
+
+
+def _scan_map_groups(rom: Rom) -> int:
     runs: list[tuple[int, int]] = []
     lo, hi = 0x100000, rom.size - 4  # modern-compiler builds place data elsewhere, so scan the whole ROM
     for o in range(lo, hi, 4):
@@ -177,7 +263,7 @@ def anchor_map_groups(rom: Rom) -> int:
             runs.append((n, o))
     if not runs:
         raise RomError("could not anchor map groups")
-    runs = [(n, o) for n, o in runs if _arrays_are_headers(rom, o, n)] or runs
+    runs = [(n, o) for n, o in runs if _arrays_are_headers(rom, [rom.ptr_at(o + 4 * i) for i in range(n)])] or runs
     pointed = set(rom.live([o for _, o in runs]))
     return max((r for r in runs if r[1] in pointed), key=lambda r: (r[0], -r[1]))[1]
 
@@ -187,10 +273,10 @@ def _hole(rom: Rom, o: int) -> bool:
     return o + 4 <= rom.size and rom.u32(o) in (0xFFFFFFFF, 0xF7F7F7F7, 0)
 
 
-def _arrays_are_headers(rom: Rom, o: int, n: int) -> bool:
+def _arrays_are_headers(rom: Rom, arrays: list[int]) -> bool:
     """In a real group table every word of every array points at a map header. A run inside one group array (whose words are
     headers, not arrays) passes the loose per-entry test but fails this one."""
-    arrs = sorted({rom.ptr_at(o + 4 * i) for i in range(n)} - {None})
+    arrs = sorted(set(arrays) - {None})
     good = tot = 0
     for k, a in enumerate(arrs):
         if rom.u32(a) in (0xF7F7F7F7, 0xFFFFFFFF):
@@ -397,16 +483,8 @@ def _read_events(rom: Rom, ev: int) -> dict:
 
 
 def read_maps(rom: Rom) -> dict:
-    groups_off = anchor_map_groups(rom)
-    # group count: walk until the table stops pointing at valid arrays
-    arrays = []
-    while True:
-        a = rom.ptr_at(groups_off + 4 * len(arrays))
-        if not _group_ok(rom, a):
-            break
-        arrays.append(a)
-    while arrays and not _hdr_ok(rom, rom.ptr_at(arrays[-1])):
-        arrays.pop()
+    groups_off, key, rebuilt = map_group_table(rom)
+    arrays = _group_arrays(rom, groups_off, key)
     rom.ledger.claim(groups_off, 4 * len(arrays), "map_groups")
     maps, layouts = [], {}
     for g, arr in enumerate(arrays):
@@ -419,11 +497,16 @@ def read_maps(rom: Rom) -> dict:
             if end is not None and o >= end:
                 break
             h = rom.ptr_at(o)
+            if rebuilt:  # written out whole: no holes, no stale copies to run into, and maps may be listed twice
+                if not _hdr_ok(rom, h, True):
+                    break
+                n += 1
+                continue
             if h is None and _hole(rom, o) and (end is not None or any(
-                    (q := rom.ptr_at(o + 4 * k)) is not None and _hdr_ok(rom, q) for k in range(1, 64))):
+                    (q := rom.ptr_at(o + 4 * k)) is not None and _hdr_ok(rom, q, True) for k in range(1, 64))):
                 n += 1  # a deleted map; the group goes on after it
                 continue
-            if h is None or not _hdr_ok(rom, h) or (n and h in others):  # `others`: the old copy of a moved array
+            if h is None or not _hdr_ok(rom, h, True) or (n and h in others):  # `others`: the old copy of a moved array
                 break
             n += 1
         while n and rom.ptr_at(arr + 4 * (n - 1)) is None:
@@ -478,5 +561,5 @@ def read_maps(rom: Rom) -> dict:
             if ev_off is not None:
                 entry["events"] = _read_events(rom, ev_off)
             maps.append(entry)
-    return {"group_table_offset": groups_off, "groups": len(arrays),
+    return {"group_table_offset": groups_off, "group_table_key": key, "groups": len(arrays),
             "maps": maps, "layouts": sorted(layouts.values(), key=lambda x: x["offset"])}
