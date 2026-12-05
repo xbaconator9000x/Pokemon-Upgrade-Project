@@ -322,8 +322,9 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     from .export import expansion_constants
     VALID["flags"] = expansion_constants(tree, "flags.h", "FLAG_")
     global TREE_VARS
-    vh = tree / "include/constants/vars.h"
-    TREE_VARS = _tree_vars(vh.read_text() if vh.exists() else "")
+    # vars.h first, so its names win by number; the FireRed names can live in another header
+    headers = sorted((tree / "include/constants").glob("*.h"), key=lambda p: (p.name != "vars.h", p.name))
+    TREE_VARS = _tree_vars("\n".join(p.read_text(errors="replace") for p in headers))
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
     VALID["movement"] = expansion_constants(tree, "event_object_movement.h", "MOVEMENT_TYPE_")
     VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
