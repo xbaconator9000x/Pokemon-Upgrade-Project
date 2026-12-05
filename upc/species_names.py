@@ -15,6 +15,7 @@ from .export import TABLES
 from .rom import Rom, RomError
 
 MAX_SPECIES = 2048
+BATTLE_FORM = re.compile(r"_(MEGA|MEGA_[XYZ]|GMAX|PRIMAL)$")  # never the species a hack's plain name means
 
 
 def norm(name: str) -> str:
@@ -38,6 +39,7 @@ def tree_species(tree: Path, all_names: dict | None = None) -> dict[str, str]:
         heads = list(re.finditer(r"^    \[(SPECIES_\w+)\]\s*=", t, re.M))
         for h, nxt in zip(heads, heads[1:] + [None]):
             body = t[h.end():nxt.start() if nxt else len(t)]
+            body = re.split(r"^#define\b", body, maxsplit=1, flags=re.M)[0]  # a family macro between two entries is neither's
             n = re.search(r'\.speciesName\s*=\s*_\("([^"]*)"\)', body)  # the species' own name, up to the next species
             if not n:
                 continue
@@ -79,6 +81,48 @@ def hack_names(rom: Rom) -> dict[int, str]:
             continue
         bad = 0
         out[i] = s
+    return out
+
+
+def species_count(rom: Rom) -> int:
+    """Species entries (id 0 included) in the hack's data tables: as far as the names table reads as names, bounded by the
+    unbroken run of the level-up learnset pointer table (a vanilla names table runs straight into the move names). Never below
+    the retail 412, which is also the answer when either table cannot be found."""
+    cached = getattr(rom, "_species_count", None)
+    if cached is None:
+        from . import firered_data
+        cached = firered.NUM_SPECIES
+        try:
+            last = max(hack_names(rom), default=0)
+            base = firered_data.anchor_level_up(rom)
+            run = 0
+            while run < MAX_SPECIES and rom.ptr_at(base + 4 * run) is not None:
+                run += 1
+            cached = max(cached, min(last + 1, run))
+        except RomError:
+            pass
+        rom._species_count = cached
+    return cached
+
+
+def data_ids(rom: Rom, tree: Path, resolve, present) -> dict[int, str]:
+    """id -> constant for the species data exporters. Retail ids go through `resolve` (the shared table). An added id counts
+    only when its name matches an expansion species that no lower id already holds: hacks give their forms the base species'
+    name, and a form's data must not land on the base species. `present` are the ids of the table being exported: when
+    none of them is past retail there is nothing to add."""
+    out = {i: c for i in range(1, firered.NUM_SPECIES) if (c := resolve(i))}
+    if max(present, default=0) < firered.NUM_SPECIES:
+        return out
+    count = species_count(rom)
+    from .export_species import aliases
+    al = aliases(tree, "species.h", "SPECIES_")
+    known, names = tree_species(tree), hack_names(rom)
+    taken = set(out.values())
+    for i in range(firered.NUM_SPECIES, count):
+        c = known.get(norm(names[i])) if i in names else None
+        if c and (c := al.get(c, c)) not in taken and not BATTLE_FORM.search(c):
+            out[i] = c
+            taken.add(c)
     return out
 
 
@@ -171,7 +215,7 @@ def apply(rom: Rom, tree: Path) -> dict:
     """Update the shared id -> constant table from the hack's names. Returns what changed."""
     names = hack_names(rom)
     if names.get(1, "").isupper():  # a vanilla style table: what follows the 411th name is another table
-        names = {i: n for i, n in names.items() if i < firered.NUM_SPECIES}
+        names = {i: n for i, n in names.items() if i < species_count(rom)}
     of: dict[str, str] = {}
     known = tree_species(tree, of)
     table = TABLES["species"]

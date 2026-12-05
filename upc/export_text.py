@@ -98,7 +98,7 @@ def export_species_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     to_dex = fd.read_species_to_dex(rom)
     dex = fd.read_dex_entries(rom)
     roms = {}
-    for s in firered.read_species(rom):
+    for s in firered.read_species(rom, firered.NUM_SPECIES):
         n = sp(s["id"])
         if n:
             roms[n] = s
@@ -252,7 +252,7 @@ def export_species_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     to_dex = fd.read_species_to_dex(rom)
     dex = fd.read_dex_entries(rom)
     roms = {}
-    for s in firered.read_species(rom):
+    for s in firered.read_species(rom, firered.NUM_SPECIES):
         n = sp(s["id"])
         if n:
             roms[n] = s

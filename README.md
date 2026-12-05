@@ -102,6 +102,8 @@ By `export --all`:
 - Trainers: parties, classes, AI, bag items, class names and prize money.
 - Trainer front pictures, including new ones your hack added.
 - Species stats, names, Pokedex text, height, weight, body colour and held items, for the original species.
+- Stats, level-up moves, egg moves and evolutions for species your hack added, where the expansion has a species of the
+  same name.
 - Level-up moves, egg moves, TM/HM move lists, TM/HM and tutor compatibility, and evolutions.
 - Moves: power, type, accuracy, PP, priority, effects, effect chances, King's Rock, names and descriptions.
 - Items: prices, names, descriptions and icons. Ability names and descriptions.
@@ -123,7 +125,10 @@ By `resolve` (needs the vanilla ROM and pokefirered build):
 
 - Custom code: new battle mechanics, engine features, inserted routines. This includes most of what CFRU style hacks add.
   `codediff` helps you find it, but you port it yourself.
-- Species, moves and items your hack added beyond the original ones, including their pictures and cries.
+- Pictures, cries, names and Pokedex text of species your hack added. Species with no namesake in the expansion, and
+  extra forms that share a name, aren't carried at all.
+- TM, HM and tutor compatibility for hacks with more than the original species (the expansion's lists are kept).
+- Moves and items your hack added beyond the original ones, apart from references to ones the expansion has by name.
 - Trainers added past the original 743 slots.
 - Sound effects and sound driver changes.
 - Trainer back pictures.

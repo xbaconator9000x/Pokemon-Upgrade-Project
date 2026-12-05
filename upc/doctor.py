@@ -54,8 +54,9 @@ def _extensions(rom: Rom, trainers: list | None) -> list[str]:
     try:
         n = fg.species_pic_entries(rom)
         if n > fg.ICON_TABLE_ENTRIES:
-            out.append(f"the species picture table has {n} entries, retail has {fg.ICON_TABLE_ENTRIES}: species the hack added "
-                       "are not carried")
+            out.append(f"the species picture table has {n} entries, retail has {fg.ICON_TABLE_ENTRIES}: stats, learnsets and "
+                       "evolutions of added species are carried where the expansion has a species of that name, their pictures "
+                       "and text are not")
     except RomError:
         pass  # the species graphics table check reports it
     if trainers:

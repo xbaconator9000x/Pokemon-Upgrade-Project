@@ -10,7 +10,7 @@ from __future__ import annotations
 from . import literals, text
 from .rom import Rom, RomError
 
-NUM_SPECIES = 412
+NUM_SPECIES = 412  # the retail count; a hack can have more, see species_count
 NUM_MOVES = 355
 NUM_ITEMS = 375
 NUM_TRAINERS = 743
@@ -202,13 +202,21 @@ def _arrays_are_headers(rom: Rom, o: int, n: int) -> bool:
 
 
 # ---- readers ---------------------------------------------------------------
-def read_species(rom: Rom) -> list[dict]:
+def species_count(rom: Rom) -> int:
+    """How many species entries (id 0 included) the hack's data tables hold; never below the retail 412."""
+    from . import species_names
+    return species_names.species_count(rom)
+
+
+def read_species(rom: Rom, count: int | None = None) -> list[dict]:
+    count = species_count(rom) if count is None else count
     stats = anchor_base_stats(rom)
     names = anchor_species_names(rom)
-    rom.ledger.claim(stats, NUM_SPECIES * BASESTATS_STRUCT, "base_stats")
-    rom.ledger.claim(names, NUM_SPECIES * SPECIES_NAME_LEN, "species_names")
+    count = min(count, (rom.size - stats) // BASESTATS_STRUCT)
+    rom.ledger.claim(stats, count * BASESTATS_STRUCT, "base_stats")
+    rom.ledger.claim(names, count * SPECIES_NAME_LEN, "species_names")
     out = []
-    for i in range(NUM_SPECIES):
+    for i in range(count):
         o = stats + i * BASESTATS_STRUCT
         r = rom.raw(o, BASESTATS_STRUCT)
         out.append(

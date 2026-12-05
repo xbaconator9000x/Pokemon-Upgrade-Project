@@ -25,6 +25,8 @@ EGG_OFFSET = 20000
 LEVEL_UP_END = 0xFFFF
 EVO_STRUCT = 8
 EVOS_PER_MON = 5
+EVOS_PER_MON_WIDE = 16
+FORM_CHANGE_METHODS = (253, 254)  # CFRU's Gigantamax and Mega entries, which are not evolutions
 DEX_STRUCT = 0x24
 
 # vanilla signature values (first TM/HM moves, first tutor moves, Bulbasaur/Ivysaur masks)
@@ -105,17 +107,20 @@ def _level_up_list(rom: Rom, p: int, sp: int, wide: bool) -> tuple[list[tuple[in
     return lst, step * n
 
 
-def read_level_up(rom: Rom) -> dict[int, list[tuple[int, int]]]:
-    """species id -> [(level, move id)] in ROM order."""
+def read_level_up(rom: Rom, count: int | None = None) -> dict[int, list[tuple[int, int]]]:
+    """species id -> [(level, move id)] in ROM order. An added species whose list cannot be read is left out."""
+    count = firered.species_count(rom) if count is None else count
     base = anchor_level_up(rom)
-    rom.ledger.claim(base, 4 * NUM_SPECIES, "level_up_learnset_table")
+    rom.ledger.claim(base, 4 * count, "level_up_learnset_table")
     out: dict[int, list[tuple[int, int]]] = {}
     wide = False
-    for sp in range(1, NUM_SPECIES):
+    for sp in range(1, count):
         p = rom.ptr_at(base + 4 * sp)
         try:
             lst, size = _level_up_list(rom, p, sp, wide)
         except RomError:
+            if sp >= NUM_SPECIES:
+                continue
             if wide or sp != 1:
                 raise
             wide = True
@@ -168,6 +173,11 @@ def read_egg_moves(rom: Rom) -> dict[int, list[int]]:
     """species id -> egg move ids. The list is `species + 20000, move, move, ... , species + 20000, ... 0xFFFF`."""
     o = anchor_vote(rom, [(struct.pack("<3H", 1 + EGG_OFFSET, 113, 130), 0), (struct.pack("<3H", 4 + EGG_OFFSET, 187, 246), 18),
                           (struct.pack("<3H", 7 + EGG_OFFSET, 243, 114), 36)], "egg moves")
+    if firered.species_count(rom) > NUM_SPECIES and o not in rom.referenced():
+        # an expanded hack leaves the retail list behind and builds a longer one: follow the code to it
+        live = literals.lookup(rom, "vote:egg moves")
+        if live is not None and live in rom.referenced() and rom.u16(live) > EGG_OFFSET:
+            o = live
     out: dict[int, list[int]] = {}
     cur = None
     n = 0
@@ -187,16 +197,34 @@ def read_egg_moves(rom: Rom) -> dict[int, list[int]]:
     return out
 
 
-def read_evolutions(rom: Rom) -> dict[int, list[dict]]:
-    per = EVO_STRUCT * EVOS_PER_MON
-    o = anchor_vote(rom, [(struct.pack("<4H", 4, 16, 2, 0), per), (struct.pack("<4H", 4, 32, 3, 0), 2 * per),
-                          (struct.pack("<4H", 4, 16, 5, 0), 4 * per), (struct.pack("<4H", 4, 36, 6, 0), 5 * per)], "evolution table")
-    rom.ledger.claim(o, EVO_STRUCT * EVOS_PER_MON * NUM_SPECIES, "evolution_table")
+def _wide_evolutions(rom: Rom) -> int | None:
+    """The start of a table with 16 slots per species (CFRU hacks such as Unbound), found by two members of a starter line
+    sitting exactly one such row apart. None for the retail 5 slot table."""
+    row = EVO_STRUCT * EVOS_PER_MON_WIDE
+    for sp, first, second in ((1, (4, 16, 2), (4, 32, 3)), (4, (4, 16, 5), (4, 36, 6))):
+        a, b = struct.pack("<3H", *first), struct.pack("<3H", *second)
+        found = [i - sp * row for i in _find_all(rom, a) if i >= sp * row and rom.raw(i + row, len(b)) == b]
+        found = [o for o in found if o in rom.referenced()]
+        if found:
+            return found[0]
+    return None
+
+
+def read_evolutions(rom: Rom, count: int | None = None) -> dict[int, list[dict]]:
+    count = firered.species_count(rom) if count is None else count
+    slots, o = EVOS_PER_MON_WIDE, _wide_evolutions(rom)
+    if o is None:
+        slots, per = EVOS_PER_MON, EVO_STRUCT * EVOS_PER_MON
+        o = anchor_vote(rom, [(struct.pack("<4H", 4, 16, 2, 0), per), (struct.pack("<4H", 4, 32, 3, 0), 2 * per),
+                              (struct.pack("<4H", 4, 16, 5, 0), 4 * per), (struct.pack("<4H", 4, 36, 6, 0), 5 * per)],
+                        "evolution table")
+    count = min(count, (rom.size - o) // (EVO_STRUCT * slots))
+    rom.ledger.claim(o, EVO_STRUCT * slots * count, "evolution_table")
     out = {}
-    for sp in range(1, NUM_SPECIES):
+    for sp in range(1, count):
         lst = []
-        for k in range(EVOS_PER_MON):
-            q = o + (sp * EVOS_PER_MON + k) * EVO_STRUCT
+        for k in range(slots):
+            q = o + (sp * slots + k) * EVO_STRUCT
             method, param, target = rom.u16(q), rom.u16(q + 2), rom.u16(q + 4)
             if method == 0:
                 continue

@@ -17,7 +17,7 @@ import json
 import re
 from pathlib import Path
 
-from . import firered, firered_data as fd
+from . import firered, firered_data as fd, species_names
 from .export import TABLES
 from .export_species import _blocks, aliases
 from .rom import Rom
@@ -86,9 +86,10 @@ def export_level_up(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {"unmapped": []}
     rom_lists = fd.read_level_up(rom)
     by_name = {}
+    ids = species_names.data_ids(rom, tree, sp, rom_lists)
     for sid, lst in rom_lists.items():
-        n = sp(sid)
-        if n:
+        n = ids.get(sid)
+        if n and (lst or sid < firered.NUM_SPECIES):
             ents = []
             for lv, m in lst:
                 mn = mv(m)
@@ -135,8 +136,13 @@ def export_egg_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     sp, mv, _ = _maps(rom, tree)
     rep: dict = {"unmapped": []}
     eggs = {}
-    for sid, lst in fd.read_egg_moves(rom).items():
-        n = sp(sid)
+    rom_eggs = fd.read_egg_moves(rom)
+    ids = species_names.data_ids(rom, tree, sp, rom_eggs)
+    # clear added species' egg moves only when the list read is one that covers added species
+    longer = any(i >= firered.NUM_SPECIES for i in rom_eggs)
+    covered = {n for i, n in ids.items() if i < firered.NUM_SPECIES or longer}
+    for sid, lst in rom_eggs.items():
+        n = ids.get(sid)
         if n:
             eggs[n] = [mv(m) or rep["unmapped"].append(f"{n} move {m}") for m in lst]
             eggs[n] = [m for m in eggs[n] if m]
@@ -165,7 +171,7 @@ def export_egg_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             to_add.append((name, f, new, want))
     # species the ROM knows without egg moves but whose tree array has some
     for name, (f, arr, lu) in species_to_array.items():
-        if arr and arr != "sNoneEggMoveLearnset" and name not in eggs and name in {sp(i) for i in range(1, firered.NUM_SPECIES)}:
+        if arr and arr != "sNoneEggMoveLearnset" and name not in eggs and name in covered:
             if arrays.get(arr):
                 _diff(rep, "egg_moves", name)
                 edits[arr] = []
@@ -260,10 +266,22 @@ def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     sp, mv, it = _maps(rom, tree)
     rep: dict = {"unmapped": []}
     want = {}
-    for sid, evos in fd.read_evolutions(rom).items():
-        n = sp(sid)
-        if n:
-            want[n] = evolution_entries(sid, evos, sp, it, rep)
+    rom_evos = fd.read_evolutions(rom)
+    ids = species_names.data_ids(rom, tree, sp, rom_evos)
+    expanded = max(rom_evos, default=0) >= firered.NUM_SPECIES
+
+    def target(i):
+        return ids.get(i) if i >= firered.NUM_SPECIES else sp(i)
+    for sid, evos in rom_evos.items():
+        n = ids.get(sid)
+        if not n:
+            continue
+        real = [e for e in evos if e["method"] not in fd.FORM_CHANGE_METHODS] if expanded else evos
+        ents = evolution_entries(sid, real, target, it, rep)
+        if expanded and len(ents) < len(real):  # writing part of a list would lose evolutions: keep the expansion's
+            rep.setdefault("kept_from_expansion", []).append(n)
+            continue
+        want[n] = ents
     seen = set()
     for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):
         text = f.read_text()
@@ -303,6 +321,9 @@ def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             f.write_text("".join(out))
     rep["not_in_tree"] = sorted(set(want) - seen)
     rep["evolutions_matched"] = len(seen)
+    if "kept_from_expansion" in rep:
+        rep["kept_from_expansion_count"] = len(rep["kept_from_expansion"])
+        rep["kept_from_expansion"] = rep["kept_from_expansion"][:40]
     return _finish(rep)
 
 
@@ -311,7 +332,12 @@ def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     tree = Path(tree)
     sp, mv, _ = _maps(rom, tree)
     rep: dict = {"unmapped": []}
-    lu, tm, (_, tut) = fd.read_level_up(rom), fd.read_tmhm_learnsets(rom), fd.read_tutors(rom)
+    lu = fd.read_level_up(rom)
+    if max(lu, default=0) >= firered.NUM_SPECIES:
+        rep["skipped"] = ("this hack has more species than retail, and its TM, HM and tutor compatibility tables are not in "
+                          "a format upc reads: the expansion's lists are kept")
+        return _finish(rep)
+    tm, (_, tut) = fd.read_tmhm_learnsets(rom), fd.read_tutors(rom)
     path = tree / "src/data/pokemon/all_learnables.json"
     data = json.loads(path.read_text())
     changed = False

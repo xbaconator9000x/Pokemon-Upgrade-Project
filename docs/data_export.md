@@ -195,3 +195,24 @@ arrives, then no differences remain).
 Item hold and use effects, the expansion's other move flags, overworld sprites, trainer back pictures, Pokedex and
 other interface graphics, species picture offsets and animations, cries, music, region map section positions and the dungeon layer, and all machine
 code. `upc doctor` lists these on every run.
+
+## Species past the retail 412
+
+The species count comes from the hack: the names table (`species_names.hack_names`), bounded by the unbroken run of the
+level-up learnset pointer table, and never below 412. On vanilla FireRed and LeafGreen it is 412.
+
+An added id is written to the expansion species with the same name. If a lower id already holds that species (hacks give
+forms the base name), the higher id is skipped, and Mega, Gigantamax and Primal constants are never matched.
+
+| Data | Added species |
+| --- | --- |
+| Base stats and the other `--species` fields | carried |
+| Level-up learnsets | carried (an empty list leaves the expansion's) |
+| Egg moves | carried when the hack's egg list covers added species |
+| Evolutions | carried, including the 16 slot table CFRU hacks use |
+| TM, HM and tutor compatibility | not read for any species of such a hack: the expansion's lists are kept |
+| Pictures, names, Pokedex text | not carried |
+
+On an expanded hack, a species with any evolution that cannot be translated (a custom method, an unmatched target or
+item) keeps the expansion's whole list and is reported under `kept_from_expansion`. CFRU's Mega and Gigantamax entries
+(methods 254 and 253) are ignored.

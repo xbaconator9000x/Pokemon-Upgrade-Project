@@ -187,16 +187,20 @@ def _types_of(body: str) -> list[str]:
 
 
 def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
-    from . import firered
+    from . import firered, species_names
     tree = Path(tree)
     env = config_values(tree)
     rep: dict = {"skipped_no_name": [], "not_in_tree": []}
     by_name = {}
     al = aliases(tree, "species.h", "SPECIES_")
-    for s in firered.read_species(rom):
-        n = TABLES["species"].get(str(s["id"]))
-        if n and n != "SPECIES_NONE":
-            by_name[al.get(n, n)] = s
+    def resolve(i):
+        n = TABLES["species"].get(str(i))
+        return al.get(n, n) if n and n != "SPECIES_NONE" else None
+    species = firered.read_species(rom)
+    ids = species_names.data_ids(rom, tree, resolve, [s["id"] for s in species])
+    for s in species:
+        if s["id"] in ids:
+            by_name[ids[s["id"]]] = s
         elif s["id"] and not s["name"].startswith("?"):
             rep["skipped_no_name"].append(s["id"])
     seen = set()
@@ -261,6 +265,7 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             f.write_text("".join(out))
     rep["not_in_tree"] = sorted(set(by_name) - seen)
     rep["species_matched"] = len(seen)
+    rep["skipped_no_name"] = rep["skipped_no_name"][:100]
     return _summarise(rep)
 
 
