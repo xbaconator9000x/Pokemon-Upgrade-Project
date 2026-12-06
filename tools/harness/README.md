@@ -1,6 +1,6 @@
 # Test harness
 
-Scripts for running a ROM through the whole tool and looking at the result.
+Scripts for running a ROM through the whole tool and looking at the result. If you are not testing the tool, you want `python3 -m upc port ROM OUT_DIR` (see the README), which does what `mk_tree.sh` and `port.sh` do without needing a prebuilt vanilla folder.
 
 - `mk_tree.sh <dir> [--emerald]`: a clean expansion tree with both packs applied; `--emerald` leaves the packs out (the plain
   expansion, for Emerald hacks: `upc export HACK.gba TREE --species --moves --items --base VANILLA_EMERALD.gba`).
