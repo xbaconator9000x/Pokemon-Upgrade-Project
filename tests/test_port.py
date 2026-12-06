@@ -53,7 +53,7 @@ def test_bad_input_is_explained_and_writes_nothing(tmp_path, tree, capsys, monke
             "no_map": [hack, tree, "--base", hack, "--map", "gone.map"],
             "wrong_base": [hack, tree, "--base", rom(tmp_path / "lg.gba", b"BPGE")],
             "empty_decomp": [hack, tree, "--decomp", "empty"]}[case]
-    assert cli.main(["port", *args]) == 2
+    assert cli.main(["port-tree", *args]) == 2
     err = capsys.readouterr().err
     assert message in err and "Nothing was written" in err
     assert not (tmp_path / "upc-reports").exists()
@@ -82,7 +82,7 @@ def test_chains_export_then_resolve_then_the_build_hint(tmp_path, tree, capsys, 
     fake_commands(monkeypatch, {"trainers": {"unmapped_pic": ["1"]}}, calls)
     hack = rom(tmp_path / "hack.gba")
     (tmp_path / "x.map").write_text("")
-    assert cli.main(["port", hack, tree, "--base", hack, "--map", "x.map"]) == 0  # unmapped values are a warning
+    assert cli.main(["port-tree", hack, tree, "--base", hack, "--map", "x.map"]) == 0  # unmapped values are a warning
     out = capsys.readouterr().out
     assert [c[0] for c in calls] == ["export", "resolve"] and calls[0][1:] == (True, hack)
     assert "make firered" in out and "unmapped_pic" in out and "title screen: 0 files" in out
@@ -94,7 +94,7 @@ def test_a_failed_step_gives_exit_status_1(tmp_path, tree, capsys, monkeypatch):
     monkeypatch.chdir(tmp_path)
     calls = []
     fake_commands(monkeypatch, {"trainers": {}, "moves": {"failed": "RomError: gone"}}, calls)
-    assert cli.main(["port", rom(tmp_path / "hack.gba"), tree]) == 1
+    assert cli.main(["port-tree", rom(tmp_path / "hack.gba"), tree]) == 1
     out = capsys.readouterr().out
     assert "FAILED moves: RomError: gone" in out and "SKIPPED" in out and [c[0] for c in calls] == ["export"]
 
@@ -105,7 +105,7 @@ def test_a_crashed_export_stops_the_chain(tmp_path, tree, capsys, monkeypatch):
     def boom(a):
         raise KeyError("x")
     monkeypatch.setattr(cli, "cmd_export", boom)
-    assert cli.main(["port", rom(tmp_path / "hack.gba"), tree]) == 1
+    assert cli.main(["port-tree", rom(tmp_path / "hack.gba"), tree]) == 1
     assert "export did not finish" in capsys.readouterr().err
 
 

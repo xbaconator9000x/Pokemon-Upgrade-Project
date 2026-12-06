@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pokemon-upgrade-project"
+version = "0.1.0"
+description = "Move a FireRed or LeafGreen game or hack onto pokeemerald-expansion (FRLG mode)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+upc = "upc.cli:console_main"
+
+[tool.setuptools]
+packages = ["upc", "upc.data", "upc_packs"]
+
+[tool.setuptools.package-dir]
+upc_packs = "packs"
+
+[tool.setuptools.package-data]
+upc = ["data/*"]
+upc_packs = ["**/*"]

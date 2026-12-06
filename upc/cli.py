@@ -372,20 +372,47 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
+    return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, expansion=a.expansion, jobs=a.jobs)
+
+
+def cmd_port_tree(a: argparse.Namespace) -> int:
+    from . import port
     return port.run(a.rom, a.tree, a.base, a.map, a.decomp, a.reports)
+
+
+def cmd_check_env(a: argparse.Namespace) -> int:
+    from . import envsetup
+    return envsetup.cmd_check_env()
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="upc", description="Pokemon Upgrade Project")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("port", help="the one command version: export everything, resolve if it can, then say how to build")
-    p.add_argument("rom", help="the FireRed or LeafGreen hack")
-    p.add_argument("tree", help="a pokeemerald-expansion checkout")
-    p.add_argument("--base", help="the vanilla ROM the hack is built on (finds edited songs and cries, needed by resolve)")
-    p.add_argument("--map", help="the linker map of that vanilla build (needed by resolve)")
-    p.add_argument("--decomp", help="a built pokefirered checkout; its map and ROM are picked up to suit the hack's game and revision")
-    p.add_argument("--reports", help="folder for reports and logs (default: upc-reports/<rom name>)")
+    p = sub.add_parser("port", help="do the whole job: make the expansion tree, get a vanilla base, export, resolve, build")
+    p.add_argument("rom", help="the FireRed or LeafGreen game or hack (.gba)")
+    p.add_argument("out_dir", help="a new or empty folder for the result (an existing expansion tree made earlier also works)")
+    p.add_argument("--no-build", action="store_true", help="stop after the export and resolve; do not build")
+    p.add_argument("--dev", action="store_true", help="build the developer build (stops on a blue error screen when a script misbehaves) instead of the release build")
+    p.add_argument("--keep-cries", action="store_true", help="keep the expansion's own cries instead of carrying the hack's")
+    p.add_argument("--keep-all-species", action="store_true", help="keep every species the expansion has (otherwise families the hack has no member of are switched off to save space)")
+    p.add_argument("--base", help="the vanilla ROM the hack is built on (default: built from pret/pokefirered and cached)")
+    p.add_argument("--map", help="the linker map of that vanilla build (needed with --base)")
+    p.add_argument("--decomp", help="a built pokefirered checkout to use instead of the cached one")
+    p.add_argument("--expansion", help="a local pokeemerald-expansion checkout at the pinned commit, for working offline")
+    p.add_argument("--reports", help="folder for reports and logs (default: <out_dir>/upc-reports)")
+    p.add_argument("--jobs", type=int, help="make -j value (default: your CPU count)")
     p.set_defaults(fn=cmd_port)
+    p = sub.add_parser("port-tree", help="the step by step version of port: export and resolve into an expansion tree you made yourself, no build")
+    p.add_argument("rom")
+    p.add_argument("tree", help="a pokeemerald-expansion checkout with both packs applied")
+    p.add_argument("--base")
+    p.add_argument("--map")
+    p.add_argument("--decomp")
+    p.add_argument("--reports")
+    p.set_defaults(fn=cmd_port_tree)
+    p = sub.add_parser("check-env", help="report which build tools are missing and how to install them")
+    p.set_defaults(fn=cmd_check_env)
     p = sub.add_parser("inspect", help="identify a ROM")
     p.add_argument("rom")
     p.set_defaults(fn=cmd_inspect)
@@ -460,4 +487,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    raise SystemExit(main())
+
+
+def console_main() -> None:
+    """The `upc` command that pip installs."""
     raise SystemExit(main())

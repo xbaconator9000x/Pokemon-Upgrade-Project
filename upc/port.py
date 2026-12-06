@@ -9,8 +9,10 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import shlex
 import sys
+import time
 from pathlib import Path
 
 from . import resolve
@@ -162,4 +164,272 @@ def run(rom: str, tree: str, base: str | None = None, map_file: str | None = Non
     print("      stops on a blue error screen when a script does something the old engine quietly ignored; Start continues it, RELEASE=1 skips it")
     if status:
         print("Finished with problems (listed above). The build may be missing that content.")
+    return status
+
+
+# ---------------------------------------------------------------------------------------------------------------- the whole job
+
+LABELS = [  # (report key, what it is), in the order they are shown
+    ("maps", "maps written"), ("trainers", "trainers written"), ("species", "species data changes"),
+    ("moves", "move changes"), ("items", "item changes"), ("move_effects", "move effect changes"),
+    ("level_up", "level-up move lists changed"), ("egg_moves", "egg move lists changed"), ("tmhm_moves", "TM and HM list changes"),
+    ("teachables", "TM, HM and tutor compatibility changes"), ("evolutions", "evolution changes"), ("encounters", "wild encounter tables changed"),
+    ("species_text", "species text changes"), ("moves_text", "move text changes"), ("items_text", "item text changes"),
+    ("abilities_text", "ability text changes"), ("classes", "trainer class changes"), ("mapsec_names", "map section name changes"),
+    ("graphics", "species pictures changed"), ("trainer_graphics", "trainer pictures changed"), ("item_graphics", "item icons changed"),
+    ("trainer_back_pictures", "trainer back pictures changed"), ("object_graphics", "overworld sprites changed"),
+    ("type_chart", "type chart entries changed"), ("type_names", "type names changed"),
+]
+
+
+def _count(key: str, v: dict) -> int:
+    if key == "maps":
+        return int(v.get("maps_written") or 0)
+    if key == "trainers":
+        return int(v.get("trainers_written") or 0)
+    if key == "type_chart":
+        return len(v.get("changed") or [])
+    if key == "type_names":
+        return len(v.get("changed") or [])
+    dc = v.get("difference_counts")
+    if isinstance(dc, dict):
+        return sum(x for x in dc.values() if isinstance(x, int))
+    d = v.get("differences")
+    return sum(len(x) if hasattr(x, "__len__") else 1 for x in d.values()) if isinstance(d, dict) else 0
+
+
+def carried_lines(report: dict) -> list[str]:
+    out = []
+    for key, label in LABELS:
+        v = report.get(key)
+        if isinstance(v, dict) and "failed" not in v:
+            n = _count(key, v)
+            if n:
+                out.append(f"{n} {label}")
+    m = report.get("maps") or {}
+    nm = (m.get("new_maps") or {}).get("new_maps") if isinstance(m.get("new_maps"), dict) else 0
+    if nm:
+        out.append(f"{nm} new maps your hack added")
+    mu = report.get("music") or {}
+    if mu.get("new") or mu.get("edited"):
+        out.append(f"music: {len(mu.get('new') or [])} songs added, {len(mu.get('edited') or [])} edited")
+    cr = report.get("cries") or {}
+    if cr.get("changed"):
+        out.append(f"{len(cr['changed'])} cries")
+    so = report.get("shiny_odds") or {}
+    if so.get("difference_counts"):
+        out.append(f"shiny odds changed ({so.get('odds')})")
+    sp = report.get("species_pruned") or {}
+    if sp.get("disabled"):
+        out.append(f"(switched off {sp['species_disabled']} species the hack has no family for, to make room)")
+    return out
+
+
+def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None) -> list[str]:
+    out = []
+    def n(*path) -> int:
+        v: object = report
+        for p in path:
+            v = v.get(p) if isinstance(v, dict) else None
+        return len(v) if isinstance(v, (list, dict)) else int(v or 0)
+    sc = (report.get("maps") or {}).get("scripts") or {}
+    ti = sc.get("translation_issue_count") or 0
+    if ti:
+        out.append(f"{ti} script commands the translator did not understand (listed in translation_issues_export.json)")
+    for key, label in (("species_names", "unmatched"), ("move_ability_names", None)):
+        if key == "species_names" and n(key, label):
+            out.append(f"{n(key, label)} hack species with no match in the expansion")
+    um = sum(n(k, "unmapped") for k in ("level_up", "egg_moves", "teachables", "encounters", "evolutions"))
+    if um:
+        out.append(f"{um} moves, species or encounters that could not be matched (see the export report)")
+    if n("move_effects", "unmapped_effects"):
+        out.append(f"{n('move_effects', 'unmapped_effects')} move effects the expansion has no equivalent for")
+    bad = n("trainers", "bad_party_entries")
+    if bad:
+        out.append(f"{bad} trainer party entries that did not make sense and were skipped")
+    cr = report.get("cries") or {}
+    if cr.get("left_out"):
+        out.append("your hack's cries (they would not fit in 32 MB, so the expansion's stay)")
+    if not resolved:
+        out.append("title screen, interface graphics, new game changes and rewritten engine text (resolve was skipped: no vanilla base)")
+    out.append("custom code: new battle mechanics, engine features, inserted routines. See docs/limits.md and docs/gaps.md")
+    return out
+
+
+def real_size(path: Path) -> int:
+    """The last byte that is not 0xFF: what the game really uses of the 32 MB."""
+    d = path.read_bytes().rstrip(b"\xff")
+    return len(d)
+
+
+def _fail(msg: str, code: int) -> int:
+    print(f"error: {msg}", file=sys.stderr)
+    return code
+
+
+def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | None = None, decomp: str | None = None,
+             reports: str | None = None, no_build: bool = False, dev: bool = False, keep_cries: bool = False,
+             keep_all_species: bool = False, expansion: str | None = None, jobs: int | None = None) -> int:
+    """`upc port ROM OUT_DIR`: detect, make the tree, get the vanilla base, export, resolve, build, summarise."""
+    from . import envsetup as es
+    t0 = time.time()
+    steps = 5 if no_build else 6
+    # 1. the ROM
+    print(f"[1/{steps}] checking the ROM")
+    p = Path(rom)
+    if not p.is_file():
+        return _fail(f"ROM not found: {rom}", 2)
+    ext = p.suffix.lower()
+    if ext == ".zip":
+        return _fail(f"{rom} is a zip. Unzip it first and give me the .gba inside.", 2)
+    if ext in (".bps", ".ips", ".ups"):
+        return _fail(f"{rom} is a patch, not a ROM. Apply it to the clean ROM it was made for first, then give me the .gba.", 2)
+    try:
+        r = Rom.load(p)
+    except (RomError, OSError) as e:
+        return _fail(f"cannot read {rom} as a GBA ROM: {e}", 2)
+    if r.is_rse_family:
+        return _fail(f"{rom} is a Ruby, Sapphire or Emerald ROM (game code {r.game_code}). `upc port` only does FireRed and LeafGreen. "
+                     "Emerald hacks go through `upc export`: see docs/USING.md.", 2)
+    if not r.is_firered_family:
+        return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE) or LeafGreen (BPGE). That is the only thing the tool supports.", 2)
+    game = r.game_code.encode() if isinstance(r.game_code, str) else r.game_code
+    try:
+        target_v, stem = es.vanilla_names(game, r.revision)
+    except es.SetupError as e:
+        return _fail(f"{e}. Revisions 0 and 1 of FireRed and LeafGreen are supported.", 2)
+    name = {"BPRE": "FireRed", "BPGE": "LeafGreen"}[game.decode()]
+    print(f"      {name} revision {r.revision} ({target_v})")
+
+    out = Path(out_dir)
+    existing = (out / TREE_MARKER).is_file()
+    if out.exists() and not out.is_dir():
+        return _fail(f"{out_dir} exists and is not a folder", 2)
+    if out.is_dir() and not existing and any(out.iterdir()):
+        return _fail(f"{out_dir} is not empty and is not an expansion tree. Give me a new or empty folder.", 2)
+    if base:
+        try:
+            b = _load(base, "base ROM")
+        except PortError as e:
+            return _fail(str(e), 2)
+        wrong = resolve.base_mismatch(r.data, b.data)
+        if wrong:
+            return _fail(wrong, 2)
+
+    # tools: the build needs them, and so does making a vanilla base
+    need_vanilla = not (base and map_file) and not decomp
+    if (not no_build) or need_vanilla:
+        bad = es.missing()
+        if bad:
+            print(f"error: missing build tools: {', '.join(c.name for c in bad)}", file=sys.stderr)
+            print(es.install_help(), file=sys.stderr)
+            print("Run `upc check-env` to see them all. Use --no-build to export without building.", file=sys.stderr)
+            return 3
+
+    rep = Path(reports) if reports else out / "upc-reports"
+    # 2. the tree
+    try:
+        if existing:
+            print(f"[2/{steps}] using the expansion already in {out_dir}")
+        else:
+            print(f"[2/{steps}] making the expansion tree in {out_dir}")
+            es.make_tree(out, source=Path(expansion) if expansion else None, say=print)
+        rep.mkdir(parents=True, exist_ok=True)
+        # 3. the vanilla base
+        print(f"[3/{steps}] vanilla {name} base (for songs, cries and the resolve step)")
+        if decomp:
+            pl = plan(rom, str(out), base, map_file, decomp)
+            base, map_file = pl["base"], pl["map"]
+        elif not (base and map_file):
+            vrom, vmap = es.ensure_vanilla(game, r.revision, say=print, jobs=jobs)
+            base = base or str(vrom)
+            map_file = map_file or str(vmap)
+            decomp = decomp or str(vrom.parent)
+        print(f"      using {base}")
+    except es.SetupError as e:
+        return _fail(str(e), 3)
+    except PortError as e:
+        return _fail(str(e), 2)
+
+    # 4. export
+    status = 0
+    print(f"[4/{steps}] exporting your game into the tree (about a minute)")
+    (rep / "export.json").unlink(missing_ok=True)
+    argv = ["export", rom, str(out), "--all", "--report", str(rep / "export.json"), "--base", base]
+    if keep_cries:
+        argv.append("--no-cries")
+    if keep_all_species:
+        argv.append("--keep-all-species")
+    code, _ = _run(argv, rep / "export.log")
+    if not (rep / "export.json").is_file():
+        return _fail(f"the export did not finish. The tree may be partly written. See {rep / 'export.log'}", code or 1)
+    report = json.loads((rep / "export.json").read_text())
+    failed, unmapped = export_summary(report)
+    for f in failed:
+        print(f"      FAILED {f}")
+        status = 1
+    if unmapped:
+        print(f"      some trainer values have no match in the expansion: {', '.join(sorted(unmapped))}")
+    rs = report.get("rom_size") or {}
+    if rs.get("estimated") and rs["estimated"] > rs.get("limit", 1 << 25) - 65536:
+        print("      warning: the export is close to or over the 32 MB limit; the build may fail. Try --keep-all-species off (the default) or --keep-cries.")
+
+    # resolve
+    print("      resolve: title screen, interface graphics, new game changes and engine text")
+    rargv = ["resolve", rom, str(out), "--base", base, "--map", map_file, "--report", str(rep / "resolve.json")]
+    if decomp:
+        rargv += ["--decomp", decomp]
+    code, text = _run(rargv, rep / "resolve.log")
+    resolved = code == 0
+    for line in text.splitlines():
+        if line.startswith(("new game:", "title", "interface:")) and " from " not in line and "left alone" not in line:
+            print(f"      {line}")
+    if code or "could not apply" in text:
+        print(f"      resolve had problems, see {rep / 'resolve.log'}")
+        status = 1
+
+    # 5. build
+    built: Path | None = None
+    if not no_build:
+        mk = "leafgreen" if game == b"BPGE" else "firered"
+        j = jobs or os.cpu_count() or 2
+        print(f"[5/{steps}] building {name} with {j} jobs ({'developer' if dev else 'release'} build; the first one takes 10 to 40 minutes)")
+        cmd = ["make", mk, f"-j{j}"] + ([] if dev else ["RELEASE=1"])
+        try:
+            bcode = es.run_logged(cmd, out, rep / "build.log", "build", print, beat=60)
+        except es.SetupError as e:
+            return _fail(str(e), 3)
+        suffix = "" if dev else "-release"
+        cand = out / f"poke{mk}{suffix}.gba"
+        if bcode or not cand.is_file():
+            errs = es._error_lines(rep / "build.log", 6)
+            print(f"error: the build failed (make exit {bcode}): {errs}", file=sys.stderr)
+            print(f"The whole output is in {rep / 'build.log'}. Send me that file and rep/export.json if you want help.", file=sys.stderr)
+            status = 1
+        else:
+            built = cand
+
+    # summary
+    print(f"[{steps}/{steps}] summary")
+    clean = bool(base) and Path(base).is_file() and Path(rom).read_bytes() == Path(base).read_bytes()
+    if clean:
+        print("  This ROM is the unmodified retail game. It carries no songs or cries and renames nothing; what is written is the")
+        print("  original game's data over the expansion's newer values.")
+    print("  Carried across:")
+    for ln in carried_lines(report) or ["nothing differed from the expansion"]:
+        print(f"    {ln}")
+    print("  Not carried:")
+    for ln in not_carried_lines(report, resolved):
+        print(f"    {ln}")
+    if built:
+        used = real_size(built)
+        limit = 32 * 1024 * 1024
+        print(f"  Built: {built}")
+        print(f"    uses {used / 1048576:.1f} MB of 32 MB ({used * 100 // limit}%), {(limit - used) / 1048576:.1f} MB free")
+        print("    Boot it in mGBA or on hardware to try it. None of this is a promise it plays through.")
+    elif no_build:
+        mk = "leafgreen" if game == b"BPGE" else "firered"
+        print(f"  Not built (--no-build). To build: cd {shlex.quote(str(out))} && make {mk} -j4 RELEASE=1")
+    print(f"  Reports and logs: {rep}")
+    print(f"  Took {int((time.time() - t0) // 60)} min {int((time.time() - t0) % 60)} s" + ("" if not status else ". There were problems, listed above."))
     return status
