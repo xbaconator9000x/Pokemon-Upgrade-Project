@@ -102,6 +102,21 @@ def match_stock(exp: dict, ev: dict) -> dict:
     return out
 
 
+def num_berries(tree: Path) -> int | None:
+    """The expansion's NUM_BERRIES: one more than the berries FOREACH_BERRY lists."""
+    p = Path(tree) / "include/constants/berries.h"
+    m = re.search(r"#define\s+FOREACH_BERRY\(\w+\)((?:.*\\\n)*.*)", p.read_text()) if p.exists() else None
+    return len(re.findall(r"\b\w+\(\w+\)", m[1])) + 1 if m else None
+
+
+def _bad_berry(operand: str, last: int | None) -> bool:
+    try:
+        v = int(operand, 0)
+    except ValueError:  # a constant: the tree defines it
+        return False
+    return v == 0 or (last is not None and v > last)
+
+
 class Plan:
     """Partition and name everything reachable from the maps' script roots."""
 
@@ -436,12 +451,13 @@ class Plan:
         return files, rep
 
     def _guard_macros(self, label: str, body: list[str]) -> list[str]:
-        """The expansion's macros reject operands the original engine ignored (setberrytree with berry 0 fails the build).
-        Comment such a line out and report it, rather than stop the whole build on it."""
+        """The expansion's macros reject operands the original engine ignored (setberrytree with berry 0, or past the last
+        berry, fails the build). Comment such a line out and report it, rather than stop the whole build on it."""
         out = []
+        last = num_berries(self.tree)
         for l in body:
             parts = l.replace(",", " ").split()
-            if len(parts) >= 3 and parts[0] == "setberrytree" and parts[2] in ("0", "0x0", "0x00"):
+            if len(parts) >= 3 and parts[0] == "setberrytree" and _bad_berry(parts[2], last):
                 self.rep.setdefault("rejected_by_expansion", []).append(f"{label}: {l.strip()}")
                 out.append("\t@ upc: the expansion rejects this operand: " + l.strip())
             else:
