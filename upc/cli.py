@@ -327,6 +327,13 @@ def cmd_battle_mode(a: argparse.Namespace) -> int:
     return 1 if rep["failed"] else 0
 
 
+def cmd_sizes(a: argparse.Namespace) -> int:
+    from . import sizes
+    built = sizes.read_map(Path(a.map))
+    print(sizes.report(built, sizes.read_map(Path(a.base)) if a.base else None))
+    return 0
+
+
 def cmd_doctor(a: argparse.Namespace) -> int:
     from . import doctor
     rom = Rom.load(a.rom)
@@ -414,6 +421,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("tree", nargs="?", help="optional expansion checkout: also dry-run every exporter against it")
     p.add_argument("--json", help="write the full report as JSON here")
     p.set_defaults(fn=cmd_doctor)
+    p = sub.add_parser("sizes", help="where the bytes in a built ROM went, by source folder, from its linker map")
+    p.add_argument("map", help="pokefirered.map of the converted build")
+    p.add_argument("--base", help="the map of an unmodified expansion build, to show what the export added")
+    p.set_defaults(fn=cmd_sizes)
     a = ap.parse_args(argv)
     return a.fn(a)
 
