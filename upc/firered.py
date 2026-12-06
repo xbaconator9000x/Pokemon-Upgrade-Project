@@ -383,11 +383,11 @@ def _party_entry_size(flags: int) -> int:
     return 16 if flags & 1 else 8
 
 
-def read_trainers(rom: Rom) -> list[dict]:
+def read_trainers(rom: Rom, count: int = NUM_TRAINERS) -> list[dict]:
     base = anchor_trainers(rom)
-    rom.ledger.claim(base, NUM_TRAINERS * TRAINER_STRUCT, "trainers")
+    rom.ledger.claim(base, count * TRAINER_STRUCT, "trainers")
     out = []
-    for i in range(NUM_TRAINERS):
+    for i in range(count):
         o = base + i * TRAINER_STRUCT
         flags = rom.u8(o)
         count = rom.u32(o + 32)

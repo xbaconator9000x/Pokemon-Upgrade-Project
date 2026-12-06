@@ -195,9 +195,62 @@ def cmd_export(a, rom: Rom) -> int:
     for k in ("species", "moves", "items"):
         if getattr(a, k):
             step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
+    if True:  # like FireRed, trainers are always exported
+        step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=base))
     text_ = json.dumps(report, indent=1, default=lambda o: sorted(o, key=str) if isinstance(o, (set, frozenset)) else str(o))
     if a.report:
         Path(a.report).write_text(text_)
     print(text_)
     failed = sorted(k for k, v in report.items() if isinstance(v, dict) and "failed" in v)
     return 1 if failed else 0
+
+
+def export_trainers(rom: Rom, tree, dry_run: bool = False, base: Rom | None = None) -> dict:
+    """Trainer names, items, double battle flag, AI flags and parties into src/data/trainers.party. Delta mode as for species:
+    a trainer that equals the vanilla ROM's is not touched. Class, picture and music are kept from the tree (not carried yet)."""
+    import re
+    from pathlib import Path
+    from . import export
+    tree = Path(tree)
+    n = trainer_table(rom)["entries"]
+    hack = fr.read_trainers(rom, n)
+    ref = {t["id"]: t for t in fr.read_trainers(base, n)} if base else {}
+    skip = ("offset", "party_offset")
+    order = {int(m[2]): m[1] for m in re.finditer(r"#define (TRAINER_\w+)\s+(\d+)\s*$",
+                                                   (tree / "include/constants/opponents.h").read_text(), re.M)}
+    path = tree / "src/data/trainers.party"
+    text_ = path.read_text()
+    valid = {"species": export.expansion_constants(tree, "species.h", "SPECIES_"),
+             "moves": export.expansion_constants(tree, "moves.h", "MOVE_"),
+             "items": export.expansion_constants(tree, "items.h", "ITEM_")}
+    rep: dict = {}
+    changed, absent = [], []
+    for t in hack:
+        b = ref.get(t["id"])
+        const = order.get(t["id"])
+        if not const or t["id"] == 0 or (b and all(b[k] == t[k] for k in t if k not in skip)):
+            continue
+        m = re.search(r"^=== " + const + r" ===\n.*?(?=^=== |\Z)", text_, re.M | re.S)
+        if not m:
+            absent.append(const)
+            continue
+        new = export.trainer_block(t, const, valid, rep).split("\n\n", 1)
+        head_new = {l.split(":")[0]: l for l in new[0].split("\n")[1:] if ":" in l}
+        old = m[0].split("\n\n", 1)
+        diff = lambda *ks: not b or any(b[k] != t[k] for k in ks)  # noqa: E731 - a field the hack changed
+        fields = {"Name": diff("name"), "Items": diff("items"), "Double Battle": diff("double_battle"), "AI": diff("ai_flags")}
+        keep = [l for l in old[0].split("\n")[1:] if not (l.split(":")[0] in fields and fields[l.split(":")[0]])]
+        head = ([head_new["Name"]] if fields["Name"] else []) + keep
+        head += [head_new[k] for k in ("Items", "Double Battle", "AI") if fields[k] and k in head_new]
+        party = new[1].rstrip("\n") if len(new) > 1 else ""
+        if b and b["party"] == t["party"]:
+            party = old[1].rstrip("\n") if len(old) > 1 else ""
+        block = f"=== {const} ===\n" + "\n".join(head) + "\n\n" + party + "\n"
+        if block.rstrip("\n") != m[0].rstrip("\n"):
+            changed.append(const)
+            if not dry_run:
+                text_ = text_.replace(m[0], block + ("\n" if m[0].endswith("\n\n") else ""), 1)
+    if not dry_run and changed:
+        path.write_text(text_)
+    return {"changed": changed[:200], "changed_count": len(changed), "not_in_tree": absent[:50],
+            "difference_counts": {"trainers": len(changed)}, **{k: sorted(map(str, v)) for k, v in rep.items()}}

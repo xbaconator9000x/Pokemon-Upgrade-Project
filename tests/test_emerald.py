@@ -92,3 +92,30 @@ def test_clean_retail_rom():
     rep = doctor.run(Rom.load(os.environ["UPC_EMERALD_ROM"]))
     assert not rep["problems"] and not rep["hack_signs"], rep
     assert rep["verdict"].startswith("clean retail ROM")
+
+
+def test_trainer_delta_writes_only_changed_parties(tmp_path, monkeypatch):
+    (tmp_path / "include/constants").mkdir(parents=True)
+    (tmp_path / "src/data").mkdir(parents=True)
+    (tmp_path / "include/constants/opponents.h").write_text("#define TRAINER_NONE 0\n#define TRAINER_A 1\n#define TRAINER_B 2\n")
+    (tmp_path / "include/constants/species.h").write_text("#define SPECIES_RATTATA 19\n")
+    (tmp_path / "include/constants/moves.h").write_text("#define MOVE_TACKLE 33\n")
+    (tmp_path / "include/constants/items.h").write_text("")
+    stock = ("=== TRAINER_NONE ===\nName: PH\n\nRattata\nLevel: 1\n\n=== TRAINER_A ===\nName: A\nClass: Hiker\nPic: Hiker\n"
+             "AI: Basic Trainer\n\nRattata\nLevel: 5\n\n=== TRAINER_B ===\nName: B\nClass: Hiker\nPic: Hiker\n\nRattata\nLevel: 6\n")
+    (tmp_path / "src/data/trainers.party").write_text(stock)
+    from upc.export import TABLES
+    monkeypatch.setitem(TABLES["species"], "19", "SPECIES_RATTATA")
+
+    def tr(i, level):
+        return {"id": i, "name": "X", "party_flags": 0, "trainer_class": 2, "gender_music": 0, "pic": 0, "items": [0] * 4,
+                "double_battle": 0, "ai_flags": 7, "party": [{"iv": 0, "level": level, "species": 19}]}
+    vanilla, hack = object(), object()
+    recs = {id(vanilla): [tr(0, 1), tr(1, 5), tr(2, 6)], id(hack): [tr(0, 1), tr(1, 5), tr(2, 9)]}
+    monkeypatch.setattr(emerald, "trainer_table", lambda rom: {"entries": 3})
+    monkeypatch.setattr(fr, "read_trainers", lambda rom, n=0: recs[id(rom)])
+    assert emerald.export_trainers(vanilla, tmp_path, base=vanilla)["changed"] == []
+    rep = emerald.export_trainers(hack, tmp_path, base=vanilla)
+    assert rep["changed"] == ["TRAINER_B"]
+    t = (tmp_path / "src/data/trainers.party").read_text()
+    assert "Level: 9" in t and "AI: Basic Trainer" in t and "Level: 5" in t
