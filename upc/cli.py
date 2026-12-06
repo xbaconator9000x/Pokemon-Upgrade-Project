@@ -249,7 +249,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     print(f"text: {len(sres['written'])} strings the hack rewrote {'would be' if a.dry_run else 'are'} carried over, "
           f"{len(sres['kept'])} kept (the expansion words them differently), {len(sres['missing'])} have no matching string in the expansion "
           f"({len(sres['ambiguous'])} of those match several unrelated places and are left alone)")
-    print(f"title screen: {len(rep['written'])} files {'would change' if a.dry_run else 'written'}, {len(rep['unchanged'])} already match, {len(rep['skipped'])} skipped")
+    print(f"title screen: {len(rep['written'])} files {'would change' if a.dry_run else 'written'}, {len(rep['unchanged'])} already match, {len(rep['skipped'])} skipped"
+          + (f", {len(rep['unverified'])} not checked (the hack's title code is different; its title is not carried)" if rep.get("unverified") else ""))
     return 0
 
 

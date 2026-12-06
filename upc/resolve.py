@@ -184,6 +184,44 @@ def repack_tiles(tiles: bytes, tilemap: bytes, bpp: int, capacity: int) -> tuple
     return b"".join(kept) + bytes((capacity - len(kept)) * per), struct.pack(f"<{len(out)}H", *out)
 
 
+REWRITTEN = 0.20   # share of the title code's bytes a hack may change before it is treated as different code
+
+
+def title_status(base: bytes, hack: bytes, map_text: str) -> dict[str, str]:
+    """For each title asset, whether the hack's code still uses the decomp's data for it. 'in place': the code word naming it is
+    unchanged, so the data at the decomp's address is what the hack shows. 'repointed': the word names new data. 'unverified':
+    the hack's title code is largely different (a title written from scratch leaves the old data unused, so equal or empty
+    data there says nothing), or the word was replaced by something that is not an address."""
+    syms = {n: a for a, n in codediff.parse_symbols(map_text)}
+    secs = [x for x in codediff.parse_map(map_text) if x["section"].startswith(".text") and codediff.module(x["obj"]) == "src/title_screen"]
+    total = sum(x["size"] for x in secs)
+    rewritten = False
+    if total:
+        diff = sum(base[i] != hack[i] for x in secs for i in range(x["addr"] - codediff.ROM_BASE, x["addr"] - codediff.ROM_BASE + x["size"]))
+        rewritten = diff / total > REWRITTEN
+    out = {}
+    for name in TITLE_ASSETS:
+        if name not in syms:
+            continue
+        if rewritten:
+            out[name] = "unverified"
+            continue
+        want = (syms[name] + codediff.ROM_BASE).to_bytes(4, "little")
+        status = "unverified"
+        for x in secs:
+            o = x["addr"] - codediff.ROM_BASE
+            for p in range(o, o + x["size"] - 3, 4):
+                if base[p:p + 4] != want:
+                    continue
+                v = int.from_bytes(hack[p:p + 4], "little")
+                if hack[p:p + 4] == want:
+                    status = "in place" if status != "repointed" else status
+                elif codediff.ROM_BASE <= v < codediff.ROM_BASE + len(hack):
+                    status = "repointed"
+        out[name] = status
+    return out
+
+
 def title_pointers(base: bytes, hack: bytes, map_text: str) -> dict[str, int]:
     """Where the hack points each title screen asset: symbol -> file offset. A symbol no code word names stays where the base has it."""
     syms = {n: a for a, n in codediff.parse_symbols(map_text)}
@@ -206,7 +244,8 @@ def title_pointers(base: bytes, hack: bytes, map_text: str) -> dict[str, int]:
 
 def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False, decomp: Path | None = None) -> dict:
     ptr = title_pointers(base, hack, map_text)
-    rep = {"written": [], "unchanged": [], "skipped": []}
+    rep = {"written": [], "unchanged": [], "skipped": [], "unverified": []}
+    status = title_status(base, hack, map_text) if map_text else {}
     version = game_version(hack)
     assets = title_assets(version)
     pals: dict[str, bytes] = {}
@@ -220,6 +259,10 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
         group = rel.rsplit("/", 1)[1].split(".")[0]  # a picture, its palette and its tilemap are used together
         if name not in ptr:
             rep["skipped"].append(name)
+            continue
+        if status.get(name) == "unverified":
+            rep["unverified"].append(name)   # its code was rewritten: the data at the decomp's address may be unused
+            bad_groups.add(group)
             continue
         f = tree / rel
         if not f.exists():
@@ -272,7 +315,7 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
             continue
         pending.append((group, rel, name, off, new, same))
     for group, rel, name, off, new, same in pending:
-        if group in bad_groups:
+        if group in bad_groups and name not in rep["unverified"]:
             rep["skipped"].append(f"{name}: left as the expansion has it, because its picture could not be carried")
         elif same:
             rep["unchanged"].append(rel)
