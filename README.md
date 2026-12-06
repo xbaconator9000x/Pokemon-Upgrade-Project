@@ -83,7 +83,7 @@ python3 -m upc resolve /path/to/hack.gba ../expansion --base /path/to/vanilla.gb
     --map /path/to/pokefirered/pokefirered.map --report resolve.json
 ```
 
-`export` exits with 1 if any trainer value couldn't be matched, even when everything else worked, so check the report.
+`export` exits with 1 only if a step failed (the report names it). Trainer values that couldn't be matched are listed in the report and as a warning, and the exit status stays 0.
 
 What you lose without the extras:
 

@@ -107,3 +107,13 @@ def test_a_crashed_export_stops_the_chain(tmp_path, tree, capsys, monkeypatch):
     monkeypatch.setattr(cli, "cmd_export", boom)
     assert cli.main(["port", rom(tmp_path / "hack.gba"), tree]) == 1
     assert "export did not finish" in capsys.readouterr().err
+
+
+def test_export_exit_status_means_a_step_failed():
+    """Unmatched trainer values are reported but are not a failure; only a failed step gives 1 (every real hack has some unmatched values)."""
+    from upc import cli
+    unmatched = {"trainers": {"unmapped_class": [44], "unknown_species": ["SPECIES_X"], "trainers_written": 624}}
+    assert cli.export_status(unmatched) == (0, [], ["unknown_species", "unmapped_class"])
+    assert cli.export_status({"trainers": {"trainers_written": 1}}) == (0, [], [])
+    code, failed, _ = cli.export_status({"trainers": {}, "moves": {"failed": "RomError: gone"}})
+    assert (code, failed) == (1, ["moves"])

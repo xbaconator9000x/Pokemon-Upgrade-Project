@@ -105,7 +105,7 @@ it, so look at these). A line with "size ... check it" means the hack's data is 
 ## When something goes wrong
 
 - A table that cannot be found is reported as `failed` for that step; the other exporters still run and the exit status is 1.
-- `export` also exits with 1 when a trainer value has no match in the expansion. The tree still builds; read the report.
+- A trainer value with no match in the expansion is a warning, not a failure: the exit status stays 0, the tree still builds, and the report lists it (before 6 December 2026 this also gave exit 1, which every hack hit).
 - `resolve` and `codediff` refuse a `--base` of another game or revision.
 - Songs a hack added come across with `--music` (part of `--all`); without it, maps that use them get `MUS_NONE`. Songs it
   edited and its cries also need `--base vanilla.gba`.

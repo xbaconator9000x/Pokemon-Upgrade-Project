@@ -200,9 +200,18 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.report:
         Path(a.report).write_text(text)
     print(text)
-    bad = [k for k in report["trainers"] if k.startswith(("unknown_", "unmapped_"))]
-    bad += [k for k, v in report.items() if isinstance(v, dict) and "failed" in v]
-    return 1 if bad else 0
+    code, failed, unmatched = export_status(report)
+    if unmatched:
+        print(f"warning: trainer values with no match in the expansion ({', '.join(unmatched)}); the tree still builds, see the report", file=sys.stderr)
+    return code
+
+
+def export_status(report: dict) -> tuple[int, list[str], list[str]]:
+    """(exit status, failed steps, trainer value kinds that could not be matched). The status is 1 only when a step failed
+    (an exception, so part of the tree was not written). Unmatched values are reported but are not a failure: a hack always has some."""
+    failed = sorted(k for k, v in report.items() if isinstance(v, dict) and "failed" in v)
+    unmatched = sorted(k for k in (report.get("trainers") or {}) if k.startswith(("unknown_", "unmapped_")))
+    return (1 if failed else 0), failed, unmatched
 
 
 def cmd_resolve(a: argparse.Namespace) -> int:
