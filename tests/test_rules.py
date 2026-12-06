@@ -131,11 +131,12 @@ def test_shiny_odds(tmp_path):
 # ---- enemy sprite elevation -------------------------------------------------------------------------------------------
 def elevation_tree(tmp_path):
     d = tmp_path / "src/data/pokemon/species_info"
-    d.mkdir(parents=True)
+    d.mkdir(parents=True, exist_ok=True)
     (tmp_path / "include/constants").mkdir(parents=True, exist_ok=True)
     (tmp_path / "include/constants/species.h").write_text("#define SPECIES_PIDGEY 16\n#define SPECIES_CHARIZARD 6\n")
     blk = "    [%s] =\n    {\n        .baseHP = 1,\n        .enemyMonElevation = P_GBA_STYLE_SPECIES_GFX ? 8 : 12,\n        .x = 1,\n    },\n"
-    (d / "gen_1_families.h").write_text("const struct SpeciesInfo gSpeciesInfoGen1[] =\n{\n" + blk % "SPECIES_CHARIZARD" + blk % "SPECIES_PIDGEY" + "};\n")
+    bare = "    [%s] =\n    {\n        .baseHP = 1,\n        .frontPicYOffset = 11,\n        .x = 1,\n    },\n"
+    (d / "gen_1_families.h").write_text("const struct SpeciesInfo gSpeciesInfoGen1[] =\n{\n" + blk % "SPECIES_CHARIZARD" + bare % "SPECIES_PIDGEY" + "};\n")
     return d / "gen_1_families.h"
 
 
@@ -163,5 +164,19 @@ def test_elevation_changed_species_only(tmp_path):
     rep = er.export_enemy_elevation(rom_with_elevation({6: 3}), tmp_path)
     assert rep["differences"] == {"enemy_elevation": ["SPECIES_CHARIZARD"]}
     text = f.read_text()
-    assert text.count(".enemyMonElevation = 3,") == 1 and text.count("P_GBA_STYLE_SPECIES_GFX ? 8 : 12") == 1
+    assert text.count(".enemyMonElevation = 3,") == 1 and "P_GBA_STYLE_SPECIES_GFX" not in text and text.count(".enemyMonElevation") == 1
     assert er.export_enemy_elevation(rom_with_elevation({6: 3}), tmp_path)["difference_counts"] == {}
+
+
+def test_elevation_added_where_the_expansion_has_none_and_zero_is_left_out(tmp_path):
+    f = elevation_tree(tmp_path)
+    rep = er.export_enemy_elevation(rom_with_elevation({16: 5}), tmp_path)   # Pidgey floats in the hack
+    assert rep["differences"] == {"enemy_elevation": ["SPECIES_PIDGEY"]}
+    assert "        .frontPicYOffset = 11,\n        .enemyMonElevation = 5,\n        .x = 1," in f.read_text()
+    assert er.export_enemy_elevation(rom_with_elevation({16: 5}), tmp_path)["difference_counts"] == {}
+    f2 = elevation_tree(tmp_path)
+    before = f2.read_text()
+    van16 = er.VANILLA["elevation"][16]
+    # a hack that changes a vanilla 0 to 0 or lands on the expansion's own default changes nothing
+    er.export_enemy_elevation(rom_with_elevation({}), tmp_path)
+    assert f2.read_text() == before and van16 == 0

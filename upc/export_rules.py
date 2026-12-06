@@ -239,9 +239,17 @@ def export_enemy_elevation(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                 continue
             body = text[a:b]
             pat = re.compile(r"^( {1,8}\.enemyMonElevation\s*=\s*)(.*?)(,[ \t]*)$", re.M)
-            if any(m[2].strip() != str(want[name]) for m in pat.finditer(body)):
+            if pat.search(body):
+                if any(m[2].strip() != str(want[name]) for m in pat.finditer(body)):
+                    diff.append(name)
+                    parts.append(text[pos:a] + pat.sub(lambda m: m[1] + str(want[name]) + m[3], body))
+                    pos = b
+            elif want[name] != 0:  # the expansion leaves the field out when it is 0
                 diff.append(name)
-                parts.append(text[pos:a] + pat.sub(lambda m: m[1] + str(want[name]) + m[3], body))
+                at = re.search(r"^ {8}\.frontPicYOffset\s*=.*$", body, re.M)
+                ins = f"        .enemyMonElevation = {want[name]},"
+                body = body[:at.end()] + "\n" + ins + body[at.end():] if at else body + "\n" + ins
+                parts.append(text[pos:a] + body)
                 pos = b
         parts.append(text[pos:])
         if not dry_run and "".join(parts) != text:
