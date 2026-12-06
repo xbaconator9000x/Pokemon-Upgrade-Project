@@ -12,7 +12,7 @@ obtained ROM. Nothing here ships a ROM and nothing uploads one.
 - A FireRed or LeafGreen ROM (BPRE or BPGE, any revision). Hacks work when their data tables keep the usual structure; a
   table moved to free space is followed when the ROM points at the new copy. See `upc doctor` below.
 
-The short version is the quick start in the README, which uses `upc port` to run steps 3 and 5 together.
+The short version is the quick start in the README: `upc port` does everything on this page in one go (it makes the tree, gets a vanilla base, exports, resolves and builds). This page is the manual version. `upc port-tree ROM TREE` runs just the export and resolve steps into a tree you made yourself.
 
 ## 1. Get the expansion at the pinned commit and apply the two packs
 

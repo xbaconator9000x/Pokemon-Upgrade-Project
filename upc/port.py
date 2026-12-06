@@ -11,6 +11,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ from . import resolve
 from .rom import Rom, RomError
 
 TREE_MARKER = "include/constants/opponents_frlg.h"
+MIN_FREE = 2_000_000_000   # bytes: the tree (0.3 GB), its build (0.6 GB) and the cache (0.6 GB)
 
 
 class PortError(Exception):
@@ -326,6 +328,13 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             print("Run `upc check-env` to see them all. Use --no-build to export without building.", file=sys.stderr)
             return 3
 
+    probe = out
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    free = shutil.disk_usage(probe).free
+    if not existing and free < MIN_FREE:
+        return _fail(f"only {free / 1e9:.1f} GB free where {out_dir} would go. The tree, the build and the cache need about 2 GB. Free some space or choose another folder.", 3)
+
     rep = Path(reports) if reports else out / "upc-reports"
     # 2. the tree
     try:
@@ -333,7 +342,13 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             print(f"[2/{steps}] using the expansion already in {out_dir}")
         else:
             print(f"[2/{steps}] making the expansion tree in {out_dir}")
-            es.make_tree(out, source=Path(expansion) if expansion else None, say=print)
+            fresh = not out.exists()
+            try:
+                es.make_tree(out, source=Path(expansion) if expansion else None, say=print)
+            except es.SetupError:
+                if fresh or not any(out.iterdir()):   # never leave a half made tree that the next run would refuse
+                    shutil.rmtree(out, ignore_errors=True)
+                raise
         rep.mkdir(parents=True, exist_ok=True)
         # 3. the vanilla base
         print(f"[3/{steps}] vanilla {name} base (for songs, cries and the resolve step)")
