@@ -100,8 +100,11 @@ def cmd_extract(a: argparse.Namespace) -> int:
 def cmd_export(a: argparse.Namespace) -> int:
     from . import export
     rom = Rom.load(a.rom)
+    if rom.is_rse_family:
+        from . import emerald
+        return emerald.cmd_export(a, rom)
     if not rom.is_firered_family:
-        print(f"error: {rom.game_code} is not a FireRed/LeafGreen ROM", file=sys.stderr)
+        print(f"error: {rom.game_code} is not a FireRed/LeafGreen or Ruby/Sapphire/Emerald ROM", file=sys.stderr)
         return 2
     tree = Path(a.tree)
     if not (tree / "include/constants/opponents_frlg.h").exists():

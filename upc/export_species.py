@@ -186,7 +186,7 @@ def _types_of(body: str) -> list[str]:
     return [x.strip() for x in m[1].split(",")] if m else []
 
 
-def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+def export_species(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None = None) -> dict:
     from . import firered, species_names
     tree = Path(tree)
     env = config_values(tree)
@@ -197,6 +197,7 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         n = TABLES["species"].get(str(i))
         return al.get(n, n) if n and n != "SPECIES_NONE" else None
     species = firered.read_species(rom)
+    bsp = {s["id"]: s for s in firered.read_species(base, len(species))} if base else {}  # delta mode: only what the hack changed
     ids = species_names.data_ids(rom, tree, resolve, [s["id"] for s in species])
     for s in species:
         if s["id"] in ids:
@@ -213,19 +214,24 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                 continue
             seen.add(name)
             body = text[a:b]
+            sb = bsp.get(s["id"])
+            def same(*keys):
+                return bool(sb) and all(sb[k] == s[k] for k in keys)
             for field, key in (("baseHP", "hp"), ("baseAttack", "attack"), ("baseDefense", "defense"), ("baseSpeed", "speed"),
                                ("baseSpAttack", "sp_attack"), ("baseSpDefense", "sp_defense"), ("catchRate", "catch_rate"),
                                ("expYield", "exp_yield"), ("eggCycles", "egg_cycles"), ("friendship", "friendship")):
-                body = _set(body, field, str(s[key]), rep, "species", name, s[key], env, dry_run)
+                if not same(key):
+                    body = _set(body, field, str(s[key]), rep, "species", name, s[key], env, dry_run)
             g = s["gender_ratio"]
-            body = _set(body, "genderRatio", {0: "MON_MALE", 254: "MON_FEMALE", 255: "MON_GENDERLESS"}.get(g, str(g)), rep,
+            if not same("gender_ratio"):
+              body = _set(body, "genderRatio", {0: "MON_MALE", 254: "MON_FEMALE", 255: "MON_GENDERLESS"}.get(g, str(g)), rep,
                         "species", name, g, env, dry_run)
             gr = ST["growth_rates"].get(str(s["growth_rate"]))
-            if gr:
+            if gr and not same("growth_rate"):
                 body = _set(body, "growthRate", gr, rep, "species", name, env.get(gr), env, dry_run)
             # types, egg groups, abilities are constant lists
             want = _types_expr(s["type1"], s["type2"])
-            if want:
+            if want and not same("type1", "type2"):
                 cur = _types_of(body)
                 exp = [ST["types"][str(s["type1"])], ST["types"][str(s["type2"])]]
                 exp = exp[:1] if exp[0] == exp[1] else exp
@@ -235,7 +241,7 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                         body = re.sub(r"\.types\s*=\s*MON_TYPES\([^)]*\)", ".types = " + want, body)
             e1, e2 = ST["egg_groups"].get(str(s["egg_group1"])), ST["egg_groups"].get(str(s["egg_group2"]))
             m = re.search(r"\.eggGroups\s*=\s*MON_EGG_GROUPS\(([^)]*)\)", body)
-            if m and e1 and e2:
+            if m and e1 and e2 and not same("egg_group1", "egg_group2"):
                 cur = [x.strip() for x in m[1].split(",")]
                 exp = [e1, e2]
                 if cur != exp and not (cur == [e1] and e1 == e2):
@@ -244,12 +250,14 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                         body = body.replace(m[0], f".eggGroups = MON_EGG_GROUPS({e1}, {e2})")
             m = re.search(r"\.abilities\s*=\s*\{\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}", body)
             a1, a2 = ST["abilities"].get(str(s["ability1"])), ST["abilities"].get(str(s["ability2"]))
-            if m and a1 and a2 and [m[1], m[2]] != [a1, a2]:
+            if m and a1 and a2 and not same("ability1", "ability2") and [m[1], m[2]] != [a1, a2]:
                 rep.setdefault("differences", {}).setdefault("abilities", []).append(name)
                 if not dry_run:
                     body = body.replace(m[0], f".abilities = {{ {a1}, {a2}, {m[3]} }}")
             ev = s["ev_yield"]
             for fld, sh in EV_FIELDS:
+                if same("ev_yield"):
+                    break
                 want = ev >> sh & 3
                 lines = _field_lines(body, fld)
                 if lines:
@@ -307,13 +315,14 @@ def _bool_field(body: str, field: str, want: bool, rep: dict, name: str, env: di
     return body[:t.end()] + f"{t[1]}.{field} = TRUE,\n" + body[t.end():]
 
 
-def export_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+def export_moves(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None = None) -> dict:
     from . import firered
     tree = Path(tree)
     env = config_values(tree)
     rep: dict = {}
     by_name = {}
     al = aliases(tree, "moves.h", "MOVE_")
+    bmv = {m["id"]: m for m in firered.read_moves(base)} if base else {}
     for m in firered.read_moves(rom):
         n = TABLES["moves"].get(str(m["id"]))
         if n and n != "MOVE_NONE":
@@ -327,20 +336,24 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             continue
         seen.add(name)
         body = text[a:b]
+        mb = bmv.get(m["id"])
+        def same(*keys):
+            return bool(mb) and all(mb.get(k) == m.get(k) for k in keys)
         for field, key in (("power", "power"), ("accuracy", "accuracy"), ("pp", "pp"), ("priority", "priority")):
-            body = _set(body, field, str(m[key]), rep, "moves", name, m[key], env, dry_run)
+            if not same(key):
+                body = _set(body, field, str(m[key]), rep, "moves", name, m[key], env, dry_run)
         want_t = TARGET_FR.get(m.get("target"))
         cur_t = re.search(r"^( +)\.target\s*=\s*(.*?),[ \t]*$", body, re.M)
-        if want_t and cur_t and cur_t[2].strip() not in want_t[1]:
+        if want_t and cur_t and not same("target") and cur_t[2].strip() not in want_t[1]:
             rep.setdefault("differences", {}).setdefault("target", []).append(name)
             if not dry_run:
                 body = body[:cur_t.start(2)] + want_t[0] + body[cur_t.end(2):]
-        for field, bit, positive in (MOVE_FLAGS if "flags" in m else []):
+        for field, bit, positive in (MOVE_FLAGS if "flags" in m and not same("flags") else []):
             body = _bool_field(body, field, bool(m["flags"] & bit) == positive, rep, name, env, dry_run)
-        if "flags" in m and m["power"] > 0:
+        if "flags" in m and m["power"] > 0 and not same("flags"):
             body = _bool_field(body, "ignoresKingsRock", not m["flags"] & KINGS_ROCK_BIT, rep, name, env, dry_run)
         t = ST["types"].get(str(m["type"]))
-        if t:
+        if t and not same("type"):
             cur = re.search(r"^\s*\.type\s*=\s*(\w+),", body, re.M)
             if cur and cur[1] != t:
                 rep.setdefault("differences", {}).setdefault("type", []).append(name)
@@ -356,13 +369,14 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     return _summarise(rep)
 
 
-def export_items(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+def export_items(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None = None) -> dict:
     from . import firered
     tree = Path(tree)
     env = config_values(tree)
     rep: dict = {}
     by_name = {}
     al = aliases(tree, "items.h", "ITEM_")
+    bit = {i["id"]: i for i in firered.read_items(base)} if base else {}
     for it in firered.read_items(rom):
         n = TABLES["items"].get(str(it["id"]))
         if n and n != "ITEM_NONE":
@@ -375,7 +389,9 @@ def export_items(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if it is None:
             continue
         seen.add(name)
-        body = _set(text[a:b], "price", str(it["price"]), rep, "items", name, it["price"], env, dry_run)
+        body = text[a:b]
+        if not (bit.get(it["id"]) and bit[it["id"]]["price"] == it["price"]):
+            body = _set(body, "price", str(it["price"]), rep, "items", name, it["price"], env, dry_run)
         out.append(text[pos:a] + body)
         pos = b
     out.append(text[pos:])

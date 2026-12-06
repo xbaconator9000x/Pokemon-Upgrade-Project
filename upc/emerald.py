@@ -145,3 +145,59 @@ def report(rom: Rom, rep: dict) -> dict:
     else:
         rep["verdict"] = "all tables found; nothing can be exported yet"
     return rep
+
+
+# ---- export (Emerald mode of the expansion) ----------------------------------------------------------------------------
+
+def cmd_export(a, rom: Rom) -> int:
+    """Export an Emerald hack into a plain pokeemerald-expansion tree (no FRLG packs; see tools/harness/mk_tree.sh --emerald).
+
+    Delta mode: the expansion already is an Emerald engine, so only what the hack changed against a vanilla Emerald ROM
+    (`--base`) is written, and the vanilla ROM itself writes nothing. Without `--base` every value is written, as for
+    FireRed. Species, moves, items and abilities are matched by name first, the way the FireRed path does it.
+    """
+    import json
+    import os
+    import sys
+    from pathlib import Path
+    from . import export_species
+    tree = Path(a.tree)
+    if rom.game_code != "BPEE":
+        print(f"error: only Emerald (BPEE) is exported so far; {rom.game_code} is read by the doctor only", file=sys.stderr)
+        return 2
+    if not (tree / "include/constants/species.h").exists():
+        print(f"error: {tree} does not look like a pokeemerald-expansion checkout", file=sys.stderr)
+        return 2
+    base = Rom.load(a.base) if a.base else None
+    if base is not None and base.game_code != "BPEE":
+        print("error: --base must be a vanilla Emerald ROM", file=sys.stderr)
+        return 2
+    if a.all or a.data:
+        for k in ("species", "moves", "items"):
+            setattr(a, k, True)
+    report: dict = {}
+
+    def step(name, fn):
+        try:
+            report[name] = fn()
+        except Exception as e:  # noqa: BLE001 - reported, and the exit status says so
+            report[name] = {"failed": f"{type(e).__name__}: {e}", "difference_counts": {}}
+            print(f"error: {name}: {type(e).__name__}: {e}", file=sys.stderr)
+            if os.environ.get("UPC_TRACE"):
+                import traceback
+                traceback.print_exc()
+
+    dry = a.data_dry_run
+    from .export import TABLES
+    TABLES["items"] = {}  # the FireRed item numbering is not Emerald's: items are numbered by name only
+    step("species_names", lambda: species_names.apply(rom, tree))
+    step("move_ability_names", lambda: species_names.apply_moves(rom, tree))
+    for k in ("species", "moves", "items"):
+        if getattr(a, k):
+            step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
+    text_ = json.dumps(report, indent=1, default=lambda o: sorted(o, key=str) if isinstance(o, (set, frozenset)) else str(o))
+    if a.report:
+        Path(a.report).write_text(text_)
+    print(text_)
+    failed = sorted(k for k, v in report.items() if isinstance(v, dict) and "failed" in v)
+    return 1 if failed else 0

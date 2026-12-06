@@ -2,7 +2,8 @@
 
 Scripts for running a ROM through the whole tool and looking at the result.
 
-- `mk_tree.sh <dir>`: a clean expansion tree with both packs applied.
+- `mk_tree.sh <dir> [--emerald]`: a clean expansion tree with both packs applied; `--emerald` leaves the packs out (the plain
+  expansion, for Emerald hacks: `upc export HACK.gba TREE --species --moves --items --base VANILLA_EMERALD.gba`).
 - `port.sh <rom> <tree> <log>`: export, resolve and build a ROM (see the header for options and the vanilla builds it needs).
 - `matrix.py`: the whole matrix (see its header); writes docs/matrix.md and docs/matrix/.
 - `boot16 <rom> <shotdir> <keyscript> <ewramdump>`: boots a ROM in an emulator and saves screenshots. Static x86-64 Linux

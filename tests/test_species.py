@@ -203,3 +203,19 @@ def test_move_target_and_flags(tmp_path):
         assert es.export_moves(None, tree, dry_run=True)["difference_counts"] == {}
     finally:
         fr.read_moves = orig
+
+
+def test_delta_mode_writes_only_what_the_hack_changed(tmp_path, monkeypatch):
+    """Emerald: the vanilla ROM as `base` writes nothing; a hack writes only the fields it changed."""
+    tree = make_tree(tmp_path)
+    f = tree / "src/data/pokemon/species_info/gen_1_families.h"
+    vanilla, hack = object(), object()
+    recs = {id(vanilla): [rom_species(hp=40, friendship=70)], id(hack): [rom_species(hp=40, friendship=70, attack=99)]}
+    monkeypatch.setattr(firered, "read_species", lambda rom, count=None: recs[id(rom)])
+    es.export_species(vanilla, tree, base=vanilla)
+    assert f.read_text() == STOCK_SPECIES  # no-op although hp and friendship differ from the tree
+    rep = es.export_species(hack, tree, base=vanilla)
+    t = f.read_text()
+    assert rep["difference_counts"] == {"baseAttack": 1}
+    import re
+    assert re.search(r"\.baseAttack\s*=\s*99,", t) and re.search(r"\.baseHP\s*=\s*45,", t)
