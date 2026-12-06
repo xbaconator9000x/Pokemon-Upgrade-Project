@@ -19,6 +19,8 @@ check is mGBA pressing buttons automatically for about four minutes of game time
 
 ## Code
 
+- What real hacks change that is not carried, ranked, is in [docs/gaps.md](docs/gaps.md). Carried: type chart, type names, shiny odds (only when the hack changes just the comparison constant) and enemy sprite elevation. Not carried: experience tables, Pokedex order tables, item effects, the screens the expansion draws with its own art (summary screen, bag, shop).
+
 - Custom code is not carried: battle mechanics, engine features, inserted routines. This is most of what CFRU style hacks
   add. `upc codediff` helps find it; porting it is manual work.
 - Scripts that call custom or unmatched specials do nothing at that point, and are listed in the report.
@@ -34,7 +36,7 @@ check is mGBA pressing buttons automatically for about four minutes of game time
 - TM, HM and tutor compatibility is not read for hacks with more species than FireRed.
 - Moves and items the expansion does not have are not created.
 - A species with an evolution that cannot be translated keeps all of the expansion's evolutions (expanded hacks).
-- Item hold effects, field and battle use and pockets, and the expansion's newer move fields (category, contest data,
+- Item effects (healing amounts, boosts), hold effects, field and battle use and pockets, and the expansion's newer move fields (category, contest data,
   animations) are not carried.
 - Trainers added past FireRed's 743 slots are not carried.
 
@@ -44,7 +46,7 @@ check is mGBA pressing buttons automatically for about four minutes of game time
   the title as the expansion's. Rocket Edition, Unbound and Odyssey keep the expansion's title art apart from the
   background palette (and Odyssey's flames). Ash Gray carries its logo and title Pokemon, but not its copyright and press
   start sheet.
-- Trainer back pictures, species animations and overworld sprite animations are not carried. Tileset animations are not
+- Species animations, trainer back animations and overworld sprite animations are not carried. Trainer back pictures are (a picture with another frame count is left alone). Tileset animations are not
   exported for new tilesets.
 - Interface art that `resolve` cannot find or match is left alone; see `skipped` and `not_located` in `resolve.json`.
 - Town Map section positions and sizes, the dungeon layer and the map graphics are not carried.

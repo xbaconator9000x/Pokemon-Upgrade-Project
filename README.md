@@ -116,7 +116,7 @@ By `export --all`:
 - New maps your hack added, including their scripts, wild encounters and tilesets.
 - Map scripts, in-game text and movement. Anything the translator doesn't understand is listed in the report.
 - Trainers: parties, classes, AI, bag items, class names and prize money.
-- Trainer front pictures, including new ones your hack added.
+- Trainer front pictures, including new ones your hack added, and trainer back pictures (the player, Pokedude, Old Man).
 - Species, moves, items and abilities, identified by name.
 - Species stats, level-up moves, egg moves and evolutions, including added species the expansion has under the same name.
 - Species names, Pokedex text, height, weight, body colour, held items and pictures, for FireRed's own species ids.
@@ -129,6 +129,8 @@ By `export --all`:
 - Cries (with `--base`): the hack's own cries, placed on the expansion species of the same name, including later
   generations. If they would push the ROM past 32 MB, none are carried and the export warns you.
 - Town Map layout and map section names.
+- Game rules the hack changed in data or one constant: the type chart and type names, shiny odds, and enemy sprite elevation. Only
+  what differs from retail is written. See [docs/gaps.md](docs/gaps.md) for what real hacks change that is still not carried.
 
 By `resolve` (needs the vanilla ROM and pokefirered build):
 

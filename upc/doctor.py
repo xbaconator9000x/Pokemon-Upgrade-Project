@@ -23,7 +23,8 @@ KNOWN_NOT_EXPORTED = [
     "species picture animations (the front and back picture sizes and offsets are carried)",
     "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",
     "item hold effects, field and battle use, pockets (only price, name and description are carried)",
-    "all machine code: engine changes, new battle mechanics, inserted routines",
+    "all machine code except what --rules reads (type chart, type names, shiny odds, enemy elevation): engine changes, new battle mechanics, inserted routines; docs/gaps.md ranks what real hacks change",
+    "experience tables, Pokedex order tables, item effects (healing amounts), and the screens the expansion draws with its own art (summary screen, bag, shop)",
     "region map section positions and sizes, region map graphics (the layout grids are carried by --region-map, section names by --text)",
 ]
 
