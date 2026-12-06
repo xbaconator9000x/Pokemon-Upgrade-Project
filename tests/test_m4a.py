@@ -56,3 +56,13 @@ def test_find_cry_table_run():
     ent = bytes([0x20, 60, 0, 0]) + struct.pack("<I", 0x08000000 + 8) + bytes([0xFF, 0, 0xFF, 0])
     r = b"\0" * 8 + ent * 5
     assert export_music.find_cry_table(r, minimum=5) == (8, 5)
+
+
+def test_every_key_group_that_starts_with_empty_voices_is_copied():
+    r = bytearray(0x400)
+    r[0x100:0x10C] = bytes([0x80, 60, 0, 0]) + struct.pack("<I", 0x08000200) + bytes(4)
+    r[0x200:0x20C] = bytes([0, 60, 0, 0, 0, 0, 0, 0, 0xFF, 0xF5, 0, 0xA5])       # no sample
+    r[0x20C:0x218] = bytes([1, 60, 0, 0, 2, 0, 0, 0, 0xFF, 0, 0xFF, 0])
+    r[0x218] = 0x77                                                              # not a voice: the group ends
+    vg = m4a.read_voicegroup(bytes(r), 0x200, 128, stop_invalid=True)
+    assert vg.count == 2

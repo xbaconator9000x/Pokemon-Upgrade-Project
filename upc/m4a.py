@@ -129,6 +129,8 @@ def valid_voice(r: bytes, o: int) -> bool:
     if kind not in VOICE_KINDS:
         return False
     w1, w2 = u32(r, o + 4), u32(r, o + 8)
+    if kind in (0x00, 0x08, 0x10) and w1 == 0:     # an empty key: drum kits often start with some
+        return True
     if kind in (0x00, 0x08, 0x10, 0x40, 0x80) and not is_ptr(w1, len(r)):
         return False
     return not (kind == 0x40 and not is_ptr(w2, len(r)))
