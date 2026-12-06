@@ -207,3 +207,45 @@ def export_shiny_odds(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if not dry_run:
             path.write_text(src[:m.start(2)] + str(n) + src[m.end(2):])
     return rep
+
+
+# ---- enemy sprite elevation ---------------------------------------------------------------------------------------
+SPECIES_COUNT = 412        # FireRed's own species ids; later ids are the hack's own and have no fixed name
+
+
+def export_enemy_elevation(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """How high above the ground each species' enemy sprite floats in battle (`gEnemyMonElevation`) into the species'
+    `.enemyMonElevation`. Only species whose value differs from retail are written, and the whole expression is replaced (the
+    expansion picks a value by P_GBA_STYLE_SPECIES_GFX; the ROM's value is written for both)."""
+    from .export_species import TABLES, _blocks, aliases
+    tree = Path(tree)
+    o = table_offset(rom, "gEnemyMonElevation")
+    van = VANILLA["elevation"]
+    al = aliases(tree, "species.h", "SPECIES_")
+    want: dict[str, int] = {}
+    for sid in range(1, SPECIES_COUNT):
+        if 252 <= sid <= 276 or o + sid >= rom.size:  # the unused slots between Celebi and Treecko
+            continue
+        n = TABLES["species"].get(str(sid))
+        v = rom.u8(o + sid)
+        if n and n != "SPECIES_NONE" and v != van[sid]:
+            want[al.get(n, n)] = v
+    diff: list[str] = []
+    for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):
+        text = f.read_text()
+        parts, pos = [], 0
+        for name, a, b in _blocks(text, "SPECIES_"):
+            if name not in want:
+                continue
+            body = text[a:b]
+            pat = re.compile(r"^( {1,8}\.enemyMonElevation\s*=\s*)(.*?)(,[ \t]*)$", re.M)
+            if any(m[2].strip() != str(want[name]) for m in pat.finditer(body)):
+                diff.append(name)
+                parts.append(text[pos:a] + pat.sub(lambda m: m[1] + str(want[name]) + m[3], body))
+                pos = b
+        parts.append(text[pos:])
+        if not dry_run and "".join(parts) != text:
+            f.write_text("".join(parts))
+    rep = {"differences": {"enemy_elevation": diff} if diff else {}, "species_wanted": len(want)}
+    rep["difference_counts"] = {k: len(v) for k, v in rep["differences"].items()}
+    return rep

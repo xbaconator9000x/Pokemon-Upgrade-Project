@@ -126,3 +126,42 @@ def test_shiny_odds(tmp_path):
     d[c:c + 2] = b"\x00\x00"    # the hack rewrote the function
     rep = er.export_shiny_odds(Rom(bytes(d)), tree)
     assert "skipped" in rep
+
+
+# ---- enemy sprite elevation -------------------------------------------------------------------------------------------
+def elevation_tree(tmp_path):
+    d = tmp_path / "src/data/pokemon/species_info"
+    d.mkdir(parents=True)
+    (tmp_path / "include/constants").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "include/constants/species.h").write_text("#define SPECIES_PIDGEY 16\n#define SPECIES_CHARIZARD 6\n")
+    blk = "    [%s] =\n    {\n        .baseHP = 1,\n        .enemyMonElevation = P_GBA_STYLE_SPECIES_GFX ? 8 : 12,\n        .x = 1,\n    },\n"
+    (d / "gen_1_families.h").write_text("const struct SpeciesInfo gSpeciesInfoGen1[] =\n{\n" + blk % "SPECIES_CHARIZARD" + blk % "SPECIES_PIDGEY" + "};\n")
+    return d / "gen_1_families.h"
+
+
+def rom_with_elevation(changes):
+    rom = make_rom()
+    d = bytearray(rom.data)
+    o = SLOTS["tables"]["gEnemyMonElevation"]["offset"]
+    d[o:o + 412] = bytes(er.VANILLA["elevation"])
+    for s in SLOTS["tables"]["gEnemyMonElevation"]["slots"]:
+        struct.pack_into("<I", d, s, ROM_BASE + o)
+    for sid, v in changes.items():
+        d[o + sid] = v
+    return Rom(bytes(d))
+
+
+def test_elevation_retail_is_a_no_op(tmp_path):
+    f = elevation_tree(tmp_path)
+    before = f.read_text()
+    rep = er.export_enemy_elevation(rom_with_elevation({}), tmp_path)
+    assert rep["difference_counts"] == {} and f.read_text() == before
+
+
+def test_elevation_changed_species_only(tmp_path):
+    f = elevation_tree(tmp_path)
+    rep = er.export_enemy_elevation(rom_with_elevation({6: 3}), tmp_path)
+    assert rep["differences"] == {"enemy_elevation": ["SPECIES_CHARIZARD"]}
+    text = f.read_text()
+    assert text.count(".enemyMonElevation = 3,") == 1 and text.count("P_GBA_STYLE_SPECIES_GFX ? 8 : 12") == 1
+    assert er.export_enemy_elevation(rom_with_elevation({6: 3}), tmp_path)["difference_counts"] == {}
