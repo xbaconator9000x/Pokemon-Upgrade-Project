@@ -182,7 +182,10 @@ def cmd_export(a: argparse.Namespace) -> int:
         run(et, [(k, "export_" + k) for k in ("species_text", "moves_text", "items_text", "abilities_text", "classes", "mapsec_names")])
     if a.species and not getattr(a, "keep_all_species", False) and not dry:  # before the size estimate: it frees most of the room
         from . import prune_species
-        step("species_pruned", lambda: prune_species.apply(rom, tree))
+        step("species_pruned", lambda: prune_species.apply(
+            rom, tree, include_gens=prune_species.parse_gens(getattr(a, "include_gens", "") or ""),
+            include_forms=[x for x in (getattr(a, "include_forms", "") or "").split(",") if x],
+            include_species=[x for x in (getattr(a, "include_species", "") or "").split(",") if x]))
     if getattr(a, "prune_hoenn", False) and not dry:
         from . import prune_maps
         step("hoenn_pruned", lambda: prune_maps.apply(tree))
@@ -373,7 +376,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, expansion=a.expansion, jobs=a.jobs)
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs)
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -396,6 +399,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dev", action="store_true", help="build the developer build (stops on a blue error screen when a script misbehaves) instead of the release build")
     p.add_argument("--keep-cries", action="store_true", help="keep the expansion's own cries instead of carrying the hack's")
     p.add_argument("--keep-all-species", action="store_true", help="keep every species the expansion has (otherwise families the hack has no member of are switched off to save space)")
+    p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
+    p.add_argument("--include-forms", default="", help="keep every family that has these forms: regional,mega,gmax,tera")
+    p.add_argument("--include-species", default="", help="keep the family of these species, comma separated, e.g. Persian,Lucario")
     p.add_argument("--base", help="the vanilla ROM the hack is built on (default: built from pret/pokefirered and cached)")
     p.add_argument("--map", help="the linker map of that vanilla build (needed with --base)")
     p.add_argument("--decomp", help="a built pokefirered checkout to use instead of the cached one")
@@ -440,6 +446,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--music", action="store_true", help="carry over songs the hack added or edited (exact bytes) into data/upc_music.s and the song table")
     p.add_argument("--base", help="the vanilla ROM the hack is built on; lets --music find songs edited in place")
     p.add_argument("--keep-all-species", action="store_true", help="with --species: keep every species the expansion has (by default the families the hack has no member of are switched off, which frees about 10 KB per species)")
+    p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
+    p.add_argument("--include-forms", default="", help="keep every family that has these forms: regional,mega,gmax,tera")
+    p.add_argument("--include-species", default="", help="keep the family of these species, comma separated, e.g. Persian,Lucario")
     p.add_argument("--prune-hoenn", action="store_true", help="shrink the Hoenn maps the hack never enters to stubs (frees little; the species switch frees far more)")
     p.add_argument("--prune-sound", action="store_true", help="remove the expansion's songs, voicegroups and samples that nothing uses once the hack's music is in (frees little unless the hack replaces much music)")
     p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (cries that would take the ROM past 32 MB are left out without this)")

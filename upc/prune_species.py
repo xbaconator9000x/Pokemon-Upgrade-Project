@@ -31,15 +31,62 @@ def in_use(rom: Rom, tree: Path) -> set[str]:
     return {by_name[species_names.norm(n)] for n in species_names.hack_names(rom).values() if species_names.norm(n) in by_name}
 
 
-def apply(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+FORMS = {  # option -> species-name pattern of that kind of form (they sit inside their base species' family block)
+    "regional": r"_(ALOLAN|GALARIAN|HISUIAN|PALDEAN)(_|$)",
+    "mega": r"_MEGA(_|$)",
+    "gmax": r"_GMAX$",
+    "tera": r"_TERAPAGOS|_TERASTAL",
+}
+
+
+def family_gens(tree: Path) -> dict[str, int]:
+    """P_FAMILY_ flag -> the generation file (gen_N_families.h) its block sits in."""
+    out: dict[str, int] = {}
+    d = Path(tree) / "src/data/pokemon/species_info"
+    for f in sorted(d.glob("gen_*_families.h")) if d.exists() else []:
+        n = int(re.search(r"gen_(\d+)_", f.name)[1])
+        for m in re.finditer(r"^#if (P_FAMILY_\w+)\s*$", f.read_text(errors="ignore"), re.M):
+            out.setdefault(m[1], n)
+    return out
+
+
+def parse_gens(text: str) -> set[int]:
+    """'4,5' or '4-6' or 'all' -> {4, 5} ..."""
+    out: set[int] = set()
+    for part in (text or "").replace(" ", "").split(","):
+        if part.lower() == "all":
+            out |= set(range(1, 10))
+        elif "-" in part:
+            a, b = part.split("-", 1)
+            out |= set(range(int(a), int(b) + 1))
+        elif part:
+            out.add(int(part))
+    return out
+
+
+def apply(rom: Rom, tree: Path, dry_run: bool = False, include_gens=(), include_forms=(), include_species=()) -> dict:
+    """Switch off families the hack has no member of, except those the user asked to keep:
+    include_gens: generations to keep whole; include_forms: kinds of form in FORMS (keeps every family that has one);
+    include_species: species names (any spelling) whose family is kept."""
     tree = Path(tree)
     fam, used = families(tree), in_use(rom, tree)
+    gens, fgen = set(include_gens), family_gens(tree)
+    by_name = species_names.tree_species(tree)
+    want = {by_name[species_names.norm(n)] for n in include_species if species_names.norm(n) in by_name}
+    unknown = sorted(n for n in include_species if species_names.norm(n) not in by_name)
+    pats = [re.compile(FORMS[k]) for k in include_forms if k in FORMS]
     cfg = tree / CONFIG
     text = cfg.read_text() if cfg.exists() else ""
-    off = sorted(f for f, members in fam.items() if members and not members & used
+
+    def keep(f: str, members: set[str]) -> bool:
+        return bool(members & used or members & want or fgen.get(f) in gens or any(p.search(m) for p in pats for m in members))
+
+    off = sorted(f for f, members in fam.items() if members and not keep(f, members)
                  and re.search(rf"^#define\s+{f}\s", text, re.M))
     rep = {"families": len(fam), "kept": len(fam) - len(off), "disabled": len(off),
            "species_disabled": sum(len(fam[f]) for f in off)}
+    if unknown:
+        rep["unknown_species"] = unknown
     if not used or len(used) < 50:   # names that would not read as a species table: touch nothing
         return {**rep, "disabled": 0, "species_disabled": 0, "skipped": "the hack's species names did not read"}
     if dry_run:

@@ -271,7 +271,7 @@ def _fail(msg: str, code: int) -> int:
 
 def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | None = None, decomp: str | None = None,
              reports: str | None = None, no_build: bool = False, dev: bool = False, keep_cries: bool = False,
-             keep_all_species: bool = False, expansion: str | None = None, jobs: int | None = None) -> int:
+             keep_all_species: bool = False, include_gens: str = '', include_forms: str = '', include_species: str = '', expansion: str | None = None, jobs: int | None = None) -> int:
     """`upc port ROM OUT_DIR`: detect, make the tree, get the vanilla base, export, resolve, build, summarise."""
     from . import envsetup as es
     t0 = time.time()
@@ -375,6 +375,9 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         argv.append("--no-cries")
     if keep_all_species:
         argv.append("--keep-all-species")
+    for flag, val in (("--include-gens", include_gens), ("--include-forms", include_forms), ("--include-species", include_species)):
+        if val:
+            argv += [flag, val]
     code, _ = _run(argv, rep / "export.log")
     if not (rep / "export.json").is_file():
         return _fail(f"the export did not finish. The tree may be partly written. See {rep / 'export.log'}", code or 1)

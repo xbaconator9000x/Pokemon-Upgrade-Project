@@ -80,9 +80,32 @@ def ups(src, p):
     return bytes(out[:tsz])
 
 
+def ips(src, p):
+    """IPS: records of (offset, size, data) or RLE (size 0); optional 3-byte truncate length after EOF."""
+    out = bytearray(src)
+    o = 5
+    while p[o:o + 3] != b"EOF":
+        off = int.from_bytes(p[o:o + 3], "big")
+        n = int.from_bytes(p[o + 3:o + 5], "big")
+        o += 5
+        if n == 0:
+            n = int.from_bytes(p[o:o + 2], "big")
+            data = p[o + 2:o + 3] * n
+            o += 3
+        else:
+            data = p[o:o + n]
+            o += n
+        if off + len(data) > len(out):
+            out.extend(b"\xff" * (off + len(data) - len(out)))
+        out[off:off + len(data)] = data
+    if len(p) - o - 3 == 3:
+        del out[int.from_bytes(p[o + 3:o + 6], "big"):]
+    return bytes(out)
+
+
 if __name__ == "__main__":
     base, patch, dest = sys.argv[1:4]
     s, p = open(base, "rb").read(), open(patch, "rb").read()
-    res = bps(s, p) if p[:4] == b"BPS1" else ups(s, p) if p[:4] == b"UPS1" else sys.exit("not a BPS or UPS patch")
+    res = bps(s, p) if p[:4] == b"BPS1" else ups(s, p) if p[:4] == b"UPS1" else ips(s, p) if p[:5] == b"PATCH" else sys.exit("not a BPS, UPS or IPS patch")
     open(dest, "wb").write(res)
     print("wrote", dest, len(res), "bytes")

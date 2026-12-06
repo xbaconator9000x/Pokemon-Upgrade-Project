@@ -23,3 +23,10 @@ def test_families_and_estimate(tmp_path):
     cfg = t / ps.CONFIG
     cfg.write_text(cfg.read_text().replace("P_FAMILY_BULBASAUR   P_GEN_1_POKEMON", "P_FAMILY_BULBASAUR   FALSE"))
     assert romsize.switched_off_species(t) == 2
+
+
+def test_gens_and_parse(tmp_path):
+    t = _tree(tmp_path)
+    assert ps.family_gens(t) == {"P_FAMILY_BULBASAUR": 1, "P_FAMILY_RATTATA": 1}
+    assert ps.parse_gens("4-6,9") == {4, 5, 6, 9}
+    assert ps.parse_gens("all") == set(range(1, 10))

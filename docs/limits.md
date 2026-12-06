@@ -84,3 +84,14 @@ which keeps 435 of the 538 families, built at 29.9 MB with all its own cries. Us
 off by default because they free little: `--prune-sound` (songs, voicegroups and samples nothing uses; about 88 KB on Unbound,
 whose 5 MB of added music is its own song data) and `--prune-hoenn` (stubs the Hoenn maps the hack never enters; about
 130 KB). `--no-cries` keeps the expansion's cries if a ROM is close to the limit.
+
+## Choosing which species to keep
+
+By default the families your game has no member of are switched off to save space. To keep more:
+
+- `--include-gens 4,5` (also `4-9` or `all`) keeps whole generations.
+- `--include-forms regional,mega,gmax,tera` keeps every family that has those forms.
+- `--include-species Perrserker,Lucario` keeps the family of each named species.
+- `--keep-all-species` keeps everything (may not fit in 32 MB).
+
+These work on `upc export` and `upc port`. Each kept species costs about 9 to 10 KB.
