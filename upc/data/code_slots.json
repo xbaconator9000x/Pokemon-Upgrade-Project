@@ -1,5 +1,31 @@
 {
  "BPGE0": {
+  "back_pics": {
+   "0": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "ee99c7da475bb0c0f1684df88ce3c39c61231e72"
+   },
+   "1": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "328c3ddfb5f115e167dbd716c1098a5c0d073191"
+   },
+   "2": {
+    "pal": "d826bd04a7f96988c55c3ab4b16651e61f1bf13f",
+    "pic": "88ef1b8a9e6898845e50486bf617ed762e77fd08"
+   },
+   "3": {
+    "pal": "f9c8adf426c1ae6e715588137a0adf2ce73fbb4d",
+    "pic": "ad13f7a006f06f170676a880dd1ce450dcdf4da4"
+   },
+   "4": {
+    "pal": "ff454161f845430b6d75ca1af5ef6ba3c114b055",
+    "pic": "ac8349a7baff2e54e0e9ffe37136c59edd3aed5f"
+   },
+   "5": {
+    "pal": "68201a398a7499ba00a3c73e2adf00b9f3df3914",
+    "pic": "744565d6a33445123b89bd5f8624a350561725a9"
+   }
+  },
   "shiny_cmp": 279728,
   "tables": {
    "gExperienceTables": {
@@ -23,6 +49,22 @@
      1403332,
      1403632,
      1403904
+    ]
+   },
+   "gTrainerBackPicPaletteTable": {
+    "offset": 2334640,
+    "slots": [
+     210388,
+     214900,
+     880248,
+     962200,
+     1414196
+    ]
+   },
+   "gTrainerBackPicTable": {
+    "offset": 2334592,
+    "slots": [
+     1096752
     ]
    },
    "gTypeEffectiveness": {
@@ -52,6 +94,32 @@
   }
  },
  "BPGE1": {
+  "back_pics": {
+   "0": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "ee99c7da475bb0c0f1684df88ce3c39c61231e72"
+   },
+   "1": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "328c3ddfb5f115e167dbd716c1098a5c0d073191"
+   },
+   "2": {
+    "pal": "d826bd04a7f96988c55c3ab4b16651e61f1bf13f",
+    "pic": "88ef1b8a9e6898845e50486bf617ed762e77fd08"
+   },
+   "3": {
+    "pal": "f9c8adf426c1ae6e715588137a0adf2ce73fbb4d",
+    "pic": "ad13f7a006f06f170676a880dd1ce450dcdf4da4"
+   },
+   "4": {
+    "pal": "ff454161f845430b6d75ca1af5ef6ba3c114b055",
+    "pic": "ac8349a7baff2e54e0e9ffe37136c59edd3aed5f"
+   },
+   "5": {
+    "pal": "68201a398a7499ba00a3c73e2adf00b9f3df3914",
+    "pic": "744565d6a33445123b89bd5f8624a350561725a9"
+   }
+  },
   "shiny_cmp": 279748,
   "tables": {
    "gExperienceTables": {
@@ -75,6 +143,22 @@
      1403452,
      1403752,
      1404024
+    ]
+   },
+   "gTrainerBackPicPaletteTable": {
+    "offset": 2334752,
+    "slots": [
+     210408,
+     214920,
+     880268,
+     962220,
+     1414316
+    ]
+   },
+   "gTrainerBackPicTable": {
+    "offset": 2334704,
+    "slots": [
+     1096872
     ]
    },
    "gTypeEffectiveness": {
@@ -104,6 +188,32 @@
   }
  },
  "BPRE0": {
+  "back_pics": {
+   "0": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "ee99c7da475bb0c0f1684df88ce3c39c61231e72"
+   },
+   "1": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "328c3ddfb5f115e167dbd716c1098a5c0d073191"
+   },
+   "2": {
+    "pal": "d826bd04a7f96988c55c3ab4b16651e61f1bf13f",
+    "pic": "88ef1b8a9e6898845e50486bf617ed762e77fd08"
+   },
+   "3": {
+    "pal": "f9c8adf426c1ae6e715588137a0adf2ce73fbb4d",
+    "pic": "ad13f7a006f06f170676a880dd1ce450dcdf4da4"
+   },
+   "4": {
+    "pal": "ff454161f845430b6d75ca1af5ef6ba3c114b055",
+    "pic": "ac8349a7baff2e54e0e9ffe37136c59edd3aed5f"
+   },
+   "5": {
+    "pal": "68201a398a7499ba00a3c73e2adf00b9f3df3914",
+    "pic": "744565d6a33445123b89bd5f8624a350561725a9"
+   }
+  },
   "shiny_cmp": 279728,
   "tables": {
    "gExperienceTables": {
@@ -127,6 +237,22 @@
      1403368,
      1403668,
      1403940
+    ]
+   },
+   "gTrainerBackPicPaletteTable": {
+    "offset": 2334676,
+    "slots": [
+     210388,
+     214900,
+     880292,
+     962240,
+     1414232
+    ]
+   },
+   "gTrainerBackPicTable": {
+    "offset": 2334628,
+    "slots": [
+     1096792
     ]
    },
    "gTypeEffectiveness": {
@@ -156,6 +282,32 @@
   }
  },
  "BPRE1": {
+  "back_pics": {
+   "0": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "ee99c7da475bb0c0f1684df88ce3c39c61231e72"
+   },
+   "1": {
+    "pal": "9291a11ebb7561215fafa0f697f50928de6c2c2b",
+    "pic": "328c3ddfb5f115e167dbd716c1098a5c0d073191"
+   },
+   "2": {
+    "pal": "d826bd04a7f96988c55c3ab4b16651e61f1bf13f",
+    "pic": "88ef1b8a9e6898845e50486bf617ed762e77fd08"
+   },
+   "3": {
+    "pal": "f9c8adf426c1ae6e715588137a0adf2ce73fbb4d",
+    "pic": "ad13f7a006f06f170676a880dd1ce450dcdf4da4"
+   },
+   "4": {
+    "pal": "ff454161f845430b6d75ca1af5ef6ba3c114b055",
+    "pic": "ac8349a7baff2e54e0e9ffe37136c59edd3aed5f"
+   },
+   "5": {
+    "pal": "68201a398a7499ba00a3c73e2adf00b9f3df3914",
+    "pic": "744565d6a33445123b89bd5f8624a350561725a9"
+   }
+  },
   "shiny_cmp": 279748,
   "tables": {
    "gExperienceTables": {
@@ -179,6 +331,22 @@
      1403488,
      1403788,
      1404060
+    ]
+   },
+   "gTrainerBackPicPaletteTable": {
+    "offset": 2334788,
+    "slots": [
+     210408,
+     214920,
+     880312,
+     962260,
+     1414352
+    ]
+   },
+   "gTrainerBackPicTable": {
+    "offset": 2334740,
+    "slots": [
+     1096912
     ]
    },
    "gTypeEffectiveness": {

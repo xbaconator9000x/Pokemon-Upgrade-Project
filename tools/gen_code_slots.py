@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from upc import codediff, literals  # noqa: E402
 from upc.rom import Rom  # noqa: E402
 
-TABLES = ("gTypeEffectiveness", "gTypeNames", "gExperienceTables")
+TABLES = ("gTypeEffectiveness", "gTypeNames", "gExperienceTables", "gTrainerBackPicTable", "gTrainerBackPicPaletteTable")
 d = Path(sys.argv[1])
 from upc import text  # noqa: E402
 
@@ -40,6 +40,10 @@ for name in ("pokefirered", "pokefirered_rev1", "pokeleafgreen", "pokeleafgreen_
     nm = rec["tables"]["gTypeNames"]["offset"]
     names = [text.decode(rom.data[nm + 7 * k:nm + 7 * k + 7].split(b"\xff")[0]) for k in range(18)]
     assert vanilla.setdefault("type_chart", chart) == chart and vanilla.setdefault("type_names", names) == names
+    from upc import export_graphics  # noqa: E402
+    import hashlib
+    rec["back_pics"] = {str(i): {k: hashlib.sha1(v).hexdigest() for k, v in g.items()}
+                        for i, g in export_graphics.read_trainer_back_pictures(rom).items()}
     out[literals.version_key(rom)] = rec
     print(name, literals.version_key(rom), {k: len(v["slots"]) for k, v in rec["tables"].items()}, rec["shiny_cmp"])
 Path("upc/data/code_slots.json").write_text(json.dumps(out, indent=1, sort_keys=True))

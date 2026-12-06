@@ -14,13 +14,15 @@ species' `.iconPalIndex` is set to the ROM's index in both of its configuration 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import struct
 import zlib
 from pathlib import Path
 
-from . import firered_gfx
+from . import firered_gfx, literals
+from .export_rules import SLOTS
 from .export_species import TABLES, _blocks, _set, _summarise, aliases, config_values
 from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_palette, png_to_tiles, read_png, tiles_to_png
 from .rom import Rom
@@ -505,3 +507,73 @@ def export_pic_coords(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if not dry_run and "".join(out_t) != text:
             f.write_text("".join(out_t))
     return _summarise({"differences": diff, "species_matched": len(seen)})
+
+
+# ---- trainer back pictures (the player's sprite in battle, the Pokedude, the Old Man) ----------------------------------
+BACK_PICS = ((0, "red", 0x2800), (1, "leaf", 0x2800), (2, "brendan_rs", 0x2000), (3, "may_rs", 0x2000),
+             (4, "pokedude", 0x2000), (5, "old_man", 0x2000))
+BACK_DIR = "graphics/trainers/back_pics"
+
+
+def read_trainer_back_pictures(rom: Rom) -> dict[int, dict]:
+    """index (0 Red, 1 Leaf, 2 RS Brendan, 3 RS May, 4 Pokedude, 5 Old Man) -> {pic (all frames, 4bpp tiles), pal (32 bytes)}.
+    The picture table is `{ptr, size, tag}` and the palette table `{ptr, tag}`, found through the code that uses them."""
+    from .export_rules import table_offset
+    from .export_tilesets import lz77_decompress
+    pics, pals = table_offset(rom, "gTrainerBackPicTable"), table_offset(rom, "gTrainerBackPicPaletteTable")
+    out: dict[int, dict] = {}
+
+    def blob(off: int | None, size: int) -> bytes | None:
+        """Retail keeps these uncompressed; a hack may compress them (a 0x10 header whose length is the size)."""
+        if off is None or off + size > rom.size:
+            return None
+        if rom.u8(off) == 0x10 and rom.u32(off) >> 8 == size:
+            try:
+                d = lz77_decompress(rom.data, off)
+            except ValueError:
+                return None
+            return d if len(d) == size else None
+        return rom.raw(off, size)
+
+    for i, _, size in BACK_PICS:
+        g: dict = {}
+        if rom.u16(pics + 8 * i + 4) == size:  # the table's own size field: a hack with more or fewer frames changes it
+            d = blob(rom.ptr_at(pics + 8 * i), size)
+            if d is not None:
+                g["pic"] = d
+        q = blob(rom.ptr_at(pals + 8 * i), 32)
+        if q is not None:
+            g["pal"] = q
+        out[i] = g
+    return out
+
+
+def export_trainer_back_pictures(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """The player's, Pokedude's and Old Man's back pictures and palettes into graphics/trainers/back_pics/. A picture the hack
+    gives a different number of frames (so a different size) is left alone and reported."""
+    tree = Path(tree)
+    gfx = read_trainer_back_pictures(rom)
+    rep: dict = {"not_in_tree": [], "bad_size": []}
+    plan: dict[str, dict] = {}
+    for i, name, size in BACK_PICS:
+        rel = f"{BACK_DIR}/{name}.png"
+        g = gfx.get(i, {})
+        if not (tree / rel).exists():
+            rep["not_in_tree"].append(rel)
+            continue
+        if "pic" not in g:
+            rep["bad_size"].append(f"{name}: not a {size:#x} byte picture")
+            continue
+        # only what differs from retail: the expansion's own palettes and pictures for Red and Leaf are not FireRed's
+        van = SLOTS.get(literals.version_key(rom), {}).get("back_pics", {}).get(str(i), {})
+        same = lambda k: hashlib.sha1(g[k]).hexdigest() == van.get(k)  # noqa: E731
+        pic = None if same("pic") else g["pic"]
+        pal = None if "pal" not in g or same("pal") else g["pal"]
+        if pic is None and pal is None:
+            continue
+        if pic is None:
+            pic = _tiles_of(tree, rel)
+        _want(plan, rel, name, tiles=pic, cols=8, pal=pal)
+    diff = _apply_plan(tree, plan, rep, "back", dry_run)
+    rep["differences"] = {k.replace("back_", ""): v for k, v in diff.items()}
+    return _summarise(rep)

@@ -156,7 +156,7 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.graphics:
         from . import export_graphics
         run(export_graphics, [("graphics", "export_graphics"), ("trainer_graphics", "export_trainer_graphics"),
-                              ("item_graphics", "export_item_graphics"), ("pic_coords", "export_pic_coords"),
+                              ("item_graphics", "export_item_graphics"), ("trainer_back_pictures", "export_trainer_back_pictures"), ("pic_coords", "export_pic_coords"),
                               ("object_graphics", "export_object_graphics")])
     if a.effects:
         from . import export_effects
