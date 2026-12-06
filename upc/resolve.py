@@ -8,6 +8,7 @@ it into the tree if it differs. On a vanilla ROM every resolver changes nothing.
 
 from __future__ import annotations
 
+import re
 import struct
 import zlib
 from pathlib import Path
@@ -222,6 +223,50 @@ def title_status(base: bytes, hack: bytes, map_text: str) -> dict[str, str]:
     return out
 
 
+LOGO_WIDE_ROWS = 128           # 512 eight bit tiles: the logo's own 16 KB block and the next one
+TITLE_CODE = "src/title_screen_frlg.c"
+_BG_BLOCK = re.compile(r"(\.bg = ([12]),\s*\.charBaseIndex = )(\d)")
+
+
+def is_empty_picture_header(data: bytes) -> bool:
+    return len(data) >= 4 and data[0] == 0x10 and int.from_bytes(data[1:4], "little") == 0
+
+
+def _is_empty_picture(hack: bytes, off: int) -> bool:
+    return is_empty_picture_header(hack[off:off + 4])
+
+
+def _layer_blocks(tree: Path) -> list[tuple[str, str]] | None:
+    f = tree / TITLE_CODE
+    return [(m[2], m[3]) for m in _BG_BLOCK.finditer(f.read_text())] if f.exists() else None
+
+
+def can_widen_logo(tree: Path) -> bool:
+    """The title code lays out four layers, one 16 KB block each. The logo (layer 0, 8 bit) may take layer 1's block when the
+    box art moves to block 2 and the copyright text to block 3, whose first 8 KB are free of tilemaps, so the copyright
+    picture must be 256 tiles or fewer. Already moved counts as possible."""
+    blocks = _layer_blocks(tree)
+    if blocks not in ([("1", "1"), ("2", "2")], [("1", "2"), ("2", "3")]):
+        return False
+    png = tree / "graphics/title_screen_frlg/copyright_press_start.png"
+    try:
+        w, h = read_png(png.read_bytes())[:2]
+    except (OSError, ValueError, struct.error):
+        return False
+    return w * h // 64 <= 256
+
+
+def widen_logo(tree: Path) -> bool:
+    """Move layers 1 and 2 up one block each, so the logo can use two. Safe to run again."""
+    if not can_widen_logo(tree):
+        return False
+    if _layer_blocks(tree) == [("1", "2"), ("2", "3")]:
+        return True
+    f = tree / TITLE_CODE
+    f.write_text(_BG_BLOCK.sub(lambda m: f"{m[1]}{int(m[3]) + 1}", f.read_text()))
+    return True
+
+
 def title_pointers(base: bytes, hack: bytes, map_text: str) -> dict[str, int]:
     """Where the hack points each title screen asset: symbol -> file offset. A symbol no code word names stays where the base has it."""
     syms = {n: a for a, n in codediff.parse_symbols(map_text)}
@@ -245,6 +290,7 @@ def title_pointers(base: bytes, hack: bytes, map_text: str) -> dict[str, int]:
 def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False, decomp: Path | None = None) -> dict:
     ptr = title_pointers(base, hack, map_text)
     rep = {"written": [], "unchanged": [], "skipped": [], "unverified": []}
+    widen: set[str] = set()
     status = title_status(base, hack, map_text) if map_text else {}
     version = game_version(hack)
     assets = title_assets(version)
@@ -287,7 +333,10 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                 rgb = [((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31)
                        for v in struct.unpack(f"<{len(raw) // 2}H", raw)] if raw else []
                 if not tiles:
-                    raise ValueError("empty data in the hack")
+                    if _is_empty_picture(hack, off):   # the hack blanked this layer: it must not show the expansion's art through
+                        tiles = bytes(len(_png_pixels(old)) * w * n // 8)
+                    else:
+                        raise ValueError("empty data in the hack")
                 new = _indexed_png(tiles, n, w // 8, rgb)
                 cols, px_new, px_old = w // 8, _png_pixels(new), _png_pixels(old)
                 if len(px_new) < len(px_old):         # a shorter picture is padded with blank rows to the size the code expects
@@ -299,14 +348,20 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                     partner = name.removesuffix("Tiles") + "Map"
                     if partner not in ptr or not (tree / assets[partner][0]).exists():
                         raise ValueError(f"{size}, and it has no tilemap to repack it with")
+                    tmap = lz77_decompress(hack, ptr[partner])
                     try:
-                        tiles, remapped[partner] = repack_tiles(tiles, lz77_decompress(hack, ptr[partner]), n,
-                                                                w * len(px_old) // 64)
+                        tiles, remapped[partner] = repack_tiles(tiles, tmap, n, w * len(px_old) // 64)
                     except ValueError as e:
-                        raise ValueError(f"{size}, and {e}") from None
+                        if not (f.stem == "game_title_logo" and n == 8 and can_widen_logo(tree)):
+                            raise ValueError(f"{size}, and {e}") from None
+                        try:   # two blocks of video memory instead of one, with the title code changed to match
+                            tiles, remapped[partner] = repack_tiles(tiles, tmap, n, w * LOGO_WIDE_ROWS // 64)
+                        except ValueError as e2:
+                            raise ValueError(f"{size}, and {e2}") from None
+                        widen.add(name)
                     new = _indexed_png(tiles, n, w // 8, rgb)
                     px_new = _png_pixels(new)
-                if len(px_new) != len(px_old):        # the expansion's code expects this picture's size
+                if len(px_new) != len(px_old) and name not in widen:        # the expansion's code expects this picture's size
                     raise ValueError(f"picture is {len(px_new)} rows in the hack, {len(px_old)} in the expansion")
                 same = px_new == px_old
         except (ValueError, struct.error) as e:
@@ -323,6 +378,8 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
             rep["written"].append({"file": rel, "symbol": name, "from_offset": f"0x{off:06X}"})
             if not dry_run:
                 (tree / rel).write_bytes(new)
+            if name in widen:
+                rep["wide_logo"] = "patched src/title_screen_frlg.c" if not dry_run and widen_logo(tree) else "needs the title code patched"
     if decomp:
         _resolve_static(hack, base, decomp, tree, rep, dry_run, version)
     return rep
