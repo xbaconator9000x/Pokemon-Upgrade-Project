@@ -12,21 +12,20 @@ import sys
 from pathlib import Path
 
 tree, mode = Path(sys.argv[1]), sys.argv[2]
-assert mode in ("modern", "classic")
+assert mode in ("modern", "classic", "plain")  # plain: no Battle Mode pack needed (a conversion without it)
 p = tree / "src/field_control_avatar.c"
 s = p.read_text()
 # idempotent: take out an earlier application first
 s = s.replace("extern const u8 UpcTest_Battle[];\n", "")
 s = re.sub(r"    if \(input->pressedSelectButton\)\n    \{\n        UpcSetBattleMode\(\d\);\n        ScriptContext_SetupScript\(UpcTest_Battle\);\n        return TRUE;\n    \}\n", "", s)
-if '#include "upc_battle_mode.h"' not in s:
+if mode != "plain" and '#include "upc_battle_mode.h"' not in s:
     s = s.replace('#include "global.h"', '#include "global.h"\n#include "upc_battle_mode.h"', 1)
 s = s.replace("int ProcessPlayerFieldInput(struct FieldInput *input)\n{", f"""extern const u8 UpcTest_Battle[];
 int ProcessPlayerFieldInput(struct FieldInput *input)
 {{
     if (input->pressedSelectButton)
     {{
-        UpcSetBattleMode({1 if mode == 'modern' else 0});
-        ScriptContext_SetupScript(UpcTest_Battle);
+{"" if mode == "plain" else f"        UpcSetBattleMode({1 if mode == 'modern' else 0});" + chr(10)}        ScriptContext_SetupScript(UpcTest_Battle);
         return TRUE;
     }}""", 1)
 p.write_text(s)
