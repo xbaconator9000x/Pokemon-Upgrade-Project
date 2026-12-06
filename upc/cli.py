@@ -114,7 +114,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         a.maps = a.maps or "all"
         a.tilesets = True
     if a.data or a.all:
-        for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters", "music", "region_map"):
+        for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters", "music", "region_map", "rules"):
             setattr(a, k, True)
     report: dict = {}
 
@@ -170,6 +170,9 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.encounters:
         from . import export_encounters as ee
         run(ee, [("encounters", "export_encounters")])
+    if a.rules:
+        from . import export_rules as rules
+        run(rules, [("type_chart", "export_type_chart"), ("type_names", "export_type_names"), ("shiny_odds", "export_shiny_odds")])
     if a.region_map:
         from . import export_region_map as er
         run(er, [("region_map", "export_region_map")])
@@ -413,6 +416,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--prune-sound", action="store_true", help="remove the expansion's songs, voicegroups and samples that nothing uses once the hack's music is in (frees little unless the hack replaces much music)")
     p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (cries that would take the ROM past 32 MB are left out without this)")
     p.add_argument("--region-map", action="store_true", help="write the Town Map layout (which map section is in each square)")
+    p.add_argument("--rules", action="store_true", help="write the type chart, type names and shiny odds")
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
