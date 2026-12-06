@@ -71,8 +71,12 @@ check is mGBA pressing buttons automatically for about four minutes of game time
 
 ## ROM size
 
-A hack with a lot of its own music can fill the 32 MB limit. `upc sizes <pokefirered.map> --base <other map>` shows where the
-bytes of a built ROM went, by kind, so you can see what an export added. On Unbound, about 5 MB of the 6 MB it adds over a
-clean conversion is the hack's own song data. The expansion's songs the hack replaced are small, so `--prune-sound` (which
-removes songs, voicegroups and samples that nothing uses any more) freed only about 88 KB there. Use `--no-cries` to keep the
-expansion's cries when the ROM is close to the limit.
+The expansion links nine generations of Pokemon, about 10 MB of sprites, icons and cries that a FireRed or LeafGreen hack
+mostly does not have. On export the tool switches off every species family none of whose members the hack has (found by the
+names in the hack's species table), so a hack that stays in the first three generations leaves about 16 MB free. Unbound,
+which keeps 435 of the 538 families, built at 29.9 MB with all its own cries. Use `--keep-all-species` to opt out.
+
+`upc sizes <pokefirered.map> --base <other map>` shows where the bytes of a built ROM went, by kind. Two smaller options are
+off by default because they free little: `--prune-sound` (songs, voicegroups and samples nothing uses; about 88 KB on Unbound,
+whose 5 MB of added music is its own song data) and `--prune-hoenn` (stubs the Hoenn maps the hack never enters; about
+130 KB). `--no-cries` keeps the expansion's cries if a ROM is close to the limit.

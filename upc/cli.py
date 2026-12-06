@@ -173,6 +173,12 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.text:
         from . import export_text as et
         run(et, [(k, "export_" + k) for k in ("species_text", "moves_text", "items_text", "abilities_text", "classes", "mapsec_names")])
+    if a.species and not getattr(a, "keep_all_species", False) and not dry:  # before the size estimate: it frees most of the room
+        from . import prune_species
+        step("species_pruned", lambda: prune_species.apply(rom, tree))
+    if getattr(a, "prune_hoenn", False) and not dry:
+        from . import prune_maps
+        step("hoenn_pruned", lambda: prune_maps.apply(tree))
     if a.music:  # last: cries are only carried when they fit beside everything else
         if not getattr(a, "no_cries", False):
             step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
@@ -389,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")
     p.add_argument("--music", action="store_true", help="carry over songs the hack added or edited (exact bytes) into data/upc_music.s and the song table")
     p.add_argument("--base", help="the vanilla ROM the hack is built on; lets --music find songs edited in place")
+    p.add_argument("--keep-all-species", action="store_true", help="with --species: keep every species the expansion has (by default the families the hack has no member of are switched off, which frees about 10 KB per species)")
+    p.add_argument("--prune-hoenn", action="store_true", help="shrink the Hoenn maps the hack never enters to stubs (frees little; the species switch frees far more)")
     p.add_argument("--prune-sound", action="store_true", help="remove the expansion's songs, voicegroups and samples that nothing uses once the hack's music is in (frees little unless the hack replaces much music)")
     p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (cries that would take the ROM past 32 MB are left out without this)")
     p.add_argument("--region-map", action="store_true", help="write the Town Map layout (which map section is in each square)")

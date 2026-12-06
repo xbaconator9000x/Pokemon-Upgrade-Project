@@ -65,8 +65,21 @@ def content_bytes(tree: Path) -> int:
     return n
 
 
+SPECIES_BYTES = 8000   # a switched off species gives back 9 to 10 KB measured on Ash Gray and Unbound; this undershoots
+
+
+def switched_off_species(tree: Path) -> int:
+    """Species in families that include/config/species_enabled.h turns off outright (`P_FAMILY_X FALSE`)."""
+    from . import prune_species
+    cfg = Path(tree) / prune_species.CONFIG
+    if not cfg.exists():
+        return 0
+    off = set(re.findall(r"^#define\s+(P_FAMILY_\w+)\s+FALSE\b", cfg.read_text(), re.M))
+    return sum(len(m) for f, m in prune_species.families(Path(tree)).items() if f in off)
+
+
 def estimate(tree: Path) -> int:
-    return PRISTINE_ROM + content_bytes(tree) - PRISTINE_CONTENT
+    return PRISTINE_ROM + content_bytes(tree) - PRISTINE_CONTENT - SPECIES_BYTES * switched_off_species(tree)
 
 
 def overflow_warning(total: int) -> str:
