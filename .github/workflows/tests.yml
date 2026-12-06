@@ -27,3 +27,20 @@ jobs:
           python -m pip install -q pytest
       - name: Run the tests
         run: python -m pytest tests -q
+
+  install:
+    # `pip install .` must give a working `upc` command that carries its data and the two packs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install from a clean copy and run it
+        run: |
+          python -m venv /tmp/v
+          /tmp/v/bin/pip install -q .
+          cd /tmp
+          /tmp/v/bin/upc --help
+          /tmp/v/bin/upc check-env || true
+          /tmp/v/bin/python -c "from upc import envsetup as e; p = e.packs_dir(); assert (p / 'help_system/expansion/delete.txt').is_file() and (p / 'quest_log/expansion/new').is_dir(); print(p, e.base_commit())"

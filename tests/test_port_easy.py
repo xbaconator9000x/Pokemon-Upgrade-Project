@@ -104,6 +104,7 @@ def test_chain_with_the_slow_parts_faked(tmp_path, capsys, monkeypatch):
         calls.append(("resolve", a.base, a.map))
         print("title screen: 1 files written, 0 already match, 0 skipped")
         return 0
+    monkeypatch.setattr(envsetup, "missing", lambda checks=None: [])
     monkeypatch.setattr(envsetup, "make_tree", make_tree)
     monkeypatch.setattr(envsetup, "ensure_vanilla", lambda g, r, say=print, jobs=None: (v / "pokefirered_rev1.gba", v / "pokefirered_rev1.map"))
     monkeypatch.setattr(cli, "cmd_export", export)
