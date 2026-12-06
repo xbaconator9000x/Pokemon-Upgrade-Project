@@ -103,6 +103,11 @@ Your game is `pokefirered.gba`. For a LeafGreen hack run `make leafgreen -j4` in
 `pokeleafgreen.gba`. A LeafGreen ROM built with `make firered` comes out as a FireRed game, title screen included. The first
 build takes a while.
 
+That is a developer build: when a hack's script does something the old engine quietly ignored (moving an object that is not
+there, say), it stops on a blue error screen. Start continues it. To play, build `make firered RELEASE=1 -j4` instead; the
+result is `pokefirered-release.gba` and the error screens are off. Rocket Edition's hideout briefing is an example: the dev build
+stops there, the release build runs the whole scene.
+
 ## What gets carried
 
 By `export --all`:

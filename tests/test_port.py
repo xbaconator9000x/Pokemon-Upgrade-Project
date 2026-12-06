@@ -127,3 +127,4 @@ def test_build_hint_names_the_games_make_target(tmp_path, tree, capsys, monkeypa
     port.run(rom(tmp_path / "hack.gba", code), tree)
     out = capsys.readouterr().out
     assert f"make {target} -j4" in out and f"poke{target}.gba" in out
+    assert f"make {target} RELEASE=1" in out and f"poke{target}-release.gba" in out  # the blue error screen is a developer build only

@@ -5,12 +5,14 @@ you which of these your ROM runs into.
 
 ## The hack ports
 
-Odyssey 4.1.1, Ash Gray 4.5.3, Rocket Edition and Unbound 2.1.1 build and boot. None has been played through. The boot
+Odyssey 4.1.1, Ash Gray 4.5.3, Rocket Edition and Unbound 2.1.1 build and boot; `docs/matrix.md` has the latest run of each, with screenshots. None has been played through. The boot
 check is mGBA pressing buttons automatically for about four minutes of game time, and this is what it ran into:
 
-- Unbound: after the new game intro the screen stays black apart from two sprites. I don't know yet why.
-- Rocket Edition: in one run the hideout briefing ended on the expansion's error screen (`scrcmd.c`, a movement applied to
-  local id 1 with no such object on the map). A run with different button presses got further.
+- Unbound: after the new game intro (player and rival pictures) the screen shows the intro background with no sprites or text
+  and does not change in four minutes. I don't know yet why. Its map table is read correctly (see docs/matrix.md).
+- Rocket Edition: the developer build (`make firered`) stops in the hideout briefing on the expansion's blue error screen
+  (`scrcmd.c`, a movement applied to local id 1, an object the hack hides with a flag). The old engine ignored that. A
+  `RELEASE=1` build runs the whole scene, so build that to play. Other hacks can hit the same screen; Start continues it.
 - Odyssey and Ash Gray: runs that also pressed Start ended on the first Help System screen, which further presses did not
   leave. I have not checked whether this happens when a person plays.
 - Sound has not been listened to. Cries and music are checked only by building and booting.

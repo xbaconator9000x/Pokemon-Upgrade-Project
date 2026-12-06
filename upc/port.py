@@ -158,6 +158,8 @@ def run(rom: str, tree: str, base: str | None = None, map_file: str | None = Non
     target = build_target(Rom.load(rom))
     print(f"      cd {shlex.quote(tree)} && make {target} -j4")
     print(f"      the ROM comes out as poke{target}.gba in that folder")
+    print(f"      for a copy to play, add RELEASE=1 (make {target} RELEASE=1 -j4; the ROM is poke{target}-release.gba). The default build is a developer build that")
+    print("      stops on a blue error screen when a script does something the old engine quietly ignored; Start continues it, RELEASE=1 skips it")
     if status:
         print("Finished with problems (listed above). The build may be missing that content.")
     return status

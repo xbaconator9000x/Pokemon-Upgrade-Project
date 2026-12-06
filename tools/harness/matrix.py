@@ -109,7 +109,9 @@ def shot_stats(p: Path) -> dict:
     px = b"".join(rows)
     colours = len({px[i:i + 3] for i in range(0, len(px), 3)})
     black = sum(1 for i in range(0, len(px), 3) if px[i:i + 3] == b"\x00\x00\x00") / (len(px) // 3)
-    return {"colours": colours, "blank": colours <= 1, "px": px, "black": black}
+    # the expansion's error and crash screens are pure blue (0000FF) with white text
+    error = colours <= 3 and px.count(b"\x00\x00\xff") > 0.8 * (len(px) // 3)
+    return {"colours": colours, "blank": colours <= 1, "px": px, "black": black, "error_screen": error}
 
 
 def similarity(a: bytes, b: bytes) -> float:
@@ -279,7 +281,7 @@ def verdict(res: dict) -> str:
     if c["stats"] is None or c["stats"]["blank"]:
         return f"converted BLANK ({ov})"
     s = res.get("similar")
-    return f"converted shows a picture, {s:.0%} of pixels match the original ({ov})" if s is not None else "converted shows a picture"
+    return f"picture shown, {s:.0%} same as original at that frame ({ov})" if s is not None else "converted shows a picture"
 
 
 def scene_note(res: dict) -> str:
@@ -287,6 +289,8 @@ def scene_note(res: dict) -> str:
     if not sc or not sc["stats"]:
         return "-"
     st = sc["stats"]
+    if st["error_screen"]:
+        return "ERROR SCREEN"
     return "blank" if st["blank"] else f"{st['colours']} colours, {st['black']:.0%} black"
 
 
@@ -316,6 +320,9 @@ def write_md(out: Path, results: dict, sizes: dict, shots_root: Path) -> None:
           "out of the hack's own table; songs are new plus edited; cries are the hack cries carried.", "", "## Where the bytes went", ""]
     for rid, text in sizes.items():
         L += [f"### {results[rid]['label']}", "", "```", text, "```", ""]
+    notes = HERE / "matrix_notes.md"
+    if notes.exists():
+        L += ["", notes.read_text().rstrip(), ""]
     out.write_text("\n".join(L))
 
 
