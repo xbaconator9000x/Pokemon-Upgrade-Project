@@ -117,6 +117,14 @@ def _bad_berry(operand: str, last: int | None) -> bool:
     return v == 0 or (last is not None and v > last)
 
 
+def _bad_tree(operand: str) -> bool:
+    """A tree id past berryTrees[BERRY_TREES_COUNT] writes outside the save array."""
+    try:
+        return int(operand, 0) >= 128
+    except ValueError:
+        return False
+
+
 class Plan:
     """Partition and name everything reachable from the maps' script roots."""
 
@@ -457,7 +465,7 @@ class Plan:
         last = num_berries(self.tree)
         for l in body:
             parts = l.replace(",", " ").split()
-            if len(parts) >= 3 and parts[0] == "setberrytree" and _bad_berry(parts[2], last):
+            if len(parts) >= 3 and parts[0] == "setberrytree" and (_bad_berry(parts[2], last) or _bad_tree(parts[1])):
                 self.rep.setdefault("rejected_by_expansion", []).append(f"{label}: {l.strip()}")
                 out.append("\t@ upc: the expansion rejects this operand: " + l.strip())
             else:

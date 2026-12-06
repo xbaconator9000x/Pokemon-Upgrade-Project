@@ -24,6 +24,9 @@ FACING = ["BG_EVENT_PLAYER_FACING_ANY", "BG_EVENT_PLAYER_FACING_NORTH", "BG_EVEN
 TREE_VARS: tuple[dict[str, int], set[str]] | None = None  # the target tree's numbered vars, and every var it defines
 
 
+BERRY_TREES_COUNT = 128  # include/constants/berry.h, same in FRLG and the expansion
+
+
 def _tree_vars(text: str) -> tuple[dict[str, int], set[str]]:
     numbered = {n: int(v, 16) for n, v in re.findall(r"#define\s+(VAR_\w+)\s+(0x[0-9A-Fa-f]+)", text)}
     return numbered, set(re.findall(r"#define\s+(VAR_\w+)", text))
@@ -182,6 +185,10 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
             "trainer_type": _name("trainer_type", o["trainer_type"], rep),
             "trainer_sight_or_berry_tree_id": str(o["trainer_range_or_berry"]),
         })
+        if str(d["graphics_id"]).startswith("OBJ_EVENT_GFX_BERRY_TREE") and o["trainer_range_or_berry"] >= BERRY_TREES_COUNT:
+            # berryTrees[] has no bounds check: a larger id writes past the array and corrupts the save
+            rep.setdefault("berry_tree_id_out_of_range", []).append(f"{ent['const']}#{i}: {o['trainer_range_or_berry']}")
+            d["trainer_sight_or_berry_tree_id"] = "0"
         if o["script_offset"] is None:
             d["script"] = "0x0"
         elif ("obj", i) in roots:
