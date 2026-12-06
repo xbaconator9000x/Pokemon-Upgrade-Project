@@ -4,7 +4,16 @@ Upgrade your romhack to a superior engine!
 
 I'm building a tool that takes a FireRed hack and moves it onto pokeemerald-expansion (in its FireRed mode), so you get
 the newer engine without rebuilding your game by hand. It reads your ROM, writes what it understands into a copy of the
-expansion, and you build that. It doesn't get everything across yet, so I've listed what does and doesn't below.
+expansion, and you build that. It doesn't get everything across yet, so I've listed what does and doesn't below, with the
+rest in [docs/limits.md](docs/limits.md).
+
+## Where it stands
+
+My ports of Pokemon Odyssey, Ash Gray, Rocket Edition and Unbound export, resolve, build and boot. Booting is the bar:
+none of them has been played through. Species, moves, items and abilities are matched to the expansion by name, so a hack
+that renumbers them or adds later generations still points at the right thing where the expansion has that name. Title
+screens are carried all or nothing: a title picture, its palette and its tilemap arrive together, or the expansion keeps
+all three.
 
 ## Quick start
 
@@ -81,7 +90,7 @@ What you lose without the extras:
 - No pokefirered build (leave off `--decomp`): `resolve` is skipped, so no title screen, interface graphics, new game
   changes or rewritten engine text.
 - No vanilla ROM either (leave off `--base`): songs your hack added still come across, but songs it edited in place and
-  cries it replaced don't.
+  its cries don't.
 
 ### 4. Build
 
@@ -101,17 +110,17 @@ By `export --all`:
 - Map scripts, in-game text and movement. Anything the translator doesn't understand is listed in the report.
 - Trainers: parties, classes, AI, bag items, class names and prize money.
 - Trainer front pictures, including new ones your hack added.
-- Species stats, names, Pokedex text, height, weight, body colour and held items, for the original species.
-- Stats, level-up moves, egg moves and evolutions for species your hack added, where the expansion has a species of the
-  same name.
-- Level-up moves, egg moves, TM/HM move lists, TM/HM and tutor compatibility, and evolutions.
+- Species, moves, items and abilities, identified by name.
+- Species stats, level-up moves, egg moves and evolutions, including added species the expansion has under the same name.
+- Species names, Pokedex text, height, weight, body colour, held items and pictures, for FireRed's own species ids.
+- TM and HM move lists, TM, HM and tutor compatibility (not for hacks with more species than FireRed).
 - Moves: power, type, accuracy, PP, priority, effects, effect chances, King's Rock, names and descriptions.
 - Items: prices, names, descriptions and icons. Ability names and descriptions.
-- Species front and back pictures, palettes, party icons, footprints, picture sizes and offsets.
 - Overworld sprite sheets.
 - Wild encounters (grass, water, Rock Smash, fishing).
 - Music: songs your hack added, and (with `--base`) songs it edited, copied byte for byte with their instruments.
-- Cries (with `--base`): replaced cries for the original species.
+- Cries (with `--base`): the hack's own cries, placed on the expansion species of the same name, including later
+  generations. If they would push the ROM past 32 MB, none are carried and the export warns you.
 - Town Map layout and map section names.
 
 By `resolve` (needs the vanilla ROM and pokefirered build):
@@ -123,20 +132,9 @@ By `resolve` (needs the vanilla ROM and pokefirered build):
 
 ## What doesn't get carried
 
-- Custom code: new battle mechanics, engine features, inserted routines. This includes most of what CFRU style hacks add.
-  `codediff` helps you find it, but you port it yourself.
-- Pictures, cries, names and Pokedex text of species your hack added. Species with no namesake in the expansion, and
-  extra forms that share a name, aren't carried at all.
-- TM, HM and tutor compatibility for hacks with more than the original species (the expansion's lists are kept).
-- Moves and items your hack added beyond the original ones, apart from references to ones the expansion has by name.
-- Trainers added past the original 743 slots.
-- Sound effects and sound driver changes.
-- Trainer back pictures.
-- Overworld sprite animations, species picture animations and Pokedex picture offsets.
-- Item hold effects, field and battle use, and pockets.
-- Move category, contest data, animations and the expansion's newer move fields.
-- Town Map section positions and sizes, the dungeon layer and region map graphics.
-- Interface art and text that `resolve` can't find or can't match. Check `resolve.json` for `skipped` and `not_located`.
+The big one is custom code: new battle mechanics, engine features and inserted routines, which includes most of what CFRU
+style hacks add. `codediff` helps you find it, but you port it yourself. The full list of known gaps is in
+[docs/limits.md](docs/limits.md).
 
 The export also replaces the expansion's newer values with whatever is in your ROM. That's what you want for a hack, but
 if you'd like to keep some of the expansion's values, run the single export flags instead of `--all`
@@ -144,9 +142,21 @@ if you'd like to keep some of the expansion's values, run the single export flag
 
 ## How well it's been tested
 
-CI builds vanilla FireRed from the decomp, exports it into the expansion, builds the result and boots it. I've also run
-parts of this on a real hack (Jessie & James), including the music, cries and new trainer pictures. Interface graphics and
-the Town Map layout haven't been through a real hack yet. LeafGreen and FireRed v1.1 have only had synthetic hacks.
+CI builds vanilla FireRed from the decomp, exports it into the expansion, builds the result and boots it. A clean FireRed
+or LeafGreen ROM carries no songs or cries and renames nothing.
+
+The hack ports were last built on 5 December 2026 against a matching pokefirered build, and booted in mGBA with automatic
+button presses:
+
+| Hack | Built ROM (of 32 MB) | What the boot check saw |
+| --- | --- | --- |
+| Odyssey 4.1.1 | 87% | opening warnings, then its first map |
+| Ash Gray 4.5.3 | 82% | the new game intro, then the bedroom |
+| Rocket Edition | 85% | the new game intro, then the hideout briefing |
+| Unbound 2.1.1 | 98% | the new game intro, then a mostly black first scene |
+
+Some of those runs also ran into trouble after that point; see [docs/limits.md](docs/limits.md).
+
 Expect rough edges, and send me the doctor output when you hit one.
 
 ## Other commands
@@ -174,6 +184,7 @@ UPC_ROM_V10=/path/to/firered_v1.0.gba UPC_ROM_V11=/path/to/firered_v1.1.gba pyth
 ## Docs
 
 - [docs/USING.md](docs/USING.md): the longer version of the quick start
+- [docs/limits.md](docs/limits.md): the known gaps
 - [docs/data_export.md](docs/data_export.md): the data tables and what CI proves about them
 - [docs/music.md](docs/music.md): how songs and cries come across
 - [docs/DESIGN.md](docs/DESIGN.md): the plan and what I've learned

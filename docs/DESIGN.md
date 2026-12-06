@@ -74,9 +74,9 @@ How names are resolved: `tools/gen_frlg_tables.py` and `tools/gen_map_tables.py`
 
 Known limits of the exporter today:
 
-- Script labels and `LOCALID_` names are not stored in a ROM. Events at the same position as one in the expansion's own FRLG map reuse its names; other events get a generated label and are reported. Script bodies, text, movement data and tileset graphics are not exported yet, so exported maps rely on the expansion's existing `scripts.inc` and tilesets. This is exactly right for vanilla and a known gap for hacks.
-- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). Palettes outside the exported tilesets, overworld sprites and music data are not exported.
-- Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects (`--effects`) and species, trainer and item graphics (`--graphics`) are exported too. Item use effects, overworld sprites, interface graphics and music are not.
+- Script labels and `LOCALID_` names are not stored in a ROM. Events at the same position as one in the expansion's own FRLG map reuse its names; other events get a generated label and are reported.
+- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). A tileset with no match is declared as a new one. Tileset animations are not exported.
+- Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects (`--effects`), graphics (`--graphics`) and music (`--music`) are exported too. Item use effects are not.
 - The expansion's stock FRLG trainer file writes `Gender: Male` for every trainer; the exporter writes the ROM's real flag (140 trainers differ, deliberately). The stock file also pins explicit moves on three rival parties that FireRed leaves to the level-up learnset.
 
 ## Text
@@ -90,28 +90,15 @@ When the source engine has a feature the target lacks, the tool should generate 
 - **Quest Log:** about 4,950 lines across 5 source files, with hooks in about 20 other files and a save block structure. 113 script calls in vanilla FireRed depend on it.
 - **Help System:** about 3,470 lines across several files, with hooks in about 20 other files. 19 script calls in vanilla FireRed depend on it.
 
-Plan: treat each as a feature pack. A pack copies the source engine's code into the target project, adds the glue (specials, save data, build rules) and registers the specials the scripts call. Until a pack is applied, calls to its specials stay flagged as unmapped rather than being dropped.
+Both are now feature packs in `packs/`, built in CI. A pack copies the source engine's code into the target project, adds the glue (specials, save data, build rules) and registers the specials the scripts call. Until a pack is applied, calls to its specials stay flagged as unmapped rather than being dropped.
 
-Nothing here can be compiled in the development sandbox (no ARM toolchain), so packs need a build check elsewhere, for example CI in this repo using devkitARM.
+## Where it stands
 
-## Limits right now
+Working: scripts, text and movement; tilesets; maps; trainers; species, moves, items and abilities identified by name;
+learnsets, evolutions, encounters and text; graphics; music and cries; title screen and interface graphics through
+`resolve`; `upc doctor` and `upc port`. Odyssey, Ash Gray, Rocket Edition and Unbound build and boot.
 
-- Builds and boot tests run in CI; a local ARM toolchain (`apt-get install gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`) also works for compile checks. Table anchoring was verified on a ROM built in CI with the modern compiler (offsets differ from the matching build, so the map group anchor now scans the whole ROM).
-- Pointer targets in translated scripts are numeric labels (`L_08xxxxxx`) and their text and data are not emitted, so `scripts_expansion.inc` does not assemble on its own yet.
-- Save layout is untouched.
-
-## Roadmap
-
-Done and proven in CI: script bodies with labels, text and movement; tilesets; trainers; maps; species, moves (with effects), items, learnsets, evolutions, encounters and text; species, trainer and item graphics; `upc doctor`; the one command pipeline; edited-hack coverage (an edited ROM built in CI from a modified decomp, exported and built).
-
-Next:
-
-1. Item hold effects and field use, the expansion's other move flags.
-2. Graphics that remain: overworld sprites, trainer back pictures, Pokedex and other interface graphics, species picture offsets and animations.
-3. Music and sound, and cries.
-4. A real third-party hack (source-built or binary) through the pipeline.
-5. Source-built hacks (Emerald expansion) as input.
-6. Binary hacks as input, diffed against a clean build and recognising CFRU and DPE (`upc doctor` lists the first evidence: size, hash, undecodable scripts, unanchored tables).
+Open work is listed in [limits.md](limits.md).
 
 ## Test ROMs
 

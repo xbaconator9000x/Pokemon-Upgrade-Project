@@ -62,7 +62,7 @@ python3 -m upc export /path/to/your.gba /path/to/expansion --all --report export
 
 `--all` runs, in order: trainers; every map with its scripts, text and movement; the maps' tilesets; species, moves and item
 values; move effects and secondary effect chances; species, trainer and item graphics; learnsets, egg moves and TM/HM and tutor compatibility; evolutions; wild encounters; names, descriptions, dex text,
-trainer class names and prize money; the Town Map layout; and music, plus cries when you give `--base`. Graphics replace the expansion's own art for everything the ROM has (see
+trainer class names and prize money; the Town Map layout; music; and last, cries when you give `--base`. Graphics replace the expansion's own art for everything the ROM has (see
 [data_export.md](data_export.md)); `--data --data-dry-run` shows how much would change first, and the single flags
 (`--effects`, `--graphics`) let you leave a part out. A JSON summary of every step is printed (and written with `--report`).
 Pieces can also be run alone: `--maps all --tilesets`, `--data` (every data table), or one of `--species --moves --items
@@ -73,6 +73,11 @@ reports no differences; both are checked in CI.
 The data flags overwrite the expansion's modernised values with the ROM's, field by field: that is the point for a hack and
 also true for vanilla FireRed, whose values differ from the expansion's in many places (docs/data_export.md has the list).
 Leave a flag out to keep the expansion's own value for that kind of data.
+
+Cries go last because they are only carried if they fit. The export estimates the size of the built ROM (`rom_size` in the
+report). If the hack's cries would take it past 32 MB, the expansion's cries are kept and you get a warning; if it is over
+even without them, the warning says so before you find out at link time. It is an estimate, kept on the high side.
+`--no-cries` skips them regardless.
 
 ## 4. Build
 
@@ -97,21 +102,17 @@ says how the tree file was found: `content` (a file holds the vanilla picture), 
 it, so look at these). A line with "size ... check it" means the hack's data is a different length from vanilla's.
 "left alone" lines and `not_located` in the report are what still needs doing by hand.
 
-## Known limits
+## When something goes wrong
 
-- Table sizes are the retail ones: 412 species, 743 trainers, 355 moves, 375 items. `doctor` says when the species
-  picture table, the trainer table or the song table is longer. Added maps and songs are carried; added species and
-  trainers are not.
 - A table that cannot be found is reported as `failed` for that step; the other exporters still run and the exit status is 1.
+- `export` also exits with 1 when a trainer value has no match in the expansion. The tree still builds; read the report.
 - `resolve` and `codediff` refuse a `--base` of another game or revision.
-- Songs a hack added come across with `--music` (part of `--all`); without it, maps that use them get `MUS_NONE`. Songs it edited
-  and cries it replaced also need `--base vanilla.gba`.
-- `export` moves data, scripts and the graphics it lists; interface graphics go through `resolve` (above). Sound
-  effects and all machine code do not move (see the status table in the README and `upc doctor`).
-- A hack that edits the first entries of a table (for example renames the first species) can stop that table from being
-  anchored; `doctor` says which one. Open an issue with the report.
-- Wild encounters, learnsets, evolutions and names are written for every species and map the expansion has a constant for.
-  Things the ROM adds beyond FireRed's own 412 species, 355 moves and 375 items are reported as unmapped, not guessed.
+- Songs a hack added come across with `--music` (part of `--all`); without it, maps that use them get `MUS_NONE`. Songs it
+  edited and its cries also need `--base vanilla.gba`.
+- A hack that edits the first entries of a table can stop that table from being found; `doctor` says which one. Open an
+  issue with the report.
 - Teachable moves are derived by the expansion's own helper (`teachable_learnsets.h`) from `all_learnables.json`, which the
-  exporter fills from the ROM's level-up, TM/HM and tutor data; the expansion's TM and tutor lists and its universal moves
+  exporter fills from the ROM's level-up, TM, HM and tutor data; the expansion's TM and tutor lists and its universal moves
   still apply on top.
+
+Everything else that doesn't carry is in [limits.md](limits.md).

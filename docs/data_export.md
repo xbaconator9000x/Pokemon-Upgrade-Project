@@ -190,11 +190,17 @@ The report also has:
 CI runs it on vanilla FireRed (four regions paired, no differences) and on a copy with one edited square (the square
 arrives, then no differences remain).
 
-## Not carried (known gaps)
+## Not carried by the data flags
 
-Item hold and use effects, the expansion's other move flags, overworld sprites, trainer back pictures, Pokedex and
-other interface graphics, species picture offsets and animations, cries, music, region map section positions and the dungeon layer, and all machine
-code. `upc doctor` lists these on every run.
+Item hold and use effects, the expansion's other move flags, trainer back pictures, species animations, region map section
+positions and the dungeon layer, and all machine code. Music and cries are separate ([music.md](music.md)), and interface
+graphics go through `upc resolve`. The full list is in [limits.md](limits.md).
+
+## Matching by name
+
+`upc/species_names.py` reads the hack's species, move, ability and item name tables and matches each name to the
+expansion's constant, ignoring case, spaces and punctuation. Every exporter shares the result. Names a clean ROM has
+change nothing.
 
 ## Species past the retail 412
 

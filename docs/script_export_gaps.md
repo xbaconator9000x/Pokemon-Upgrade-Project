@@ -3,6 +3,8 @@
 `upc export --maps ...` writes `data/maps/<Map>/scripts.inc` for every selected map, plus
 `data/scripts/upc_shared_frlg.inc` (scripts reachable from more than one map) and
 `data/scripts/upc_stock_compat_frlg.inc` (stock FRLG blocks that files outside the exported maps still use).
+The counts below are from vanilla FireRed on 30 November 2026 and have not been recounted since. Gaps that affect hacks are in [limits.md](limits.md).
+
 Run on all 419 maps of a vanilla FireRed ROM (local run, 2026-11-30): 0 decode errors, 163 translation issues,
 468 stock trainer blocks pruned. CI status is in `docs/progress_2026-11-30.md`.
 
