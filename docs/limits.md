@@ -68,3 +68,11 @@ check is mGBA pressing buttons automatically for about four minutes of game time
 
 - There is no licence file yet.
 - CI does not build any real hack.
+
+## ROM size
+
+A hack with a lot of its own music can fill the 32 MB limit. `upc sizes <pokefirered.map> --base <other map>` shows where the
+bytes of a built ROM went, by kind, so you can see what an export added. On Unbound, about 5 MB of the 6 MB it adds over a
+clean conversion is the hack's own song data. The expansion's songs the hack replaced are small, so `--prune-sound` (which
+removes songs, voicegroups and samples that nothing uses any more) freed only about 88 KB there. Use `--no-cries` to keep the
+expansion's cries when the ROM is close to the limit.

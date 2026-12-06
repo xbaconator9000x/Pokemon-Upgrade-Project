@@ -176,6 +176,9 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.music:  # last: cries are only carried when they fit beside everything else
         if not getattr(a, "no_cries", False):
             step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
+        if getattr(a, "prune_sound", False) and not dry:
+            from . import prune_sound
+            step("prune_sound", lambda: prune_sound.apply(tree))
         from . import romsize
         total = romsize.estimate(tree)
         report["rom_size"] = {"estimated": total, "limit": romsize.LIMIT}
@@ -386,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")
     p.add_argument("--music", action="store_true", help="carry over songs the hack added or edited (exact bytes) into data/upc_music.s and the song table")
     p.add_argument("--base", help="the vanilla ROM the hack is built on; lets --music find songs edited in place")
+    p.add_argument("--prune-sound", action="store_true", help="remove the expansion's songs, voicegroups and samples that nothing uses once the hack's music is in (frees little unless the hack replaces much music)")
     p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (cries that would take the ROM past 32 MB are left out without this)")
     p.add_argument("--region-map", action="store_true", help="write the Town Map layout (which map section is in each square)")
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
