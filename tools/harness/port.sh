@@ -1,7 +1,10 @@
 #!/bin/bash
 # usage: [EXTRA=--no-cries] bash port.sh <rom> <tree> <log> [vanilla_dir]
 # Runs a whole conversion: clean tree, export, resolve, make. Takes 4 to 10 minutes. Results:
-#   <log>          exit code, resolve summary, build errors, the built ROM, then DONE
+#   <log>          export exit code, resolve summary, build exit code, build errors, the built ROM, then DONE
+#   <log>.export.json, <log>.resolve.json   the two JSON reports
+#   <log>.build    the whole make output
+# JOBS=n sets make -j (default 8).
 #   <log>.export   the export's JSON report
 # <vanilla_dir> holds pokefirered.gba/.map, pokefirered_rev1, pokeleafgreen, pokeleafgreen_rev1 built from pret/pokefirered
 # (default /home/claude/pret/pokefirered). Run it with `bash`, not as a command: some sessions cannot set the executable bit.
@@ -11,8 +14,9 @@ H=$(python3 -c "import sys;d=open(sys.argv[1],'rb').read(0xC0);print(d[0xAC:0xB0
 case "$H" in "BPRE 0") D=pokefirered;; "BPRE 1") D=pokefirered_rev1;; "BPGE 0") D=pokeleafgreen;; *) D=pokeleafgreen_rev1;; esac
 bash "$HERE/mk_tree.sh" "$TREE" >/dev/null 2>&1
 cd "$REPO"
-python3 -m upc export "$ROM" "$TREE" --maps all --tilesets --all $EXTRA --base "$V/$D.gba" >"$LOG.export" 2>&1; echo "export exit $?" > "$LOG"
-python3 -m upc resolve "$ROM" "$TREE" --base "$V/$D.gba" --map "$V/$D.map" 2>&1 | tail -3 >> "$LOG"
-cd "$TREE" && make firered -j8 2>&1 | grep -E "error:|undefined|Error |Failed" | grep -v "se_rg\|_error" | head -25 >> "$LOG"
+python3 -m upc export "$ROM" "$TREE" --maps all --tilesets --all $EXTRA --base "$V/$D.gba" --report "$LOG.export.json" >"$LOG.export" 2>&1; echo "export exit $?" > "$LOG"
+python3 -m upc resolve "$ROM" "$TREE" --base "$V/$D.gba" --map "$V/$D.map" --report "$LOG.resolve.json" >"$LOG.resolve" 2>&1; echo "resolve exit $?" >> "$LOG"; tail -3 "$LOG.resolve" >> "$LOG"
+cd "$TREE" && make firered -j${JOBS:-8} >"$LOG.build" 2>&1; echo "build exit $?" >> "$LOG"
+grep -E "error:|undefined|Error |Failed" "$LOG.build" | grep -v "se_rg\|_error" | head -25 >> "$LOG"
 ls -la pokefirered.gba >> "$LOG" 2>&1
 echo DONE >> "$LOG"
