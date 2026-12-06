@@ -99,7 +99,9 @@ cd ../expansion
 make firered -j4
 ```
 
-Your game is `pokefirered.gba`. The first build takes a while.
+Your game is `pokefirered.gba`. For a LeafGreen hack run `make leafgreen -j4` instead (`upc port` says which); the result is
+`pokeleafgreen.gba`. A LeafGreen ROM built with `make firered` comes out as a FireRed game, title screen included. The first
+build takes a while.
 
 ## What gets carried
 

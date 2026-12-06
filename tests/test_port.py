@@ -117,3 +117,13 @@ def test_export_exit_status_means_a_step_failed():
     assert cli.export_status({"trainers": {"trainers_written": 1}}) == (0, [], [])
     code, failed, _ = cli.export_status({"trainers": {}, "moves": {"failed": "RomError: gone"}})
     assert (code, failed) == (1, ["moves"])
+
+
+@pytest.mark.parametrize("code,target", [(b"BPRE", "firered"), (b"BPGE", "leafgreen")])
+def test_build_hint_names_the_games_make_target(tmp_path, tree, capsys, monkeypatch, code, target):
+    """A LeafGreen ROM built with `make firered` came out as a FireRed game (FireRed title screen); the hint must say leafgreen."""
+    monkeypatch.chdir(tmp_path)
+    fake_commands(monkeypatch, {"trainers": {}}, [])
+    port.run(rom(tmp_path / "hack.gba", code), tree)
+    out = capsys.readouterr().out
+    assert f"make {target} -j4" in out and f"poke{target}.gba" in out

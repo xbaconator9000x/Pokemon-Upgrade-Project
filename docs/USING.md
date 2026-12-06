@@ -86,7 +86,7 @@ cd /path/to/expansion
 make firered -j$(nproc)
 ```
 
-The result is `pokefirered.gba`. A first build takes a while (graphics conversion); later builds are incremental.
+The result is `pokefirered.gba`. For a LeafGreen ROM use `make leafgreen` and you get `pokeleafgreen.gba`; with `make firered` it would be a FireRed game. A first build takes a while (graphics conversion); later builds are incremental.
 
 ## 5. Title screen, interface graphics and other hand-resolved changes
 

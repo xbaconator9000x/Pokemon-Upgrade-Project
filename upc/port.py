@@ -29,6 +29,12 @@ def map_name(rom: Rom) -> str:
     return stem + (f"_rev{rom.revision}" if rom.revision else "") + ".map"
 
 
+def build_target(rom: Rom) -> str:
+    """The expansion's make target for this game: a LeafGreen ROM must build `make leafgreen` or the result is a FireRed game
+    (its title, version text and version exclusive data are FireRed's)."""
+    return "leafgreen" if rom.game_code == "BPGE" else "firered"
+
+
 def _load(path: str, what: str) -> Rom:
     p = Path(path)
     if not p.is_file():
@@ -149,8 +155,9 @@ def run(rom: str, tree: str, base: str | None = None, map_file: str | None = Non
         print("      To include them add --decomp /path/to/pokefirered (a built checkout), or --base vanilla.gba --map pokefirered.map")
 
     print(f"[3/{steps}] build it yourself:")
-    print(f"      cd {shlex.quote(tree)} && make firered -j4")
-    print("      the ROM comes out as pokefirered.gba in that folder")
+    target = build_target(Rom.load(rom))
+    print(f"      cd {shlex.quote(tree)} && make {target} -j4")
+    print(f"      the ROM comes out as poke{target}.gba in that folder")
     if status:
         print("Finished with problems (listed above). The build may be missing that content.")
     return status

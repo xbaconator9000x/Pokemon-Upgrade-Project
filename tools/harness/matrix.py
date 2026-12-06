@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verification matrix: run a list of ROMs through port.sh, boot the results, and write docs/matrix.md.
 
-usage: python3 tools/harness/matrix.py [--roms DIR] [--work DIR] [--only id,id] [--jobs N] [--rebuild]
+usage: python3 tools/harness/matrix.py [--roms DIR] [--work DIR] [--only id,id] [--jobs N] [--rebuild [id,id]]
                                        [--vanilla DIR] [--out docs/matrix.md] [--shots docs/matrix]
        python3 tools/harness/matrix.py --prepare TESTING_ENV_DIR --roms DIR
 
@@ -78,6 +78,11 @@ def sha1(p: Path) -> str:
     return hashlib.sha1(p.read_bytes()).hexdigest()
 
 
+def Rom_game(p: Path) -> str:
+    """leafgreen for a LeafGreen ROM (game code BPGE), firered otherwise: the expansion builds `make <this>`."""
+    return "leafgreen" if p.read_bytes()[0xAC:0xB0] == b"BPGE" else "firered"
+
+
 def real_size(p: Path) -> int:
     d = p.read_bytes()
     return len(d.rstrip(b"\xff"))
@@ -103,7 +108,8 @@ def shot_stats(p: Path) -> dict:
     w, h, rows = read_png(p)
     px = b"".join(rows)
     colours = len({px[i:i + 3] for i in range(0, len(px), 3)})
-    return {"colours": colours, "blank": colours <= 1, "px": px}
+    black = sum(1 for i in range(0, len(px), 3) if px[i:i + 3] == b"\x00\x00\x00") / (len(px) // 3)
+    return {"colours": colours, "blank": colours <= 1, "px": px, "black": black}
 
 
 def similarity(a: bytes, b: bytes) -> float:
@@ -112,16 +118,16 @@ def similarity(a: bytes, b: bytes) -> float:
     return same / n if n else 0.0
 
 
-def boot(rom: Path, shots: Path) -> dict:
-    """Boot with title.keys; returns the screenshot paths and a verdict on the last one."""
+def boot(rom: Path, shots: Path, keys: str = "title.keys", last_name: str = "c") -> dict:
+    """Boot with a key script from this folder; returns the last screenshot and its stats."""
     shots.mkdir(parents=True, exist_ok=True)
     for f in shots.glob("*.png"):
         f.unlink()
-    r = subprocess.run([str(HERE / "boot16"), str(rom), str(shots), str(HERE / "title.keys"), str(shots / "ewram.bin")],
+    r = subprocess.run([str(HERE / "boot16"), str(rom), str(shots), str(HERE / keys), str(shots / "ewram.bin")],
                        capture_output=True, text=True, timeout=300)
     (shots / "ewram.bin").unlink(missing_ok=True)
     ok = r.stdout.strip().endswith("done")
-    last = shots / "c.png"
+    last = shots / f"{last_name}.png"
     st = shot_stats(last) if last.exists() else None
     return {"ran": ok, "last": last if st else None, "stats": st}
 
@@ -183,9 +189,9 @@ def main() -> int:
     ap.add_argument("--vanilla", default="/home/claude/pret/pokefirered")
     ap.add_argument("--only")
     ap.add_argument("--jobs", type=int, default=2)
-    ap.add_argument("--rebuild", action="store_true")
+    ap.add_argument("--rebuild", nargs="?", const="all", help="port again: all rows, or a comma list of ids")
     ap.add_argument("--out", default=str(REPO / "docs/matrix.md"))
-    ap.add_argument("--shots", default=str(REPO / "docs/matrix"))
+    ap.add_argument("--shots", default=str(REPO / "docs/matrix"), help="where the screenshots that docs/matrix.md links to are copied")
     a = ap.parse_args()
     roms_dir, work, vanilla = Path(a.roms), Path(a.work), Path(a.vanilla)
     if a.prepare:
@@ -208,11 +214,12 @@ def main() -> int:
             first[h] = rid
     todo = [r for r in rows if r[0] not in dup]
     with cf.ThreadPoolExecutor(max_workers=2) as ex:
-        futs = [ex.submit(run_port, rid, roms_dir / fn, work, vanilla, a.jobs, a.rebuild) for rid, _, fn in todo]
+        futs = [ex.submit(run_port, rid, roms_dir / fn, work, vanilla, a.jobs, a.rebuild == "all" or rid in (a.rebuild or "").split(",")) for rid, _, fn in todo]
         for f in futs:
             f.result()
 
     shots_root = Path(a.shots)
+    boots = work / "boot"
     results = {}
     base_map = None
     for rid, label, fn in rows:
@@ -220,7 +227,8 @@ def main() -> int:
         rom = roms_dir / fn
         log, tree = work / f"{src}.log", work / f"tree_{src}"
         rep = read_report(work / f"{src}.log.export.json")
-        built = tree / "pokefirered.gba"
+        game = Rom_game(roms_dir / fn)
+        built = tree / ("pokeleafgreen.gba" if game == "leafgreen" else "pokefirered.gba")
         res = {"id": rid, "label": label, "same_as": dup.get(rid), "counts": counts(rep) if rep else None}
         res["export_exit"] = log_value(log, "export")
         res["resolve_exit"] = log_value(log, "resolve")
@@ -230,9 +238,17 @@ def main() -> int:
             res["size"] = real_size(built)
             res["free"] = LIMIT - res["size"]
         # boot the original and the converted ROM, one after the other (boot16 uses one save file)
-        o = boot(rom, shots_root / rid / "original")
-        c = boot(built, shots_root / rid / "converted") if res["build_ok"] else None
-        res["orig"], res["conv"] = o, c
+        o = boot(rom, boots / rid / "original")
+        c = boot(built, boots / rid / "converted") if res["build_ok"] else None
+        sc = boot(built, boots / rid / "scene", "scene.keys", "s3") if res["build_ok"] else None
+        res["orig"], res["conv"], res["scene"] = o, c, sc
+        if not res["same_as"]:  # a repeated file shares the first row's pictures
+            for tag, b in (("original", o), ("converted", c), ("scene", sc)):
+                if b and b["last"]:
+                    (shots_root / rid).mkdir(parents=True, exist_ok=True)
+                    shutil.copy(b["last"], shots_root / rid / f"{tag}.png")
+        if res["same_as"]:
+            res["shots_id"] = res["same_as"]
         if c and c["last"] and o["last"] and not c["stats"]["blank"]:
             res["similar"] = similarity(o["stats"]["px"], c["stats"]["px"])
         results[rid] = res
@@ -242,7 +258,7 @@ def main() -> int:
     sizes = {}
     for rid, res in results.items():
         src = res["same_as"] or rid
-        m = work / f"tree_{src}" / "pokefirered.map"
+        m = work / f"tree_{src}" / ("pokeleafgreen.map" if Rom_game(roms_dir / next(f for i, _, f in rows if i == rid)) == "leafgreen" else "pokefirered.map")
         if res["build_ok"] and m.exists():
             cmd = [sys.executable, "-m", "upc", "sizes", str(m)] + (["--base", str(base_map)] if base_map and rid != "fr11" else [])
             r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
@@ -266,14 +282,23 @@ def verdict(res: dict) -> str:
     return f"converted shows a picture, {s:.0%} of pixels match the original ({ov})" if s is not None else "converted shows a picture"
 
 
+def scene_note(res: dict) -> str:
+    sc = res.get("scene")
+    if not sc or not sc["stats"]:
+        return "-"
+    st = sc["stats"]
+    return "blank" if st["blank"] else f"{st['colours']} colours, {st['black']:.0%} black"
+
+
 def write_md(out: Path, results: dict, sizes: dict, shots_root: Path) -> None:
     rel = lambda p: str(Path(p).relative_to(out.parent)) if Path(p).is_relative_to(out.parent) else str(p)  # noqa: E731
     L = ["# Verification matrix", "",
          "Written by `python3 tools/harness/matrix.py`. Each ROM goes through `port.sh` (export, resolve, build), then the original",
          "and the converted ROM are booted in an emulator with `tools/harness/title.keys` (start pressed at frame 1700, screenshot",
-         "at 2400). Size is the last byte of the built ROM that is not 0xFF; free is 32 MiB minus that.", "",
-         "| ROM | maps (new) | trainers | species | moves | items | songs | cries | export | resolve | build | real size | free | title | screenshot |",
-         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+         "at 2400). The converted ROM is also run for 4 minutes of game time with `scene.keys` (A pressed every 20 frames; \"after 4 min\"",
+         "is the share of black pixels in the last screenshot). Size is the last byte of the built ROM that is not 0xFF; free is 32 MiB minus that.", "",
+         "| ROM | maps (new) | trainers | species | moves | items | songs | cries | export | resolve | build | real size | free | title | after 4 min | screenshots |",
+         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for res in results.values():
         c = res["counts"] or {}
         sa = f" (same file as {res['same_as']})" if res["same_as"] else ""
@@ -284,8 +309,9 @@ def write_md(out: Path, results: dict, sizes: dict, shots_root: Path) -> None:
         b = "ok" if res["build_ok"] else f"FAILED (exit {res['build_exit']})"
         size = f"{res['size']:,} ({res['size'] / LIMIT:.1%})" if res["build_ok"] else "-"
         free = f"{res['free']:,}" if res["build_ok"] else "-"
-        shot = f"[original]({rel(shots_root / res['id'] / 'original/c.png')}), [converted]({rel(shots_root / res['id'] / 'converted/c.png')})" if res["conv"] else f"[original]({rel(shots_root / res['id'] / 'original/c.png')})"
-        L.append(f"| {res['label']}{sa} | {c.get('maps', '-')} ({c.get('new_maps', '-')}) | {c.get('trainers', '-')} | {c.get('species', '-')} | {c.get('moves', '-')} | {c.get('items', '-')} | {c.get('songs', '-')} | {c.get('cries', '-')} | {e} | {rs} | {b} | {size} | {free} | {verdict(res)} | {shot} |")
+        d = res.get("shots_id") or res["id"]
+        shot = ", ".join(f"[{t}]({rel(shots_root / d / (t + '.png'))})" for t, b in (("original", res["orig"]), ("converted", res["conv"]), ("scene", res["scene"])) if b)
+        L.append(f"| {res['label']}{sa} | {c.get('maps', '-')} ({c.get('new_maps', '-')}) | {c.get('trainers', '-')} | {c.get('species', '-')} | {c.get('moves', '-')} | {c.get('items', '-')} | {c.get('songs', '-')} | {c.get('cries', '-')} | {e} | {rs} | {b} | {size} | {free} | {verdict(res)} | {scene_note(res)} | {shot} |")
     L += ["", "Counts: maps is `maps_written` (new maps your hack added in brackets); species, moves and items are matched by name",
           "out of the hack's own table; songs are new plus edited; cries are the hack cries carried.", "", "## Where the bytes went", ""]
     for rid, text in sizes.items():

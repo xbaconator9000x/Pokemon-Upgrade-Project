@@ -4,6 +4,7 @@ Scripts for running a ROM through the whole tool and looking at the result.
 
 - `mk_tree.sh <dir>`: a clean expansion tree with both packs applied.
 - `port.sh <rom> <tree> <log>`: export, resolve and build a ROM (see the header for options and the vanilla builds it needs).
+- `matrix.py`: the whole matrix (see its header); writes docs/matrix.md and docs/matrix/.
 - `boot16 <rom> <shotdir> <keyscript> <ewramdump>`: boots a ROM in an emulator and saves screenshots. Static x86-64 Linux
   binary built from `boot16.c` (mGBA); the shot folder must exist. `title.keys` is a key script that reaches the title screen
   and the first scenes: `S <frame> <name>` saves a screenshot, `K <frame> <key>` presses a key, `E <frame>` ends and dumps memory.
@@ -11,3 +12,6 @@ Scripts for running a ROM through the whole tool and looking at the result.
   shows where the bytes went.
 
 Test ROMs live in the private repo xbaconator9000x/TESTING-ENVIRONMENT (patches and zips; `tools/apply_patch.py` applies a patch).
+- `scene.keys`: Start, then A every 20 frames for 4 minutes of game time, with screenshots at 6000, 10000 and 14000. Key scripts
+  must not contain comments (the parser reads every word).
+- LeafGreen ROMs build with `make leafgreen` (output `pokeleafgreen.gba`); port.sh and matrix.py choose that from the game code.

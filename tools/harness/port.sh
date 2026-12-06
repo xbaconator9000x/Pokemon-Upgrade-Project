@@ -16,7 +16,8 @@ bash "$HERE/mk_tree.sh" "$TREE" >/dev/null 2>&1
 cd "$REPO"
 python3 -m upc export "$ROM" "$TREE" --maps all --tilesets --all $EXTRA --base "$V/$D.gba" --report "$LOG.export.json" >"$LOG.export" 2>&1; echo "export exit $?" > "$LOG"
 python3 -m upc resolve "$ROM" "$TREE" --base "$V/$D.gba" --map "$V/$D.map" --report "$LOG.resolve.json" >"$LOG.resolve" 2>&1; echo "resolve exit $?" >> "$LOG"; tail -3 "$LOG.resolve" >> "$LOG"
-cd "$TREE" && make firered -j${JOBS:-8} >"$LOG.build" 2>&1; echo "build exit $?" >> "$LOG"
+T=firered; [ "$D" = pokeleafgreen -o "$D" = pokeleafgreen_rev1 ] && T=leafgreen   # a LeafGreen ROM builds the expansion as LeafGreen
+cd "$TREE" && make $T -j${JOBS:-8} >"$LOG.build" 2>&1; echo "build exit $?" >> "$LOG"
 grep -E "error:|undefined|Error |Failed" "$LOG.build" | grep -v "se_rg\|_error" | head -25 >> "$LOG"
-ls -la pokefirered.gba >> "$LOG" 2>&1
+ls -la poke$T.gba >> "$LOG" 2>&1
 echo DONE >> "$LOG"
