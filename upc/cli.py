@@ -134,8 +134,6 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_music
         base = Path(a.base).read_bytes() if a.base else None
         step("music", lambda: export_music.export_music(rom.data, tree, base=base, dry_run=dry))
-        if not getattr(a, "no_cries", False):
-          step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
     if a.maps:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))
@@ -175,6 +173,14 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.text:
         from . import export_text as et
         run(et, [(k, "export_" + k) for k in ("species_text", "moves_text", "items_text", "abilities_text", "classes", "mapsec_names")])
+    if a.music:  # last: cries are only carried when they fit beside everything else
+        if not getattr(a, "no_cries", False):
+            step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
+        from . import romsize
+        total = romsize.estimate(tree)
+        report["rom_size"] = {"estimated": total, "limit": romsize.LIMIT}
+        if total > romsize.BUDGET:
+            print(f"warning: {romsize.overflow_warning(total)}", file=sys.stderr)
     sc = (report.get("maps") or {}).get("scripts")
     if sc and "translation_issues" in sc:
         issues = sc.pop("translation_issues")
@@ -373,7 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")
     p.add_argument("--music", action="store_true", help="carry over songs the hack added or edited (exact bytes) into data/upc_music.s and the song table")
     p.add_argument("--base", help="the vanilla ROM the hack is built on; lets --music find songs edited in place")
-    p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (a hack with its own cries for every species can push the ROM past 32 MB)")
+    p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (cries that would take the ROM past 32 MB are left out without this)")
     p.add_argument("--region-map", action="store_true", help="write the Town Map layout (which map section is in each square)")
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")

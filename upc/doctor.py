@@ -19,7 +19,7 @@ from .rom import Rom, RomError
 ORIGINAL_SIZE = 0x1000000
 KNOWN_NOT_EXPORTED = [
     "Pokedex, type icons and other interface graphics (upc resolve carries them, given the vanilla build and its map), overworld sprite animations and the Pokedex picture offsets (species pictures, palettes, icons, footprints, trainer front pictures, item icons and overworld sprite sheets are carried)",
-    "sound effects and sound driver changes, and cries for species the hack added (added songs are carried by --music, edited songs and replaced cries need --base too)",
+    "sound effects and sound driver changes (added songs are carried by --music; edited songs and cries need --base too)",
     "species picture animations (the front and back picture sizes and offsets are carried)",
     "the expansion's other move flags and fields (category, contest data, animations, Z-moves; the type based physical and special split is the expansion's own B_PHYSICAL_SPECIAL_SPLIT setting)",
     "item hold effects, field and battle use, pockets (only price, name and description are carried)",

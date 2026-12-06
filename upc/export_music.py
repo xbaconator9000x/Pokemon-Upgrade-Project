@@ -10,9 +10,12 @@ import bisect
 import json
 import re
 import struct
+import sys
 from pathlib import Path
 
-from . import m4a
+from . import m4a, romsize, species_names, tree_sound
+from .export import TABLES
+from .rom import Rom
 
 NEW_SONGS: dict[int, str] = {}   # hack song id -> constant, for the script and map exporters
 ASM = "data/upc_music.s"
@@ -89,8 +92,9 @@ def song_signature(r: bytes, song: m4a.Song) -> bytes:
     return b"|".join(parts)
 
 
-def collect(r: bytes, songs: list[m4a.Song]):
-    """All ROM ranges the songs need and every pointer slot inside them."""
+def collect(r: bytes, songs: list[m4a.Song], known: dict[bytes, str] | None = None, shared: dict[int, str] | None = None):
+    """All ROM ranges the songs need and every pointer slot inside them. A sample the tree already has (`known`: WaveData
+    bytes -> label) is not copied: its address and label go into `shared`."""
     ranges, slots = [], set()
     for s in songs:
         ranges.append((s.header, s.header + 8 + 4 * s.tracks))
@@ -113,16 +117,22 @@ def collect(r: bytes, songs: list[m4a.Song]):
             sz = m4a.sample_size(r, sa)
             if sz > 0x100000:
                 continue
+            label = known.get(bytes(r[sa:sa + sz])) if known else None
+            if label:
+                shared[sa] = label
+                continue
             ranges.append((sa, sa + sz))
     return _regions(ranges), sorted(slots)
 
 
-def emit_asm(r: bytes, regions, slots, entry_labels: dict[str, int]) -> str:
+def emit_asm(r: bytes, regions, slots, entry_labels: dict[str, int], shared: dict[int, str] | None = None) -> str:
     starts = [s for s, _ in regions]
     slotset = set(slots)
 
     def ref(addr: int) -> str:
         a = addr - 0x08000000
+        if shared and a in shared:
+            return shared[a]
         k = bisect.bisect_right(starts, a) - 1
         if k >= 0 and a < regions[k][1]:
             off = a - starts[k]
@@ -188,12 +198,14 @@ def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: boo
     rep["edited"] = [i for i, *_, k in todo if k == "edited"]
     if not todo:
         return rep
-    regions, slots = collect(rom, [s for _, s, *_ in todo])
+    shared: dict[int, str] = {}
+    regions, slots = collect(rom, [s for _, s, *_ in todo], tree_sound.samples(tree), shared)
+    rep["shared_with_expansion"] = len(shared)
     labels = {f"upc_song_{i}": s.header for i, s, *_ in todo}
     rep["bytes"] = sum(e - s for s, e in regions)
     if dry_run:
         return rep
-    (tree / ASM).write_text(emit_asm(rom, regions, slots, labels))
+    (tree / ASM).write_text(emit_asm(rom, regions, slots, labels, shared))
     _register(tree, todo, rep)
     return rep
 
@@ -296,45 +308,184 @@ def cry_const(species: str) -> str:
     return "Cry_" + "".join(w.capitalize() for w in species[len("SPECIES_"):].split("_"))
 
 
-def export_cries(rom: bytes, tree: Path, base: bytes | None, dry_run: bool = False) -> dict:
-    """Species whose cry the hack replaced (needs --base) are swapped for the hack's sample."""
-    rep = {"changed": [], "skipped": []}
+def locate_cry_table(rom: bytes, base: bytes, base_off: int, kinds) -> int:
+    """The hack's copy of the base ROM's cry table at `base_off`: what the code word that named it names now. A hack
+    that grows the table moves it, and the longest run found by scanning can start part way in. Falls back to the scan."""
+    want = (0x08000000 + base_off).to_bytes(4, "little")
+    i = base.find(want)
+    while i >= 0:
+        if i % 4 == 0 and i + 4 <= len(rom):
+            w = m4a.u32(rom, i)
+            o = w - 0x08000000
+            if m4a.is_ptr(w, len(rom) - 24) and all(rom[o + 12 * k + 1:o + 12 * k + 4] == b"\x3c\0\0" for k in (0, 1)):
+                return o
+        i = base.find(want, i + 1)
+    off, _ = find_cry_table(rom, kinds=kinds)
+    return _align(rom, off, 0, base, base_off) if off else 0
+
+
+# SpeciesToCryId as retail FireRed and LeafGreen compile it (the first 12 bytes), its Hoenn table literal 0x24 in
+CRY_ID_CODE = bytes.fromhex("00b50004000c011cfa2810d9")
+TRAMPOLINE = bytes.fromhex("00490847")                  # ldr r1, [pc]; bx r1
+CRY_ID_IS_SPECIES = bytes.fromhex("01300004000c7047")   # return (u16)(species - 1 + 1), as CFRU based hacks do
+
+
+def cry_indexer(rom: bytes, base: bytes):
+    """species id -> index in the hack's cry tables, or None when the hack's SpeciesToCryId is not one of the two known."""
+    at = base.find(CRY_ID_CODE)
+    if at < 0 or at + 0x28 > len(rom):
+        return None
+    if rom[at:at + 12] == CRY_ID_CODE:
+        hoenn = m4a.u32(rom, at + 0x24) - 0x08000000
+
+        def retail(species: int):
+            if species <= 251:
+                return species - 1
+            if species < 277:  # the old Unown slots
+                return None
+            o = hoenn + 2 * (species - 277)
+            return struct.unpack_from("<H", rom, o)[0] if 0 <= o <= len(rom) - 2 else None
+
+        return retail
+    if rom[at:at + 4] == TRAMPOLINE:
+        t = (m4a.u32(rom, at + 4) & ~1) - 0x08000000
+        if 0 <= t <= len(rom) - 8 and rom[t:t + 8] == CRY_ID_IS_SPECIES:
+            return lambda species: species
+    return None
+
+
+def tree_cry_labels(tree: Path) -> dict[str, str]:
+    """SPECIES_ constant -> the cry sample label the expansion plays for it (from `.cryId` and the cry table's order)."""
+    enum, table = tree / "include/constants/cries.h", tree / "sound/cry_tables.inc"
+    ids = re.findall(r"^\s*(CRY_\w+)\s*,", enum.read_text(), re.M) if enum.exists() else []
+    ids = [c for c in ids if c not in ("CRY_NONE", "CRY_COUNT")]
+    labels = re.findall(r"^\s*cry(?:_uncomp)?\s+(\w+)\s*$", table.read_text(), re.M) if table.exists() else []
+    by_id = dict(zip(ids, labels)) if len(ids) == len(labels) else {}
+    out: dict[str, str] = {}
+    d = tree / "src/data/pokemon/species_info"
+    for f in sorted(d.glob("*.h")) if d.exists() else []:
+        t = f.read_text(errors="ignore")
+        heads = list(re.finditer(r"^    \[(SPECIES_\w+)\]\s*=", t, re.M))
+        for h, nxt in zip(heads, heads[1:] + [None]):
+            body = t[h.end():nxt.start() if nxt else len(t)]
+            body = re.split(r"^#define\b", body, maxsplit=1, flags=re.M)[0]
+            c = re.search(r"\.cryId\s*=\s*(CRY_\w+)", body)
+            if c and c[1] in by_id:
+                out[h[1]] = by_id[c[1]]
+    return out
+
+
+def _species(rom: bytes, tree: Path) -> dict[int, str]:
+    """hack species id -> expansion constant, identified by name (see species_names)."""
+    r = Rom(rom)
+    count = species_names.species_count(r)
+    resolve = lambda i: TABLES["species"].get(str(i))  # noqa: E731 - species_names.apply has updated it
+    return species_names.data_ids(r, tree, resolve, range(count))
+
+
+def plan_cries(rom: bytes, base: bytes, tree: Path, species: dict[int, str]):
+    """Which cries to swap: ([(label in the tree, reverse, voice kind, sample, species constant)], skipped)."""
+    bo, bn = find_cry_table(base)
+    br, _ = find_cry_table(base, kinds=(0x10, 0x30))
+    if not bn:
+        return [], ["no cry table found in the base ROM"]
+    ho = locate_cry_table(rom, base, bo, (0x00, 0x20))
+    hr = locate_cry_table(rom, base, br, (0x10, 0x30)) if br else 0
+    if not ho:
+        return [], ["no cry table found"]
+    index, base_index = cry_indexer(rom, base), cry_indexer(base, base)
+    if index is None or base_index is None:
+        return [], ["the hack numbers its cries in a way upc does not know, so none are carried"]
+    retail = {c: int(i) for i, c in json.loads((Path(__file__).parent / "data" / "frlg_tables.json").read_text())["species"].items()}
+    from .export_species import aliases
+    al = aliases(tree, "species.h", "SPECIES_")
+    retail.update({al[c]: i for c, i in list(retail.items()) if c in al})
+    labels = tree_cry_labels(tree)
+    vanilla = {_cry_sig(base, bo, i)[1] for i in range(bn)}
+    swaps, skipped, taken = [], [], {}
+    for sid in sorted(species):
+        sp = al.get(species[sid], species[sid])
+        i = index(sid)
+        if i is None or not sp:
+            continue
+        old = labels.get(sp) or cry_const(sp)
+        own = retail.get(sp)
+        b = base_index(own) if own else None
+        for reverse, h0, b0 in ((False, ho, bo), (True, hr, br)):
+            if not h0 or h0 + 12 * (i + 1) > len(rom) or rom[h0 + 12 * i + 1:h0 + 12 * i + 4] != b"\x3c\0\0":
+                continue
+            kind, data = _cry_sig(rom, h0, i)
+            if not data:
+                continue
+            if b is not None:
+                if (kind, data) == _cry_sig(base, b0, b):
+                    continue  # the hack left this species' cry alone
+            elif data in vanilla:
+                continue      # a species FireRed does not have, still holding a retail cry as a placeholder
+            if (old, reverse) in taken:
+                if taken[(old, reverse)] != data:
+                    skipped.append(f"{sp}{' (reverse)' if reverse else ''}: shares {old} with another species")
+                continue
+            taken[(old, reverse)] = data
+            swaps.append((old, reverse, kind, data, sp))
+    return swaps, skipped
+
+
+def export_cries(rom: bytes, tree: Path, base: bytes | None, dry_run: bool = False, species: dict[int, str] | None = None) -> dict:
+    """The hack's own cries (needs --base) replace the expansion's, species matched by name. All or nothing: when they
+    would take the built ROM past 32 MB the expansion keeps all of its cries and the report says so."""
+    rep: dict = {"changed": [], "skipped": [], "left_out": None}
     if base is None:
         rep["skipped"].append("no --base: cannot tell which cries changed")
         return rep
-    names = json.loads((Path(__file__).parent / "data" / "frlg_tables.json").read_text())["species"]
-    ho, hn = find_cry_table(rom)
-    bo, bn = find_cry_table(base)
-    if not hn or not bn:
-        rep["skipped"].append("no cry table found")
-        return rep
-    hr, _ = find_cry_table(rom, kinds=(0x10, 0x30))
-    br, _ = find_cry_table(base, kinds=(0x10, 0x30))
-    ho, hr = _align(rom, ho, hn, base, bo), _align(rom, hr, hn, base, br)
-    tbl = tree / "sound/cry_tables.inc"
-    text = tbl.read_text()
+    table = tree / "sound/cry_tables.inc"
+    swaps, rep["skipped"] = plan_cries(rom, base, tree, _species(rom, tree) if species is None else species)
+    text = table.read_text()
     out = ["@ Generated by upc (export_music). Cries the hack replaced.", "\t.section .rodata", "\t.align 2", ""]
-    for i in range(min(hn, bn)):
-        for fwd, (h0, b0) in (("", (ho, bo)), ("r", (hr, br))):
-            if not h0 or not b0:
-                continue
-            hk, hd = _cry_sig(rom, h0, i)
-            bk, bd = _cry_sig(base, b0, i)
-            if (hk, hd) == (bk, bd):
-                continue
-            sp = names.get(str(i + 1))
-            old = cry_const(sp) if sp else None
-            macro = "cry_reverse" if fwd else "cry"
-            line = f"\t{macro} {old}\n"
-            if not old or line not in text:
-                rep["skipped"].append(f"cry {i + 1}{fwd}: no entry for {old}")
-                continue
-            label = f"upc_cry{fwd}_{i + 1}"
+    done: dict[bytes, str] = {}
+    old_labels, added = set(), 0
+    for old, reverse, kind, data, sp in swaps:
+        macro = "cry_reverse" if reverse else "cry"
+        line = re.compile(rf"^\t{macro}(?:_uncomp)? {old}$", re.M)
+        if not line.search(text):
+            if "upc_cry" not in text:
+                rep["skipped"].append(f"{sp}{' (reverse)' if reverse else ''}: no entry for {old}")
+            continue
+        label = done.get(data)
+        if label is None:  # forward and reverse, and forms, usually share one sample
+            label = done[data] = f"upc_cry_{len(done)}"
             out += [f"\t.global {label}", "\t.align 2", f"{label}:"] + [
-                "\t.byte " + ", ".join(str(b) for b in hd[o:o + 16]) for o in range(0, len(hd), 16)] + [""]
-            text = text.replace(line, f"\t{macro}{'_uncomp' if hk in (0x00, 0x10) else ''} {label}\n", 1)
-            rep["changed"].append(f"{sp}{' (reverse)' if fwd else ''}")
-    if rep["changed"] and not dry_run:
+                "\t.byte " + ", ".join(str(b) for b in data[o:o + 16]) for o in range(0, len(data), 16)] + [""]
+            added += (len(data) + 3) & ~3
+        text = line.sub(f"\t{macro}{'_uncomp' if kind in (0x00, 0x10) else ''} {label}", text, count=1)
+        old_labels.add(old)
+        rep["changed"].append(f"{sp}{' (reverse)' if reverse else ''}")
+    if not rep["changed"]:
+        return rep
+    unused = {o for o in old_labels if not re.search(rf"\b{o}\b", text)}
+    files = tree_sound.labelled_files(tree)
+    freed = sum(tree_sound.compressed_cry_size(files[o]) for o in unused if o in files)
+    total = romsize.estimate(tree) + added - freed
+    rep.update({"bytes_added": added, "bytes_freed": freed, "estimated_rom": total})
+    if total > romsize.BUDGET:
+        rep["left_out"] = (f"{len(rep['changed'])} cries not carried: with them the ROM would be about {total / 1048576:.1f} MB, "
+                           f"over the 32 MB limit. The expansion's cries are kept.")
+        print(f"warning: {rep['left_out']}", file=sys.stderr)
+        rep["changed"] = []
+        return rep
+    if not dry_run:
         (tree / "data/upc_cries.s").write_text("\n".join(out) + "\n")
-        tbl.write_text(text)
+        table.write_text(text)
+        _drop_samples(tree, unused)
     return rep
+
+
+def _drop_samples(tree: Path, labels: set[str]) -> None:
+    """Take replaced cries out of the build: every sample in this file is linked whether or not a table names it."""
+    p = tree / tree_sound.DATA
+    if not p.exists() or not labels:
+        return
+    t = p.read_text()
+    for lab in labels:
+        t = re.sub(rf'^{lab}::\n\.if TESTING == FALSE\n\t\.incbin "[^"]+"\n\.endif\n', "", t, flags=re.M)
+    p.write_text(t)
