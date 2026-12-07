@@ -303,6 +303,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     # an id past the end of FireRed's special table is not a real call: data read as a command
                     res.count("special_out_of_range")
                     return f"\tnop @ special id {v} does not exist (data read as a command)"
+                if nm == "AnimatePcTurnOn" and name == "special" and em_name:
+                    # the expansion's effect reads which PC it is from VAR_0x8004; FireRed's took no argument
+                    return "\tsetvar VAR_0x8004, PC_LOCATION_OTHER\n\tspecial " + em_name
                 if em_name is None and nm and name == "special" and (nm.startswith("HelpSystem_") or nm in IGNORED_SPECIALS):
                     res.count("special_ignored")   # the expansion has no help system or quest log: nothing to call, nothing lost
                     return f"\tnop @ {nm}: FRLG help system / quest log, not in the expansion"
