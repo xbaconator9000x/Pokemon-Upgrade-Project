@@ -22,6 +22,9 @@ UNMAPPED_MAP_REFS: set[tuple[int, int]] = set()
 VALID_MAPS: set[str] | None = None  # the map constants the target tree defines; None = trust the FireRed names
 
 
+IGNORED_SPECIALS = {"Script_SetHelpContext", "BackupHelpContext", "RestoreHelpContext", "SetUsedPkmnCenterQuestLogEvent"}
+
+
 def _map_ref(group: int, num: int) -> str:
     """The expansion renumbers its FRLG map groups, so refer to maps by constant, not by FireRed's group and number."""
     if group == 0x7F and num == 0x7F:
@@ -281,6 +284,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             if k == "special_id":
                 nm = specials.fr_name(v)
                 em_name = specials.to_expansion(nm) if nm else None
+                if em_name is None and nm and name == "special" and (nm.startswith("HelpSystem_") or nm in IGNORED_SPECIALS):
+                    res.count("special_ignored")   # the expansion has no help system or quest log: nothing to call, nothing lost
+                    return f"\tnop @ {nm}: FRLG help system / quest log, not in the expansion"
                 if em_name is None:
                     issue("special", f"FireRed special #{v} ({nm}) has no expansion counterpart")
                     res.count("special_unmapped")
@@ -294,10 +300,14 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 else:
                     res.count("special_mapped")
                 out_args.append(em_name)
+            elif k == "function" and name in ("callstd", "gotostd", "callstd_if", "gotostd_if") and v >= len(STD_NAMES):
+                # a script the hack added to its own std table. The expansion's table is shorter, so calling it would run
+                # whatever follows the table: leave it out (the script carries on, or ends) and report it
+                issue("std", f"std script {v} is unknown")
+                res.count("std_unknown")
+                return f"\t{'end' if name.startswith('gotostd') and not name.endswith('_if') else 'nop'} @ hack std script {v} not carried"
             elif k == "function" and name in ("callstd", "gotostd", "callstd_if", "gotostd_if"):
-                out_args.append(STD_NAMES[v] if v < len(STD_NAMES) else str(v))
-                if v >= len(STD_NAMES):
-                    issue("std", f"std script {v} is unknown")
+                out_args.append(STD_NAMES[v])
             else:
                 out_args.append(fmt(k, v))
             i += 1
