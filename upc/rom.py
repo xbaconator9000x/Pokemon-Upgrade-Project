@@ -61,6 +61,12 @@ class Rom:
         self.game_code = data[0xAC:0xB0].decode("ascii", "replace")
         self.maker = data[0xB0:0xB2].decode("ascii", "replace")
         self.revision = data[0xBC]
+        self.header_code = self.game_code
+        if self.game_code not in ("BPRE", "BPGE", "BPEE", "AXVE", "AXPE"):  # a hack that renamed itself (Ultra Violet is PUVV)
+            from . import basegame
+            found = basegame.detect(data, self.revision)
+            if found and found[1] >= 0.9:
+                self.game_code = found[0]
         self.ledger = Ledger()
         self._refs: set[int] | None = None
 
