@@ -26,6 +26,9 @@ FIELD_MOVES = {"FIELD_MOVE_" + n for n in (
     "CUT FLASH ROCK_SMASH STRENGTH SURF FLY DIVE WATERFALL TELEPORT DIG SECRET_POWER MILK_DRINK SOFT_BOILED SWEET_SCENT "
     "ROCK_CLIMB DEFOG").split()}
 
+# FireRed read the x and y of these two and ignored them (it only redraws or removes the box that showcoinsbox placed)
+UNUSED_IN_FIRERED = {"hidecoinsbox", "updatecoinsbox"}
+WAITS_ITSELF = {"CreatePCMenu", "HallOfFamePCBeginFade"}
 IGNORED_SPECIALS = {"NullFieldSpecial", "SetHelpContextForMap", "Script_SetHelpContext", "BackupHelpContext", "RestoreHelpContext", "SetUsedPkmnCenterQuestLogEvent"}
 
 
@@ -269,7 +272,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     drop = set(DROP_ARGS.get(name, []))
     items = [(k, v) for k, v in a.items() if k not in drop]
     for k, v in a.items():
-        if k in drop and v:
+        if k in drop and v and name not in UNUSED_IN_FIRERED:
             issue("lossy", f"argument {k}={v} is dropped by the expansion")
             res.count("lossy")
 
@@ -303,6 +306,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     # an id past the end of FireRed's special table is not a real call: data read as a command
                     res.count("special_out_of_range")
                     return f"\tnop @ special id {v} does not exist (data read as a command)"
+                if nm == "ShowEasyChatMessage" and name == "special":
+                    res.count("easy_chat_message_helper")
+                    return "\tspecial UpcShowEasyChatMessage"   # installed by export_scripts.install_helpers
                 if nm == "AnimatePcTurnOn" and name == "special" and em_name:
                     # the expansion's effect reads which PC it is from VAR_0x8004; FireRed's took no argument
                     return "\tsetvar VAR_0x8004, PC_LOCATION_OTHER\n\tspecial " + em_name
@@ -427,6 +433,10 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         line = translate_command(rom, c, em_macros, res, ctx)
         if line:
             out.append(line)
+        # these two FireRed specials were followed by `waitstate`; the expansion's replacements wait by themselves
+        if c["name"] == "special" and "special_id" in c["args"] and specials.fr_name(c["args"]["special_id"]) in WAITS_ITSELF \
+                and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+            i += 1
         # The expansion's braillemsgbox closes the braille window after the button press; FireRed's did not need to.
         if c["name"] == "braillemessage":
             braille_open = True

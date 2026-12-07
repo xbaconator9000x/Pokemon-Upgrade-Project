@@ -724,11 +724,18 @@ def hook_includes(tree: Path) -> None:
         f.write_text(s)
 
 
-HELPER_C = """// Written by upc: FireRed's checkpartymove for moves that are not field moves.
+HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in place of FireRed specials the expansion lacks.
 #include "global.h"
+#include "easy_chat.h"
 #include "event_data.h"
+#include "field_message_box.h"
 #include "pokemon.h"
+#include "string_util.h"
+"""
 
+HELPERS = {
+    "UpcCheckPartyMove": """
+// FireRed's checkpartymove for moves that are not field moves.
 void UpcCheckPartyMove(void)
 {
     u16 move = gSpecialVar_0x8004;
@@ -753,19 +760,52 @@ void UpcCheckPartyMove(void)
         }
     }
 }
-"""
+""",
+    "UpcShowEasyChatMessage": """
+// FireRed's ShowEasyChatMessage: show the saved profile (0), battle start (1), won (2) or lost (3) message.
+void UpcShowEasyChatMessage(void)
+{
+    const u16 *words;
+    u16 columns = 3, rows = 2;
+
+    switch (gSpecialVar_0x8004)
+    {
+    case 0:
+        words = gSaveBlock1Ptr->easyChatProfile;
+        columns = 2;
+        break;
+    case 1:
+        words = gSaveBlock1Ptr->easyChatBattleStart;
+        break;
+    case 2:
+        words = gSaveBlock1Ptr->easyChatBattleWon;
+        break;
+    case 3:
+        words = gSaveBlock1Ptr->easyChatBattleLost;
+        break;
+    default:
+        return;
+    }
+    ConvertEasyChatWordsToString(gStringVar4, words, columns, rows);
+    ShowFieldAutoScrollMessage(gStringVar4);
+}
+""",
+}
 
 
 def install_helpers(tree: Path) -> list[str]:
-    """Add the small C helpers the translated scripts call (only when some script does)."""
+    """Add the small C helpers the translated scripts call (only the ones some script does)."""
     tree = Path(tree)
-    used = any("UpcCheckPartyMove" in f.read_text(errors="ignore")
-               for f in list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("*.inc")))
+    text_all = "".join(f.read_text(errors="ignore")
+                       for f in list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("*.inc")))
+    used = [n for n in HELPERS if n in text_all]
     if not used:
         return []
-    (tree / "src/upc_script_helpers.c").write_text(HELPER_C)
+    (tree / "src/upc_script_helpers.c").write_text(HELPER_HEAD + "".join(HELPERS[n] for n in used))
     sp = tree / "data/specials.inc"
     text = sp.read_text()
-    if "UpcCheckPartyMove" not in text:
-        sp.write_text(text.rstrip("\n") + "\n\tdef_special UpcCheckPartyMove\n")
-    return ["UpcCheckPartyMove"]
+    for n in used:
+        if n not in text:
+            text = text.rstrip("\n") + f"\n\tdef_special {n}\n"
+    sp.write_text(text)
+    return used

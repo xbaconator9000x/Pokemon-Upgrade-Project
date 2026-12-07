@@ -1927,7 +1927,7 @@
   "expansion": "rh-hideout/pokeemerald-expansion",
   "pokefirered": "pret/pokefirered"
  },
- "special_renames": {
+ "special_renames": {"CreatePCMenu": "ScriptMenu_CreatePCMultichoice", "HallOfFamePCBeginFade": "AccessHallOfFamePC", 
   "BufferBigGuyOrBigGirlString": "GetPlayerBigGuyGirlString",
   "BufferEReaderTrainerGreeting": "CopyEReaderTrainerGreeting",
   "ChangeBoxPokemonNickname": "ChangePokemonNickname",
