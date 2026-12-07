@@ -722,3 +722,50 @@ def hook_includes(tree: Path) -> None:
         anchor = '\t.include "data/scripts/trainers_frlg.inc"\n'
         s = s.replace(anchor, anchor + add, 1) if anchor in s else s + "\n" + add
         f.write_text(s)
+
+
+HELPER_C = """// Written by upc: FireRed's checkpartymove for moves that are not field moves.
+#include "global.h"
+#include "event_data.h"
+#include "pokemon.h"
+
+void UpcCheckPartyMove(void)
+{
+    u16 move = gSpecialVar_0x8004;
+    u32 i, j;
+
+    gSpecialVar_Result = PARTY_SIZE;
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        u16 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
+        if (species == SPECIES_NONE)
+            break;
+        if (species == SPECIES_EGG)
+            continue;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            if (GetMonData(&gPlayerParty[i], MON_DATA_MOVE1 + j) == move)
+            {
+                gSpecialVar_Result = i;
+                gSpecialVar_0x8004 = species;
+                return;
+            }
+        }
+    }
+}
+"""
+
+
+def install_helpers(tree: Path) -> list[str]:
+    """Add the small C helpers the translated scripts call (only when some script does)."""
+    tree = Path(tree)
+    used = any("UpcCheckPartyMove" in f.read_text(errors="ignore")
+               for f in list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("*.inc")))
+    if not used:
+        return []
+    (tree / "src/upc_script_helpers.c").write_text(HELPER_C)
+    sp = tree / "data/specials.inc"
+    text = sp.read_text()
+    if "UpcCheckPartyMove" not in text:
+        sp.write_text(text.rstrip("\n") + "\n\tdef_special UpcCheckPartyMove\n")
+    return ["UpcCheckPartyMove"]

@@ -22,6 +22,10 @@ UNMAPPED_MAP_REFS: set[tuple[int, int]] = set()
 VALID_MAPS: set[str] | None = None  # the map constants the target tree defines; None = trust the FireRed names
 
 
+FIELD_MOVES = {"FIELD_MOVE_" + n for n in (
+    "CUT FLASH ROCK_SMASH STRENGTH SURF FLY DIVE WATERFALL TELEPORT DIG SECRET_POWER MILK_DRINK SOFT_BOILED SWEET_SCENT "
+    "ROCK_CLIMB DEFOG").split()}
+
 IGNORED_SPECIALS = {"Script_SetHelpContext", "BackupHelpContext", "RestoreHelpContext", "SetUsedPkmnCenterQuestLogEvent"}
 
 
@@ -214,6 +218,15 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     def issue(kind: str, msg: str) -> None:
         res.issues.append({"offset": off, "command": name, "kind": kind, "message": msg})
 
+    if name == "checkpartymove":
+        mv = fmt(*next(iter(a.items()))) if a else ""
+        if mv.startswith("MOVE_"):
+            res.count("checkpartymove")
+            fm = "FIELD_MOVE_" + mv[5:]
+            if fm in FIELD_MOVES:   # an HM or other field move: the expansion's own opcode does this
+                return f"\tcheckfieldmove {fm}"
+            # any other move: a small special the export installs (UPC_NEEDS_CHECKPARTYMOVE), same result as FireRed's command
+            return f"\tsetvar VAR_0x8004, {mv}\n\tspecial UpcCheckPartyMove"
     if name in UNSUPPORTED:
         issue("unsupported", UNSUPPORTED[name])
         res.count("unsupported")

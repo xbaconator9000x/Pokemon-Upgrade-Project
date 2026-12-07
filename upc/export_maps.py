@@ -284,6 +284,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     new_labels = {m for t in files.values() for m in xs.scan_labels_text(t)}
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
+    xs.install_helpers(tree)
     cand = plan.selftest_candidate()
     if cand:
         (Path(tree) / "upc_selftest.json").write_text(json.dumps(cand, indent=1) + "\n")
