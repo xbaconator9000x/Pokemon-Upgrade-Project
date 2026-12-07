@@ -46,8 +46,13 @@ Optional level cap: if a hack author wants one, `--difficulty-caps FILE` supplie
 - How Jessie & James stores Hard mode (found in the patch pack, QoL patch 4 on the Spanish ROM): two complete trainer tables of 743
   entries, at 0xEE8000 and 0xF34000, next to the original at 0x23EAC8. Their party data sits at 0xED7000 and 0xF3C000. In both,
   736 trainers have party type 3 (custom moves and a held item), against 19 in the original; the battle items and AI flags
-  differ (AI flags 0x0407 against 0x0001). The two tables differ from each other in 736 entries, so they are probably Hard for
-  Classic and Hard for Modern. Which is which is not confirmed.
+  differ (AI flags 0x0407 against 0x0001). The tables are Hard for Classic (0xF34000) and Hard
+  for Modern (0xEE8000), confirmed by the pack's own notes (`pack/hard/README.md`).
+- The pack also ships a machine readable roster, `pack/hard/roster/hard_teams.csv`: one row per Pokemon with trainer id, AI flags,
+  battle items, level, species, held item, four moves, nature, IVs and EVs, for both modes.
+- Hard AI is partly custom: all Hard trainers get flags 0x407, bosses 0x70F, and bits 9 and 10 point at custom AI scripts
+  (boss setup, Spikes, Destiny Bond, priority moves) in free space. Bits 0 to 8 are standard FireRed AI flags, which the
+  expansion also has. The custom scripts have no direct equivalent and would be rewritten against the expansion's AI.
 
 ## Not yet done
 
