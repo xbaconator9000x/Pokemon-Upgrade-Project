@@ -43,7 +43,11 @@ Optional level cap: if a hack author wants one, `--difficulty-caps FILE` supplie
 
 - No mode locks the battle style: Shift or Set stays the player's choice.
 - Jessie & James has harder trainer versions already, so Hard uses them through `B_VAR_DIFFICULTY`.
-- Still to find out: how the hack stores them (a second trainer table, flags, or script checks), so the export can carry them.
+- How Jessie & James stores Hard mode (found in the patch pack, QoL patch 4 on the Spanish ROM): two complete trainer tables of 743
+  entries, at 0xEE8000 and 0xF34000, next to the original at 0x23EAC8. Their party data sits at 0xED7000 and 0xF3C000. In both,
+  736 trainers have party type 3 (custom moves and a held item), against 19 in the original; the battle items and AI flags
+  differ (AI flags 0x0407 against 0x0001). The two tables differ from each other in 736 entries, so they are probably Hard for
+  Classic and Hard for Modern. Which is which is not confirmed.
 
 ## Not yet done
 
