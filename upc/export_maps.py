@@ -285,6 +285,10 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
     xs.install_helpers(tree)
+    # a map group can hold more than 255 maps (a hack that adds hundreds): the generated count table must not be bytes
+    mj = tree / "tools/mapjson/mapjson.cpp"
+    if mj.exists() and "static const u8 MAP_GROUP_COUNT[]" in mj.read_text():
+        mj.write_text(mj.read_text().replace("static const u8 MAP_GROUP_COUNT[]", "static const u16 MAP_GROUP_COUNT[]"))
     cand = plan.selftest_candidate()
     if cand:
         (Path(tree) / "upc_selftest.json").write_text(json.dumps(cand, indent=1) + "\n")

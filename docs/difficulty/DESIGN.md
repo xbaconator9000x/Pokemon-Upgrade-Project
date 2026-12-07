@@ -61,3 +61,14 @@ Optional level cap: if a hack author wants one, `--difficulty-caps FILE` supplie
 ## Not yet done
 
 Nothing here is built. The expansion options named above exist in the converted tree; I have not run any of them yet.
+
+## Status
+
+Built and checked on a Jessie & James port (Classic and Modern rule sets in the roster; Modern used by default).
+
+- `upc port ROM OUT --hard-roster hard_teams.csv` writes a `Difficulty: Hard` block next to each normal trainer (level, species, held item, four moves, nature, IVs, EVs, battle items, AI flags). Trainers the expansion's FRLG list does not have (119 in this roster, the same ones the normal export skips) are left out.
+- A Difficulty screen (NORMAL / HARD) follows Battle Mode, or comes first when the hack has no Battle Mode screen. The choice goes to `B_VAR_DIFFICULTY`, a free variable, after `NewGameInitData` clears the variables. `--difficulty normal|hard` fixes it and skips the screen.
+- No level caps in either mode.
+- Checked in a forced battle against the same trainer: Normal shows the level 15 party, Hard the level 17 party with held items. The screens were reached by pressing buttons in the emulator and the game starts after them.
+- Not checked: that the saved choice is read back in a real playthrough, and that the expansion AI matches the original Hard AI in set-up, Spikes, Destiny Bond and priority play.
+- Also fixed for hacks that add many maps: the generated map group count table is now 16 bit, because a group of 266 maps overflowed it.
