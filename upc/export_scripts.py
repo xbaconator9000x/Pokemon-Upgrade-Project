@@ -677,7 +677,7 @@ def reconcile(tree: Path, stock_blocks: dict[str, str], new_labels: set[str], ex
         f.write_text("\n".join(keep) + "\n")
         rep["pruned_files"].append(rel)
     scan = list((tree / "data").rglob("*.inc")) + list((tree / "data").glob("*.s")) + list((tree / "src").rglob("*.c")) \
-        + list((tree / "include").rglob("*.h"))
+        + list((tree / "include").rglob("*.h")) + list((tree / "data/maps").rglob("map.json"))   # object events name scripts
     skip = {tree / SHARED_FILE, tree / COMPAT_FILE}
     need: set[str] = set()
     for f in scan:
