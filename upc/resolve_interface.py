@@ -23,7 +23,10 @@ from .export_tilesets import _chunk, lz77_decompress, png_palette, read_png
 
 # art that another exporter or resolver carries
 OTHER_OWNERS = ("graphics/pokemon/", "graphics/trainers/", "graphics/items/icons/", "graphics/items/icon_palettes/",
-                "graphics/object_events/", "graphics/title_screen/", "graphics/title_screen_frlg/")
+                "graphics/object_events/", "graphics/title_screen/", "graphics/title_screen_frlg/",
+                # the healthbox pieces are an atlas the hack's own battle code assembles; the expansion assembles its own layout, so
+                # the hack's art lands in the wrong tiles (broken frame, as seen on Unbound). Left as the expansion draws them.
+                "graphics/battle_interface/healthbox")
 INC = re.compile(r'INC(?:BIN|GFX)_[US](?:8|16|32)\(\s*"(graphics/[^"]+)"(?:\s*,\s*"(\.[\w.]+)")?')
 DECL = re.compile(r"\b([A-Za-z_]\w*)\s*(?:\[[^\]\n]*\]\s*)+=\s*[{\s]*$")
 KINDS = {".4bpp": ("tiles", 4), ".8bpp": ("tiles", 8), ".gbapal": ("pal", 0), ".bin": ("map", 0)}
