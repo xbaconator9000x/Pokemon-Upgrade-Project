@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verification matrix: run a list of ROMs through port.sh, boot the results, and write docs/matrix.md.
+"""Verification matrix: run a list of ROMs through `upc port`, boot the results, and write docs/matrix.md.
 
 usage: python3 tools/harness/matrix.py [--roms DIR] [--work DIR] [--only id,id] [--jobs N] [--rebuild [id,id]]
                                        [--vanilla DIR] [--out docs/matrix.md] [--shots docs/matrix]
@@ -169,6 +169,12 @@ def log_value(log: Path, key: str):
     return int(m.group(1)) if m else None
 
 
+def built_rom(tree: Path, game: str) -> Path:
+    """The ROM `upc port` builds: the release build, or the developer build if that is what exists."""
+    t = "pokeleafgreen" if game == "leafgreen" else "pokefirered"
+    return next((p for p in (tree / f"{t}-release.gba", tree / f"{t}.gba") if p.exists()), tree / f"{t}-release.gba")
+
+
 def run_port(rid: str, rom: Path, work: Path, vanilla: Path, jobs: int, rebuild: bool) -> None:
     log = work / f"{rid}.log"
     stamp = work / f"{rid}.sha1"
@@ -177,8 +183,20 @@ def run_port(rid: str, rom: Path, work: Path, vanilla: Path, jobs: int, rebuild:
         print(f"[{rid}] reusing finished port", flush=True)
         return
     print(f"[{rid}] porting", flush=True)
-    env = {"JOBS": str(jobs), "PATH": "/usr/bin:/bin:/usr/local/bin"}
-    subprocess.run(["bash", str(HERE / "port.sh"), str(rom), str(work / f"tree_{rid}"), str(log), str(vanilla)], env=env)
+    tree = work / f"tree_{rid}"
+    r = subprocess.run([sys.executable, "-m", "upc", "port", str(rom), str(tree), "--jobs", str(jobs)], cwd=REPO,
+                       capture_output=True, text=True, timeout=3 * 3600)
+    (work / f"{rid}.log.port").write_text(r.stdout + r.stderr)
+    rep = tree / "upc-reports"
+    for name in ("export", "resolve"):  # the report names the rest of this script reads
+        if (rep / f"{name}.json").exists():
+            shutil.copy(rep / f"{name}.json", work / f"{rid}.log.{name}.json")
+    game = Rom_game(rom)
+    rom_built = built_rom(tree, game)
+    lines = [f"export exit {0 if (rep / 'export.json').exists() else 1}",
+             f"resolve exit {0 if (rep / 'resolve.json').exists() else 1}",
+             f"build exit {0 if rom_built.exists() else (r.returncode or 1)}", "DONE"]
+    log.write_text("\n".join(lines) + "\n")
     stamp.write_text(h)
     print(f"[{rid}] finished", flush=True)
 
@@ -230,7 +248,7 @@ def main() -> int:
         log, tree = work / f"{src}.log", work / f"tree_{src}"
         rep = read_report(work / f"{src}.log.export.json")
         game = Rom_game(roms_dir / fn)
-        built = tree / ("pokeleafgreen.gba" if game == "leafgreen" else "pokefirered.gba")
+        built = built_rom(tree, game)
         res = {"id": rid, "label": label, "same_as": dup.get(rid), "counts": counts(rep) if rep else None}
         res["export_exit"] = log_value(log, "export")
         res["resolve_exit"] = log_value(log, "resolve")
@@ -255,12 +273,12 @@ def main() -> int:
             res["similar"] = similarity(o["stats"]["px"], c["stats"]["px"])
         results[rid] = res
         if rid == "fr11" and built.exists():
-            base_map = tree / "pokefirered.map"
+            base_map = built.with_suffix(".map")
 
     sizes = {}
     for rid, res in results.items():
         src = res["same_as"] or rid
-        m = work / f"tree_{src}" / ("pokeleafgreen.map" if Rom_game(roms_dir / next(f for i, _, f in rows if i == rid)) == "leafgreen" else "pokefirered.map")
+        m = built_rom(work / f"tree_{src}", Rom_game(roms_dir / next(f for i, _, f in rows if i == rid))).with_suffix(".map")
         if res["build_ok"] and m.exists():
             cmd = [sys.executable, "-m", "upc", "sizes", str(m)] + (["--base", str(base_map)] if base_map and rid != "fr11" else [])
             r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
@@ -297,7 +315,7 @@ def scene_note(res: dict) -> str:
 def write_md(out: Path, results: dict, sizes: dict, shots_root: Path) -> None:
     rel = lambda p: str(Path(p).relative_to(out.parent)) if Path(p).is_relative_to(out.parent) else str(p)  # noqa: E731
     L = ["# Verification matrix", "",
-         "Written by `python3 tools/harness/matrix.py`. Each ROM goes through `port.sh` (export, resolve, build), then the original",
+         "Written by `python3 tools/harness/matrix.py`. Each ROM goes through `upc port` (export, resolve, release build), then the original",
          "and the converted ROM are booted in an emulator with `tools/harness/title.keys` (start pressed at frame 1700, screenshot",
          "at 2400). The converted ROM is also run for 4 minutes of game time with `scene.keys` (A pressed every 20 frames; \"after 4 min\"",
          "is the share of black pixels in the last screenshot). Size is the last byte of the built ROM that is not 0xFF; free is 32 MiB minus that.", "",
