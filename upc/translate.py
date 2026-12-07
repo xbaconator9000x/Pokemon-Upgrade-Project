@@ -301,11 +301,11 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     res.count("special_mapped")
                 out_args.append(em_name)
             elif k == "function" and name in ("callstd", "gotostd", "callstd_if", "gotostd_if") and v >= len(STD_NAMES):
-                # a script the hack added to its own std table. The expansion's table is shorter, so calling it would run
-                # whatever follows the table: leave it out (the script carries on, or ends) and report it
-                issue("std", f"std script {v} is unknown")
-                res.count("std_unknown")
-                return f"\t{'end' if name.startswith('gotostd') and not name.endswith('_if') else 'nop'} @ hack std script {v} not carried"
+                # past the end of the std table. The game's own handler checks the table end and does nothing for such an
+                # index (the script just carries on), and the hacks leave that handler and the table alone, so the
+                # command does nothing there either. Written as a nop so the expansion behaves the same.
+                res.count("std_inert")
+                return f"\tnop @ std script {v} is past the end of the std table (does nothing in the game)"
             elif k == "function" and name in ("callstd", "gotostd", "callstd_if", "gotostd_if"):
                 out_args.append(STD_NAMES[v])
             else:
