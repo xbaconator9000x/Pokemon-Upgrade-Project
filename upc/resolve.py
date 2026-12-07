@@ -34,14 +34,26 @@ TITLE_ASSETS = {
 
 def game_version(rom: bytes) -> str:
     """'leafgreen' for a LeafGreen ROM (game code BPG*), else 'firered'."""
-    return "leafgreen" if rom[0xAC:0xAF] == b"BPG" else "firered"
+    from . import basegame
+    code = rom[0xAC:0xB0].decode("ascii", "replace")
+    if code not in ("BPRE", "BPGE"):
+        found = basegame.detect(bytes(rom), rom[0xBC]) if len(rom) > 0xBC else None
+        code = found[0] if found else code
+    return "leafgreen" if code.startswith("BPG") else "firered"
 
 
 def base_mismatch(hack: bytes, base: bytes) -> str | None:
     """Why `base` cannot be the ROM `hack` was built on: another game or another revision. Every offset the resolvers
     compare would be wrong, and they would write garbage into the tree."""
     def ident(r: bytes) -> str:
-        return f"{r[0xAC:0xB0].decode('ascii', 'replace')} revision {r[0xBC]}" if len(r) > 0xBC else "not a GBA ROM"
+        if len(r) <= 0xBC:
+            return "not a GBA ROM"
+        code = r[0xAC:0xB0].decode("ascii", "replace")
+        if code not in ("BPRE", "BPGE", "BPEE", "AXVE", "AXPE"):   # a hack that renamed itself: go by what it was built from
+            from . import basegame
+            found = basegame.detect(r, r[0xBC])
+            code = found[0] if found and found[1] >= 0.9 else code
+        return f"{code} revision {r[0xBC]}"
     if ident(hack) != ident(base):
         return (f"the hack is {ident(hack)} but --base is {ident(base)}: give the vanilla ROM of the same game and revision, "
                 "with the linker map of that build")

@@ -531,6 +531,7 @@ class Plan:
         name = info["exp"]["name"]
         out = [f"{name}_MapScripts::"]
         sub: list[str] = []
+        used: set[str] = set()
         for r_idx, (typ, tbl) in enumerate(self.map_script_entries(info["m"])):
             tname = translate.MAP_SCRIPT_TYPES.get(typ)
             if tname is None:
@@ -538,6 +539,9 @@ class Plan:
                 continue
             if isinstance(tbl, list):
                 tl = f"{name}_MapScripts_{TYPE_SHORT[typ]}"
+                if tl in used:   # a hack can list one table type twice (the game only reads the first): keep the label unique
+                    tl += f"_{r_idx}"
+                used.add(tl)
                 out.append(f"\tmap_script {tname}, {tl}")
                 sub.append(f"{tl}::")
                 for j, (var, val, _) in enumerate(tbl):
