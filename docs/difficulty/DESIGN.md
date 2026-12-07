@@ -72,3 +72,15 @@ Built and checked on a Jessie & James port (Classic and Modern rule sets in the 
 - Checked in a forced battle against the same trainer: Normal shows the level 15 party, Hard the level 17 party with held items. The screens were reached by pressing buttons in the emulator and the game starts after them.
 - Not checked: that the saved choice is read back in a real playthrough, and that the expansion AI matches the original Hard AI in set-up, Spikes, Destiny Bond and priority play.
 - Also fixed for hacks that add many maps: the generated map group count table is now 16 bit, because a group of 266 maps overflowed it.
+
+## Generated Hard mode (phase 1)
+
+For a hack with no Hard roster, `upc port ROM OUT --hard-generate` (or `upc export ... --hard-generate`) writes a `Difficulty: Hard` copy of every trainer from rules in `upc/hard_generate.py`:
+
+- levels up 12 percent (15 for bosses), at least one level; no level caps
+- IVs by level tier, bosses at the maximum
+- held items by level (berries, then Sitrus; bosses Leftovers, Lum and similar), never the same item twice in a team; items the hack already gave are kept
+- battle items by level, from Potion up to Full Restore, plus Full Heal and an X item
+- AI: Check Bad Move, Try To Faint, Check Viability, Smart Switching; bosses add Force Setup First Turn, HP Aware and Powerful Status
+
+The Difficulty screen is added the same way as with a roster. Moves are left as the hack has them. Still to port from the Jessie & James generator: rule-based movesets (coverage against walls, set-up, recovery and status moves), natures and EVs, and hand-built boss teams. Those need species data (stats, types, learnsets) from the expansion tree. A hack that ships its own Hard roster should use `--hard-roster`, which wins when both are given.

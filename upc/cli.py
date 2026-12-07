@@ -189,6 +189,9 @@ def cmd_export(a: argparse.Namespace) -> int:
     if getattr(a, "hard_roster", None) and not dry:
         from . import export_hard
         step("hard_mode", lambda: export_hard.apply(tree, Path(a.hard_roster), getattr(a, "hard_set", "Modern")))
+    if getattr(a, "hard_generate", False) and not getattr(a, "hard_roster", None) and not dry:
+        from . import hard_generate
+        step("hard_mode", lambda: hard_generate.apply(tree))
     if getattr(a, "prune_hoenn", False) and not dry:
         from . import prune_maps
         step("hoenn_pruned", lambda: prune_maps.apply(tree))
@@ -385,7 +388,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty)
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate)
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -408,6 +411,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dev", action="store_true", help="build the developer build (stops on a blue error screen when a script misbehaves) instead of the release build")
     p.add_argument("--keep-cries", action="store_true", help="keep the expansion's own cries instead of carrying the hack's")
     p.add_argument("--keep-all-species", action="store_true", help="keep every species the expansion has (otherwise families the hack has no member of are switched off to save space)")
+    p.add_argument("--hard-generate", action="store_true", help="make Hard trainers from rules (levels, IVs, items, AI) when the hack has no Hard roster")
     p.add_argument("--hard-roster", default="", help="CSV of Hard mode teams: adds Hard trainers and a Difficulty screen")
     p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
@@ -459,6 +463,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep-all-species", action="store_true", help="with --species: keep every species the expansion has (by default the families the hack has no member of are switched off, which frees about 10 KB per species)")
     p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
     p.add_argument("--include-forms", default="", help="keep every family that has these forms: regional,mega,gmax,tera")
+    p.add_argument("--hard-generate", action="store_true", help="make Hard trainers from rules (levels, IVs, items, AI) when the hack has no Hard roster")
     p.add_argument("--hard-roster", help="CSV of Hard mode teams (one row per party member); adds a Difficulty: Hard version of each trainer")
     p.add_argument("--hard-set", default="Modern", choices=["Modern", "Classic"], help="which rule set of the roster to use")
     p.add_argument("--include-species", default="", help="keep the family of these species, comma separated, e.g. Persian,Lucario")
