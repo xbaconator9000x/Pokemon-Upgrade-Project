@@ -1953,7 +1953,9 @@
   "StartSpecialBattle": "DoSpecialTrainerBattle",
   "EnterColosseumPlayerSpot": "ColosseumPlayerSpotTriggered",
   "EnterTradeSeat": "PlayerEnteredTradeSeat",
-  "Field_AskSaveTheGame": "SaveGame"
+  "Field_AskSaveTheGame": "SaveGame",
+  "AnimatePcTurnOn": "DoPCTurnOnEffect",
+  "AnimatePcTurnOff": "DoPCTurnOffEffect"
  },
  "unresolved_ids": {
   "fldeff": 9,
