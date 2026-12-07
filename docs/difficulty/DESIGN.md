@@ -39,10 +39,11 @@ Optional level cap: if a hack author wants one, `--difficulty-caps FILE` supplie
 5. Options on `upc export`: `--difficulty` to add it, and optionally `--difficulty-caps FILE` for a cap table.
 6. Tests, then a forced battle check at each mode.
 
-## Open questions for the hack author
+## Decided
 
-- Is there a mode that should lock the player into Set battle style?
-- Are there trainers that already have harder versions to use?
+- No mode locks the battle style: Shift or Set stays the player's choice.
+- Jessie & James has harder trainer versions already, so Hard uses them through `B_VAR_DIFFICULTY`.
+- Still to find out: how the hack stores them (a second trainer table, flags, or script checks), so the export can carry them.
 
 ## Not yet done
 
