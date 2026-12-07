@@ -235,7 +235,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     if name == "trainerbattle":
         t = a["type"]
         mac, fields, extra = _TB[t]
-        if a["local_id"] and t != 9:
+        if a["local_id"] and t != 9 and a["local_id"] > 255:
+            res.count("trainerbattle_flag_id")   # no object event has an id this large: the hack uses the field for its own purpose
+        elif a["local_id"] and t != 9:
             issue("lossy", f"local_id {a['local_id']} has no direct meaning in the expansion's trainerbattle")
         # The expansion's FRLG trainer ids differ from FireRed's (it drops the 88 RS dummy trainers and more), so
         # emit the constant name; numbers would point at the wrong trainer.
