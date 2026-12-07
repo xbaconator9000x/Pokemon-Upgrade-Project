@@ -26,7 +26,7 @@ FIELD_MOVES = {"FIELD_MOVE_" + n for n in (
     "CUT FLASH ROCK_SMASH STRENGTH SURF FLY DIVE WATERFALL TELEPORT DIG SECRET_POWER MILK_DRINK SOFT_BOILED SWEET_SCENT "
     "ROCK_CLIMB DEFOG").split()}
 
-IGNORED_SPECIALS = {"NullFieldSpecial", "SetHelpContextForMap", "Script_SetHelpContext", "BackupHelpContext", "RestoreHelpContext", "SetUsedPkmnCenterQuestLogEvent"}
+IGNORED_SPECIALS = {"AnimatePcTurnOn", "NullFieldSpecial", "SetHelpContextForMap", "Script_SetHelpContext", "BackupHelpContext", "RestoreHelpContext", "SetUsedPkmnCenterQuestLogEvent"}
 
 
 def _map_ref(group: int, num: int) -> str:
@@ -299,6 +299,10 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             if k == "special_id":
                 nm = specials.fr_name(v)
                 em_name = specials.to_expansion(nm) if nm else None
+                if nm is None and name in ("special", "specialvar"):
+                    # an id past the end of FireRed's special table is not a real call: data read as a command
+                    res.count("special_out_of_range")
+                    return f"\tnop @ special id {v} does not exist (data read as a command)"
                 if em_name is None and nm and name == "special" and (nm.startswith("HelpSystem_") or nm in IGNORED_SPECIALS):
                     res.count("special_ignored")   # the expansion has no help system or quest log: nothing to call, nothing lost
                     return f"\tnop @ {nm}: FRLG help system / quest log, not in the expansion"
