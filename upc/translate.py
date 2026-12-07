@@ -26,7 +26,7 @@ FIELD_MOVES = {"FIELD_MOVE_" + n for n in (
     "CUT FLASH ROCK_SMASH STRENGTH SURF FLY DIVE WATERFALL TELEPORT DIG SECRET_POWER MILK_DRINK SOFT_BOILED SWEET_SCENT "
     "ROCK_CLIMB DEFOG").split()}
 
-IGNORED_SPECIALS = {"Script_SetHelpContext", "BackupHelpContext", "RestoreHelpContext", "SetUsedPkmnCenterQuestLogEvent"}
+IGNORED_SPECIALS = {"NullFieldSpecial", "SetHelpContextForMap", "Script_SetHelpContext", "BackupHelpContext", "RestoreHelpContext", "SetUsedPkmnCenterQuestLogEvent"}
 
 
 def _map_ref(group: int, num: int) -> str:

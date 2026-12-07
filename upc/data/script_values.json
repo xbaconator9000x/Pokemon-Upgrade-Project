@@ -1950,7 +1950,10 @@
   "ShowBattleRecords": "ShowTrainerHillRecords",
   "ShowDiploma": "Special_ShowDiploma",
   "StartLegendaryBattle": "BattleSetup_StartLegendaryBattle",
-  "StartSpecialBattle": "DoSpecialTrainerBattle"
+  "StartSpecialBattle": "DoSpecialTrainerBattle",
+  "EnterColosseumPlayerSpot": "ColosseumPlayerSpotTriggered",
+  "EnterTradeSeat": "PlayerEnteredTradeSeat",
+  "Field_AskSaveTheGame": "SaveGame"
  },
  "unresolved_ids": {
   "fldeff": 9,
