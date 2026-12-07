@@ -32,6 +32,7 @@ if "--undo" not in sys.argv:
             ZeroPlayerPartyMons();
             ZeroEnemyPartyMons();
             CreateMon(&gPlayerParty[0], SPECIES_CHARMANDER, 12, 0x1234, OTID_STRUCT_PLAYER_ID);
+            GiveMonInitialMoveset(&gPlayerParty[0]);
             gPlayerPartyCount = 1;
             CreateMon(&gEnemyParty[0], SPECIES_PIDGEY, 8, 0x4321, OTID_STRUCT_RANDOM_NO_SHINY);
             gBattleTypeFlags = 0;
