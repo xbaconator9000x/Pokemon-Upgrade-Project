@@ -50,9 +50,13 @@ Optional level cap: if a hack author wants one, `--difficulty-caps FILE` supplie
   for Modern (0xEE8000), confirmed by the pack's own notes (`pack/hard/README.md`).
 - The pack also ships a machine readable roster, `pack/hard/roster/hard_teams.csv`: one row per Pokemon with trainer id, AI flags,
   battle items, level, species, held item, four moves, nature, IVs and EVs, for both modes.
-- Hard AI is partly custom: all Hard trainers get flags 0x407, bosses 0x70F, and bits 9 and 10 point at custom AI scripts
-  (boss setup, Spikes, Destiny Bond, priority moves) in free space. Bits 0 to 8 are standard FireRed AI flags, which the
-  expansion also has. The custom scripts have no direct equivalent and would be rewritten against the expansion's AI.
+- Hard AI is deliberately light: a small Radical Red style intelligence with as few custom scripts as possible (smart swapping and
+  the main setup, Spikes, Destiny Bond and priority rules). It has been tested in the game. All Hard trainers get flags 0x407,
+  bosses 0x70F. Bits 0 to 8 are standard FireRed AI flags; bits 9 and 10 call the custom scripts.
+- The expansion already has a much fuller AI, so most of this should become flags instead of scripts: the standard trio
+  (`AI_FLAG_CHECK_BAD_MOVE`, `TRY_TO_FAINT`, `CHECK_VIABILITY`), `AI_FLAG_SMART_SWITCHING` and `SMART_MON_CHOICES` for the
+  swapping, and for bosses `FORCE_SETUP_FIRST_TURN` and `HP_AWARE`. Whether that matches the tested behaviour closely enough
+  is to be checked in battle; any rule the flags do not cover is written against the expansion's AI.
 
 ## Not yet done
 
