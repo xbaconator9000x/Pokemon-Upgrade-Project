@@ -257,6 +257,12 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     res = resolve_newgame.apply(Path(a.tree), found, a.dry_run)
     for d in res["applied"]:
         print(f"new game: {d}")
+    from . import difficulty_menu
+    dres = difficulty_menu.apply(Path(a.tree), getattr(a, "difficulty", "menu"), a.dry_run)
+    for d in dres["applied"]:
+        print(f"difficulty: {d}")
+    for d in dres["failed"]:
+        print(f"difficulty: failed: {d}")
     if "rival_name" in found:
         print(f"new game: rival named {found['rival_name']} (from the rival's trainer entries; the hack leaves the name empty at the start)")
     if "start_warp" in found:
@@ -379,7 +385,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs)
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty)
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -402,6 +408,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dev", action="store_true", help="build the developer build (stops on a blue error screen when a script misbehaves) instead of the release build")
     p.add_argument("--keep-cries", action="store_true", help="keep the expansion's own cries instead of carrying the hack's")
     p.add_argument("--keep-all-species", action="store_true", help="keep every species the expansion has (otherwise families the hack has no member of are switched off to save space)")
+    p.add_argument("--hard-roster", default="", help="CSV of Hard mode teams: adds Hard trainers and a Difficulty screen")
+    p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
     p.add_argument("--include-forms", default="", help="keep every family that has these forms: regional,mega,gmax,tera")
     p.add_argument("--include-species", default="", help="keep the family of these species, comma separated, e.g. Persian,Lucario")
@@ -474,6 +482,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--markdown", help="with --classify: write the result as a Markdown report")
     p.set_defaults(fn=cmd_codediff)
     p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen, interface graphics, new game) into the converted tree")
+    p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("rom", help="the hack ROM")
     p.add_argument("tree", help="the converted pokeemerald-expansion tree")
     p.add_argument("--base", required=True, help="the vanilla ROM the hack is built on")
