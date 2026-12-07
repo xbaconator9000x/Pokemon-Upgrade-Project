@@ -186,6 +186,9 @@ def cmd_export(a: argparse.Namespace) -> int:
             rom, tree, include_gens=prune_species.parse_gens(getattr(a, "include_gens", "") or ""),
             include_forms=[x for x in (getattr(a, "include_forms", "") or "").split(",") if x],
             include_species=[x for x in (getattr(a, "include_species", "") or "").split(",") if x]))
+    if getattr(a, "hard_roster", None) and not dry:
+        from . import export_hard
+        step("hard_mode", lambda: export_hard.apply(tree, Path(a.hard_roster), getattr(a, "hard_set", "Modern")))
     if getattr(a, "prune_hoenn", False) and not dry:
         from . import prune_maps
         step("hoenn_pruned", lambda: prune_maps.apply(tree))
@@ -448,6 +451,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep-all-species", action="store_true", help="with --species: keep every species the expansion has (by default the families the hack has no member of are switched off, which frees about 10 KB per species)")
     p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
     p.add_argument("--include-forms", default="", help="keep every family that has these forms: regional,mega,gmax,tera")
+    p.add_argument("--hard-roster", help="CSV of Hard mode teams (one row per party member); adds a Difficulty: Hard version of each trainer")
+    p.add_argument("--hard-set", default="Modern", choices=["Modern", "Classic"], help="which rule set of the roster to use")
     p.add_argument("--include-species", default="", help="keep the family of these species, comma separated, e.g. Persian,Lucario")
     p.add_argument("--prune-hoenn", action="store_true", help="shrink the Hoenn maps the hack never enters to stubs (frees little; the species switch frees far more)")
     p.add_argument("--prune-sound", action="store_true", help="remove the expansion's songs, voicegroups and samples that nothing uses once the hack's music is in (frees little unless the hack replaces much music)")
