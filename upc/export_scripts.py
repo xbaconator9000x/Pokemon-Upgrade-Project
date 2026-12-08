@@ -734,7 +734,9 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "easy_chat.h"
 #include "event_data.h"
 #include "field_message_box.h"
+#include "main.h"
 #include "pokemon.h"
+#include "rtc.h"
 #include "string_util.h"
 """
 
@@ -764,6 +766,68 @@ void UpcCheckPartyMove(void)
             }
         }
     }
+}
+""",
+    "UpcMathAdd": """
+// Variable VAR_0x8004 += VAR_0x8005 (each may name a variable). Returns TRUE if it was capped at 0xFFFF.
+u16 UpcMathAdd(void)
+{
+    u32 sum = VarGet(gSpecialVar_0x8004) + VarGet(gSpecialVar_0x8005);
+
+    VarSet(gSpecialVar_0x8004, sum > 0xFFFF ? 0xFFFF : sum);
+    return sum > 0xFFFF;
+}
+""",
+    "UpcMathDivide": """
+// VAR_0x8004 /= VAR_0x8005. Returns the remainder.
+u16 UpcMathDivide(void)
+{
+    u16 a = gSpecialVar_0x8004, b = gSpecialVar_0x8005;
+
+    if (b == 0)
+        return 0;
+    gSpecialVar_0x8004 = a / b;
+    return a % b;
+}
+""",
+    "UpcGetTimeOfDay": """
+// 0 early morning (5 to 7), 1 day (8 to 16), 2 evening (17 to 19), 3 night. With VAR_0x8000 == 1, only 1 or 3.
+u16 UpcGetTimeOfDay(void)
+{
+    u32 hour;
+
+    RtcCalcLocalTime();
+    hour = gLocalTime.hours;
+    if (hour < 5 || hour > 19)
+        return 3;
+    if (gSpecialVar_0x8000 == 1)
+        return 1;
+    if (hour >= 17)
+        return 2;
+    return hour >= 8;
+}
+""",
+    "UpcGetHour": """
+// The hour of the day, 0 to 23.
+u16 UpcGetHour(void)
+{
+    RtcCalcLocalTime();
+    return gLocalTime.hours;
+}
+""",
+    "UpcGetDayOfWeek": """
+// The day of the week, 0 is Sunday.
+u16 UpcGetDayOfWeek(void)
+{
+    RtcCalcLocalTime();
+    return GetDayOfWeek();
+}
+""",
+    "UpcGetABHeld": """
+// Which of A (1) and B (2) are held.
+u16 UpcGetABHeld(void)
+{
+    return gMain.heldKeys & (A_BUTTON | B_BUTTON);
 }
 """,
     "UpcShowEasyChatMessage": """

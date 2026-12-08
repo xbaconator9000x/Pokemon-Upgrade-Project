@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from . import native
 from .rom import Rom
 import json as _json
 from pathlib import Path as _Path
@@ -306,6 +307,15 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     # an id past the end of FireRed's special table is not a real call: data read as a command
                     res.count("special_out_of_range")
                     return f"\tnop @ special id {v} does not exist (data read as a command)"
+                if nm == "GetPlayerXY" and name == "special" and em_name is None:
+                    res.count("special_as_command")
+                    return "\tgetplayerxy VAR_0x8004, VAR_0x8005"
+                if nm == "NullFieldSpecial" and (helper := native.special_helper(rom, v)):
+                    # a slot FireRed leaves empty, filled by the hack: installed by export_scripts.install_helpers
+                    res.count("special_hack_helper")
+                    out_args.append(helper)
+                    i += 1
+                    continue
                 if nm == "ShowEasyChatMessage" and name == "special":
                     res.count("easy_chat_message_helper")
                     return "\tspecial UpcShowEasyChatMessage"   # installed by export_scripts.install_helpers
@@ -456,35 +466,23 @@ def native_equivalent(rom, addr: int) -> str | None:
     data = getattr(rom, "data", b"")
     if addr >> 24 not in (8, 9) or not addr & 1:
         return None
+    o = (addr & 0x1FFFFFF) - 1
+    return next((name for name, sig in NATIVE_EQUIVALENTS.items() if native.matches_signature(data, o, sig)), None)
 
-    def half(o):
-        return int.from_bytes(data[o:o + 2], "little") if 0 <= o and o + 2 <= len(data) else -1
 
-    def matches(sig):
-        o = (addr & 0x1FFFFFF) - 1
-        for want in sig:
-            h = half(o)
-            if h < 0:
-                return False
-            if isinstance(want, int):
-                if h != want:
-                    return False
-            elif want[0] == "bl":
-                low = half(o + 2)
-                if h >> 11 != 0x1E or low >> 11 != 0x1F:
-                    return False
-                off = (h & 0x7FF) << 12 | (low & 0x7FF) << 1
-                if half(o + 4 + off - (0x800000 if off & 0x400000 else 0)) != want[1]:
-                    return False
-                o += 2
-            else:
-                lit = ((o + 4) & ~3) + (h & 0xFF) * 4
-                if h >> 11 != 9 or h >> 8 & 7 != want[0] or data[lit:lit + 4] != want[1].to_bytes(4, "little"):
-                    return False
-            o += 2
-        return True
-
-    return next((name for name, sig in NATIVE_EQUIVALENTS.items() if matches(sig)), None)
+def _picked_trainer(rom, cmds: list[dict], i: int) -> int | None:
+    """If the routine at command `i` picks the trainer for the battle right after it, that trainer's number."""
+    if i + 1 >= len(cmds) or cmds[i + 1]["name"] != "trainerbattle" or cmds[i]["args"].get("func", 0) in NATIVE_RESULTS:
+        return None
+    var = cmds[i + 1]["args"].get("trainer", 0)
+    if var not in (0x8000, 0x800D):
+        return None
+    prev = cmds[i - 1] if i else None
+    known = prev["args"]["value"] if prev and prev["name"] == "setvar" and prev["args"].get("destination") == 0x8000 else None
+    got = native.pick_result(rom, cmds[i]["args"].get("func", 0), known)
+    if got is None or var not in got or str(got[var]) not in _TRAINER_NAMES:
+        return None
+    return got[var]
 
 
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
@@ -504,9 +502,30 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             res.count("msgbox")
             i += 2
             continue
+        if c["name"] == "callnative" and (t := _picked_trainer(rom, cmds, i)) is not None:
+            # a trainer picker followed by a battle with the variable it filled: battle that trainer directly
+            res.count("trainer_picker")
+            battle = dict(cmds[i + 1], args=dict(cmds[i + 1]["args"], trainer=t))
+            cmds = cmds[:i + 1] + [battle] + cmds[i + 2:]
+            i += 1
+            continue
         if c["name"] == "callnative":
             addr = c["args"].get("func", 0)
             res.count(f"native 0x{addr:08X} calls")
+            if addr not in NATIVE_RESULTS:
+                lines = None
+                if native.is_charselect(rom, addr):
+                    # the hack's character pictures are not carried: confirm the default and carry on
+                    lines = ["\tsetvar VAR_RESULT, 1 @ UPC: character select, default confirmed"]
+                elif (ids := native.gift_items(rom, addr)) and ctx and ctx.value:
+                    names = [ctx.value("additem", "itemId", v, None) for v in ids]
+                    if all(n and n.startswith("ITEM_") for n in names):
+                        lines = native.gift_script(names)
+                if lines:
+                    res.count("callnative_equivalent")
+                    out.extend(lines)
+                    i += 2 if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate" else 1
+                    continue
             same = None if addr in NATIVE_RESULTS else native_equivalent(rom, addr)
             if same == "caught" and not (out and out[-1].startswith("\tsetvar VAR_0x8000, SPECIES_")):
                 same = None  # a species number with no match: asking about the raw number would check the wrong Pokemon

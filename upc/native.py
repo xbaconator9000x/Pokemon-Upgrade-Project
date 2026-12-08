@@ -1,0 +1,230 @@
+"""Hack routines that can be replaced: the signatures, and a small evaluator for the trainer pickers.
+
+CFRU based hacks such as Unbound add their own `callnative` routines and fill FireRed's empty special slots. Each one
+handled here was read from the Thumb code and is matched instruction for instruction (see translate.matches_signature
+for the form of a signature), so a hack with different code at the same address is left alone.
+"""
+
+from __future__ import annotations
+
+# specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
+SPECIAL_SIGNATURES: dict[str, tuple] = {
+    "math_add": (0xB5F8, (4, 0x020370C0), (3, 0x020370C2), 0x8820, (6, 0x0806E569), 0x881F, ("bl", 0x4730), 0x0005, 0x0038, ("bl", 0x4730), (1, 0x0000FFFF), 0x1828, 0x0023, 0x2401, 0x4288, 0xDC01, 0x0001, 0x2400, 0x0409, 0x0C09, 0x8818, (3, 0x0806E585), ("bl", 0x4718), 0x0020, 0xBDF8,),
+    "math_div": (0xB570, (3, 0x020370C2), (6, 0x020370C0), 0x881D, 0x8834, 0x0029, 0x0020, ("bl", 0x4B18), 0x0029, 0x8030, 0x0020, ("bl", 0xB500), 0x0408, 0x0C00, 0xBD70,),
+    "time_of_day": ((3, 0x020370B8), 0xB510, 0x881C, 0x2C01, 0xD106, ("bl", 0x220E), 0x2800, 0xD100, 0x2403, 0x0020, 0xBD10, ("bl", 0x4B04), 0x2800, 0xD1F8, ("bl", 0x2202), 0x2402, 0x2800, 0xD1F4, ("bl", 0x2208), 0x0004, 0x1E60, 0x4184, 0xE7EE,),
+    "hour": ((3, 0x03005EA0), 0x7998, 0x4770,),
+    "weekday": ((3, 0x03005EA0), 0x7958, 0x4770,),
+    "ab_held": (0x2003, (3, 0x04000130), 0x881B, 0x4398, 0x4770,),
+}
+SPECIAL_HELPERS = {"math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
+                   "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld"}
+
+# the intro's character select: reads the buttons, steps a choice with left and right, A confirms (result 1)
+CHARSELECT = ((3, 0x020370B8), 0x881B, 0xB573, (4, 0x020370D0), 0x069A, 0xD519, 0x466B, 0x1C9E, 0x1CDD, (3, 0x020370BA), 0x0032, 0x8818, 0xA901, 0x002B, ("bl", 0x3801), 0x9A01, 0x7831, 0x8813, 0x4299, 0xD101, 0x782B, 0xE000, 0x3B01, 0x8013, 0x2005, (3, 0x080722CD), ("bl", 0x4718), 0x2302, 0x8023, 0xE017, 0x06DA, 0xD510, 0x466B, 0x1CDE, 0x1C9D, (3, 0x020370BA), 0x002A, 0x8818, 0xA901, 0x0033, ("bl", 0x3801), 0x9A01, 0x7831, 0x8813, 0x4299, 0xD0E3, 0x3301, 0xE7E4, 0x2201, 0x001D, 0x4015, 0xD001, 0x8022, 0xBD73, 0x079B, 0xD5E1, 0x2016, (3, 0x080722CD), ("bl", 0x4718), 0x8025, 0xE7F6,)
+
+# (list of items, length): pick a random one the bag has room for
+PICKER = (0xB5F8, 0x0005, 0x000E, 0x2400, (7, 0x0809A001), 0x0063, 0x5AE8, 0x2101, ("bl", 0x4738), 0x2800, 0xD107, 0x3401, 0x42A6, 0xD1F5, 0x2000, 0x882A, (3, 0x020370B8), 0x801A, 0xBDF8, 0x42A6, 0xD0F8, (4, 0x08044EC9), ("bl", 0x4720), 0x0031, ("bl", 0xB500), 0x0049, 0x5B48, (3, 0x020370B8), 0x2101, 0x8018, ("bl", 0x4738), 0x2800, 0xD0F1, 0x2001, (3, 0x020370BA), 0x8018, 0xE7E9,)
+
+
+def _u16(data: bytes, o: int) -> int:
+    return int.from_bytes(data[o:o + 2], "little") if 0 <= o and o + 2 <= len(data) else -1
+
+
+def _u32(data: bytes, o: int) -> int:
+    return int.from_bytes(data[o:o + 4], "little") if 0 <= o and o + 4 <= len(data) else -1
+
+
+def _bl_target(data: bytes, o: int) -> int | None:
+    h, low = _u16(data, o), _u16(data, o + 2)
+    if h < 0 or low < 0 or h >> 11 != 0x1E or low >> 11 != 0x1F:
+        return None
+    off = (h & 0x7FF) << 12 | (low & 0x7FF) << 1
+    return o + 4 + off - (0x800000 if off & 0x400000 else 0)
+
+
+def matches_signature(data: bytes, o: int, sig: tuple) -> bool:
+    """Is the code at file offset `o` the one described by `sig`? A number is a Thumb halfword, (register, value) is a
+    literal load and ("bl", halfword) is a call to something starting with that instruction."""
+    for want in sig:
+        h = _u16(data, o)
+        if h < 0:
+            return False
+        if isinstance(want, int):
+            if h != want:
+                return False
+        elif want[0] == "bl":
+            t = _bl_target(data, o)
+            if t is None or _u16(data, t) != want[1]:
+                return False
+            o += 2
+        else:
+            if h >> 11 != 9 or h >> 8 & 7 != want[0] or _u32(data, ((o + 4) & ~3) + (h & 0xFF) * 4) != want[1]:
+                return False
+        o += 2
+    return True
+
+
+def _code_offset(addr: int) -> int | None:
+    return (addr & 0x1FFFFFF) - 1 if addr >> 24 in (8, 9) and addr & 1 else None
+
+
+SPECIAL_TABLE_LITERAL = 0x69F18  # where FireRed 1.0's special command loads the address of its table
+
+
+def special_helper(rom, index: int) -> str | None:
+    """The upc helper that does what the hack's special number `index` does, or None."""
+    data = getattr(rom, "data", b"")
+    table = _u32(data, SPECIAL_TABLE_LITERAL)
+    if table >> 24 not in (8, 9):
+        return None
+    o = _code_offset(_u32(data, (table & 0x1FFFFFF) + 4 * index))
+    if o is None:
+        return None
+    return next((SPECIAL_HELPERS[n] for n, s in SPECIAL_SIGNATURES.items() if matches_signature(data, o, s)), None)
+
+
+def is_charselect(rom, addr: int) -> bool:
+    o = _code_offset(addr)
+    return o is not None and matches_signature(getattr(rom, "data", b""), o, CHARSELECT)
+
+
+def gift_items(rom, addr: int) -> list[int] | None:
+    """If the routine at `addr` picks a random item from a list, the list (repeats are the hack's weighting)."""
+    data, o = getattr(rom, "data", b""), _code_offset(addr)
+    if o is None:
+        return None
+    # ldr r0, =table; push {r4, lr}; adds r0, #offset; movs r1, #count; bl picker; ldr r3, =result; strh r0, [r3]; pop
+    h = [_u16(data, o + 2 * i) for i in range(10)]
+    if not (h[0] & 0xFF00 == 0x4800 and h[1] == 0xB510 and h[2] & 0xFF00 == 0x3000 and h[3] & 0xFF00 == 0x2100
+            and h[6] & 0xFF00 == 0x4B00 and h[7] == 0x8018 and h[8] == 0xBD10):
+        return None
+    t = _bl_target(data, o + 8)
+    if t is None or not matches_signature(data, t, PICKER):
+        return None
+    if _u32(data, ((o + 12 + 4) & ~3) + (h[6] & 0xFF) * 4) != 0x020370D0:
+        return None
+    table = _u32(data, ((o + 4) & ~3) + (h[0] & 0xFF) * 4) + (h[2] & 0xFF)
+    count = h[3] & 0xFF
+    start = table & 0x1FFFFFF
+    if table >> 24 not in (8, 9) or not count or start + 2 * count > len(data):
+        return None
+    return [_u16(data, start + 2 * i) for i in range(count)]
+
+
+def gift_script(items: list[str]) -> list[str]:
+    """The picker as a script: VAR_RESULT 1, VAR_0x8000 the item and VAR_0x8001 one of it, or VAR_RESULT 0 (and the
+    list's first item) if the bag has room for none of them. Uses GNU as numbered local labels."""
+    out = []
+    for item in dict.fromkeys(items):
+        out += [f"\tcheckitemspace {item}", "\tgoto_if_eq VAR_RESULT, TRUE, 81f"]
+    out += [f"\tsetvar VAR_0x8000, {items[0]}", "\tsetvar VAR_RESULT, 0", "\tgoto 89f", "81:", f"\trandom {len(items)}"]
+    for i, item in enumerate(items):
+        out += [f"\tgoto_if_ne VAR_RESULT, {i}, 82f", f"\tsetvar VAR_0x8000, {item}", "\tgoto 83f", "82:"]
+    out += ["83:", "\tcheckitemspace VAR_0x8000", "\tgoto_if_eq VAR_RESULT, FALSE, 81b",
+            "\tsetvar VAR_0x8001, 1", "\tsetvar VAR_RESULT, 1", "89:"]
+    return out
+
+
+# ---- trainer pickers -------------------------------------------------------------------------------------------
+# Before a gym or rival battle Unbound runs a routine that leaves the trainer number in a variable, chosen by its
+# difficulty setting (and sometimes VAR_0x8000). The port does not carry that setting, so the number it gives with
+# the setting at 0 is the one to battle. A routine that reads any other saved variable (story progress, say) depends
+# on what the player has done and is left alone.
+
+VAR_DIFFICULTY = 0x50DF  # Unbound's
+_VARGET = 0x0806E569
+_SPECIAL_VARS = {0x020370B8: 0x8000, 0x020370D0: 0x800D}
+_SWITCH = (0xB402, 0x4671, 0x0849, 0x0049, 0x5C09, 0x0049, 0x448E, 0xBC02, 0x4770)  # gcc's byte switch table helper
+_PARTY_LEVEL = (0xB5F8, 0x2400, 0x0025, 0x2664)  # start of "highest level in the party", used on harder settings only
+
+
+def pick_result(rom, addr: int, var8000: int | None = None) -> dict[int, int] | None:
+    """Run the Thumb routine at `addr` with the difficulty variable reading 0. Returns the variables it wrote (0x8000,
+    0x800D), or None for anything beyond the few instructions the pickers use."""
+    data, pc = getattr(rom, "data", b""), _code_offset(addr)
+    if pc is None:
+        return None
+    r: list[int | None] = [None] * 8
+    z = c = None
+    written: dict[int, int] = {}
+    M = 0xFFFFFFFF
+    for _ in range(120):
+        h = _u16(data, pc)
+        if h < 0:
+            return None
+        nxt, d, s, imm = pc + 2, h & 7, h >> 3 & 7, h & 0xFF
+
+        def add(a, b, carry=0):
+            v = a + b + carry
+            return v & M, v & M == 0, v > M
+
+        try:
+            if h & 0xFE00 == 0xB400:      # push
+                pass
+            elif h & 0xFF00 == 0xBD00:    # pop {..., pc}
+                return written
+            elif h >> 11 == 9:            # ldr rX, [pc]
+                r[h >> 8 & 7] = _u32(data, ((pc + 4) & ~3) + imm * 4)
+            elif h >> 11 == 4:            # movs
+                r[h >> 8 & 7], z = imm, imm == 0
+            elif h >> 11 == 5:            # cmp rX, #imm
+                _, z, c = add(r[h >> 8 & 7], ~imm & M, 1)
+            elif h >> 11 in (6, 7):       # adds/subs rX, #imm
+                x = h >> 8 & 7
+                r[x], z, c = add(r[x], imm) if h >> 11 == 6 else add(r[x], ~imm & M, 1)
+            elif h >> 11 == 3:            # adds/subs rd, rs, rn or #imm3
+                v = h >> 6 & 7
+                b = v if h & 0x400 else r[v]
+                r[d], z, c = add(r[s], ~b & M, 1) if h & 0x200 else add(r[s], b)
+            elif h >> 11 in (0, 1):       # lsls/lsrs #imm
+                n, a = h >> 6 & 31, r[s]
+                if h >> 11 == 0 and not n:   # movs rd, rs: an unknown value stays unknown
+                    r[d] = a
+                elif h >> 11 == 0:
+                    r[d] = a << n & M
+                else:
+                    r[d] = a >> (n or 32)
+                z = r[d] == 0
+            elif h & 0xFFC0 == 0x4240:    # rsbs rd, rs, #0
+                r[d], z, c = add(~r[s] & M, 0, 1)
+            elif h & 0xFFC0 == 0x4140:    # adcs
+                r[d], z, c = add(r[d], r[s], int(c))
+            elif h & 0xFFC0 == 0x4000:    # ands
+                r[d] &= r[s]
+                z = r[d] == 0
+            elif h & 0xFFC0 == 0x4280:    # cmp
+                _, z, c = add(r[d], ~r[s] & M, 1)
+            elif h & 0xFFC0 == 0x8800:    # ldrh rd, [rs]
+                if r[s] != 0x020370B8 or (0x8000 not in written and var8000 is None):
+                    return None
+                r[d] = written.get(0x8000, var8000)
+            elif h & 0xFFC0 == 0x8000:    # strh rd, [rs]
+                written[_SPECIAL_VARS[r[s]]] = r[d] & 0xFFFF
+            elif h >> 11 == 0x1E:         # bl: only a call to VarGet through a veneer
+                t = _bl_target(data, pc)
+                if t is None:
+                    return None
+                veneer = _u16(data, t)
+                nxt = pc + 4
+                if matches_signature(data, t, _SWITCH):
+                    nxt = pc + 4 + 2 * data[pc + 4 + r[0]]
+                elif matches_signature(data, t, _PARTY_LEVEL):
+                    r[0] = r[1] = r[2] = r[3] = None
+                elif veneer & 0xFF87 == 0x4700 and r[veneer >> 3 & 7] == _VARGET and r[0] == VAR_DIFFICULTY:
+                    r[0] = 0
+                    r[1] = r[2] = r[3] = None
+                else:
+                    return None
+            elif h >> 11 == 0x1C:         # b
+                nxt = pc + 4 + ((h & 0x7FF) - (0x800 if h & 0x400 else 0)) * 2
+            elif h >> 12 == 0xD and h >> 8 & 15 in (0, 1, 8, 9):  # beq, bne, bhi, bls
+                cond = h >> 8 & 15
+                take = {0: z, 1: not z, 8: c and not z, 9: not c or z}[cond]
+                if take:
+                    nxt = pc + 4 + (imm - (0x100 if imm & 0x80 else 0)) * 2
+            else:
+                return None
+        except (TypeError, KeyError):     # used a value that is not known
+            return None
+        pc = nxt
+    return None
