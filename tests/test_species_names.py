@@ -24,3 +24,13 @@ def test_tree_names_picks_the_shortest_constant(tmp_path):
                  '    [MOVE_HIDDEN_POWER] =\n    {\n        .name = COMPOUND_STRING("Hidden Power"),\n    },\n')
     out = sn._tree_names([f], r"^    \[(MOVE_\w+)\]\s*=", r'\.name\s*=\s*COMPOUND_STRING\("([^"]*)"\)', "moves")
     assert out == {"hiddenpower": "MOVE_HIDDEN_POWER"}
+
+
+def test_scripts_follow_the_hack_numbering(monkeypatch):
+    from types import SimpleNamespace
+    from upc import export_scripts, species_names
+    monkeypatch.setitem(species_names.RENUMBERED, 541, "SPECIES_TORNADUS")
+    me = SimpleNamespace(values={"decoded_args": {"species": {"playmoncry": "species"}}, "categories": {"species": {"1": "SPECIES_BULBASAUR"}}},
+                         ctx_hint=SimpleNamespace(setvar="species"), rep={}, _defined=lambda cat, name, v: name)
+    assert export_scripts.Plan._value(me, "setvar", "value", 541) == "SPECIES_TORNADUS"
+    assert export_scripts.Plan._value(me, "setvar", "value", 1) == "SPECIES_BULBASAUR"

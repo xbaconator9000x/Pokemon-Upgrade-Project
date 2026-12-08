@@ -21,6 +21,7 @@ import json
 import re
 from pathlib import Path
 
+from . import species_names
 from . import text as textmod
 from . import translate
 from .export import TABLES as FRTABLES
@@ -377,6 +378,8 @@ class Plan:
         for cat, spec in self.values["decoded_args"].items():
             if spec.get(cmd) == arg:
                 name = self.values["categories"][cat].get(str(v))
+                if cat == "species":  # the hack's own numbering, matched by name
+                    name = species_names.RENUMBERED.get(v, name)
                 if name is None:
                     if v < 0x4000:  # 0x4000 and up are variables, which stay as numbers
                         self.rep.setdefault("unmapped_value", []).append(f"{cmd}.{arg}={v} ({cat})")

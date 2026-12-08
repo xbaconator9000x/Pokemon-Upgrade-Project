@@ -15,6 +15,7 @@ from .export import TABLES
 from .rom import Rom, RomError
 
 MAX_SPECIES = 2048
+RENUMBERED: dict[int, str] = {}  # ids where this hack differs from the retail table, filled by apply(); scripts follow it
 BATTLE_FORM = re.compile(r"_(MEGA|MEGA_[XYZ]|GMAX|PRIMAL)$")  # never the species a hack's plain name means
 
 
@@ -220,6 +221,7 @@ def apply(rom: Rom, tree: Path) -> dict:
     known = tree_species(tree, of)
     table = TABLES["species"]
     rep: dict = {"hack_species": len(names), "matched": 0, "renumbered": [], "unmatched": []}
+    RENUMBERED.clear()
     for i, nm in names.items():
         const = known.get(norm(nm))
         if const is None:
@@ -233,6 +235,7 @@ def apply(rom: Rom, tree: Path) -> dict:
         if table.get(str(i)) != const:
             rep["renumbered"].append(f"{i} {nm} -> {const}")
             table[str(i)] = const
+            RENUMBERED[i] = const
     rep["unmatched"] = rep["unmatched"][:200]
     rep["renumbered"] = rep["renumbered"][:400]
     return rep
