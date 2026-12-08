@@ -419,6 +419,13 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             res.count("msgbox")
             i += 2
             continue
+        if c["name"] == "callnative":
+            # a call into the hack's own machine code, which a port does not carry: the address would point at nothing
+            # in the new ROM. Do nothing, and drop the `waitstate` after it, since the code that ended the wait is gone.
+            res.count("callnative_unported")
+            out.append(f"\tnop @ UPC: callnative 0x{c['args'].get('func', 0):08X} is the hack's own code, not carried")
+            i += 2 if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate" else 1
+            continue
         if ctx and hasattr(ctx, "hint"):
             ctx.hint.setvar = _setvar_family(cmds, i, rom)
             # giveitem idiom: setorcopyvar 0x8000, <item> ... callstd STD_OBTAIN_ITEM / STD_FIND_ITEM

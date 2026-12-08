@@ -94,6 +94,17 @@ def _start_warp(rom: bytes, syms: list[tuple[int, str]], lo: int, hi: int) -> di
     return None
 
 
+def _needs_native_code(tree: Path, const: str) -> bool:
+    for mj in (tree / "data/maps").glob("*/map.json"):
+        try:
+            if f'"id": "{const}"' in mj.read_text():
+                sc = mj.parent / "scripts.inc"
+                return sc.exists() and "UPC: callnative" in sc.read_text()
+        except OSError:
+            return False
+    return False
+
+
 def map_const(group: int, num: int) -> str:
     """The expansion constant for a map: the FRLG table's, or the generated one for a map the hack added."""
     import json
@@ -133,9 +144,15 @@ def apply(tree: Path, found: dict, dry_run: bool = False) -> dict:
         (done if ok else failed).append("skip the Oak intro")
         if ok and found.get("rival_name"):
             _sub(tree / "src/oak_speech.c", r'(static const u8 sUpcRivalName\[\] = _\()"[^"]*"', rf'\1"{found["rival_name"]}"', dry_run)
-    if "start_warp" in found:
-        w = found["start_warp"]
+    w = found.get("start_warp")
+    if w:
         const = map_const(w["group"], w["num"])
+        if _needs_native_code(tree, const):
+            # the hack's start map is a custom intro run by the hack's own machine code, which a port does not carry:
+            # it would stall or loop, so the game starts where the base game does
+            done.append(f"start map {const} kept as the base game's (the hack's intro there needs its own machine code)")
+            w = None
+    if w:
         # the vanilla start map is the same warp the decomp's WarpToPlayersRoom makes, so a vanilla ROM changes nothing
         ok = _sub(tree / "src/new_game.c",
                   r"SetWarpDestination\(MAP_GROUP\(\w+\), MAP_NUM\(\w+\), WARP_ID_NONE, -?\d+, -?\d+\);(\s+else)",

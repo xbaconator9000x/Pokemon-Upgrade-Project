@@ -95,3 +95,7 @@ By default the families your game has no member of are switched off to save spac
 - `--keep-all-species` keeps everything (may not fit in 32 MB).
 
 These work on `upc export` and `upc port`. Each kept species costs about 9 to 10 KB.
+
+## Machine code inside a hack
+
+Some hacks run their own machine code from scripts (`callnative`), for example Unbound's opening, its message boxes and many other scenes. The port does not carry that code, so the call would point at nothing in the new ROM. The tool turns each such call into a `nop`, drops the `waitstate` that followed it, and counts it in the script report. If the hack's start map depends on such calls, the new game starts where the base game does instead of in the hack's custom intro. Scenes that rely on this code will run without their effects and need to be rebuilt as ordinary scripts.
