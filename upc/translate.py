@@ -389,6 +389,9 @@ def _setvar_family(cmds: list[dict], i: int, rom: Rom | None = None) -> str | No
     if c["name"] != "setvar" or i + 1 >= len(cmds):
         return None
     var, nxt = c["args"].get("destination"), cmds[i + 1]
+    if var == 0x8000 and nxt["name"] == "callnative" and nxt["args"].get("func", 0) not in NATIVE_RESULTS \
+            and native_equivalent(rom, nxt["args"].get("func", 0)) == "caught":
+        return "species"  # the number is one of the hack's species
     if var == 0x8008 and nxt["name"] == "call" and c["args"]["value"] < len(SETVAR_FAMILIES["trade"]) and rom is not None \
             and _calls_special(rom, nxt["args"]["destination"], "GetInGameTradeSpeciesInfo"):
         return "trade"  # call EventScript_GetInGameTradeSpeciesInfo
@@ -423,6 +426,67 @@ def native_constant_result(rom, addr: int) -> int | None:
     return h[0] & 0xFF
 
 
+# Hack routines (as built into CFRU based hacks such as Unbound) that only ask a question the expansion can answer
+# itself. Each is matched instruction for instruction: a number is a Thumb halfword, (register, value) is a literal
+# load and ("bl", halfword) is a call to a veneer starting with that instruction.
+_CALL_R3, _CALL_R7 = ("bl", 0x4718), ("bl", 0x4738)
+NATIVE_EQUIVALENTS: dict[str, tuple] = {
+    # VAR_RESULT = is the species in VAR_0x8000 caught
+    "caught": ((3, 0x020370B8), 0xB510, 0x8818, (3, 0x08043299), _CALL_R3, (3, 0x08088E75), 0x2101, _CALL_R3,
+               (3, 0x020370D0), 0x8018, 0xBD10),
+    # VAR_RESULT = does a party Pokemon have Pokerus
+    "pokerus": ((3, 0x08043A71), 0xB510, (0, 0x02024284), 0x213F, _CALL_R3, 0x1E43, 0x4198, (3, 0x020370D0), 0x8018, 0xBD10),
+    # VAR_RESULT = 1 with two or more usable (not egg, not fainted) party Pokemon, else 0
+    "doubles": (0xB5F8, 0x2500, 0x002C, 0x2664, 0x436E, (3, 0x02024284), 0x18F6, 0x2200, 0x210B, 0x0030, (7, 0x0803FBE9),
+                _CALL_R7, 0x2800, 0xD00F, 0x2200, 0x212D, 0x0030, _CALL_R7, 0x1E02, 0xD108, 0x2139, 0x0030, _CALL_R7, 0x2800,
+                0xD002, 0x3401, 0x0624, 0x0E24, 0x3501, 0x2D06, 0xD1E0, (3, 0x020370D0), 0x2201, 0x2C01, 0xD800, 0x2200,
+                0x801A, 0xBDF8),
+}
+_NATIVE_SCRIPTS = {
+    "caught": ["\tgetcaughtmon VAR_0x8000"],
+    "pokerus": ["\tspecialvar VAR_RESULT, IsPokerusInParty"],
+    # the expansion's special leaves 0 for "two usable", the opposite sense, so turn it round (GNU as local labels)
+    "doubles": ["\tspecial HasEnoughMonsForDoubleBattle", "\tgoto_if_eq VAR_RESULT, 0, 71f", "\tsetvar VAR_RESULT, 0",
+                "\tgoto 72f", "71:", "\tsetvar VAR_RESULT, 1", "72:"],
+}
+
+
+def native_equivalent(rom, addr: int) -> str | None:
+    """The NATIVE_EQUIVALENTS name of the hack routine at `addr`, or None."""
+    data = getattr(rom, "data", b"")
+    if addr >> 24 not in (8, 9) or not addr & 1:
+        return None
+
+    def half(o):
+        return int.from_bytes(data[o:o + 2], "little") if 0 <= o and o + 2 <= len(data) else -1
+
+    def matches(sig):
+        o = (addr & 0x1FFFFFF) - 1
+        for want in sig:
+            h = half(o)
+            if h < 0:
+                return False
+            if isinstance(want, int):
+                if h != want:
+                    return False
+            elif want[0] == "bl":
+                low = half(o + 2)
+                if h >> 11 != 0x1E or low >> 11 != 0x1F:
+                    return False
+                off = (h & 0x7FF) << 12 | (low & 0x7FF) << 1
+                if half(o + 4 + off - (0x800000 if off & 0x400000 else 0)) != want[1]:
+                    return False
+                o += 2
+            else:
+                lit = ((o + 4) & ~3) + (h & 0xFF) * 4
+                if h >> 11 != 9 or h >> 8 & 7 != want[0] or data[lit:lit + 4] != want[1].to_bytes(4, "little"):
+                    return False
+            o += 2
+        return True
+
+    return next((name for name, sig in NATIVE_EQUIVALENTS.items() if matches(sig)), None)
+
+
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
     """Translate a decoded run of commands (no label line). With a Ctx, `loadword 0, text` followed by a
     msgbox-family `callstd` is written as the expansion's `msgbox` macro."""
@@ -443,12 +507,20 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         if c["name"] == "callnative":
             addr = c["args"].get("func", 0)
             res.count(f"native 0x{addr:08X} calls")
-            if native_constant_result(rom, addr) is None and addr not in NATIVE_RESULTS and any("VAR_RESULT" in str(x["args"]) or x["name"] in ("compare_var_to_value", "copyvar") for x in cmds[i + 1:i + 3]):
+            same = None if addr in NATIVE_RESULTS else native_equivalent(rom, addr)
+            if same == "caught" and not (out and out[-1].startswith("\tsetvar VAR_0x8000, SPECIES_")):
+                same = None  # a species number with no match: asking about the raw number would check the wrong Pokemon
+            if same is None and native_constant_result(rom, addr) is None and addr not in NATIVE_RESULTS and any("VAR_RESULT" in str(x["args"]) or x["name"] in ("compare_var_to_value", "copyvar") for x in cmds[i + 1:i + 3]):
                 res.count(f"native 0x{addr:08X} branch")
             if addr in NATIVE_RESULTS:  # the answer chosen by hand with --native-results
                 res.count("callnative_set_by_hand")
                 out.append(f"\tsetvar VAR_RESULT, {NATIVE_RESULTS[addr]} @ UPC: native 0x{addr:08X}, result set by hand")
                 i += 2 if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate" else 1
+                continue
+            if same:  # the expansion can answer this itself
+                res.count("callnative_equivalent")
+                out.extend(_NATIVE_SCRIPTS[same])
+                i += 1
                 continue
         if c["name"] == "callnative" and (k := native_constant_result(rom, c["args"].get("func", 0))) is not None:
             # the routine only sets the script result to a fixed number: do the same in a script

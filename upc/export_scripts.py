@@ -368,6 +368,8 @@ class Plan:
         if arg == "trainer" and cmd in ("settrainerflag", "cleartrainerflag", "checktrainerflag"):
             return FRTABLES["trainers"].get(str(v))
         fam = getattr(self.ctx_hint, "setvar", None)
+        if fam == "species" and cmd == "setvar" and arg == "value":
+            cmd, arg, fam = "playmoncry", "species", None
         if fam and cmd == "setvar" and arg == "value" and v < len(translate.SETVAR_FAMILIES[fam]):
             return translate.SETVAR_FAMILIES[fam][v]
         if cmd == "setorcopyvar" and arg == "source" and getattr(self.ctx_hint, "item", None) and v < 0x4000:

@@ -32,3 +32,60 @@ def test_native_results_by_hand():
         assert out[0].startswith("\tsetvar VAR_RESULT, 1") and "waitstate" not in "".join(out)
     finally:
         translate.NATIVE_RESULTS.clear()
+
+
+def _routine(name):
+    """Lay out a routine from its signature: code at 0x100, literals at 0x180, the call veneers at 0x1C0."""
+    import struct
+    from upc import translate
+    data = bytearray(0x200)
+    data[0x1C0:0x1C4] = struct.pack("<2H", 0x4718, 0x4738)
+    o, lit = 0x100, 0x180
+    for t in translate.NATIVE_EQUIVALENTS[name]:
+        if isinstance(t, int):
+            data[o:o + 2] = struct.pack("<H", t)
+        elif t[0] == "bl":
+            off = (0x1C0 if t[1] == 0x4718 else 0x1C2) - (o + 4)
+            data[o:o + 4] = struct.pack("<2H", 0xF000 | off >> 12 & 0x7FF, 0xF800 | off >> 1 & 0x7FF)
+            o += 2
+        else:
+            data[o:o + 2] = struct.pack("<H", 0x4800 | t[0] << 8 | (lit - ((o + 4) & ~3)) // 4)
+            data[lit:lit + 4] = struct.pack("<I", t[1])
+            lit += 4
+        o += 2
+    return data
+
+
+def test_native_equivalents():
+    from types import SimpleNamespace
+    from upc import translate
+    for name in translate.NATIVE_EQUIVALENTS:
+        rom = SimpleNamespace(data=bytes(_routine(name)))
+        assert translate.native_equivalent(rom, 0x08000101) == name
+        res = translate.Result()
+        cmds = [{"name": "callnative", "args": {"func": 0x08000101}}, {"name": "compare_var_to_value", "args": {}}]
+        out = translate.translate_body(rom, cmds[:1], {}, res)
+        if name == "caught":  # no named species before it, so it is left alone
+            assert out[0].startswith("\tnop @ UPC: callnative")
+        else:
+            assert out == translate._NATIVE_SCRIPTS[name]
+    changed = _routine("caught")
+    changed[0x180] ^= 4  # a different variable
+    assert translate.native_equivalent(SimpleNamespace(data=bytes(changed)), 0x08000101) is None
+
+
+def test_caught_species_number_is_translated():
+    from types import SimpleNamespace
+    from upc import translate
+    rom = SimpleNamespace(data=bytes(_routine("caught")))
+    cmds = [{"name": "setvar", "args": {"destination": 0x8000, "value": 243}}, {"name": "callnative", "args": {"func": 0x08000101}}]
+    assert translate._setvar_family(cmds, 0, rom) == "species"
+
+
+def test_caught_needs_a_named_species():
+    from types import SimpleNamespace
+    from upc import translate
+    rom = SimpleNamespace(data=bytes(_routine("caught")))
+    cmds = [{"name": "callnative", "args": {"func": 0x08000101}}]
+    res = translate.Result()
+    assert translate.translate_body(rom, cmds, {}, res)[0].startswith("\tnop")
