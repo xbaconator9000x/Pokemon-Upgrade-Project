@@ -402,6 +402,26 @@ def _setvar_family(cmds: list[dict], i: int, rom: Rom | None = None) -> str | No
     return None
 
 
+GSPECIALVAR_RESULT = 0x020370D0  # FireRed and LeafGreen 1.0 and 1.1
+
+
+def native_constant_result(rom, addr: int) -> int | None:
+    """If the hack routine at `addr` is just `gSpecialVar_Result = K; return`, K (a tiny Thumb routine). Else None."""
+    import struct
+    o = (addr & 0x1FFFFFF) - 1
+    data = getattr(rom, "data", b"")
+    if not (addr >> 24 in (8, 9)) or o < 0 or o + 8 > len(data):
+        return None
+    h = struct.unpack("<4H", data[o:o + 8])
+    if not (h[0] >> 11 == 4 and h[1] >> 11 == 9 and h[2] & 0xFFC0 == 0x8000 and h[3] == 0x4770):
+        return None
+    rx, ry = (h[0] >> 8) & 7, (h[1] >> 8) & 7
+    lit = ((o + 2 + 4) & ~3) + (h[1] & 0xFF) * 4
+    if (h[2] & 7) != rx or (h[2] >> 3) & 7 != ry or lit + 4 > len(data) or struct.unpack("<I", data[lit:lit + 4])[0] != GSPECIALVAR_RESULT:
+        return None
+    return h[0] & 0xFF
+
+
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
     """Translate a decoded run of commands (no label line). With a Ctx, `loadword 0, text` followed by a
     msgbox-family `callstd` is written as the expansion's `msgbox` macro."""
@@ -418,6 +438,12 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             out.append(f"\tmsgbox {ctx.label(c['args']['value'], 'text')}, {STD_NAMES[cmds[i + 1]['args']['function']]}")
             res.count("msgbox")
             i += 2
+            continue
+        if c["name"] == "callnative" and (k := native_constant_result(rom, c["args"].get("func", 0))) is not None:
+            # the routine only sets the script result to a fixed number: do the same in a script
+            res.count("callnative_translated")
+            out.append(f"\tsetvar VAR_RESULT, {k}")
+            i += 1
             continue
         if c["name"] == "callnative":
             # a call into the hack's own machine code, which a port does not carry: the address would point at nothing
