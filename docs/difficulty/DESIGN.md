@@ -114,7 +114,7 @@ same run with NORMAL read 1.
 
 Still open: one held item in the roster (internal id 100) has no match in the expansion and is left off.
 
-## Generated Hard mode (phase 1)
+## Generated Hard mode
 
 For a hack with no Hard roster, `upc port ROM OUT --hard-generate` (or `upc export ... --hard-generate`) writes a `Difficulty: Hard` copy of every trainer from rules in `upc/hard_generate.py`:
 
@@ -124,4 +124,32 @@ For a hack with no Hard roster, `upc port ROM OUT --hard-generate` (or `upc expo
 - battle items by level, from Potion up to Full Restore, plus Full Heal and an X item
 - AI: Check Bad Move, Try To Faint, Check Viability, Smart Switching; bosses add Force Setup First Turn, HP Aware and Powerful Status
 
-The Difficulty screen is added the same way as with a roster. Moves are left as the hack has them. Still to port from the Jessie & James generator: rule-based movesets (coverage against walls, set-up, recovery and status moves), natures and EVs, and hand-built boss teams. Those need species data (stats, types, learnsets) from the expansion tree. A hack that ships its own Hard roster should use `--hard-roster`, which wins when both are given.
+The Difficulty screen is added the same way as with a roster. A hack that ships its own Hard roster should use `--hard-roster`, which wins when both are given.
+
+### Movesets, natures and EVs (phase 2)
+
+`upc/hard_moves.py` reads species stats, types, level-up lists, TM compatibility, move data and the type chart from the converted tree, so the hack's own changes are followed. A Pokemon whose data cannot be read keeps what it had. Tier is by trainer class and the Pokemon's new level:
+
+| Tier | Who | Moves | Nature | EVs |
+|---|---|---|---|---|
+| basic | ordinary trainers below 25 | unchanged | none | none |
+| trained | ordinary trainers 25 to 39 | level-up list, only if the hack gave none | yes | none |
+| veteran | ordinary trainers 40 and up | level-up list and TMs, only if the hack gave none | yes | 128 in two stats |
+| boss | gym leaders, Elite Four, champion, rival, Aqua and Magma leaders and admins, Giovanni | rebuilt | yes | none below 20, 84 or 168 in two stats up to 39, then 252, 252, 4 |
+
+The early rival is a boss for movesets and EVs only. Its levels, items and AI follow the phase 1 rules for ordinary trainers.
+
+How a boss set is built:
+
+1. The best attack of each of the species' types. The hack's own attacks score higher, so signature moves tend to stay.
+2. One set-up move if the species hits hard enough to use it, otherwise a status or recovery move, where it can learn one. A team does not repeat a status move while another is open to it.
+3. Coverage: attacks that add the most super effective types.
+4. Spare slots get the newest level-up moves.
+
+Rules that keep sets sensible: TMs start at level 15 with a power limit by level (65, 80, 95, then any); strong moves listed at level 1 of an evolved species wait for the same limit; no charging, recharging, self KO or conditional attacks; a lopsided species attacks with its stronger side. Natures never lower an attacking stat the set uses.
+
+Choices are seeded by the trainer constant and party slot, so a rebuild gives the same teams.
+
+Checked: a clean FireRed v1.1 port with `--hard-generate` builds (623 Hard trainers). The new sets have not been played in battle.
+
+Limits: egg moves and move tutors are not used, abilities are not chosen, held items do not look at the moveset, and there are no hand-built boss teams.

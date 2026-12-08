@@ -1,4 +1,4 @@
-"""Generated Hard mode for a hack that has no Hard roster of its own (phase 1).
+"""Generated Hard mode for a hack that has no Hard roster of its own.
 
 Reads the trainer blocks already written to src/data/trainers_frlg.party and adds a `Difficulty: Hard` copy of each, with:
   * levels raised by 12 percent (15 for bosses), at least one level
@@ -7,19 +7,24 @@ Reads the trainer blocks already written to src/data/trainers_frlg.party and add
   * battle items by level (potions up to Full Restore, Full Heal, X items) in place of the trainer's own
   * AI: Check Bad Move, Try To Faint, Check Viability, Smart Switching; bosses add Force Setup First Turn, HP Aware and
     Powerful Status
-The moves each Pokemon knows are kept as the hack has them. Rule-based movesets (coverage, set-up, status moves) are the
-next step; the rules exist in the Jessie & James Hard generator and need the species data of the expansion tree.
+  * movesets, natures and EVs by tier (upc.hard_moves), seeded by the trainer constant
 No level caps. Use upc.export_hard instead when the hack ships a Hard roster."""
 
 from __future__ import annotations
 
+import random
 import re
 from pathlib import Path
+
+from . import hard_moves
 
 LEVEL_PCT = 12
 BOSS_PCT = 15
 BOSS_CLASSES = {"Leader", "Leader Frlg", "Elite Four", "Elite Four Frlg", "Champion", "Champion Frlg", "Boss Frlg",
                 "Aqua Leader", "Magma Leader", "Aqua Admin", "Magma Admin", "Rival Late Frlg"}
+# the rival is a boss for movesets from the first fight; levels, items and AI treat the early rival as before
+MOVESET_BOSS_CLASSES = BOSS_CLASSES | {"Rival", "Rival Early Frlg"}
+STAT_ORDER = ("HP", "Atk", "Def", "SpA", "SpD", "Spe")
 BASE_AI = ["Check Bad Move", "Try To Faint", "Check Viability", "Smart Switching"]
 BOSS_AI = BASE_AI + ["Force Setup First Turn", "Hp Aware", "Powerful Status"]
 
@@ -72,10 +77,55 @@ def held_choices(level: int, boss: bool) -> list[str]:
 _BLOCK = re.compile(r"^=== (TRAINER_\w+) ===\n.*?(?=^=== |\Z)", re.M | re.S)
 
 
-def hard_copy(block: str, valid_items: set[str] | None = None) -> str:
+def species_constant(first_line: str) -> str:
+    """SPECIES_X from a party member's first line (`SPECIES_X @ ITEM`, `Mr. Mime`, `Nick (Pikachu) (F)`)."""
+    name = first_line.split(" @ ")[0].strip()
+    name = re.sub(r"\s*\((?:M|F)\)$", "", name)
+    nick = re.search(r"\(([^()]+)\)$", name)
+    name = (nick[1] if nick else name).upper().replace("♀", "_F").replace("♂", "_M").replace("’", "").replace("'", "")
+    return name if name.startswith("SPECIES_") else "SPECIES_" + re.sub(r"[^A-Z0-9]+", "_", name).strip("_")
+
+
+def move_constant(line: str) -> str:
+    name = line[1:].strip().upper().replace("'", "")
+    return name if name.startswith("MOVE_") else "MOVE_" + re.sub(r"[^A-Z0-9]+", "_", name).strip("_")
+
+
+def tune(mon: str, level: int, boss: bool, data: "hard_moves.Data", seed: str, used: set | None = None) -> str:
+    """Phase 2 for one party member: moves, nature and EVs for its tier."""
+    tier = hard_moves.tier_of(level, boss)
+    if tier == "basic":
+        return mon
+    lines = mon.splitlines()
+    name = species_constant(lines[0])
+    if name not in data.species:
+        return mon
+    rng = random.Random(seed)
+    current = [move_constant(l) for l in lines if l.startswith("-")]
+    chosen = hard_moves.moveset(data, name, level, tier, current, rng, used)
+    moves = chosen or current
+    nature = hard_moves.nature(data, name, moves, rng)
+    spread = hard_moves.evs(data, name, moves, level, tier)
+    drop = ["Nature:"] + (["-"] if chosen else []) + (["EVs:"] if spread else [])
+    out = [l for l in lines if not l.startswith(tuple(drop)) and not l.endswith(" Nature")]
+    first_move = next((i for i, l in enumerate(out) if l.startswith("-")), len(out))
+    extra = []
+    if spread:
+        extra.append("EVs: " + " / ".join(f"{spread[s]} {s}" for s in STAT_ORDER if s in spread))
+    if nature:
+        extra.append(f"{nature} Nature")
+    out[first_move:first_move] = extra
+    if chosen:
+        out += ["- " + m for m in chosen]
+    return "\n".join(out)
+
+
+def hard_copy(block: str, valid_items: set[str] | None = None, data: "hard_moves.Data | None" = None) -> str:
     """The Hard version of one normal trainer block."""
     head, _, rest = block.partition("\n\n")
     boss = any(l == f"Class: {c}" for l in head.splitlines() for c in BOSS_CLASSES)
+    moveset_boss = any(l == f"Class: {c}" for l in head.splitlines() for c in MOVESET_BOSS_CLASSES)
+    trainer = head.splitlines()[0].strip("= ")
     lines = [l for l in head.splitlines() if not l.startswith(("Items:", "AI:", "Difficulty:"))]
     mons = [m for m in re.split(r"\n\n+", rest.strip("\n")) if m.strip()] if rest.strip() else []
     levels = [int(re.search(r"^Level: (\d+)", m, re.M).group(1)) for m in mons if re.search(r"^Level: (\d+)", m, re.M)]
@@ -89,6 +139,7 @@ def hard_copy(block: str, valid_items: set[str] | None = None) -> str:
     out_head.append("AI: " + " / ".join(BOSS_AI if boss else BASE_AI))
     used: set[str] = set()
     out_mons = []
+    utilities: set[str] = set()  # set-up and status moves already given to this team
     for n, m in enumerate(mons):
         lv = re.search(r"^Level: (\d+)", m, re.M)
         if not lv:
@@ -107,6 +158,8 @@ def hard_copy(block: str, valid_items: set[str] | None = None) -> str:
                     break
         else:
             used.add(first.split(" @ ")[1].strip())
+        if data:
+            m = tune(m, level, moveset_boss, data, f"{trainer}:{n}", utilities)
         out_mons.append(m)
     return "\n".join(out_head) + "\n\n" + "\n\n".join(out_mons) + "\n"
 
@@ -120,6 +173,9 @@ def apply(tree: Path) -> dict:
     from .export import expansion_constants
     valid = expansion_constants(tree, "items.h", "ITEM_") or None
     blocks = [m.group(0) for m in _BLOCK.finditer(text) if m.group(1) != "TRAINER_NONE" and "\nParty" not in m.group(0)]
-    extra = [hard_copy(b, valid) for b in blocks if re.search(r"^Level: \d+", b, re.M)]
+    data = hard_moves.load(tree)
+    extra = [hard_copy(b, valid, data) for b in blocks if re.search(r"^Level: \d+", b, re.M)]
     path.write_text(text.rstrip("\n") + "\n\n" + "\n".join(extra))
-    return {"hard_trainers": len(extra), "boss_classes": sorted(BOSS_CLASSES)}
+    report = {"hard_trainers": len(extra), "boss_classes": sorted(MOVESET_BOSS_CLASSES),
+              "movesets": "tuned" if data else "kept: the tree has no species or move data"}
+    return report
