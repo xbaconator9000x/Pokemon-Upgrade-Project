@@ -19,3 +19,16 @@ def test_constant_result_routine():
     rom = SimpleNamespace(data=bytes(0x100) + code)
     assert translate.native_constant_result(rom, 0x08000101) == 7
     assert translate.native_constant_result(rom, 0x08000041) is None
+
+
+def test_native_results_by_hand():
+    from types import SimpleNamespace
+    from upc import translate
+    translate.NATIVE_RESULTS[0x09EC7B69] = 1
+    try:
+        res = translate.Result()
+        cmds = [{"name": "callnative", "args": {"func": 0x09EC7B69}}, {"name": "waitstate", "args": {}}, {"name": "end", "args": {}, "offset": 0}]
+        out = translate.translate_body(SimpleNamespace(data=b""), cmds, {}, res)
+        assert out[0].startswith("\tsetvar VAR_RESULT, 1") and "waitstate" not in "".join(out)
+    finally:
+        translate.NATIVE_RESULTS.clear()

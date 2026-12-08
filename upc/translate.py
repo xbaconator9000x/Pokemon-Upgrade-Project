@@ -402,6 +402,7 @@ def _setvar_family(cmds: list[dict], i: int, rom: Rom | None = None) -> str | No
     return None
 
 
+NATIVE_RESULTS: dict[int, int] = {}  # address of a hack routine -> the number it should leave in VAR_RESULT
 GSPECIALVAR_RESULT = 0x020370D0  # FireRed and LeafGreen 1.0 and 1.1
 
 
@@ -439,6 +440,16 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             res.count("msgbox")
             i += 2
             continue
+        if c["name"] == "callnative":
+            addr = c["args"].get("func", 0)
+            res.count(f"native 0x{addr:08X} calls")
+            if native_constant_result(rom, addr) is None and addr not in NATIVE_RESULTS and any("VAR_RESULT" in str(x["args"]) or x["name"] in ("compare_var_to_value", "copyvar") for x in cmds[i + 1:i + 3]):
+                res.count(f"native 0x{addr:08X} branch")
+            if addr in NATIVE_RESULTS:  # the answer chosen by hand with --native-results
+                res.count("callnative_set_by_hand")
+                out.append(f"\tsetvar VAR_RESULT, {NATIVE_RESULTS[addr]} @ UPC: native 0x{addr:08X}, result set by hand")
+                i += 2 if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate" else 1
+                continue
         if c["name"] == "callnative" and (k := native_constant_result(rom, c["args"].get("func", 0))) is not None:
             # the routine only sets the script result to a fixed number: do the same in a script
             res.count("callnative_translated")

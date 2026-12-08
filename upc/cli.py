@@ -99,6 +99,9 @@ def cmd_extract(a: argparse.Namespace) -> int:
 
 def cmd_export(a: argparse.Namespace) -> int:
     from . import export
+    if getattr(a, "native_results", None):
+        from . import translate
+        translate.NATIVE_RESULTS.update({int(k, 16): int(v) for k, v in json.loads(Path(a.native_results).read_text()).items()})
     rom = Rom.load(a.rom)
     if rom.is_rse_family:
         from . import emerald
@@ -209,6 +212,16 @@ def cmd_export(a: argparse.Namespace) -> int:
     sc = (report.get("maps") or {}).get("scripts")
     if sc and "translation_issues" in sc:
         issues = sc.pop("translation_issues")
+        st = sc.get("translation_stats") or {}
+        native = {}
+        for k in [k for k in st if isinstance(k, str) and k.startswith("native 0x")]:
+            addr, what = k.split()[1:3]
+            native.setdefault(addr, {})[what] = st.pop(k)
+        if native and a.report:
+            ranked = sorted(native.items(), key=lambda kv: (-kv[1].get("branch", 0), -kv[1].get("calls", 0)))
+            Path(a.report).with_name("native_calls_export.json").write_text(json.dumps(
+                [{"address": k, "calls": v.get("calls", 0), "feeds_a_branch": v.get("branch", 0)} for k, v in ranked], indent=1))
+            sc["native_routines"] = len(native)
         sc["translation_issue_count"] = len(issues)
         if a.report:
             Path(a.report).with_name("translation_issues_export.json").write_text(json.dumps(issues, indent=1))
@@ -388,7 +401,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate)
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '')
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -411,6 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dev", action="store_true", help="build the developer build (stops on a blue error screen when a script misbehaves) instead of the release build")
     p.add_argument("--keep-cries", action="store_true", help="keep the expansion's own cries instead of carrying the hack's")
     p.add_argument("--keep-all-species", action="store_true", help="keep every species the expansion has (otherwise families the hack has no member of are switched off to save space)")
+    p.add_argument("--native-results", help="JSON of hack routine address to the number it should leave in VAR_RESULT, e.g. {\"0x09EC7B69\": 0}; see native_calls_export.json")
     p.add_argument("--hard-generate", action="store_true", help="make Hard trainers from rules (levels, IVs, items, AI) when the hack has no Hard roster")
     p.add_argument("--hard-roster", default="", help="CSV of Hard mode teams: adds Hard trainers and a Difficulty screen")
     p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
@@ -463,6 +477,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep-all-species", action="store_true", help="with --species: keep every species the expansion has (by default the families the hack has no member of are switched off, which frees about 10 KB per species)")
     p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
     p.add_argument("--include-forms", default="", help="keep every family that has these forms: regional,mega,gmax,tera")
+    p.add_argument("--native-results", help="JSON of hack routine address to the number it should leave in VAR_RESULT, e.g. {\"0x09EC7B69\": 0}; see native_calls_export.json")
     p.add_argument("--hard-generate", action="store_true", help="make Hard trainers from rules (levels, IVs, items, AI) when the hack has no Hard roster")
     p.add_argument("--hard-roster", help="CSV of Hard mode teams (one row per party member); adds a Difficulty: Hard version of each trainer")
     p.add_argument("--hard-set", default="Modern", choices=["Modern", "Classic"], help="which rule set of the roster to use")
