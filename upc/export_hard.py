@@ -12,7 +12,7 @@ from . import export as ex
 
 # hack AI bits -> expansion AI flag names (trainerproc spelling)
 AI_BITS = {0: "Check Bad Move", 1: "Try To Faint", 2: "Check Viability", 3: "Force Setup First Turn",
-           8: "Hp Aware", 9: "Powerful Status", 10: "Smart Switching"}
+           6: "Prefer Baton Pass", 8: "Hp Aware", 9: "Powerful Status", 10: "Smart Switching"}
 BATTLE_ITEMS = {"Poción": "ITEM_POTION", "Súper Poción": "ITEM_SUPER_POTION", "Híper Poción": "ITEM_HYPER_POTION",
                 "Restau. Todo": "ITEM_FULL_RESTORE", "Cura Total": "ITEM_FULL_HEAL", "Ataque X": "ITEM_X_ATTACK",
                 "Especial X": "ITEM_X_SP_ATK"}
@@ -31,6 +31,11 @@ def read_roster(path: Path, mode: str = "Modern") -> "OrderedDict[int, list[dict
 def _species(name: str) -> str:
     n = name.upper().replace("♀", "_F").replace("♂", "_M").replace("’", "").replace("'", "")
     return "SPECIES_" + re.sub(r"[^A-Z0-9]+", "_", n).strip("_")
+
+
+def is_placeholder(row: dict) -> bool:
+    """An empty slot in the hack's table: level 0 or a "??????????" species."""
+    return int(row["level"] or 0) <= 0 or not row["species"].strip("? ")
 
 
 def ai_names(flags: int) -> list[str]:
@@ -91,8 +96,12 @@ def apply(tree: Path, roster_csv: Path, mode: str = "Modern") -> dict:
     report: dict = {}
     base = {m[1]: m[0] for m in ((m.group(0), m.group(1)) for m in re.finditer(
         r"^=== (TRAINER_\w+) ===\n.*?(?=^=== |\Z)", text, re.M | re.S))}
-    extra, missing = [], []
+    extra, missing, empty = [], [], []
     for tid, rows in roster.items():
+        rows = [r for r in rows if not is_placeholder(r)]
+        if not rows:  # no real Hard party: Hard keeps the normal trainer
+            empty.append(tid)
+            continue
         const = ex.TABLES["trainers"].get(str(tid))
         if const not in base:
             missing.append(tid)
@@ -100,5 +109,5 @@ def apply(tree: Path, roster_csv: Path, mode: str = "Modern") -> dict:
         extra.append(hard_block(const, rows, base[const], valid, report))
     path.write_text(text.rstrip("\n") + "\n\n" + "\n".join(extra))
     rep = {k: sorted(map(str, v)) for k, v in report.items()}
-    rep.update({"hard_trainers": len(extra), "not_in_tree": missing})
+    rep.update({"hard_trainers": len(extra), "not_in_tree": missing, "empty_in_roster": empty})
     return rep

@@ -56,20 +56,36 @@ def _screen_source(fixed: str | None = None) -> str:
     return s
 
 
-def find_var(tree: Path) -> str | None:
-    """An unused variable: VAR_UNUSED_* named nowhere else in the tree."""
-    cands = []
-    for f in sorted((tree / "include/constants").glob("vars*.h")):
-        cands += re.findall(r"^#define\s+(VAR_UNUSED_\w+)\s", f.read_text(), re.M)
-    if not cands:
-        return None
-    seen: dict[str, int] = {}
+def free_vars(tree: Path) -> list[str]:
+    """VAR_UNUSED_* variables whose number nothing in the tree uses, under any name.
+
+    The FireRed header gives some of the Emerald "unused" numbers a second name that map scripts do use (0x4083 is also
+    VAR_MAP_SCENE_FIVE_ISLAND_LOST_CAVE_ROOM10), so the check is by number and not by name."""
+    names: dict[str, int] = {}
+    headers = sorted((tree / "include/constants").glob("vars*.h"))
+    for f in headers:
+        for n, v in re.findall(r"^#define\s+(VAR_\w+)\s+(0x[0-9A-Fa-f]{4})\b", f.read_text(), re.M):
+            names[n] = int(v, 16)
+    used: set[int] = set()
+    # a second name that says what the variable is for also takes the number
+    used |= {v for n, v in names.items() if not re.match(r"VAR_(UNUSED_|0x)", n)}
+    skip = {f.name for f in headers} | {"upc_difficulty_menu.c"}
     for d in ("src", "include", "data"):
         for f in (tree / d).rglob("*") if (tree / d).exists() else []:
-            if f.suffix in (".c", ".h", ".inc", ".s", ".json", ".pory") and f.name != "upc_difficulty_menu.c":
-                for w in re.findall(r"\bVAR_UNUSED_\w+", f.read_text(errors="ignore")):
-                    seen[w] = seen.get(w, 0) + 1
-    return next((c for c in cands if seen.get(c, 0) == 1), None)  # defined once, used nowhere
+            if f.suffix not in (".c", ".h", ".inc", ".s", ".json", ".pory") or f.name in skip:
+                continue
+            t = f.read_text(errors="ignore")
+            if f.name == "battle.h" and f.parent.name == "config":
+                t = re.sub(r"^#define\s+B_VAR_DIFFICULTY\b.*$", "", t, flags=re.M)
+            used |= {names[w] for w in re.findall(r"\bVAR_\w+", t) if w in names}
+            if d == "data":  # translated scripts may give a variable as a number
+                used |= {int(h, 16) for h in re.findall(r"\b0x40[0-9A-Fa-f]{2}\b", t)}
+    return sorted((n for n, v in names.items() if n.startswith("VAR_UNUSED_") and v not in used), key=names.get)
+
+
+def find_var(tree: Path) -> str | None:
+    free = free_vars(tree)
+    return free[0] if free else None
 
 
 def _set_var(tree: Path, var: str) -> bool:
@@ -95,7 +111,8 @@ def apply(tree: Path, mode: str = "menu", dry_run: bool = False) -> dict:
         return {"applied": [], "failed": [], "skipped": "no Hard trainers in the tree"}
     cur = tree / "src/upc_difficulty_menu.c"
     old = re.search(r"B_VAR_DIFFICULTY\s+(VAR_\w+)", (tree / "include/config/battle.h").read_text())
-    var = old.group(1) if old else find_var(tree)
+    free = free_vars(tree)
+    var = old.group(1) if old and old.group(1) in free else (free[0] if free else None)
     if not var:
         return {"applied": [], "failed": ["no unused variable for the difficulty choice"]}
     if dry_run:
@@ -124,8 +141,12 @@ def apply(tree: Path, mode: str = "menu", dry_run: bool = False) -> dict:
                 bm.write_text(t)
             done.append("Difficulty screen after Battle Mode")
         else:
+            # a hack that skips the Oak intro starts from the generated function; otherwise the screen follows the speech
+            oak = tree / "src/oak_speech.c"
+            skips = oak.exists() and "CB2_UpcSkipToNewGame" in oak.read_text()
+            func = "CB2_UpcSkipToNewGame" if skips else "Task_OakSpeech_FreeResources"
             hooks.append(("the new game path to the screen", "src/oak_speech.c", "SetMainCallback2(CB2_UpcDifficultyMenu);",
-                          r"(static void CB2_UpcSkipToNewGame\(void\)\s*\{(?:(?!\n\}).)*?)SetMainCallback2\(CB2_NewGame\);",
+                          r"(static void " + func + r"\([^)]*\)\s*\{(?:(?!\n\}).)*?)SetMainCallback2\(CB2_NewGame\);",
                           lambda m: m.group(1) + "SetMainCallback2(CB2_UpcDifficultyMenu);"))
     for label, rel, call, pattern, repl in hooks:
         ok = _hook(tree / rel, pattern, repl, call)

@@ -151,7 +151,7 @@ def run(rom: str, tree: str, base: str | None = None, map_file: str | None = Non
         for line in text.splitlines():
             if not (line.startswith("interface: ") and (" from " in line or "left alone: " in line)):
                 print(f"      {line}")
-        if code or "could not apply" in text:
+        if code or "could not apply" in text or "difficulty: failed" in text:
             print(f"      resolve had problems, see {out / 'resolve.log'}")
             status = 1
     else:
@@ -410,7 +410,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     for line in text.splitlines():
         if line.startswith(("new game:", "title", "interface:")) and " from " not in line and "left alone" not in line:
             print(f"      {line}")
-    if code or "could not apply" in text:
+    if code or "could not apply" in text or "difficulty: failed" in text:
         print(f"      resolve had problems, see {rep / 'resolve.log'}")
         status = 1
 

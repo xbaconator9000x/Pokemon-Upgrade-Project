@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test only: make a converted tree start a wild battle straight after boot (no intro to play through).
 
-    python3 tools/force_battle_patch.py <tree> [--undo] [--trainer TRAINER_X --difficulty 0|1|2]
+    python3 tools/force_battle_patch.py <tree> [--undo] [--trainer TRAINER_X --difficulty 0|1|2] [--player SPECIES_X:LEVEL:MOVE_A,MOVE_B:HP]
     make firered -C <tree>
     tools/harness/boot16 <tree>/pokefirered.gba SHOTDIR tools/harness/battle.keys EWRAM
 
@@ -40,11 +40,25 @@ if "--undo" not in sys.argv:
             SetMainCallback2(CB2_InitBattle);
         }
 """
+    player = opt("--player")
+    if player:  # SPECIES:LEVEL:MOVE,MOVE... in place of the level 12 Charmander
+        species, level, moves, hp = (player.split(":") + ["", "", ""])[:4]
+        setup = "CreateMon(&gPlayerParty[0], %s, %s, 0x1234, OTID_STRUCT_PLAYER_ID);\n" % (species, level or "50")
+        setup += "            GiveMonInitialMoveset(&gPlayerParty[0]);\n"
+        if moves:
+            for i, mv in enumerate((moves.split(",") + ["MOVE_NONE"] * 3)[:4]):
+                setup += "            SetMonMoveSlot(&gPlayerParty[0], %s, %d);\n" % (mv, i)
+        setup += "            CalculateMonStats(&gPlayerParty[0]);\n"
+        if hp:  # start hurt, to see the AI go for a finishing move
+            setup += "            { u16 hp = %d; SetMonData(&gPlayerParty[0], MON_DATA_HP, &hp); }\n" % int(hp)
+        setup += "            FlagSet(FLAG_BADGE08_GET); // or a high level test Pokemon disobeys\n"
+        block = block.replace("CreateMon(&gPlayerParty[0], SPECIES_CHARMANDER, 12, 0x1234, OTID_STRUCT_PLAYER_ID);\n"
+                              "            GiveMonInitialMoveset(&gPlayerParty[0]);\n", setup)
     block = block.replace("@EXTRA@", extra)
     assert "        InitHeap(gHeap, HEAP_SIZE);\n    }\n}\n" in s, "intro.c does not look like the expansion's"
     s = s.replace("        InitHeap(gHeap, HEAP_SIZE);\n    }\n}\n", "        InitHeap(gHeap, HEAP_SIZE);\n" + block + "    }\n}\n", 1)
     for inc in ('#include "battle.h"', '#include "battle_main.h"', '#include "pokemon.h"', '#include "constants/species.h"', '#include "constants/opponents.h"',
-                '#include "event_data.h"', '#include "config/battle.h"', '#include "battle_setup.h"', '#include "data.h"'):
+                '#include "event_data.h"', '#include "constants/flags.h"', '#include "config/battle.h"', '#include "battle_setup.h"', '#include "data.h"'):
         if inc not in s:
             s = s.replace('#include "global.h"', '#include "global.h"\n' + inc, 1)
 p.write_text(s)

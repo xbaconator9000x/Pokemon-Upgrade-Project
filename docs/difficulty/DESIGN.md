@@ -58,10 +58,6 @@ Optional level cap: if a hack author wants one, `--difficulty-caps FILE` supplie
   swapping, and for bosses `FORCE_SETUP_FIRST_TURN` and `HP_AWARE`. Whether that matches the tested behaviour closely enough
   is to be checked in battle; any rule the flags do not cover is written against the expansion's AI.
 
-## Not yet done
-
-Nothing here is built. The expansion options named above exist in the converted tree; I have not run any of them yet.
-
 ## Status
 
 Built and checked on a Jessie & James port (Classic and Modern rule sets in the roster; Modern used by default).
@@ -70,8 +66,53 @@ Built and checked on a Jessie & James port (Classic and Modern rule sets in the 
 - A Difficulty screen (NORMAL / HARD) follows Battle Mode, or comes first when the hack has no Battle Mode screen. The choice goes to `B_VAR_DIFFICULTY`, a free variable, after `NewGameInitData` clears the variables. `--difficulty normal|hard` fixes it and skips the screen.
 - No level caps in either mode.
 - Checked in a forced battle against the same trainer: Normal shows the level 15 party, Hard the level 17 party with held items. The screens were reached by pressing buttons in the emulator and the game starts after them.
-- Not checked: that the saved choice is read back in a real playthrough, and that the expansion AI matches the original Hard AI in set-up, Spikes, Destiny Bond and priority play.
+- The saved choice and the Hard AI were checked in the emulator; see the next section.
 - Also fixed for hacks that add many maps: the generated map group count table is now 16 bit, because a group of 266 maps overflowed it.
+
+## Hard AI and save check (8 December 2026)
+
+Setup: clean FireRed v1.0 ported with `--hard-roster` (the Jessie & James Modern teams), release build, forced battles with
+`tools/force_battle_patch.py --trainer ... --difficulty ... --player ...`. To separate the AI from the teams, the test tree
+also had a control copy of some trainers: the Hard team with the Normal AI flags. The control is a test edit only.
+
+| Behaviour | Seen on Hard | Same team, Normal AI flags |
+|---|---|---|
+| Set up | Lance's Gyarados used Dragon Dance four times | the same |
+| Status moves | Surge's Electrode used Toxic; the rival's Pidgeotto used Sand Attack | the same |
+| Trainer items | X Attack and X Special on the first turn | the same |
+| Switching | withdrew a Raticate that could not hit Gengar and sent in Kadabra | the same |
+| Priority | used Quick Attack to finish a faster, hurt Electrode | the same |
+
+![Set up and status moves](shots/setup_and_status.png)
+
+![Switching and priority](shots/switch_and_priority.png)
+
+What this means: Hard does play differently from Normal, but in these battles the difference came from the Hard teams, moves,
+levels and items. The extra flags (Smart Switching, Force Setup First Turn, HP Aware, Powerful Status) changed nothing
+visible. The switching and priority tests were built so that there was one obvious answer, and the standard three flags
+already find it. Not shown either way: a switch only Smart Switching would make, Spikes, Destiny Bond, and a boss using a set
+up move on turn one when it could also finish the target. These are a handful of short battles, not a measurement.
+
+Saved choice: picked HARD on the Difficulty screen, saved in the bedroom, reset and chose Continue. The variable read 2. The
+same run with NORMAL read 1.
+
+![The Difficulty screen after the Oak speech](shots/screen_after_oak.png)
+
+### Bugs found and fixed
+
+- **The choice could be lost.** It was stored in 0x4083, which Emerald calls unused but FireRed uses for the Lost Cave room 10
+  scene. That script sets it to 1, which is Normal. The pack now picks a variable by number, checking every name and every use
+  in scripts (0x4091 on a clean port). A tree converted earlier moves to the new variable when `resolve` is run again. A save
+  made with the older build reads as Normal after rebuilding.
+- **No Difficulty screen with the normal intro.** The screen was only hooked in for hacks that skip the Oak speech, so other
+  games could never choose Hard. It now follows the speech. `upc port` also reports a failed difficulty hook instead of
+  staying quiet.
+- **Level 0 Brock.** Trainer 414 in the Jessie & James roster is two empty rows (level 0, species "??????????"), which became
+  two level 0 Rattata on Hard. Empty rows are now skipped, so Hard uses the normal Brock. Worth checking whether the roster
+  should have a real Hard team for him.
+- **Prefer Baton Pass was dropped.** Roster bit 6 (flags 0x74F) is now carried over.
+
+Still open: one held item in the roster (internal id 100) has no match in the expansion and is left off.
 
 ## Generated Hard mode (phase 1)
 
