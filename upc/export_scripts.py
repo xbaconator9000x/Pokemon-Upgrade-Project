@@ -769,11 +769,11 @@ void UpcCheckPartyMove(void)
 }
 """,
     "UpcTrainerFromVar": """
-// The next trainerbattle uses the trainer whose id is in the variable VAR_0x8007 names (see ConfigureTrainerBattle).
+// The next trainerbattle uses the trainer id held in VAR_0x8007 (see ConfigureTrainerBattle).
 u16 gUpcTrainerVar;
 void UpcTrainerFromVar(void)
 {
-    gUpcTrainerVar = gSpecialVar_0x8007;
+    gUpcTrainerVar = gSpecialVar_0x8007;   /* the trainer id itself, not a variable number */
 }
 """,
     "UpcMathAdd": """
@@ -898,7 +898,7 @@ def _hook_trainer_var(tree: Path) -> None:
         return
     anchor = "    TrainerBattleLoadArgs(battleParams->data);\n\n    BattleSetup_ConfigureTrainerBattle("
     hook = ("    TrainerBattleLoadArgs(battleParams->data);\n"
-            "    if (gUpcTrainerVar)\n    {\n        TRAINER_BATTLE_PARAM.opponentA = VarGet(gUpcTrainerVar);\n        gUpcTrainerVar = 0;\n    }\n\n"
+            "    if (gUpcTrainerVar)\n    {\n        TRAINER_BATTLE_PARAM.opponentA = gUpcTrainerVar;\n        gUpcTrainerVar = 0;\n    }\n\n"
             "    BattleSetup_ConfigureTrainerBattle(")
     if anchor in t:
         t = t.replace(anchor, hook, 1)
