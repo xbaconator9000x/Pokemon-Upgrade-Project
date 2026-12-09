@@ -89,3 +89,21 @@ def test_caught_needs_a_named_species():
     cmds = [{"name": "callnative", "args": {"func": 0x08000101}}]
     res = translate.Result()
     assert translate.translate_body(rom, cmds, {}, res)[0].startswith("\tnop")
+
+
+def test_money_commands_with_ignore_byte_do_nothing():
+    from upc import translate
+    class FakeRom:
+        def is_ptr(self, v):
+            return False
+
+    rom = FakeRom()
+    res = translate.Result()
+    cmd = {"name": "addmoney", "args": {"amount": 500, "disable": 6}, "offset": 0x100}
+    line = translate.translate_command(rom, cmd, {"addmoney": ["amount", "disable"]}, res)
+    assert "skipped" in line and not line.strip().startswith("addmoney")
+    assert res.issues == [] and res.stats["noop"] == 1
+    # a zero ignore byte is a real command and still translates
+    res2 = translate.Result()
+    cmd["args"]["disable"] = 0
+    assert translate.translate_command(rom, cmd, {"addmoney": ["amount", "disable"]}, res2).strip().startswith("addmoney")

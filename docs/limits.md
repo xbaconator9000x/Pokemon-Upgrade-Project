@@ -120,16 +120,16 @@ All are matched instruction for instruction (`upc/native.py`), so different code
 - **Gift pickers** (14 routines, such as `0x09EC9249` and `0x09EC91BD`). Each passes its own list of items to one shared routine. If the bag has room for none of them it leaves 0 in `VAR_RESULT` and the first item in `VAR_0x8000`. Otherwise it draws at random until it gets one there is room for, and leaves that item in `VAR_0x8000`, 1 in `VAR_0x8001` and 1 in `VAR_RESULT`. Repeats in a list make an item more likely. The port writes the same thing as a script with `checkitemspace` and `random`.
 - **Intro character select** (`0x09EBE42D`). `VAR_0x8000` holds the button just pressed and `VAR_0x8001` which of three choices is being edited. Left and right step the choice (wrapping, with a sound) and leave 2, A leaves 1 (next), B leaves 0 (back). The choices change the player pictures drawn by other routines in the same scene, and those pictures are not carried, so a menu would change nothing on screen. The port leaves 1, which confirms the default and cannot loop. A working select needs the hack's player sprites exported first.
 - **Trainer pickers.** Before many gym and rival battles a routine puts the trainer number in a variable, chosen by Unbound's difficulty setting (variable 0x50DF). The port battles the trainer for setting 0. A picker that reads story progress (`0x09ECE581`, which reads 0x50AE and 0x5012) is left alone, and its 14 battles are still reported.
+- **Money commands.** `addmoney`, `removemoney`, `checkmoney` and `showmoneybox` end in an "ignore" byte, and FireRed's `scrcmd.c` skips the whole command when it is non-zero. Unbound has 15 with a non-zero byte; the port now writes them as comments, because they do nothing.
 - **Unbound's specials.** It fills slots FireRed leaves empty. Replaced by small C helpers: 62 (add to a variable, capped), 65 (divide, returning the remainder), 173 (time of day), 217 (hour), 218 (day of week) and 43 (A or B held). The clock ones use the expansion's clock. `GetPlayerXY` (143) becomes `getplayerxy`.
 
-### Script issues left in Unbound (109, was 345)
+### Script issues left in Unbound (94, was 345)
 
 | Count | What | Why it is left |
 | --- | --- | --- |
 | 37 | Trainers 919 to 921 | Past FireRed's 743 trainer slots, which are not carried. |
 | 18 | Battles with the trainer in a variable | 14 follow the story progress picker; 4 have another source. |
-| 37 | Specials | 14 are number 82, which picks from tables inside the hack. The rest are Unbound's own, one to three uses each, not read yet, and 4 are Battle Tower. |
-| 15 | Money commands with a non-zero last byte | The numbers look like script data read as commands. Not checked. |
+| 37 | Specials | 14 are number 82, a long routine (party and move checks, calls into other routines) that needs its own reading. The rest are Unbound's own, one to three uses each, not read yet, and 4 are Battle Tower. |
 | 2 | `checkpartymove` | No equivalent. |
 
 ### Variables and flags past the end of the save (not fixed)

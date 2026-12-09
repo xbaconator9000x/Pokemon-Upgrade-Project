@@ -61,6 +61,9 @@ DROP_ARGS = {
     "hidecoinsbox": ["x", "y"], "updatecoinsbox": ["x", "y"],
 }
 
+# Commands whose last byte means "ignore": FireRed's own scrcmd.c skips the whole command when it is non-zero.
+IGNORE_BYTE_COMMANDS = {"addmoney", "removemoney", "checkmoney", "showmoneybox"}
+
 # Commands with no safe automatic translation.
 UNSUPPORTED = {
     "checkpartymove": "FireRed checks a move id in the party; the expansion's opcode 0x7c is checkfieldmove (field move id + unlock flag). Needs a rewrite.",
@@ -269,6 +272,11 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
         issue("missing", f"no expansion macro named {target!r}")
         res.count("missing")
         return f"\t@ MISSING {name}"
+
+    if name in IGNORE_BYTE_COMMANDS and a.get("disable"):
+        # FireRed reads this byte as "ignore": when it is non-zero the command does nothing at all.
+        res.count("noop")
+        return f"\t@ UPC: {name} skipped, its ignore byte is {a['disable']} so FireRed does nothing"
 
     drop = set(DROP_ARGS.get(name, []))
     items = [(k, v) for k, v in a.items() if k not in drop]
