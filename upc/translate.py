@@ -61,6 +61,9 @@ DROP_ARGS = {
     "hidecoinsbox": ["x", "y"], "updatecoinsbox": ["x", "y"],
 }
 
+# Script variables a trainer id may name (0x8000 and up are the scratch variables, 0x800D is VAR_RESULT).
+TRAINER_VARS = set(range(0x8000, 0x8010))
+
 # Commands whose last byte means "ignore": FireRed's own scrcmd.c skips the whole command when it is non-zero.
 IGNORE_BYTE_COMMANDS = {"addmoney", "removemoney", "checkmoney", "showmoneybox"}
 
@@ -249,6 +252,13 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
         # The expansion's FRLG trainer ids differ from FireRed's (it drops the 88 RS dummy trainers and more), so
         # emit the constant name; numbers would point at the wrong trainer.
         tname = _TRAINER_NAMES.get(str(a["trainer"]))
+        pre = ""
+        if tname is None and a["trainer"] in TRAINER_VARS:
+            # the hack takes the trainer from a variable; the expansion's command wants a constant, so a small special
+            # (installed by the export, with a one-line hook in battle_setup.c) swaps it in just before the battle
+            pre = f"\tsetvar VAR_0x8007, {a['trainer']}\n\tspecial UpcTrainerFromVar\n"
+            tname = "TRAINER_NONE"
+            res.count("trainer_from_var")
         if tname is None:
             issue("unmapped", f"trainer id {a['trainer']} has no known constant")
         args = [tname or str(a["trainer"])]
@@ -261,7 +271,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 args.append("NULL")
             args.append(v)
         res.count("trainerbattle")
-        return f"\t{mac} " + ", ".join(args)
+        return pre + f"\t{mac} " + ", ".join(args)
 
     target = RENAMES.get(name, name)
     params = em_macros.get(target)

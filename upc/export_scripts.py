@@ -768,6 +768,14 @@ void UpcCheckPartyMove(void)
     }
 }
 """,
+    "UpcTrainerFromVar": """
+// The next trainerbattle uses the trainer whose id is in the variable VAR_0x8007 names (see ConfigureTrainerBattle).
+u16 gUpcTrainerVar;
+void UpcTrainerFromVar(void)
+{
+    gUpcTrainerVar = gSpecialVar_0x8007;
+}
+""",
     "UpcMathAdd": """
 // Variable VAR_0x8004 += VAR_0x8005 (each may name a variable). Returns TRUE if it was capped at 0xFFFF.
 u16 UpcMathAdd(void)
@@ -877,4 +885,22 @@ def install_helpers(tree: Path) -> list[str]:
         if n not in text:
             text = text.rstrip("\n") + f"\n\tdef_special {n}\n"
     sp.write_text(text)
+    if "UpcTrainerFromVar" in used:
+        _hook_trainer_var(tree)
     return used
+
+
+def _hook_trainer_var(tree: Path) -> None:
+    """ConfigureTrainerBattle uses the id in the variable UpcTrainerFromVar recorded, once."""
+    bs = tree / "src/battle_setup.c"
+    t = bs.read_text()
+    if "gUpcTrainerVar" in t:
+        return
+    anchor = "    TrainerBattleLoadArgs(battleParams->data);\n\n    BattleSetup_ConfigureTrainerBattle("
+    hook = ("    TrainerBattleLoadArgs(battleParams->data);\n"
+            "    if (gUpcTrainerVar)\n    {\n        TRAINER_BATTLE_PARAM.opponentA = VarGet(gUpcTrainerVar);\n        gUpcTrainerVar = 0;\n    }\n\n"
+            "    BattleSetup_ConfigureTrainerBattle(")
+    if anchor in t:
+        t = t.replace(anchor, hook, 1)
+        t = t.replace("void ConfigureTrainerBattle(", "extern u16 gUpcTrainerVar;\nvoid ConfigureTrainerBattle(", 1)
+        bs.write_text(t)

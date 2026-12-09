@@ -107,3 +107,17 @@ def test_money_commands_with_ignore_byte_do_nothing():
     res2 = translate.Result()
     cmd["args"]["disable"] = 0
     assert translate.translate_command(rom, cmd, {"addmoney": ["amount", "disable"]}, res2).strip().startswith("addmoney")
+
+
+def test_trainer_from_variable_uses_helper():
+    from upc import translate
+
+    class FakeRom:
+        def is_ptr(self, v):
+            return False
+
+    res = translate.Result()
+    cmd = {"name": "trainerbattle", "args": {"type": 3, "trainer": 0x800D, "local_id": 0, "pointer1": 0}, "offset": 0x10}
+    line = translate.translate_command(FakeRom(), cmd, {"trainerbattle_no_intro": []}, res)
+    assert "special UpcTrainerFromVar" in line and "TRAINER_NONE" in line
+    assert res.issues == [] and res.stats["trainer_from_var"] == 1
