@@ -44,7 +44,13 @@ Original plan:
    `TrainerBattleLoadArgs`.
 7. Also take screenshots of the normal opening (without the test) to redo the "boots past the opening" check.
 
-## 2. checkpartymove with move 568 (1 issue)
+## 2. checkpartymove with move 568: DONE (2026-12-11)
+
+Move ids past FireRed's 355-move table are now matched by the hack's name (`_hack_move` in `upc/export_scripts.py`):
+568 is "EerieImpulse", which becomes `MOVE_EERIE_IMPULSE`. The Unbound port translates 2 `checkpartymove` commands
+now; one remains, `0xF53F` (data read as a command), which is left as an issue.
+
+Old plan:
 
 Move ids past FireRed's table come from the hack's own move list. Read the hack's move names
 (`firered.read_moves` / move name table) and match them to `MOVE_` constants by name, like

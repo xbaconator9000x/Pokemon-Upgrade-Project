@@ -21,10 +21,12 @@ import json
 import re
 from pathlib import Path
 
+from . import firered
 from . import species_names
 from . import text as textmod
 from . import translate
 from .export import TABLES as FRTABLES
+from .export import expansion_constants
 from .rom import Rom
 
 MOVE = json.loads((Path(__file__).parent / "data" / "movement_firered.json").read_text())
@@ -354,6 +356,21 @@ class Plan:
         return h not in self.used_labels and h not in self.reserved and re.fullmatch(r"[A-Za-z_]\w*", h) is not None
 
     # ---- translation ---------------------------------------------------------------------------------------
+    def _hack_move(self, v: int) -> str | None:
+        """Expansion MOVE_ constant for a hack move id past FireRed's table, matched by the hack's name."""
+        if not hasattr(self, "_hack_move_consts"):
+            base = firered.anchor_move_names(self.rom)
+            consts = {species_names.norm(c[5:]): c for c in expansion_constants(self.tree, "moves.h", "MOVE_")}
+            self._hack_move_consts = {}
+            for i in range(firered.NUM_MOVES, 1024):
+                raw = self.rom.raw(base + i * firered.MOVE_NAME_LEN, firered.MOVE_NAME_LEN)
+                nm = textmod.decode(raw.split(b"\xff")[0]).strip()
+                if not nm or not re.fullmatch(r"[A-Za-z0-9 .'’\-é♀♂]+", nm):
+                    break
+                if species_names.norm(nm) in consts:
+                    self._hack_move_consts[i] = consts[species_names.norm(nm)]
+        return self._hack_move_consts.get(v)
+
     def _value(self, cmd: str, arg: str, v: int, args: dict | None = None) -> str | None:
         """Expansion constant for a typed numeric argument (item, song, ...), or None to keep the number."""
         if arg in VAR_ARGS and v >= 0x4000:
@@ -368,6 +385,8 @@ class Plan:
             return next((a for a in self.T["flag_aliases"].get(str(v), []) if a in self.valid["flags"]), None)
         if arg == "trainer" and cmd in ("settrainerflag", "cleartrainerflag", "checktrainerflag"):
             return FRTABLES["trainers"].get(str(v))
+        if arg == "move" and cmd in ("checkpartymove", "buffermovename") and v >= firered.NUM_MOVES:
+            return self._hack_move(v)   # a move the hack added past FireRed's table: matched by name
         fam = getattr(self.ctx_hint, "setvar", None)
         if fam == "species" and cmd == "setvar" and arg == "value":
             cmd, arg, fam = "playmoncry", "species", None
