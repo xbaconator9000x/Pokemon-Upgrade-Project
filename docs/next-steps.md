@@ -8,7 +8,16 @@ boxes) and never reaches the map I put the test script in. The tool itself build
 so this was a test mistake, not a tool bug. It also means the "Unbound boots past the opening" check
 earlier on 9 December was an Emerald-mode build and needs redoing.
 
-## 1. Test the trainer-from-variable hook (do first)
+## 1. Test the trainer-from-variable hook: PASSED (2026-12-11)
+
+Unbound port, FireRed mode, test in PalletTown_PlayersHouse_2F_Frlg OnFrame0 (`givemon SPECIES_MEWTWO, 100`, then
+`setvar VAR_0x8007, TRAINER_LEADER_BROCK`, `special UpcTrainerFromVar`, `trainerbattle_no_intro TRAINER_NONE, ...`). The
+battle loads trainer 314's party (in this expansion table that is "Jax": Salamence Lv68 and Hitmontop Lv66 lead, a doubles
+battle). Two lessons from the earlier runs: the test needs the player to have a Pokémon (with an empty party the player's
+box shows Lv0 and the opponent's Pokémon appear to be "sent out" by the player), and the test must write the trainer id
+itself into VAR_0x8007 (the translator does this; the earlier test copied it through another variable).
+
+Original plan:
 
 1. Free disk: `rm -rf /tmp/ub/build/emerald* /tmp/ub/pokeemerald-release.* /tmp/shots/out* /tmp/shots/e* /tmp/rr`
    (all my own scratch).
