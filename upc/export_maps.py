@@ -271,6 +271,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     from . import translate
     decoded = scr.decode_all(rom, maps)
     translate.specials.load_tree(tree)
+    translate.specials.correct_from_rom(rom)
     translate.UNMAPPED_MAP_REFS.clear()
     plan = xs.Plan(rom, maps, decoded, T, tree, only)
     files, srep = plan.render()

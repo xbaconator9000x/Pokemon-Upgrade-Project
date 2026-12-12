@@ -101,6 +101,32 @@ class Specials:
         for n in names:
             self.em_norm.setdefault(n.replace("Frlg", "").replace("FRLG", ""), n)
 
+    def correct_from_rom(self, rom) -> int:
+        """Name the specials from this ROM's own table, not FireRed 1.0's. Hacks move routines around: a slot the
+        FireRed list calls NullFieldSpecial but the ROM points at real code is named by its helper signature, or
+        UnnamedSpecial (an issue, not a silent no-op). Returns the number of names changed."""
+        from collections import Counter
+        data = getattr(rom, "data", b"")
+        table = native._u32(data, native.SPECIAL_TABLE_LITERAL)
+        if table >> 24 not in (8, 9):
+            return 0
+        base = table & 0x1FFFFFF
+        addrs = [native._u32(data, base + 4 * i) for i in range(len(self.fr))]
+        nulls = [i for i, n in enumerate(self.fr) if n == "NullFieldSpecial"]
+        if not nulls:
+            return 0
+        null_addr = Counter(addrs[i] for i in nulls).most_common(1)[0][0]
+        new, changed = list(self.fr), 0
+        for i, n in enumerate(self.fr):
+            if addrs[i] == null_addr:
+                if n != "NullFieldSpecial":
+                    new[i], changed = "NullFieldSpecial", changed + 1
+            elif n == "NullFieldSpecial":
+                new[i] = "NullFieldSpecial" if native.special_helper(rom, i) else "UnnamedSpecial"
+                changed += 1
+        self.fr = new
+        return changed
+
     def fr_name(self, idx: int) -> str | None:
         return self.fr[idx] if 0 <= idx < len(self.fr) else None
 
