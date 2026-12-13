@@ -753,7 +753,9 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "easy_chat.h"
 #include "event_data.h"
 #include "field_message_box.h"
+#include "gba/m4a_internal.h"
 #include "main.h"
+#include "m4a.h"
 #include "pokemon.h"
 #include "rtc.h"
 #include "string_util.h"
@@ -848,6 +850,14 @@ u16 UpcGetDayOfWeek(void)
 {
     RtcCalcLocalTime();
     return GetDayOfWeek();
+}
+""",
+    "UpcStopSoundEffects": """
+// Stop the two sound-effect players.
+void UpcStopSoundEffects(void)
+{
+    m4aMPlayStop(&gMPlayInfo_SE1);
+    m4aMPlayStop(&gMPlayInfo_SE2);
 }
 """,
     "UpcGetABHeld": """

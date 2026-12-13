@@ -29,6 +29,8 @@ def _rom(data):
 
 def test_hack_special_becomes_a_helper():
     for name, sig in native.SPECIAL_SIGNATURES.items():
+        if name == "dyn_multi":
+            continue   # not a helper: rewritten into dynmultipush (test below)
         data = bytearray(0x70000)
         struct.pack_into("<I", data, native.SPECIAL_TABLE_LITERAL, 0x08000800)
         struct.pack_into("<I", data, 0x800 + 4 * 62, 0x08000101)
@@ -114,3 +116,13 @@ def test_trainer_picker_reading_story_progress_is_left_alone():
     at = data.index(struct.pack("<I", native.VAR_DIFFICULTY))
     struct.pack_into("<I", data, at, 0x50AE)
     assert native.pick_result(_rom(data), 0x08000101) is None
+
+
+def test_cfru_dynamic_multichoice_becomes_dynmultistack():
+    res = translate.Result()
+    out = ["\tsetvar VAR_0x8006, 0", "\tloadword 0, T_A", "\t@upc-dynmulti",
+           "\tsetvar VAR_0x8006, 1", "\tloadword 0, T_B", "\t@upc-dynmulti",
+           "\tmultichoicedefault 0x14, 8, MULTI_THIRSTY_GIRL_FRESH_WATER, 1, 0", "\tend"]
+    assert translate._dynamic_multichoice(out, res) == [
+        "\tdynmultipush T_A, 0", "\tdynmultipush T_B, 1",
+        "\tdynmultistack 0x14, 8, 0, 2, FALSE, 1, DYN_MULTICHOICE_CB_NONE", "\tend"]

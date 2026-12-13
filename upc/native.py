@@ -9,6 +9,10 @@ from __future__ import annotations
 
 # specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
 SPECIAL_SIGNATURES: dict[str, tuple] = {
+    # CFRU: copy the loadword pointer into dynamic multichoice slot VAR_0x8006 (0-6); a later multichoice shows them
+    "dyn_multi": ((3, 0x020370C4), 0x781B, 0x2B06, 0xD804, (1, 0x03000F14), (2, 0x0203E088), 0x6809, 0x00DB, 0x5099, 0x4770),
+    # stops the two sound-effect players (m4aMPlayStop via _call_via_r4)
+    "stop_se": (0xB510, (0, 0x03007340), (4, 0x081DD93D), ("bl", 0x4720), (0, 0x03007380), ("bl", 0x4720), 0xBD10),
     "math_add": (0xB5F8, (4, 0x020370C0), (3, 0x020370C2), 0x8820, (6, 0x0806E569), 0x881F, ("bl", 0x4730), 0x0005, 0x0038, ("bl", 0x4730), (1, 0x0000FFFF), 0x1828, 0x0023, 0x2401, 0x4288, 0xDC01, 0x0001, 0x2400, 0x0409, 0x0C09, 0x8818, (3, 0x0806E585), ("bl", 0x4718), 0x0020, 0xBDF8,),
     "math_div": (0xB570, (3, 0x020370C2), (6, 0x020370C0), 0x881D, 0x8834, 0x0029, 0x0020, ("bl", 0x4B18), 0x0029, 0x8030, 0x0020, ("bl", 0xB500), 0x0408, 0x0C00, 0xBD70,),
     "time_of_day": ((3, 0x020370B8), 0xB510, 0x881C, 0x2C01, 0xD106, ("bl", 0x220E), 0x2800, 0xD100, 0x2403, 0x0020, 0xBD10, ("bl", 0x4B04), 0x2800, 0xD1F8, ("bl", 0x2202), 0x2402, 0x2800, 0xD1F4, ("bl", 0x2208), 0x0004, 0x1E60, 0x4184, 0xE7EE,),
@@ -16,7 +20,7 @@ SPECIAL_SIGNATURES: dict[str, tuple] = {
     "weekday": ((3, 0x03005EA0), 0x7958, 0x4770,),
     "ab_held": (0x2003, (3, 0x04000130), 0x881B, 0x4398, 0x4770,),
 }
-SPECIAL_HELPERS = {"math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
+SPECIAL_HELPERS = {"dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
                    "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld"}
 
 # the intro's character select: reads the buttons, steps a choice with left and right, A confirms (result 1)

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import re
 from . import native
 from .rom import Rom
 import json as _json
@@ -354,6 +355,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if nm == "GetPlayerXY" and name == "special" and em_name is None:
                     res.count("special_as_command")
                     return "\tgetplayerxy VAR_0x8004, VAR_0x8005"
+                if nm == "NullFieldSpecial" and native.special_helper(rom, v) == "UPC_DYN_MULTI" and name == "special":
+                    res.count("dyn_multichoice_option")
+                    return "\t@upc-dynmulti"   # joined with its setvar/loadword by _dynamic_multichoice
                 if nm == "NullFieldSpecial" and (helper := native.special_helper(rom, v)):
                     # a slot FireRed leaves empty, filled by the hack: installed by export_scripts.install_helpers
                     res.count("special_hack_helper")
@@ -529,6 +533,30 @@ def _picked_trainer(rom, cmds: list[dict], i: int) -> int | None:
     return got[var]
 
 
+_DYN_PUSH = re.compile(r"\tsetvar VAR_0x8006, (\w+)\n\tloadword 0, (\w+)\n\t@upc-dynmulti\n")
+_DYN_SHOW = re.compile(r"((?:\tdynmultipush \w+, \w+\n)+)\t(multichoice|multichoicedefault) (\w+), (\w+), \w+, (\w+)(?:, (\w+))?\n")
+
+
+def _dynamic_multichoice(out: list[str], res) -> list[str]:
+    """CFRU's dynamic multichoice: `setvar VAR_0x8006, i; loadword 0, text; special` per option, then a multichoice
+    that shows them. Written as the expansion's dynmultipush options and dynmultistack."""
+    text = "\n".join(out) + "\n"
+    if "@upc-dynmulti" not in text:
+        return out
+    text = _DYN_PUSH.sub(lambda m: f"\tdynmultipush {m[2]}, {m[1]}\n", text)
+
+    def show(m):
+        pushes, cmd, left, top = m[1], m[2], m[3], m[4]
+        default, ignore_b = (m[5], m[6]) if cmd == "multichoicedefault" else ("0", m[5])
+        res.count("dyn_multichoice")
+        return f"{pushes}\tdynmultistack {left}, {top}, {ignore_b}, {pushes.count('dynmultipush')}, FALSE, {default}, DYN_MULTICHOICE_CB_NONE\n"
+    text = _DYN_SHOW.sub(show, text)
+    if "@upc-dynmulti" in text:
+        res.count("dyn_multichoice_unmatched")
+        text = text.replace("\t@upc-dynmulti", "\tnop @ CFRU dynamic multichoice option not followed by a multichoice")
+    return text[:-1].split("\n")
+
+
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
     """Translate a decoded run of commands (no label line). With a Ctx, `loadword 0, text` followed by a
     msgbox-family `callstd` is written as the expansion's `msgbox` macro."""
@@ -623,7 +651,7 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             out.append("\tclosebraillemessage")
             braille_open = False
         i += 1
-    return out
+    return _dynamic_multichoice(out, res)
 
 
 def translate_script(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result) -> list[str]:
