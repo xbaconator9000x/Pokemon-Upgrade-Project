@@ -755,6 +755,8 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "field_message_box.h"
 #include "gba/m4a_internal.h"
 #include "main.h"
+#include "follower_npc.h"
+#include "event_object_movement.h"
 #include "m4a.h"
 #include "pokemon.h"
 #include "rtc.h"
@@ -805,6 +807,49 @@ u16 UpcMathAdd(void)
 
     VarSet(gSpecialVar_0x8004, sum > 0xFFFF ? 0xFFFF : sum);
     return sum > 0xFFFF;
+}
+""",
+    "UpcMathSubtract": """
+// Variable VAR_0x8004 -= VAR_0x8005 (each may name a variable), floored at 0. Returns TRUE if it went below 0.
+u16 UpcMathSubtract(void)
+{
+    u16 a = VarGet(gSpecialVar_0x8004), b = VarGet(gSpecialVar_0x8005);
+
+    VarSet(gSpecialVar_0x8004, a >= b ? a - b : 0);
+    return a < b;
+}
+""",
+    "UpcSetFollower": """
+// CFRU follow-me: the object VAR_0x8000 (may name a variable) follows the player, with flags VAR_0x8001.
+void UpcSetFollower(void)
+{
+    if (!FNPC_ENABLE_NPC_FOLLOWERS || PlayerHasFollowerNPC())
+        return;
+    SetFollowerNPCData(FNPC_DATA_BATTLE_PARTNER, 0);
+    TurnNPCIntoFollower(VarGet(gSpecialVar_0x8000), VarGet(gSpecialVar_0x8001), FALSE, NULL);
+}
+""",
+    "UpcDestroyFollower": """
+void UpcDestroyFollower(void)
+{
+    if (FNPC_ENABLE_NPC_FOLLOWERS && PlayerHasFollowerNPC())
+        DestroyFollowerNPC();
+}
+""",
+    "UpcFaceFollower": """
+// The player and the follower face each other.
+void UpcFaceFollower(void)
+{
+    if (!FNPC_ENABLE_NPC_FOLLOWERS || !PlayerHasFollowerNPC())
+        return;
+    ObjectEventsTurnToEachOther(&gObjectEvents[gPlayerAvatar.objectEventId],
+                                &gObjectEvents[GetFollowerNPCData(FNPC_DATA_OBJ_ID)]);
+}
+""",
+    "UpcCheckFollower": """
+void UpcCheckFollower(void)
+{
+    gSpecialVar_Result = FNPC_ENABLE_NPC_FOLLOWERS && PlayerHasFollowerNPC();
 }
 """,
     "UpcMathDivide": """
@@ -916,7 +961,24 @@ def install_helpers(tree: Path) -> list[str]:
     sp.write_text(text)
     if "UpcTrainerFromVar" in used:
         _hook_trainer_var(tree)
+    if "UpcSetFollower" in used:
+        _enable_npc_followers(tree)
     return used
+
+
+def _enable_npc_followers(tree: Path) -> None:
+    """Turn on the expansion's NPC followers (CFRU's follow-me) and let the helper turn an object into one."""
+    cfg = tree / "include/config/follower_npc.h"
+    if cfg.exists():
+        cfg.write_text(re.sub(r"(#define FNPC_ENABLE_NPC_FOLLOWERS\s+)FALSE", r"\1TRUE", cfg.read_text(), count=1))
+    src = tree / "src/follower_npc.c"
+    if src.exists():
+        src.write_text(src.read_text().replace("static void TurnNPCIntoFollower(", "void TurnNPCIntoFollower("))
+    hdr = tree / "include/follower_npc.h"
+    if hdr.exists() and "TurnNPCIntoFollower" not in hdr.read_text():
+        t = hdr.read_text()
+        i = t.rfind("#endif")
+        hdr.write_text(t[:i] + "void TurnNPCIntoFollower(u32 localId, u32 followerFlags, u32 setScript, const u8 *script);\n" + t[i:])
 
 
 def _hook_trainer_var(tree: Path) -> None:

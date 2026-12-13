@@ -9,6 +9,13 @@ from __future__ import annotations
 
 # specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
 SPECIAL_SIGNATURES: dict[str, tuple] = {
+    # CFRU follow-me NPC (state at 0x0203B818): start following (VAR_0x8000 local id, VAR_0x8001 flags), stop, face, check
+    "follower_set": (0xB5F0, (3, 0x020370B8), 0xB087, 0x8818, (3, 0x0806E569), ("bl", 0x4718), (3, 0x0203B818), 0x781F, 0x2F00),
+    "follower_destroy": (0xB510, (4, 0x0203B818), 0x7823, 0x2B00, 0xD00E, 0x2224, 0x7863, 0x0010, 0x4358, (3, 0x02036E38), 0x18C0, (3, 0x0805E4B5)),
+    "follower_face": ((1, 0x0203B818), 0x780B, 0xB570, 0x2B00, 0xD026, (3, 0x02037078), 0x795A),
+    "follower_check": ((3, 0x0203B818), 0x781A, (3, 0x020370D0), 0x801A, 0x4770),
+    # VAR_0x8004 -= VAR_0x8005 (each may name a variable), floored at 0; returns TRUE if it was floored
+    "math_sub": (0xB5F8, (5, 0x020370C0), (3, 0x020370C2), 0x8828, (6, 0x0806E569), 0x881F, ("bl", 0x4730), 0x0004, 0x0038, ("bl", 0x4730), 0x4284, 0xD309, 0x1A21, 0x2400),
     # CFRU: copy the loadword pointer into dynamic multichoice slot VAR_0x8006 (0-6); a later multichoice shows them
     "dyn_multi": ((3, 0x020370C4), 0x781B, 0x2B06, 0xD804, (1, 0x03000F14), (2, 0x0203E088), 0x6809, 0x00DB, 0x5099, 0x4770),
     # stops the two sound-effect players (m4aMPlayStop via _call_via_r4)
@@ -20,7 +27,7 @@ SPECIAL_SIGNATURES: dict[str, tuple] = {
     "weekday": ((3, 0x03005EA0), 0x7958, 0x4770,),
     "ab_held": (0x2003, (3, 0x04000130), 0x881B, 0x4398, 0x4770,),
 }
-SPECIAL_HELPERS = {"dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
+SPECIAL_HELPERS = {"follower_set": "UpcSetFollower", "follower_destroy": "UpcDestroyFollower", "follower_face": "UpcFaceFollower", "follower_check": "UpcCheckFollower", "math_sub": "UpcMathSubtract", "dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
                    "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld"}
 
 # the intro's character select: reads the buttons, steps a choice with left and right, A confirms (result 1)

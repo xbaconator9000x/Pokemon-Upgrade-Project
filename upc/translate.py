@@ -381,8 +381,8 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                         # a symbol that does not exist would fail the link; keep the build safe and the gap visible
                         # (and there is no placeholder special to call)
                         if name == "specialvar":
-                            return f"\tsetvar {out_args[0]}, 0 @ UNMAPPED special {nm or v}"
-                        return f"\tnop @ UNMAPPED special {nm or v}"
+                            return f"\tsetvar {out_args[0]}, 0 @ UNMAPPED special {nm or v} #{v}"
+                        return f"\tnop @ UNMAPPED special {nm or v} #{v}"
                 else:
                     res.count("special_mapped")
                 out_args.append(em_name)
