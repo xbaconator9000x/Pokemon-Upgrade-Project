@@ -126,3 +126,4 @@ def test_cfru_dynamic_multichoice_becomes_dynmultistack():
     assert translate._dynamic_multichoice(out, res) == [
         "\tdynmultipush T_A, 0", "\tdynmultipush T_B, 1",
         "\tdynmultistack 0x14, 8, 0, 2, FALSE, 1, DYN_MULTICHOICE_CB_NONE", "\tend"]
+

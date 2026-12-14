@@ -831,6 +831,14 @@ void UpcChooseItem(void)
     }
 }
 """,
+    "UpcSetSavedPos": """
+// The saved player position becomes (VAR_0x8002, VAR_0x8003); camera scenes redraw the map from it.
+void UpcSetSavedPos(void)
+{
+    gSaveBlock1Ptr->pos.x = gSpecialVar_0x8002;
+    gSaveBlock1Ptr->pos.y = gSpecialVar_0x8003;
+}
+""",
     "UpcMathSubtract": """
 // Variable VAR_0x8004 -= VAR_0x8005 (each may name a variable), floored at 0. Returns TRUE if it went below 0.
 u16 UpcMathSubtract(void)

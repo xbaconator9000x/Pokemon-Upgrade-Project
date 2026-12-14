@@ -96,6 +96,21 @@ def special_helper(rom, index: int) -> str | None:
     return next((SPECIAL_HELPERS[n] for n, s in SPECIAL_SIGNATURES.items() if matches_signature(data, o, s)), None)
 
 
+# callnative routines the expansion has its own script command for
+CALLNATIVE_SIGNATURES: dict[str, tuple] = {
+    # Unbound: show the name in the loadword 0 pointer in a box over the next message (the expansion's setspeaker)
+    "speaker": (0xB530, (3, 0x03000F14), 0xB091, 0x6819, 0xA808),
+    # gSaveBlock1Ptr->pos = (VAR_0x8002, VAR_0x8003): where the map view is drawn from (camera scenes)
+    "save_pos": (0xB507, (0, 0x03005008), 0x6801, (2, 0x020370BC), 0x8812, 0x800A, 0x3102, (2, 0x020370BE), 0x8812, 0x800A, 0xBD07),
+}
+
+
+def callnative_kind(rom, addr: int) -> str | None:
+    o = _code_offset(addr)
+    data = getattr(rom, "data", b"")
+    return None if o is None else next((n for n, s in CALLNATIVE_SIGNATURES.items() if matches_signature(data, o, s)), None)
+
+
 def is_charselect(rom, addr: int) -> bool:
     o = _code_offset(addr)
     return o is not None and matches_signature(getattr(rom, "data", b""), o, CHARSELECT)

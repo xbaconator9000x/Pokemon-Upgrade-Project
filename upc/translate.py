@@ -619,6 +619,17 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             out.append(f"\tsetvar VAR_RESULT, {k}")
             i += 1
             continue
+        if c["name"] == "callnative" and out and out[-1].startswith("\tloadword 0, ") \
+                and native.callnative_kind(rom, c["args"].get("func", 0)) == "speaker":
+            res.count("speaker_name")
+            out[-1] = "\tsetspeaker " + out[-1].split(", ", 1)[1]
+            i += 1
+            continue
+        if c["name"] == "callnative" and native.callnative_kind(rom, c["args"].get("func", 0)) == "save_pos":
+            res.count("callnative_helper")
+            out.append("\tspecial UpcSetSavedPos")
+            i += 1
+            continue
         if c["name"] == "callnative":
             # a call into the hack's own machine code, which a port does not carry: the address would point at nothing
             # in the new ROM. Do nothing, and drop the `waitstate` after it, since the code that ended the wait is gone.
