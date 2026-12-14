@@ -76,3 +76,15 @@ table (`ldrb [table + n*20 + 4]`). Disassemble the full function and the callee 
 
 Trainers 919 to 921 are a generated battle facility (see `docs/limits.md`). Porting them needs a new
 feature in the expansion, not a translation fix.
+
+## Found during the Battle Tower work (December 2026), not fixed
+
+- **The move Metronome can freeze a battle in the Unbound port.** Tried for the Metronome Battle Rooms (every Pokemon
+  given only Metronome): the player's Metronome worked, but twice the game stopped while printing the opponent's
+  "Waggling a finger let it use ..." (after Discharge once, and before the move once). The text stops mid-word, so the
+  game is stuck in a loop, not waiting. Not seen with other moves. Look at `GetMetronomeMove` /
+  `RandomUniformExcept` with the hack's exported move table (a move whose effect makes every pick invalid, or a called
+  move's script that never ends). Until then the Metronome rooms run as ordinary battles.
+- **Multi battles** (Unbound's style 2 and up, trainer 920 as partner) run as singles against one generated trainer.
+- **Battle Points** are not awarded.
+
