@@ -12,10 +12,10 @@ is the share of black pixels in the last screenshot). Size is the last byte of t
 | LeafGreen v1.1 (clean) | 419 (0) | 624 | 385/386 | 350/354 | 294/306 | 0 | 0 | ok | ok | ok | 16,801,388 (50.1%) | 16,753,044 | picture shown, 97% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/lg11/original.png), [converted](matrix/lg11/converted.png), [scene](matrix/lg11/scene.png) |
 | Ash Gray 4.5.3 | 544 (125) | 624 | 388/389 | 350/354 | 284/308 | 0 | 2 | ok | ok | ok | 17,407,692 (51.9%) | 16,146,740 | picture shown, 65% same as original at that frame (original ok) | 50 colours, 45% black | [original](matrix/ashgray/original.png), [converted](matrix/ashgray/converted.png), [scene](matrix/ashgray/scene.png) |
 | Rocket Edition | 419 (0) | 624 | 384/386 | 476/485 | 289/313 | 11 | 12 | ok | ok | ok | 18,502,196 (55.1%) | 15,052,236 | picture shown, 100% same as original at that frame (original ok) | 50 colours, 1% black | [original](matrix/rocket/original.png), [converted](matrix/rocket/converted.png), [scene](matrix/rocket/scene.png) |
-| Unbound 2.1.1+ | 639 (222) | 624 | 1132/1270 | 688/957 | 596/690 | 491 | 1356 | ok | ok | ok | 29,855,180 (89.0%) | 3,699,252 | picture shown, 40% same as original at that frame (original ok) | 45 colours, 80% black | [original](matrix/unbound/original.png), [converted](matrix/unbound/converted.png), [scene](matrix/unbound/scene.png) |
+| Unbound 2.1.1+ | 639 (222) | 624 | 1132/1270 | 688/957 | 596/690 | 491 | 1356 | ok | ok | ok | 30,352,496 (90.5%) | 3,201,936 | picture shown, 40% same as original at that frame (original ok) | 45 colours, 80% black | [original](matrix/unbound/original.png), [converted](matrix/unbound/converted.png), [scene](matrix/unbound/scene.png) |
 | Ultra Violet 1.22 (file as supplied) (same file as fr11) | 419 (0) | 624 | 385/386 | 353/354 | 302/306 | 0 | 0 | ok | ok | ok | 16,801,976 (50.1%) | 16,752,456 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr11/original.png), [converted](matrix/fr11/converted.png), [scene](matrix/fr11/scene.png) |
 | Squirrels FireRed (same file as fr10) | 419 (0) | 624 | 385/386 | 350/354 | 294/306 | 0 | 0 | ok | ok | ok | 16,802,256 (50.1%) | 16,752,176 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr10/original.png), [converted](matrix/fr10/converted.png), [scene](matrix/fr10/scene.png) |
-| Odyssey 4.1.1 | 419 (0) | 624 | 394/411 | 369/477 | 283/349 | 108 | 0 | ok | ok | ok | 18,853,148 (56.2%) | 14,701,284 | picture shown, 44% same as original at that frame (original ok) | 49 colours, 65% black | [original](matrix/odyssey/original.png), [converted](matrix/odyssey/converted.png), [scene](matrix/odyssey/scene.png) |
+| Odyssey 4.1.1 | 419 (0) | 624 | 394/411 | 369/477 | 283/349 | 108 | 0 | ok | ok | ok | 18,983,100 (56.6%) | 14,571,332 | picture shown, 44% same as original at that frame (original ok) | 49 colours, 65% black | [original](matrix/odyssey/original.png), [converted](matrix/odyssey/converted.png), [scene](matrix/odyssey/scene.png) |
 
 Counts: maps is `maps_written` (new maps your hack added in brackets); species, moves and items are matched by name
 out of the hack's own table; songs are new plus edited; cries are the hack cries carried.
@@ -107,15 +107,15 @@ free below 32 MB            15,054,456
 ```
 built        base       added
 voicegroups and cries        7,166,504   2,967,332  +4,199,172
-graphics                     6,481,378   4,276,334  +2,205,044
+graphics                     6,491,098   4,276,334  +2,214,764
 songs                        5,736,696     690,100  +5,046,596
-code and other               4,824,359   4,730,623     +93,736
-scripts, text and movement   2,779,607   1,901,750    +877,857
-map layouts and tilesets     2,067,108   1,539,597    +527,511
+code and other               4,835,092   4,730,623    +104,469
+scripts, text and movement   3,256,402   1,901,750  +1,354,652
+map layouts and tilesets     2,067,176   1,539,597    +527,579
 pokemon, move and item data     619,960     619,960          +0
 map headers and events         177,348      74,060    +103,288
-total                       29,852,960  16,799,756 +13,053,204
-free below 32 MB             3,701,472
+total                       30,350,276  16,799,756 +13,550,520
+free below 32 MB             3,204,156
 ```
 
 ### Ultra Violet 1.22 (file as supplied)
@@ -154,16 +154,16 @@ free below 32 MB            16,754,396
 
 ```
 built        base       added
-code and other               4,856,111   4,730,623    +125,488
-graphics                     4,120,242   4,276,334    -156,092
+code and other               4,856,939   4,730,623    +126,316
+graphics                     4,123,578   4,276,334    -152,756
 voicegroups and cries        2,879,532   2,967,332     -87,800
-scripts, text and movement   2,586,158   1,901,750    +684,408
+scripts, text and movement   2,711,946   1,901,750    +810,196
 songs                        1,936,200     690,100  +1,246,100
 map layouts and tilesets     1,764,857   1,539,597    +225,260
 pokemon, move and item data     619,960     619,960          +0
 map headers and events          87,868      74,060     +13,808
-total                       18,850,928  16,799,756  +2,051,172
-free below 32 MB            14,703,504
+total                       18,980,880  16,799,756  +2,181,124
+free below 32 MB            14,573,552
 ```
 
 
