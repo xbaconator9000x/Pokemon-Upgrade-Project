@@ -47,6 +47,9 @@ check is mGBA pressing buttons automatically for about four minutes of game time
   the title as the expansion's. Rocket Edition, Unbound and Odyssey keep the expansion's title art apart from the
   background palette (and Odyssey's flames). Ash Gray carries its logo and title Pokemon, but not its copyright and press
   start sheet.
+- Overworld sprites a hack adds past FireRed's 152 are carried when the maps use them (`upc/export_newobjects.py`): each
+  becomes `OBJ_EVENT_GFX_UPC_<n>` with its frames, its palette under a new tag, and the graphics info of the FireRed sprite
+  that shares its animation table and size. Unbound: 75 sprites, 900 or so map objects.
 - Species animations, trainer back animations and overworld sprite animations are not carried. Trainer back pictures are (a picture with another frame count is left alone). Tileset animations are not
   exported for new tilesets.
 - Interface art that `resolve` cannot find or match is left alone; see `skipped` and `not_located` in `resolve.json`.

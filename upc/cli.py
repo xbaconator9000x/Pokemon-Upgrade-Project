@@ -161,6 +161,8 @@ def cmd_export(a: argparse.Namespace) -> int:
         run(export_graphics, [("graphics", "export_graphics"), ("trainer_graphics", "export_trainer_graphics"),
                               ("item_graphics", "export_item_graphics"), ("trainer_back_pictures", "export_trainer_back_pictures"), ("pic_coords", "export_pic_coords"),
                               ("object_graphics", "export_object_graphics")])
+        from . import export_newobjects
+        run(export_newobjects, [("new_object_graphics", "export_new_objects")])
     if a.effects:
         from . import export_effects
         run(export_effects, [("move_effects", "export_move_effects")])
