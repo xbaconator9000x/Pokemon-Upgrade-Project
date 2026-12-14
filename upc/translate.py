@@ -631,9 +631,14 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             out[-1] = "\tsetspeaker " + out[-1].split(", ", 1)[1]
             i += 1
             continue
-        if c["name"] == "callnative" and native.callnative_kind(rom, c["args"].get("func", 0)) == "save_pos":
+        if c["name"] == "callnative" and native.callnative_kind(rom, c["args"].get("func", 0)) == "default_music":
+            res.count("callnative_equivalent")
+            out.append("\tsavebgm MUS_DUMMY")   # no saved song: the map's own music plays
+            i += 1
+            continue
+        if c["name"] == "callnative" and (kind := native.callnative_kind(rom, c["args"].get("func", 0))) in native.CALLNATIVE_HELPERS:
             res.count("callnative_helper")
-            out.append("\tspecial UpcSetSavedPos")
+            out.append(f"\tspecial {native.CALLNATIVE_HELPERS[kind]}")
             i += 1
             continue
         if c["name"] == "callnative":

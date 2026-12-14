@@ -755,6 +755,9 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "field_message_box.h"
 #include "gba/m4a_internal.h"
 #include "main.h"
+#include "pokemon_storage_system.h"
+#include "string_util.h"
+#include "pokemon.h"
 #include "item_menu.h"
 #include "overworld.h"
 #include "script.h"
@@ -814,11 +817,12 @@ u16 UpcMathAdd(void)
 }
 """,
     "UpcChooseItem": """
-// CFRU: pick an item from bag pocket VAR_0x8000 (FireRed order: items, key items, balls, TMs); the choice goes to
-// VAR_ITEM_ID (0 if cancelled). Other values open screens the port does not carry: the script just carries on.
+// CFRU: pick an item from bag pocket VAR_0x8000 (FireRed order: items, key items, balls, TMs, Berry Pouch, TM Case);
+// the choice goes to VAR_ITEM_ID (0 if cancelled).
 void UpcChooseItem(void)
 {
-    static const u8 sPockets[] = {POCKET_ITEMS, POCKET_KEY_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM};
+    // 0 to 3 open FireRed's bag at that pocket; 4 is FireRed's Berry Pouch and 5 its TM Case
+    static const u8 sPockets[] = {POCKET_ITEMS, POCKET_KEY_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM, POCKET_BERRIES, POCKET_TM_HM};
 
     if (gSpecialVar_0x8000 < ARRAY_COUNT(sPockets))
     {
@@ -837,6 +841,41 @@ void UpcSetSavedPos(void)
 {
     gSaveBlock1Ptr->pos.x = gSpecialVar_0x8002;
     gSaveBlock1Ptr->pos.y = gSpecialVar_0x8003;
+}
+""",
+    "UpcBufferBoxName": """
+// The current PC box's name in STR_VAR_1.
+void UpcBufferBoxName(void)
+{
+    StringCopy(gStringVar1, GetBoxNamePtr(StorageGetCurrentBox()));
+}
+""",
+    "UpcGetGameStat": """
+// VAR_RESULT = game stat VAR_0x8004 (0xFFFF if it does not fit).
+void UpcGetGameStat(void)
+{
+    u32 v = GetGameStat(gSpecialVar_0x8004);
+
+    gSpecialVar_Result = v > 0xFFFE ? 0xFFFF : v;
+}
+""",
+    "UpcEnemyBestStat": """
+// Variable 0x50CC = 0x10 | which of Attack, Defense, Speed, Sp. Atk, Sp. Def (1 to 5) is highest on the first enemy.
+void UpcEnemyBestStat(void)
+{
+    static const u8 sStats[] = {MON_DATA_ATK, MON_DATA_DEF, MON_DATA_SPEED, MON_DATA_SPATK, MON_DATA_SPDEF};
+    u32 i, best = 0, which = 1;
+
+    for (i = 0; i < ARRAY_COUNT(sStats); i++)
+    {
+        u32 v = GetMonData(&gEnemyParty[0], sStats[i]);
+        if (v > best)
+        {
+            best = v;
+            which = i + 1;
+        }
+    }
+    VarSet(0x50CC, 0x10 | which);
 }
 """,
     "UpcMathSubtract": """

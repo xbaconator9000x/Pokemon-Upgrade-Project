@@ -101,8 +101,22 @@ CALLNATIVE_SIGNATURES: dict[str, tuple] = {
     # Unbound: show the name in the loadword 0 pointer in a box over the next message (the expansion's setspeaker)
     "speaker": (0xB530, (3, 0x03000F14), 0xB091, 0x6819, 0xA808),
     # gSaveBlock1Ptr->pos = (VAR_0x8002, VAR_0x8003): where the map view is drawn from (camera scenes)
+    # Overworld_SetSavedMusic(the map's default): forget a song saved with savebgm
+    "default_music": (0xB510, (3, 0x08055D8D), ("bl", 0x4718), (3, 0x08055E79), ("bl", 0x4718), 0xBD10),
+    # StringCopy(gStringVar1, GetBoxNamePtr(StorageGetCurrentBox()))
+    "box_name": (0xB510, (3, 0x0808B9F5), ("bl", 0x4718), (3, 0x0808BD6D), ("bl", 0x4718), (3, 0x02021CD0), 0x0001, 0x0018,
+                 (3, 0x08008D85), ("bl", 0x4718), 0xBD10),
+    # VAR_RESULT = GetGameStat(VAR_0x8004), 0xFFFF if it does not fit
+    "game_stat": (0xB570, (5, 0x020370C0), (4, 0x08054EC5), 0x7828, ("bl", 0x4720), (3, 0x0000FFFE), 0x4298, 0xD807),
+    # variable 0x50CC = 0x10 | which of Atk, Def, Speed, SpAtk, SpDef (1 to 5) is highest on the first enemy Pokemon
+    "enemy_best_stat": (0xB570, 0x2600, 0x2501, 0x243B, (0, 0x0202402C), 0x2200, 0x0021, (3, 0x0803FBE9), ("bl", 0x4718),
+                        0x42B0, 0xD902),
     "save_pos": (0xB507, (0, 0x03005008), 0x6801, (2, 0x020370BC), 0x8812, 0x800A, 0x3102, (2, 0x020370BE), 0x8812, 0x800A, 0xBD07),
 }
+
+
+CALLNATIVE_HELPERS = {"save_pos": "UpcSetSavedPos", "box_name": "UpcBufferBoxName", "game_stat": "UpcGetGameStat",
+                      "enemy_best_stat": "UpcEnemyBestStat"}
 
 
 def callnative_kind(rom, addr: int) -> str | None:
