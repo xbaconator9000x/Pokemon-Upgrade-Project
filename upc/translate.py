@@ -339,8 +339,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             # Unbound's generated Battle Tower trainers: the expansion's Battle Frontier builds the trainer and team
             # (picked by UpcFacilityPickTrainer); VAR_RESULT is 1 if the player lost, as after trainerbattle_earlyrival
             res.count("facility_battle")
-            helper = "UpcFacilityBrainBattle" if a["trainer"] == 919 else "UpcFacilityBattle"   # 919: Tower Tycoon
-            return f"\tspecial {helper}\n\twaitstate\n\tspecialvar VAR_RESULT, UpcFacilityLost"
+            # 919 (Tower Tycoon) too: the expansion's Frontier Brain data is Emerald's and shows wrong names and
+            # pictures in FRLG mode, so the Tycoon is a generated trainer picked when the scene starts
+            return "\tspecial UpcFacilityBattle\n\twaitstate\n\tspecialvar VAR_RESULT, UpcFacilityLost"
         if tname is None:
             issue("unmapped", f"trainer id {a['trainer']} has no known constant")
         args = [tname or str(a["trainer"])]

@@ -939,6 +939,52 @@ u16 UpcFacilityStreak(void)
     return gSaveBlock2Ptr->frontier.towerWinStreaks[VarGet(VAR_FRONTIER_BATTLE_MODE)][gSaveBlock2Ptr->frontier.lvlMode];
 }
 
+// Unbound levels the player's team to the challenge level (50, or 100 for open level) for each battle, up or down;
+// the real levels come back after it.
+static EWRAM_DATA struct Pokemon sUpcPartyBackup[PARTY_SIZE] = {0};
+static EWRAM_DATA bool8 sUpcPartyScaled = FALSE;
+
+static void UpcFacilityScaleParty(void)
+{
+    u32 i, level = VarGet(0x50C2) >= 100 ? MAX_LEVEL : FRONTIER_MAX_LEVEL_50;
+
+    memcpy(sUpcPartyBackup, gPlayerParty, sizeof(sUpcPartyBackup));
+    sUpcPartyScaled = TRUE;
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        struct Pokemon *mon = &gPlayerParty[i];
+        u32 species = GetMonData(mon, MON_DATA_SPECIES);
+        u32 exp;
+
+        if (species == SPECIES_NONE || GetMonData(mon, MON_DATA_IS_EGG))
+            continue;
+        exp = gExperienceTables[gSpeciesInfo[species].growthRate][level];
+        SetMonData(mon, MON_DATA_EXP, &exp);
+        CalculateMonStats(mon);
+    }
+}
+
+static void UpcFacilityRestoreParty(void)
+{
+    u32 i;
+
+    if (!sUpcPartyScaled)
+        return;
+    sUpcPartyScaled = FALSE;
+    for (i = 0; i < PARTY_SIZE; i++)   // keep what happened in battle that is not about the level
+    {
+        u16 hp = GetMonData(&gPlayerParty[i], MON_DATA_HP), maxHp = GetMonData(&gPlayerParty[i], MON_DATA_MAX_HP);
+        u32 status = GetMonData(&gPlayerParty[i], MON_DATA_STATUS);
+
+        if (GetMonData(&sUpcPartyBackup[i], MON_DATA_SPECIES) != GetMonData(&gPlayerParty[i], MON_DATA_SPECIES))
+            continue;
+        gPlayerParty[i] = sUpcPartyBackup[i];
+        hp = maxHp ? (u32)hp * GetMonData(&gPlayerParty[i], MON_DATA_MAX_HP) / maxHp : 0;
+        SetMonData(&gPlayerParty[i], MON_DATA_HP, &hp);
+        SetMonData(&gPlayerParty[i], MON_DATA_STATUS, &status);
+    }
+}
+
 // Battle the picked trainer with the expansion's Battle Tower battle (scripts wait for it).
 void UpcFacilityBattle(void)
 {
@@ -946,19 +992,8 @@ void UpcFacilityBattle(void)
     struct ScriptContext ctx = {0};
 
     UpcFacilitySetup();
+    UpcFacilityScaleParty();
     TRAINER_BATTLE_PARAM.opponentA = sUpcFacilityTrainer;
-    ctx.scriptPtr = sFacility;
-    DoFacilityTrainerBattle(&ctx);
-}
-
-// The Frontier Brain (Unbound's Tower Tycoon): the expansion's Tower brain and team.
-void UpcFacilityBrainBattle(void)
-{
-    static const u8 sFacility[] = {FACILITY_BATTLE_TOWER};
-    struct ScriptContext ctx = {0};
-
-    UpcFacilitySetup();
-    TRAINER_BATTLE_PARAM.opponentA = TRAINER_FRONTIER_BRAIN;
     ctx.scriptPtr = sFacility;
     DoFacilityTrainerBattle(&ctx);
 }
@@ -969,6 +1004,7 @@ u16 UpcFacilityLost(void)
     u16 *streak;
 
     UpcFacilitySetup();
+    UpcFacilityRestoreParty();
     streak = &gSaveBlock2Ptr->frontier.towerWinStreaks[VarGet(VAR_FRONTIER_BATTLE_MODE)][gSaveBlock2Ptr->frontier.lvlMode];
     if (gBattleOutcome == B_OUTCOME_WON)
     {
@@ -986,7 +1022,7 @@ void ChoosePartyForBattleFrontier(void);
 void UpcFacilityChooseParty(void)
 {
     UpcFacilitySetup();
-    gSpecialVar_0x8004 = gSaveBlock2Ptr->frontier.lvlMode;
+    gSpecialVar_0x8004 = FRONTIER_LVL_OPEN;   // Unbound levels every Pokemon to the challenge level: none is too high
     gSpecialVar_0x8005 = VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES ? FRONTIER_DOUBLES_PARTY_SIZE : FRONTIER_PARTY_SIZE;
     ChoosePartyForBattleFrontier();
 }
@@ -1005,7 +1041,6 @@ void UpcFacilityReduceParty(void)
     "UpcFacilityIntroText": "",
     "UpcFacilityStreak": "",
     "UpcFacilityBattle": "",
-    "UpcFacilityBrainBattle": "",
     "UpcFacilityLost": "",
     "UpcFacilityChooseParty": "",
     "UpcFacilityReduceParty": "",
@@ -1187,10 +1222,10 @@ def _facility_objects(tree: Path) -> None:
         if "special UpcFacility" not in sc.read_text(errors="ignore"):
             continue
         # the scripts set the opponent's look themselves for the Tycoon (an Unbound graphics number in the variable
-        # the trainer picker fills): show the expansion's Tower brain instead
+        # the trainer picker fills): pick a generated trainer there instead, which also sets its look
         text = sc.read_text(errors="ignore")
         for var in pick_vars:
-            text = re.sub(rf"\tsetvar {var}, (0x[0-9A-Fa-f]+|\d+)\n", "\tsetvar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_ANABEL\n", text)
+            text = re.sub(rf"\tsetvar {var}, (0x[0-9A-Fa-f]+|\d+)\n", "\tspecial UpcFacilityPickTrainer\n", text)
         sc.write_text(text)
         mj = sc.parent / "map.json"
         if not mj.exists():

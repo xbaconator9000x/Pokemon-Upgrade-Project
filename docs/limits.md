@@ -158,15 +158,18 @@ Battle Tower data at level 50 or open level, singles or doubles, and the streak 
 streak. The opponent object in the battle rooms shows the picked trainer. Boot-tested: lobby, party choice, save,
 walk to the room, and a full battle against a generated trainer.
 
-The Tower Tycoon (trainer 919) is the expansion's Tower brain (Anabel and her teams), and the room shows her.
+The Tower Tycoon (trainer 919) is a generated trainer: the expansion's Frontier Brain data is Emerald's and, tried in
+FRLG mode, showed a wrong name, class and picture.
 Unbound's list menus (CFRU hooks FireRed's `ListMenu` to show its own lists, picked by VAR_0x8000) are read from the
 ROM and become `dynmultipush` / `dynmultistack` menus with the hack's own text, so the tier, level and rule menus
 show Unbound's options. A win was played through (test build with weakened opponents): the team is healed, the next
 opponent is announced and a new trainer comes in, battle after battle.
 
 Not done: the rules picked in those menus (tiers such as Smogon OU, inverse battles, music) are not enforced; the
-multi partner (920) battles as an ordinary generated trainer; Metronome rooms; levelling the player's team to the
-challenge level; Battle Points.
+multi partner (920) battles as an ordinary generated trainer; Metronome rooms; Battle Points.
+
+The player's team is levelled to the challenge level (50, or 100 for open level) for each battle, up or down, as
+Unbound does, and gets its real levels back after it; the party choice therefore takes Pokemon of any level.
 
 ### Variables and flags past the end of the save (fixed, December 2026)
 
