@@ -9,6 +9,13 @@ from __future__ import annotations
 
 # specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
 SPECIAL_SIGNATURES: dict[str, tuple] = {
+    # Unbound's Battle Tower (CFRU frontier). Matched on their first instructions; replaced by helpers built on the
+    # expansion's own Battle Frontier code (upc_script_helpers.c): pick a trainer, its intro text, the current streak,
+    # and cut the party down to the chosen Pokemon.
+    "facility_pick": (0x4B4B, 0xB5F7, 0x4F4B, 0x881C, 0xF001, 0xFAA0, 0x4B4A, 0x0625, 0x4A4A, 0x881B),
+    "facility_intro": (0x4B19, 0x8818, 0x4B19, 0x18C0, 0x0400, 0x4B19, 0xB510, 0x0C00, 0xF001, 0xF9D6),
+    "facility_streak": (0xB513, 0x4C07, 0x4B07, 0x7824, 0x4A07, 0x4908, 0x4808, 0x881B, 0x8812, 0x8809),
+    "facility_reduce": (0xB5F7, 0x4832, 0x4D32, 0xF000, 0xFA5B, 0x0604, 0x0E24, 0x2005, 0x2C04, 0xD010),
     # open the bag at pocket VAR_0x8000 (0-3) to pick an item: GoToBagMenu(12, pocket, CB2_ReturnToFieldContinueScript)
     "choose_item": ((3, 0x0807B005), 0xB510, ("bl", 0x4718), (3, 0x020370B8), 0x881B, (1, 0x080568C5), 0x2B05, 0xD818),
     # CFRU follow-me NPC (state at 0x0203B818): start following (VAR_0x8000 local id, VAR_0x8001 flags), stop, face, check
@@ -29,7 +36,7 @@ SPECIAL_SIGNATURES: dict[str, tuple] = {
     "weekday": ((3, 0x03005EA0), 0x7958, 0x4770,),
     "ab_held": (0x2003, (3, 0x04000130), 0x881B, 0x4398, 0x4770,),
 }
-SPECIAL_HELPERS = {"choose_item": "UpcChooseItem", "follower_set": "UpcSetFollower", "follower_destroy": "UpcDestroyFollower", "follower_face": "UpcFaceFollower", "follower_check": "UpcCheckFollower", "math_sub": "UpcMathSubtract", "dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
+SPECIAL_HELPERS = {"facility_pick": "UpcFacilityPickTrainer", "facility_intro": "UpcFacilityIntroText", "facility_streak": "UpcFacilityStreak", "facility_reduce": "UpcFacilityReduceParty", "choose_item": "UpcChooseItem", "follower_set": "UpcSetFollower", "follower_destroy": "UpcDestroyFollower", "follower_face": "UpcFaceFollower", "follower_check": "UpcCheckFollower", "math_sub": "UpcMathSubtract", "dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
                    "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld"}
 
 # the intro's character select: reads the buttons, steps a choice with left and right, A confirms (result 1)
@@ -111,11 +118,13 @@ CALLNATIVE_SIGNATURES: dict[str, tuple] = {
     # variable 0x50CC = 0x10 | which of Atk, Def, Speed, SpAtk, SpDef (1 to 5) is highest on the first enemy Pokemon
     "enemy_best_stat": (0xB570, 0x2600, 0x2501, 0x243B, (0, 0x0202402C), 0x2200, 0x0021, (3, 0x0803FBE9), ("bl", 0x4718),
                         0x42B0, 0xD902),
+    # Unbound: the Battle Tower style chosen in a menu (VAR_RESULT) goes to variable 0x50C3
+    "facility_style": (0xB5F8, 0x4B4C, 0x881E, 0x484C, 0x0635, 0x4C4C, 0x0E2D, 0xF002, 0xFE12, 0x2801),
     "save_pos": (0xB507, (0, 0x03005008), 0x6801, (2, 0x020370BC), 0x8812, 0x800A, 0x3102, (2, 0x020370BE), 0x8812, 0x800A, 0xBD07),
 }
 
 
-CALLNATIVE_HELPERS = {"save_pos": "UpcSetSavedPos", "box_name": "UpcBufferBoxName", "game_stat": "UpcGetGameStat",
+CALLNATIVE_HELPERS = {"facility_style": "UpcFacilitySetStyle", "save_pos": "UpcSetSavedPos", "box_name": "UpcBufferBoxName", "game_stat": "UpcGetGameStat",
                       "enemy_best_stat": "UpcEnemyBestStat"}
 
 

@@ -64,6 +64,14 @@ DROP_ARGS = {
 
 # Script variables a trainer id may name (0x8000 and up are the scratch variables, 0x800D is VAR_RESULT).
 TRAINER_VARS = set(range(0x8000, 0x8010))
+FACILITY_TRAINERS = {919, 920, 921}   # Unbound: Tower Tycoon, multi partner, generated trainer
+
+
+def _has_facility(rom) -> bool:
+    """The ROM has Unbound's Battle Tower trainer picker in its special table."""
+    if not hasattr(rom, "_upc_facility"):
+        rom._upc_facility = any(native.special_helper(rom, i) == "UpcFacilityPickTrainer" for i in range(60, 120))
+    return rom._upc_facility
 
 # Commands whose last byte means "ignore": FireRed's own scrcmd.c skips the whole command when it is non-zero.
 IGNORE_BYTE_COMMANDS = {"addmoney", "removemoney", "checkmoney", "showmoneybox"}
@@ -286,6 +294,11 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             pre = f"\tsetvar VAR_0x8007, {a['trainer']}\n\tspecial UpcTrainerFromVar\n"
             tname = "TRAINER_NONE"
             res.count("trainer_from_var")
+        if tname is None and a["trainer"] in FACILITY_TRAINERS and rom is not None and _has_facility(rom):
+            # Unbound's generated Battle Tower trainers: the expansion's Battle Frontier builds the trainer and team
+            # (picked by UpcFacilityPickTrainer); VAR_RESULT is 1 if the player lost, as after trainerbattle_earlyrival
+            res.count("facility_battle")
+            return "\tspecial UpcFacilityBattle\n\twaitstate\n\tspecialvar VAR_RESULT, UpcFacilityLost"
         if tname is None:
             issue("unmapped", f"trainer id {a['trainer']} has no known constant")
         args = [tname or str(a["trainer"])]
@@ -364,6 +377,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     out_args.append(helper)
                     i += 1
                     continue
+                if nm == "ChooseBattleTowerPlayerParty" and name == "special":
+                    res.count("special_hack_helper")
+                    return "\tspecial UpcFacilityChooseParty"   # the expansion's Battle Frontier party select
                 if nm == "ShowEasyChatMessage" and name == "special":
                     res.count("easy_chat_message_helper")
                     return "\tspecial UpcShowEasyChatMessage"   # installed by export_scripts.install_helpers
@@ -546,6 +562,9 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
         # itself, and its hidecoinsbox would remove whatever window has the coins window's id (the message window).
         res.count("hidecoinsbox_namebox")
         out = ["\tnop @ name box cleared by the message" if l == "\thidecoinsbox" else l for l in out]
+    for k in range(len(out) - 1):
+        if out[k] == "\tspecial UpcFacilityIntroText" and out[k + 1].startswith("\tcallstd "):
+            out[k + 1] = "\tmsgbox gStringVar4, " + out[k + 1].split(None, 1)[1]   # the text the helper wrote
     text = "\n".join(out) + "\n"
     if "@upc-dynmulti" not in text:
         return out

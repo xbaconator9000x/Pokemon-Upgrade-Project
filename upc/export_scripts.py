@@ -755,6 +755,17 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "field_message_box.h"
 #include "gba/m4a_internal.h"
 #include "main.h"
+#include "battle.h"
+#include "battle_frontier.h"
+#include "battle_setup.h"
+#include "battle_tower.h"
+#include "frontier_util.h"
+#include "party_menu.h"
+#include "random.h"
+#include "script_pokemon_util.h"
+#include "constants/battle_frontier.h"
+#include "constants/frontier_util.h"
+#include "constants/battle_frontier_trainers.h"
 #include "pokemon_storage_system.h"
 #include "string_util.h"
 #include "pokemon.h"
@@ -868,7 +879,7 @@ void UpcEnemyBestStat(void)
 
     for (i = 0; i < ARRAY_COUNT(sStats); i++)
     {
-        u32 v = GetMonData(&gEnemyParty[0], sStats[i]);
+        u32 v = GetMonData(&gParties[B_TRAINER_OPPONENT_A][0], sStats[i]);
         if (v > best)
         {
             best = v;
@@ -878,6 +889,106 @@ void UpcEnemyBestStat(void)
     VarSet(0x50CC, 0x10 | which);
 }
 """,
+    "UpcFacilitySetStyle": """
+// Unbound Battle Tower: the style picked in the lobby menu (0 singles, 1 doubles, ...) in variable 0x50C3.
+void UpcFacilitySetStyle(void)
+{
+    VarSet(0x50C3, gSpecialVar_Result);
+}
+""",
+    "UpcFacilityPickTrainer": """
+// Unbound Battle Tower, on the expansion's Battle Frontier: style in variable 0x50C3 (0 singles, 1 doubles),
+// level in 0x50C2 (100 opens the level). Trainers and teams come from the expansion's Battle Tower data.
+static u16 sUpcFacilityTrainer;
+
+static void UpcFacilitySetup(void)
+{
+    VarSet(VAR_FRONTIER_FACILITY, FRONTIER_FACILITY_TOWER);
+    VarSet(VAR_FRONTIER_BATTLE_MODE, VarGet(0x50C3) == 1 ? FRONTIER_MODE_DOUBLES : FRONTIER_MODE_SINGLES);
+    gSaveBlock2Ptr->frontier.lvlMode = VarGet(0x50C2) >= 100 ? FRONTIER_LVL_OPEN : FRONTIER_LVL_50;
+    SetFacilityPtrsGetLevel();
+}
+
+// Pick the next opponent; its overworld look goes to VAR_OBJ_GFX_ID_0 (and is returned).
+u16 UpcFacilityPickTrainer(void)
+{
+    UpcFacilitySetup();
+    sUpcFacilityTrainer = Random() % FRONTIER_TRAINERS_COUNT;
+    SetBattleFacilityTrainerGfxId(sUpcFacilityTrainer, 0);
+    return VarGet(VAR_OBJ_GFX_ID_0);
+}
+
+// The opponent's greeting, in gStringVar4.
+void UpcFacilityIntroText(void)
+{
+    UpcFacilitySetup();
+    CopyFrontierTrainerText(FRONTIER_BEFORE_TEXT, sUpcFacilityTrainer);
+}
+
+// The current win streak for this style and level.
+u16 UpcFacilityStreak(void)
+{
+    UpcFacilitySetup();
+    return gSaveBlock2Ptr->frontier.towerWinStreaks[VarGet(VAR_FRONTIER_BATTLE_MODE)][gSaveBlock2Ptr->frontier.lvlMode];
+}
+
+// Battle the picked trainer with the expansion's Battle Tower battle (scripts wait for it).
+void UpcFacilityBattle(void)
+{
+    static const u8 sFacility[] = {FACILITY_BATTLE_TOWER};
+    struct ScriptContext ctx = {0};
+
+    UpcFacilitySetup();
+    TRAINER_BATTLE_PARAM.opponentA = sUpcFacilityTrainer;
+    ctx.scriptPtr = sFacility;
+    DoFacilityTrainerBattle(&ctx);
+}
+
+// After UpcFacilityBattle: TRUE if the player lost (the streak ends), FALSE if they won (the streak goes up).
+u16 UpcFacilityLost(void)
+{
+    u16 *streak;
+
+    UpcFacilitySetup();
+    streak = &gSaveBlock2Ptr->frontier.towerWinStreaks[VarGet(VAR_FRONTIER_BATTLE_MODE)][gSaveBlock2Ptr->frontier.lvlMode];
+    if (gBattleOutcome == B_OUTCOME_WON)
+    {
+        if (*streak < MAX_STREAK)
+            (*streak)++;
+        return FALSE;
+    }
+    *streak = 0;
+    return TRUE;
+}
+
+void ChoosePartyForBattleFrontier(void);
+
+// Choose the Pokemon to enter with (3 for singles, 4 for doubles); VAR_RESULT is 0 if cancelled.
+void UpcFacilityChooseParty(void)
+{
+    UpcFacilitySetup();
+    gSpecialVar_0x8004 = gSaveBlock2Ptr->frontier.lvlMode;
+    gSpecialVar_0x8005 = VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES ? FRONTIER_DOUBLES_PARTY_SIZE : FRONTIER_PARTY_SIZE;
+    ChoosePartyForBattleFrontier();
+}
+
+// Keep only the chosen Pokemon (once per choice).
+void UpcFacilityReduceParty(void)
+{
+    if (gSelectedOrderFromParty[0] != 0)
+    {
+        ReducePlayerPartyToSelectedMons();
+        memset(gSelectedOrderFromParty, 0, sizeof(gSelectedOrderFromParty));
+    }
+}
+""",
+    # the facility helpers above share one block of code (under UpcFacilityPickTrainer); these keys only register them
+    "UpcFacilityIntroText": "",
+    "UpcFacilityStreak": "",
+    "UpcFacilityBattle": "",
+    "UpcFacilityLost": "",
+    "UpcFacilityChooseParty": "",
+    "UpcFacilityReduceParty": "",
     "UpcMathSubtract": """
 // Variable VAR_0x8004 -= VAR_0x8005 (each may name a variable), floored at 0. Returns TRUE if it went below 0.
 u16 UpcMathSubtract(void)
@@ -1019,6 +1130,8 @@ def install_helpers(tree: Path) -> list[str]:
     text_all = "".join(f.read_text(errors="ignore")
                        for f in list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("*.inc")))
     used = [n for n in HELPERS if n in text_all]
+    if any(n.startswith("UpcFacility") and n != "UpcFacilitySetStyle" for n in used) and "UpcFacilityPickTrainer" not in used:
+        used.insert(0, "UpcFacilityPickTrainer")   # holds the code the other facility helpers share
     if not used:
         return []
     (tree / "src/upc_script_helpers.c").write_text(HELPER_HEAD + "".join(HELPERS[n] for n in used))
@@ -1033,6 +1146,25 @@ def install_helpers(tree: Path) -> list[str]:
     if "UpcSetFollower" in used:
         _enable_npc_followers(tree)
     return used
+
+
+def _facility_objects(tree: Path) -> None:
+    """In the Battle Tower rooms the opponent object has no fixed look (graphics 0): it shows the trainer
+    UpcFacilityPickTrainer picked, through VAR_OBJ_GFX_ID_0."""
+    import json
+    for sc in (tree / "data/maps").rglob("scripts.inc"):
+        if "special UpcFacilityBattle" not in sc.read_text(errors="ignore"):
+            continue
+        mj = sc.parent / "map.json"
+        if not mj.exists():
+            continue
+        m = json.loads(mj.read_text())
+        changed = False
+        for o in m.get("object_events") or []:
+            if o.get("graphics_id") == "0":
+                o["graphics_id"], changed = "OBJ_EVENT_GFX_VAR_0", True
+        if changed:
+            mj.write_text(json.dumps(m, indent=2) + "\n")
 
 
 def _enable_npc_followers(tree: Path) -> None:

@@ -131,8 +131,7 @@ from the ROM's own table, so those show up as issues until they are translated.
 
 | Count | What | Why it is left |
 | --- | --- | --- |
-| 37 | Trainers 919 to 921 | Generated facility trainers (below). |
-| about 90 | Trainer Tower and battle facility specials (82, 83, 85, 87, 103, 109, 113, 115, 277 to 284, 300) | The same facility system as trainers 919 to 921. |
+| about 30 | Battle facility specials still open (85, 87, 103, 109, 113, 277 to 284, 300) | Multi battles, Metronome rooms, Frontier Brain details. |
 | about 90 | Other Unbound specials, 1 to 6 uses each | Not read yet. |
 
 Translated so far, by matching the routine's code: 37 (a menu whose options the script sets, becomes `dynmultipush` and
@@ -148,6 +147,20 @@ message window instead, so in a script that shows no coins box it is dropped. Al
 symbol map): resetting the saved music, the saved player position for camera scenes, the current box name, a game
 stat, and the first enemy's highest stat. About 1,440 calls to other native routines are still dropped; most of the
 big ones are sprite and palette effects (scaling objects, screen tints).
+
+### Unbound's Battle Tower (playable core, December 2026)
+
+Unbound's Battle Tower (the Trainer Tower map slots, run by CFRU's frontier code) now runs on the expansion's own
+Battle Frontier code. Specials 82 (pick a trainer), 83 (its greeting), 84 (win streak) and 115 (keep the chosen
+Pokemon), FireRed's `ChooseBattleTowerPlayerParty`, the routine that stores the chosen style, and the battles against
+trainers 919 to 921 are replaced by `UpcFacility*` helpers: trainers, teams and greetings come from the expansion's
+Battle Tower data at level 50 or open level, singles or doubles, and the streak is kept in the expansion's tower
+streak. The opponent object in the battle rooms shows the picked trainer. Boot-tested: lobby, party choice, save,
+walk to the room, and a full battle against a generated trainer.
+
+Not done: the Frontier Brain (919) and the multi partner (920) battle as ordinary generated trainers; Metronome
+rooms; the tier menus (`ShowScrollableMultichoice` with Unbound's own lists); levelling the player's team to the
+challenge level; Battle Points. A win has not yet been played through to the next battle.
 
 ### Variables and flags past the end of the save (fixed, December 2026)
 

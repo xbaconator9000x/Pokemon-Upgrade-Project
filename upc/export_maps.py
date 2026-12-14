@@ -401,6 +401,8 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
             rep.setdefault("layout_not_exported", []).append(ent["const"])
         done += 1
     layouts_path.write_text(json.dumps(layouts, indent=2) + "\n")
+    from . import export_scripts as _xs
+    _xs._facility_objects(tree)   # after map.json: facility opponents take the picked trainer's look
     from . import translate as _tr
     unmapped = _write_unmapped_maps(tree, _tr.UNMAPPED_MAP_REFS)
     tile_rep = None
