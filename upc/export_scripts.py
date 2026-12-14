@@ -755,6 +755,10 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "field_message_box.h"
 #include "gba/m4a_internal.h"
 #include "main.h"
+#include "item_menu.h"
+#include "overworld.h"
+#include "script.h"
+#include "constants/items.h"
 #include "follower_npc.h"
 #include "event_object_movement.h"
 #include "m4a.h"
@@ -807,6 +811,24 @@ u16 UpcMathAdd(void)
 
     VarSet(gSpecialVar_0x8004, sum > 0xFFFF ? 0xFFFF : sum);
     return sum > 0xFFFF;
+}
+""",
+    "UpcChooseItem": """
+// CFRU: pick an item from bag pocket VAR_0x8000 (FireRed order: items, key items, balls, TMs); the choice goes to
+// VAR_ITEM_ID (0 if cancelled). Other values open screens the port does not carry: the script just carries on.
+void UpcChooseItem(void)
+{
+    static const u8 sPockets[] = {POCKET_ITEMS, POCKET_KEY_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM};
+
+    if (gSpecialVar_0x8000 < ARRAY_COUNT(sPockets))
+    {
+        GoToBagMenu(ITEMMENULOCATION_BERRY_TREE, sPockets[gSpecialVar_0x8000], CB2_ReturnToFieldContinueScript);
+    }
+    else
+    {
+        gSpecialVar_ItemId = ITEM_NONE;
+        ScriptContext_Enable();
+    }
 }
 """,
     "UpcMathSubtract": """

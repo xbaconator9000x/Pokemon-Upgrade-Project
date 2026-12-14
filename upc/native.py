@@ -9,6 +9,8 @@ from __future__ import annotations
 
 # specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
 SPECIAL_SIGNATURES: dict[str, tuple] = {
+    # open the bag at pocket VAR_0x8000 (0-3) to pick an item: GoToBagMenu(12, pocket, CB2_ReturnToFieldContinueScript)
+    "choose_item": ((3, 0x0807B005), 0xB510, ("bl", 0x4718), (3, 0x020370B8), 0x881B, (1, 0x080568C5), 0x2B05, 0xD818),
     # CFRU follow-me NPC (state at 0x0203B818): start following (VAR_0x8000 local id, VAR_0x8001 flags), stop, face, check
     "follower_set": (0xB5F0, (3, 0x020370B8), 0xB087, 0x8818, (3, 0x0806E569), ("bl", 0x4718), (3, 0x0203B818), 0x781F, 0x2F00),
     "follower_destroy": (0xB510, (4, 0x0203B818), 0x7823, 0x2B00, 0xD00E, 0x2224, 0x7863, 0x0010, 0x4358, (3, 0x02036E38), 0x18C0, (3, 0x0805E4B5)),
@@ -27,7 +29,7 @@ SPECIAL_SIGNATURES: dict[str, tuple] = {
     "weekday": ((3, 0x03005EA0), 0x7958, 0x4770,),
     "ab_held": (0x2003, (3, 0x04000130), 0x881B, 0x4398, 0x4770,),
 }
-SPECIAL_HELPERS = {"follower_set": "UpcSetFollower", "follower_destroy": "UpcDestroyFollower", "follower_face": "UpcFaceFollower", "follower_check": "UpcCheckFollower", "math_sub": "UpcMathSubtract", "dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
+SPECIAL_HELPERS = {"choose_item": "UpcChooseItem", "follower_set": "UpcSetFollower", "follower_destroy": "UpcDestroyFollower", "follower_face": "UpcFaceFollower", "follower_check": "UpcCheckFollower", "math_sub": "UpcMathSubtract", "dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
                    "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld"}
 
 # the intro's character select: reads the buttons, steps a choice with left and right, A confirms (result 1)
