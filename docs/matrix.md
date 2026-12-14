@@ -7,163 +7,27 @@ is the share of black pixels in the last screenshot). Size is the last byte of t
 
 | ROM | maps (new) | trainers | species | moves | items | songs | cries | export | resolve | build | real size | free | title | after 4 min | screenshots |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| FireRed v1.0 (clean) | 419 (0) | 624 | 385/386 | 353/354 | 302/306 | 0 | 0 | ok | ok | ok | 16,801,992 (50.1%) | 16,752,440 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr10/original.png), [converted](matrix/fr10/converted.png), [scene](matrix/fr10/scene.png) |
-| FireRed v1.1 (clean) | 419 (0) | 624 | 385/386 | 353/354 | 302/306 | 0 | 0 | ok | ok | ok | 16,801,976 (50.1%) | 16,752,456 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr11/original.png), [converted](matrix/fr11/converted.png), [scene](matrix/fr11/scene.png) |
-| LeafGreen v1.1 (clean) | 419 (0) | 624 | 385/386 | 350/354 | 294/306 | 0 | 0 | ok | ok | ok | 16,801,388 (50.1%) | 16,753,044 | picture shown, 97% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/lg11/original.png), [converted](matrix/lg11/converted.png), [scene](matrix/lg11/scene.png) |
-| Ash Gray 4.5.3 | 544 (125) | 624 | 388/389 | 350/354 | 284/308 | 0 | 2 | ok | ok | ok | 17,398,620 (51.9%) | 16,155,812 | picture shown, 65% same as original at that frame (original ok) | 50 colours, 45% black | [original](matrix/ashgray/original.png), [converted](matrix/ashgray/converted.png), [scene](matrix/ashgray/scene.png) |
-| Rocket Edition | 419 (0) | 624 | 384/386 | 476/485 | 289/313 | 11 | 12 | ok | ok | ok | 18,502,220 (55.1%) | 15,052,212 | picture shown, 100% same as original at that frame (original ok) | 50 colours, 1% black | [original](matrix/rocket/original.png), [converted](matrix/rocket/converted.png), [scene](matrix/rocket/scene.png) |
-| Unbound 2.1.1+ | 639 (222) | 624 | 1132/1270 | 688/957 | 596/690 | 491 | 1356 | ok | ok | ok | 29,839,840 (88.9%) | 3,714,592 | picture shown, 40% same as original at that frame (original ok) | 25 colours, 99% black | [original](matrix/unbound/original.png), [converted](matrix/unbound/converted.png), [scene](matrix/unbound/scene.png) |
-| Ultra Violet 1.22 (file as supplied) (same file as fr11) | 419 (0) | 624 | 385/386 | 353/354 | 302/306 | 0 | 0 | ok | ok | ok | 16,801,976 (50.1%) | 16,752,456 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr11/original.png), [converted](matrix/fr11/converted.png), [scene](matrix/fr11/scene.png) |
-| Squirrels FireRed (same file as fr10) | 419 (0) | 624 | 385/386 | 353/354 | 302/306 | 0 | 0 | ok | ok | ok | 16,801,992 (50.1%) | 16,752,440 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr10/original.png), [converted](matrix/fr10/converted.png), [scene](matrix/fr10/scene.png) |
-| Odyssey 4.1.1 | 419 (0) | 624 | 394/411 | 369/477 | 283/349 | 108 | 0 | ok | ok | ok | 18,880,072 (56.3%) | 14,674,360 | picture shown, 44% same as original at that frame (original ok) | 45 colours, 0% black | [original](matrix/odyssey/original.png), [converted](matrix/odyssey/converted.png), [scene](matrix/odyssey/scene.png) |
+| Unbound 2.1.1+ | 639 (222) | 624 | 1132/1270 | 688/957 | 596/690 | 491 | 1356 | ok | ok | ok | 29,855,180 (89.0%) | 3,699,252 | picture shown, 40% same as original at that frame (original ok) | 45 colours, 80% black | [original](matrix/unbound/original.png), [converted](matrix/unbound/converted.png), [scene](matrix/unbound/scene.png) |
 
 Counts: maps is `maps_written` (new maps your hack added in brackets); species, moves and items are matched by name
 out of the hack's own table; songs are new plus edited; cries are the hack cries carried.
 
 ## Where the bytes went
 
-### FireRed v1.0 (clean)
-
-```
-built        base       added
-code and other               4,730,623   4,730,623          +0
-graphics                     4,276,334   4,276,334          +0
-voicegroups and cries        2,967,332   2,967,332          +0
-scripts, text and movement   1,901,766   1,901,750         +16
-map layouts and tilesets     1,539,597   1,539,597          +0
-songs                          690,100     690,100          +0
-pokemon, move and item data     619,960     619,960          +0
-map headers and events          74,060      74,060          +0
-total                       16,799,772  16,799,756         +16
-free below 32 MB            16,754,660
-```
-
-### FireRed v1.1 (clean)
-
-```
-built
-code and other               4,730,623
-graphics                     4,276,334
-voicegroups and cries        2,967,332
-scripts, text and movement   1,901,750
-map layouts and tilesets     1,539,597
-songs                          690,100
-pokemon, move and item data     619,960
-map headers and events          74,060
-total                       16,799,756
-free below 32 MB            16,754,676
-```
-
-### LeafGreen v1.1 (clean)
-
-```
-built        base       added
-code and other               4,730,427   4,730,623        -196
-graphics                     4,276,338   4,276,334          +4
-voicegroups and cries        2,967,332   2,967,332          +0
-scripts, text and movement   1,900,758   1,901,750        -992
-map layouts and tilesets     1,540,193   1,539,597        +596
-songs                          690,100     690,100          +0
-pokemon, move and item data     619,960     619,960          +0
-map headers and events          74,060      74,060          +0
-total                       16,799,168  16,799,756        -588
-free below 32 MB            16,755,264
-```
-
-### Ash Gray 4.5.3
-
-```
-built        base       added
-code and other               4,737,258   4,730,623      +6,635
-graphics                     4,276,610   4,276,334        +276
-voicegroups and cries        2,969,664   2,967,332      +2,332
-scripts, text and movement   2,085,043   1,901,750    +183,293
-map layouts and tilesets     1,921,765   1,539,597    +382,168
-songs                          690,100     690,100          +0
-pokemon, move and item data     619,960     619,960          +0
-map headers and events          96,000      74,060     +21,940
-total                       17,396,400  16,799,756    +596,644
-free below 32 MB            16,158,032
-```
-
-### Rocket Edition
-
-```
-built        base       added
-code and other               4,728,233   4,730,623      -2,390
-graphics                     4,293,754   4,276,334     +17,420
-voicegroups and cries        3,007,860   2,967,332     +40,528
-scripts, text and movement   2,255,644   1,901,750    +353,894
-songs                        1,967,508     690,100  +1,277,408
-map layouts and tilesets     1,543,313   1,539,597      +3,716
-pokemon, move and item data     619,960     619,960          +0
-map headers and events          83,728      74,060      +9,668
-total                       18,500,000  16,799,756  +1,700,244
-free below 32 MB            15,054,432
-```
-
 ### Unbound 2.1.1+
 
 ```
-built        base       added
-voicegroups and cries        7,166,504   2,967,332  +4,199,172
-graphics                     6,531,802   4,276,334  +2,255,468
-songs                        5,684,688     690,100  +4,994,588
-code and other               4,793,419   4,730,623     +62,796
-scripts, text and movement   2,626,731   1,901,750    +724,981
-map layouts and tilesets     2,237,168   1,539,597    +697,571
-pokemon, move and item data     619,960     619,960          +0
-map headers and events         177,348      74,060    +103,288
-total                       29,837,620  16,799,756 +13,037,864
-free below 32 MB             3,716,812
-```
-
-### Ultra Violet 1.22 (file as supplied)
-
-```
-built        base       added
-code and other               4,730,623   4,730,623          +0
-graphics                     4,276,334   4,276,334          +0
-voicegroups and cries        2,967,332   2,967,332          +0
-scripts, text and movement   1,901,750   1,901,750          +0
-map layouts and tilesets     1,539,597   1,539,597          +0
-songs                          690,100     690,100          +0
-pokemon, move and item data     619,960     619,960          +0
-map headers and events          74,060      74,060          +0
-total                       16,799,756  16,799,756          +0
-free below 32 MB            16,754,676
-```
-
-### Squirrels FireRed
-
-```
-built        base       added
-code and other               4,730,623   4,730,623          +0
-graphics                     4,276,334   4,276,334          +0
-voicegroups and cries        2,967,332   2,967,332          +0
-scripts, text and movement   1,901,766   1,901,750         +16
-map layouts and tilesets     1,539,597   1,539,597          +0
-songs                          690,100     690,100          +0
-pokemon, move and item data     619,960     619,960          +0
-map headers and events          74,060      74,060          +0
-total                       16,799,772  16,799,756         +16
-free below 32 MB            16,754,660
-```
-
-### Odyssey 4.1.1
-
-```
-built        base       added
-code and other               4,395,455   4,730,623    -335,168
-graphics                     4,340,338   4,276,334     +64,004
-voicegroups and cries        2,879,532   2,967,332     -87,800
-scripts, text and movement   2,432,246   1,901,750    +530,496
-map layouts and tilesets     2,184,533   1,539,597    +644,936
-songs                        1,937,920     690,100  +1,247,820
-pokemon, move and item data     619,960     619,960          +0
-map headers and events          87,868      74,060     +13,808
-total                       18,877,852  16,799,756  +2,078,096
-free below 32 MB            14,676,580
+built
+voicegroups and cries        7,166,504
+graphics                     6,481,378
+songs                        5,736,696
+code and other               4,824,359
+scripts, text and movement   2,779,607
+map layouts and tilesets     2,067,108
+pokemon, move and item data     619,960
+map headers and events         177,348
+total                       29,852,960
+free below 32 MB             3,701,472
 ```
 
 
