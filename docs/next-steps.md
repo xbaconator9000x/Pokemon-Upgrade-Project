@@ -57,7 +57,15 @@ Move ids past FireRed's table come from the hack's own move list. Read the hack'
 `species_names.py` does for species. Then `checkpartymove` uses the matched constant. The second
 `checkpartymove` issue looks like data read as a command: confirm it is unreachable and leave it.
 
-## 3. Special 82 (14 issues)
+## 3. Special 82 (14 issues): part of the battle facility, left
+
+Special 82 (and 83, 85, 87, 103, 109, 113, 115) belong to Unbound's Trainer Tower / facility code, like trainers 919
+to 921. See docs/limits.md. Done instead (December 2026): specials are named from the ROM's own table; 37, 63, 154,
+177, 209 to 211 and 225 are translated; speaker name boxes, the hidecoinsbox fix and save storage for the hack's own
+variables and flags. Next: test saving and loading in the Unbound port; read the next native routines (0x09EBBE59,
+85 calls; 0x09ECA1A3, 60; 0x09ED1245, 34).
+
+Old notes:
 
 The routine is at `0x089E7D89`. It reads `gSpecialVar_0x8004`, calls `0x089E92D4`, then indexes a 20-byte
 table (`ldrb [table + n*20 + 4]`). Disassemble the full function and the callee with `/tmp/dis.py`

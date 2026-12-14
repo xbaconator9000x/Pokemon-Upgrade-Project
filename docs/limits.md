@@ -101,7 +101,7 @@ These work on `upc export` and `upc port`. Each kept species costs about 9 to 10
 
 Some hacks run their own machine code from scripts (`callnative`), for example Unbound's opening, its message boxes and many other scenes. The port does not carry that code, so the call would point at nothing in the new ROM. The tool turns each such call into a `nop`, drops the `waitstate` that followed it, and counts it in the script report. If the hack's start map depends on such calls, the new game starts where the base game does instead of in the hack's custom intro. Scenes that rely on this code will run without their effects and need to be rebuilt as ordinary scripts.
 
-In Unbound, 462 different native routines are called about 3,800 times. One of them (about half of all calls) sizes the text box to fit the message it is about to show, so dropping it costs nothing: the text still shows in the normal box. The rest need a look one by one. The ones that matter most are those followed by a test of the script result, because the native code decided which way the script went and the port now always takes the same branch.
+In Unbound, 462 different native routines are called about 3,800 times. One of them (about half of all calls) shows the speaker's name box and is now translated (see below). The rest need a look one by one. The ones that matter most are those followed by a test of the script result, because the native code decided which way the script went and the port now always takes the same branch.
 
 A native routine that only sets the script result to a fixed number is translated into `setvar VAR_RESULT, N` (found by reading the Thumb code). In Unbound that covers 48 calls. A few routines only ask something the expansion can answer itself, and those become the matching script commands (matched instruction for instruction): is a species caught, does the party have Pokerus, and does the party have two usable Pokemon for a double battle. In Unbound that covers 29 calls. The caught check is only translated when the species number before it has a match (all 14 do, now that scripts follow the hack's own species numbering, matched by name). Everything else stays a no-op until it is looked at by hand.
 
@@ -123,17 +123,34 @@ All are matched instruction for instruction (`upc/native.py`), so different code
 - **Money commands.** `addmoney`, `removemoney`, `checkmoney` and `showmoneybox` end in an "ignore" byte, and FireRed's `scrcmd.c` skips the whole command when it is non-zero. Unbound has 15 with a non-zero byte; the port now writes them as comments, because they do nothing.
 - **Unbound's specials.** It fills slots FireRed leaves empty. Replaced by small C helpers: 62 (add to a variable, capped), 65 (divide, returning the remainder), 173 (time of day), 217 (hour), 218 (day of week) and 43 (A or B held). The clock ones use the expansion's clock. `GetPlayerXY` (143) becomes `getplayerxy`.
 
-### Script issues left in Unbound (76, was 345)
+### Script issues left in Unbound (221, December 2026)
+
+The count went up from 76 before it came down: the translator used to name specials from FireRed 1.0's list, which
+called 140 of Unbound's real routines `NullFieldSpecial` and exported them as silent no-ops. Specials are now named
+from the ROM's own table, so those show up as issues until they are translated.
 
 | Count | What | Why it is left |
 | --- | --- | --- |
-| 37 | Trainers 919 to 921 | Past FireRed's 743 trainer slots, which are not carried. |
-| 18 | Battles with the trainer in a variable | 14 follow the story progress picker; 4 have another source. |
-| 37 | Specials | 14 are number 82, a long routine (party and move checks, calls into other routines) that needs its own reading. The rest are Unbound's own, one to three uses each, not read yet, and 4 are Battle Tower. |
-| 2 | `checkpartymove` | No equivalent. |
+| 37 | Trainers 919 to 921 | Generated facility trainers (below). |
+| about 90 | Trainer Tower and battle facility specials (82, 83, 85, 87, 103, 109, 113, 115, 277 to 284, 300) | The same facility system as trainers 919 to 921. |
+| about 90 | Other Unbound specials, 1 to 6 uses each | Not read yet. |
 
-### Variables and flags past the end of the save (not fixed)
+Translated so far, by matching the routine's code: 37 (menu with options set by the script, becomes `dynmultipush` and
+`dynmultistack`; 396 calls), 154 (stop sound effects), 209, 210, 211 and 225 (an NPC following the player; the
+expansion's NPC followers, switched on when used), 63 (subtract variables), 177 (pick an item from a bag pocket).
+The menu, item picker and name box were boot-tested in the FireRed-mode build.
 
-Unbound adds its own saved variables (0x5000 and up) and many more flags. The port writes their numbers through unchanged, but the expansion's variables stop at 0x40FF and its flags at about 0x960. In the Unbound export there are about 2,400 uses of 216 such variables and 1,900 uses of 577 such flags. The expansion does not check the range, so these read and write other parts of the save data. Expect wrong story state or a damaged save. This needs its own storage in the save before the port can be played seriously.
+Unbound's most-used native routine (1,921 calls, `loadword 0, name` then `callnative`) shows the speaker's name in a box
+over the next message. An earlier version of this page said it only sized the text box. It now becomes the
+expansion's `setspeaker`. Unbound clears that box with `hidecoinsbox`; the expansion's `hidecoinsbox` removed the
+message window instead, so in a script that shows no coins box it is dropped. About 1,500 calls to other native
+routines are still dropped.
 
-**Trainers 919 to 921 (37 issues).** These are generated facility trainers, not fixed ones. Unbound's own party builder (`CreateNPCTrainerParty`, moved to `0x08BFC98`) still indexes the vanilla 743-entry table, so ids 919 to 921 have no row anywhere in the ROM. The scripts around them set Unbound variables `0x50D2` and `0x50D3` and call its specials `0x113` and `0x114` before the battle, and the ROM has a separate trainer picture table keyed by ids `0x391` to `0x39C` (at `0x19E00B8`). Together that is a battle facility: the team is built at run time from a pool. The expansion has no such facility, so these battles cannot be carried as plain trainer battles. Porting them means writing a facility for the expansion, which is a feature, not a translation. The battles whose trainer id is a variable (`0x8000` to `0x800F`) are carried: the script sets `VAR_0x8007` to the variable's number and calls the special `UpcTrainerFromVar`, and a two-line hook the export adds to `ConfigureTrainerBattle` in `battle_setup.c` reads that variable for the next battle. Unbound has 18 of these. The new helper and hook compile; they have not been run in a battle.
+### Variables and flags past the end of the save (fixed, December 2026)
+
+Unbound adds its own saved variables (0x5000 and up) and flags past FireRed's 0x8FF. The expansion did not check the
+range, so these read and wrote other parts of the save. The export now gives every such id the scripts and maps use a
+slot in SaveBlock3 (Unbound: 233 variables and 128 flag bytes), looked up from a sorted table in `GetVarPointer` and
+`GetFlagPointer`. The build passes the save size check. Saving and loading a game has not been tested yet.
+
+**Trainers 919 to 921 (37 issues).** These are generated facility trainers, not fixed ones. Unbound's own party builder (`CreateNPCTrainerParty`, moved to `0x08BFC98`) still indexes the vanilla 743-entry table, so ids 919 to 921 have no row anywhere in the ROM. The scripts around them set Unbound variables `0x50D2` and `0x50D3` and call its specials `0x113` and `0x114` before the battle, and the ROM has a separate trainer picture table keyed by ids `0x391` to `0x39C` (at `0x19E00B8`). Together that is a battle facility: the team is built at run time from a pool. The expansion has no such facility, so these battles cannot be carried as plain trainer battles. Porting them means writing a facility for the expansion, which is a feature, not a translation. The battles whose trainer id is a variable (`0x8000` to `0x800F`) are carried: the script sets `VAR_0x8007` to the variable's number and calls the special `UpcTrainerFromVar`, and a two-line hook the export adds to `ConfigureTrainerBattle` in `battle_setup.c` reads that variable for the next battle. Unbound has 18 of these. Tested in a battle (December 2026): the right trainer's party loads.
