@@ -127,3 +127,11 @@ def test_cfru_dynamic_multichoice_becomes_dynmultistack():
         "\tdynmultipush T_A, 0", "\tdynmultipush T_B, 1",
         "\tdynmultistack 0x14, 8, 0, 2, FALSE, 1, DYN_MULTICHOICE_CB_NONE", "\tend"]
 
+
+
+def test_hidecoinsbox_without_a_coins_box_is_dropped():
+    res = translate.Result()
+    out = ["\tsetspeaker T_NAME", "\tmsgbox T_A, MSGBOX_DEFAULT", "\thidecoinsbox", "\tend"]
+    assert translate._dynamic_multichoice(out, res)[2].startswith("\tnop @")
+    out = ["\tshowcoinsbox 0, 0", "\tmsgbox T_A, MSGBOX_DEFAULT", "\thidecoinsbox", "\tend"]
+    assert translate._dynamic_multichoice(out, res)[2] == "\thidecoinsbox"

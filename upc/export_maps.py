@@ -286,6 +286,8 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
     xs.install_helpers(tree)
+    from . import hack_save_ids
+    srep["hack_save_ids"] = hack_save_ids.install(tree)  # the hack's own vars/flags get real storage
     # a map group can hold more than 255 maps (a hack that adds hundreds): the generated count table must not be bytes
     mj = tree / "tools/mapjson/mapjson.cpp"
     if mj.exists() and "static const u8 MAP_GROUP_COUNT[]" in mj.read_text():

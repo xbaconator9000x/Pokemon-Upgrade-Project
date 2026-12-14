@@ -540,6 +540,12 @@ _DYN_SHOW = re.compile(r"((?:\tdynmultipush \w+, \w+\n)+)\t(multichoice|multicho
 def _dynamic_multichoice(out: list[str], res) -> list[str]:
     """CFRU's dynamic multichoice: `setvar VAR_0x8006, i; loadword 0, text; special` per option, then a multichoice
     that shows them. Written as the expansion's dynmultipush options and dynmultistack."""
+    if any(l == "\thidecoinsbox" for l in out) and not any(l.startswith("\tshowcoinsbox") for l in out):
+        # with no coins box shown in this script: CFRU hacks (Unbound: 1,950 times) use hidecoinsbox to clear the name
+        # box after a message. The expansion clears its name box
+        # itself, and its hidecoinsbox would remove whatever window has the coins window's id (the message window).
+        res.count("hidecoinsbox_namebox")
+        out = ["\tnop @ name box cleared by the message" if l == "\thidecoinsbox" else l for l in out]
     text = "\n".join(out) + "\n"
     if "@upc-dynmulti" not in text:
         return out
