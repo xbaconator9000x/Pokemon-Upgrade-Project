@@ -135,3 +135,15 @@ def test_hidecoinsbox_without_a_coins_box_is_dropped():
     assert translate._dynamic_multichoice(out, res)[2].startswith("\tnop @")
     out = ["\tshowcoinsbox 0, 0", "\tmsgbox T_A, MSGBOX_DEFAULT", "\thidecoinsbox", "\tend"]
     assert translate._dynamic_multichoice(out, res)[2] == "\thidecoinsbox"
+
+
+def test_cfru_list_menu_becomes_dynmultistack():
+    translate.CFRU_LISTS.clear()
+    translate.CFRU_LISTS[6] = [0x08000000, 0x08000010]
+    res = translate.Result()
+    out = ["\tsetvar VAR_0x8000, 6", "\tsetvar VAR_0x8001, 6", "\tsetvar VAR_0x8004, 0", "\t@upc-cfrulist", "\twaitstate"]
+    got = translate._dynamic_multichoice(out, res)
+    translate.CFRU_LISTS.clear()
+    assert got[3:7] == ["\tdynmultipush UpcList_6_0, 0", "\tdynmultipush UpcList_6_1, 1",
+                        "\tdynmultistack 0, 0, FALSE, 6, FALSE, 0, DYN_MULTICHOICE_CB_NONE",
+                        "\tspecial UpcListMenuResult"]

@@ -21,6 +21,47 @@ _MAP_NAMES = {k: v["const"] for k, v in _json.loads((_Path(__file__).parent / "d
 
 
 UNMAPPED_MAP_REFS: set[tuple[int, int]] = set()
+# CFRU hacks hook FireRed's ListMenu special to show their own lists (VAR_0x8000 picks one of up to 32): list -> text
+# pointers, read from the ROM; the lists a script uses get labels UpcList_<list>_<i> in the shared script file
+CFRU_LISTS: dict[int, list[int]] = {}
+CFRU_LISTS_USED: set[int] = set()
+
+
+def _cfru_lists(rom) -> dict[int, list[int]] | None:
+    """The hack's ListMenu lists, if FireRed's ListMenu carries CFRU's hook. The second hook (at 0x080CB94C, `ldr r0;
+    bx r0`) starts with a `bl` to the routine that counts a list: `ldr r3, =gSpecialVar_0x8000 ... ldr r3, =table`,
+    where the table has 8-byte entries {const u8 **labels; u8 count}."""
+    import struct
+    data = getattr(rom, "data", b"")
+    if CFRU_LISTS or len(data) < 0xCB954 or data[0xCB94C:0xCB950] != bytes.fromhex("00480047"):
+        return CFRU_LISTS or None
+    hook = (struct.unpack_from("<I", data, 0xCB950)[0] & ~1) - 0x08000000
+    if not 0 <= hook < len(data) - 8:
+        return None
+    hi, lo = struct.unpack_from("<HH", data, hook)
+    if hi >> 11 != 0b11110 or lo >> 11 != 0b11111:
+        return None
+    off = ((hi & 0x7FF) << 12 | (lo & 0x7FF) << 1)
+    if off & 0x400000:
+        off -= 0x800000
+    count_fn = hook + 4 + off
+    lits = []
+    for k in range(0, 16, 2):
+        h = struct.unpack_from("<H", data, count_fn + k)[0]
+        if h >> 11 == 0b01001:
+            lit = ((count_fn + k + 4) & ~3) + (h & 0xFF) * 4
+            lits.append(struct.unpack_from("<I", data, lit)[0])
+    if len(lits) < 2 or lits[0] != 0x020370B8:
+        return None
+    table = lits[1] - 0x08000000
+    for n in range(32):
+        ptr, count = struct.unpack_from("<IB", data, table + 8 * n)
+        if not rom.is_ptr(ptr) or not 0 < count <= 64:
+            continue
+        labels = [struct.unpack_from("<I", data, ptr - 0x08000000 + 4 * i)[0] for i in range(count)]
+        if all(rom.is_ptr(x) for x in labels):
+            CFRU_LISTS[n] = labels
+    return CFRU_LISTS or None
 VALID_MAPS: set[str] | None = None  # the map constants the target tree defines; None = trust the FireRed names
 
 
@@ -298,7 +339,8 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             # Unbound's generated Battle Tower trainers: the expansion's Battle Frontier builds the trainer and team
             # (picked by UpcFacilityPickTrainer); VAR_RESULT is 1 if the player lost, as after trainerbattle_earlyrival
             res.count("facility_battle")
-            return "\tspecial UpcFacilityBattle\n\twaitstate\n\tspecialvar VAR_RESULT, UpcFacilityLost"
+            helper = "UpcFacilityBrainBattle" if a["trainer"] == 919 else "UpcFacilityBattle"   # 919: Tower Tycoon
+            return f"\tspecial {helper}\n\twaitstate\n\tspecialvar VAR_RESULT, UpcFacilityLost"
         if tname is None:
             issue("unmapped", f"trainer id {a['trainer']} has no known constant")
         args = [tname or str(a["trainer"])]
@@ -380,6 +422,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if nm == "ChooseBattleTowerPlayerParty" and name == "special":
                     res.count("special_hack_helper")
                     return "\tspecial UpcFacilityChooseParty"   # the expansion's Battle Frontier party select
+                if nm == "ListMenu" and name == "special" and _cfru_lists(rom):
+                    res.count("cfru_list_menu")
+                    return "\t@upc-cfrulist"   # the list is picked by the setvar VAR_0x8000 before it
                 if nm == "ShowEasyChatMessage" and name == "special":
                     res.count("easy_chat_message_helper")
                     return "\tspecial UpcShowEasyChatMessage"   # installed by export_scripts.install_helpers
@@ -565,6 +610,23 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
     for k in range(len(out) - 1):
         if out[k] == "\tspecial UpcFacilityIntroText" and out[k + 1].startswith("\tcallstd "):
             out[k + 1] = "\tmsgbox gStringVar4, " + out[k + 1].split(None, 1)[1]   # the text the helper wrote
+    for k, line in enumerate(out):
+        if line != "\t@upc-cfrulist":
+            continue
+        sets = {m[1]: m[2] for l in out[:k] if (m := re.match(r"\tsetvar VAR_0x800([01]), (\w+)$", l))}
+        n = int(sets.get("0", "-1"), 0) if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", sets.get("0", "")) else -1
+        labels = CFRU_LISTS.get(n)
+        if not labels:
+            out[k] = "\tnop @ UPC: CFRU list menu with an unknown list"
+            res.count("cfru_list_unknown")
+            continue
+        CFRU_LISTS_USED.add(n)
+        rows = sets.get("1", "6")
+        push = [f"\tdynmultipush UpcList_{n}_{i}, {i}" for i in range(len(labels))]
+        out[k] = "\n".join(push + [f"\tdynmultistack 0, 0, FALSE, {rows}, FALSE, 0, DYN_MULTICHOICE_CB_NONE",
+                                   "\tspecial UpcListMenuResult"])
+    if any("\n" in l for l in out):
+        out = "\n".join(out).split("\n")
     text = "\n".join(out) + "\n"
     if "@upc-dynmulti" not in text:
         return out
