@@ -172,8 +172,10 @@ opponent is announced and a new trainer comes in, battle after battle.
 
 Not done: the rules picked in those menus (tiers such as Smogon OU, inverse battles, music) are not enforced; the
 Multi Battle and Random Multi Battle (styles 2 and 6) are the expansion's Tower multi battles: two generated
-opponents and a generated partner with two Pokemon from its own set; you choose two Pokemon. Unbound's Battle Salon,
-where you pick the partner yourself, still ends in a random partner. Link Multi is refused by Unbound's own script.
+opponents and a generated partner with two Pokemon from its own set; you choose two Pokemon. In Unbound's Battle Salon
+the trainers (empty scripts in the ROM: the hack picks partners in its own code) now each offer themselves: "I'm
+GAVIN. I'm bringing Altaria and ...", and the one you take is your partner. Link Multi stays refused by Unbound's own
+script (no link play in a port).
 
 Battle Points: Unbound's scripts keep BP in variable 0x5034 (now stored, see below); the routine that sets how many a
 won round gives is replaced by `UpcFacilityBpAmount` (2, or 4 after five rounds of the streak).

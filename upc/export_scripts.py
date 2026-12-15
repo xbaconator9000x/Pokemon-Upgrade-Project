@@ -1011,19 +1011,64 @@ static u16 UpcFacilityOtherTrainer(u16 a, u16 b)
     return id;
 }
 
-static void UpcFacilitySetupMulti(void)
+// The Battle Salon: each trainer there offers a partner (one generated trainer and two of its Pokemon, the same for a
+// given trainer until one is taken); the one taken is used for the multi battles.
+static EWRAM_DATA u16 sUpcSalonPartner[8][3] = {0};
+static EWRAM_DATA bool8 sUpcSalonPartnerTaken = FALSE;
+
+static void UpcFacilityRandomPartner(u16 *out)
 {
     u16 partner = UpcFacilityOtherTrainer(sUpcFacilityTrainer, sUpcFacilityTrainer);
     const u16 *set = gFacilityTrainers[partner].monSet;
     u32 count = 0, first;
 
-    TRAINER_BATTLE_PARAM.opponentB = UpcFacilityOtherTrainer(sUpcFacilityTrainer, partner);
-    gSaveBlock2Ptr->frontier.trainerIds[17] = partner;
     while (set[count] != 0xFFFF)
         count++;
     first = count ? Random() % count : 0;
-    gSaveBlock2Ptr->frontier.trainerIds[18] = count ? set[first] : 0;
-    gSaveBlock2Ptr->frontier.trainerIds[19] = count > 1 ? set[(first + 1 + Random() % (count - 1)) % count] : gSaveBlock2Ptr->frontier.trainerIds[18];
+    out[0] = partner;
+    out[1] = count ? set[first] : 0;
+    out[2] = count > 1 ? set[(first + 1 + Random() % (count - 1)) % count] : out[1];
+}
+
+// VAR_0x8004 = which Salon trainer. STR_VAR_1 = name, STR_VAR_2 and STR_VAR_3 = its two Pokemon.
+void UpcFacilityOfferPartner(void)
+{
+    u16 *p = sUpcSalonPartner[gSpecialVar_0x8004 & 7];
+
+    UpcFacilitySetup();
+    sUpcSalonPartnerTaken = FALSE;
+    if (p[0] == 0 && p[1] == 0)
+        UpcFacilityRandomPartner(p);
+    StringCopy_PlayerName(gStringVar1, gFacilityTrainers[p[0]].trainerName);
+    StringCopy(gStringVar2, GetSpeciesName(gFacilityTrainerMons[p[1]].species));
+    StringCopy(gStringVar3, GetSpeciesName(gFacilityTrainerMons[p[2]].species));
+}
+
+void UpcFacilityTakePartner(void)
+{
+    u16 *p = sUpcSalonPartner[gSpecialVar_0x8004 & 7];
+
+    gSaveBlock2Ptr->frontier.trainerIds[17] = p[0];
+    gSaveBlock2Ptr->frontier.trainerIds[18] = p[1];
+    gSaveBlock2Ptr->frontier.trainerIds[19] = p[2];
+    memset(sUpcSalonPartner, 0, sizeof(sUpcSalonPartner));
+    sUpcSalonPartnerTaken = TRUE;
+}
+
+static void UpcFacilitySetupMulti(void)
+{
+    u16 partner[3];
+
+    if (!sUpcSalonPartnerTaken)   // Random Multi Battle, or no one picked in the Salon
+    {
+        UpcFacilityRandomPartner(partner);
+        gSaveBlock2Ptr->frontier.trainerIds[17] = partner[0];
+        gSaveBlock2Ptr->frontier.trainerIds[18] = partner[1];
+        gSaveBlock2Ptr->frontier.trainerIds[19] = partner[2];
+    }
+    do
+        TRAINER_BATTLE_PARAM.opponentB = UpcFacilityOtherTrainer(sUpcFacilityTrainer, sUpcFacilityTrainer);
+    while (TRAINER_BATTLE_PARAM.opponentB == gSaveBlock2Ptr->frontier.trainerIds[17]);
 }
 
 // Battle the picked trainer with the expansion's Battle Tower battle (scripts wait for it).
@@ -1078,6 +1123,7 @@ u16 UpcFacilityLost(void)
         return FALSE;
     }
     *streak = 0;
+    sUpcSalonPartnerTaken = FALSE;
     return TRUE;
 }
 
@@ -1128,6 +1174,8 @@ void UpcFacilityReduceParty(void)
     "UpcFacilityLost": "",
     "UpcFacilityChooseParty": "",
     "UpcFacilityBpAmount": "",
+    "UpcFacilityOfferPartner": "",
+    "UpcFacilityTakePartner": "",
     "UpcFacilityReduceParty": "",
     "UpcListMenuResult": """
 // After a CFRU list menu: B gives 0xFFFF, as the hack's ListMenu did.
@@ -1322,6 +1370,64 @@ def _facility_objects(tree: Path) -> None:
                 o["graphics_id"], changed = "OBJ_EVENT_GFX_VAR_0", True
         if changed:
             mj.write_text(json.dumps(m, indent=2) + "\n")
+
+
+SALON_TEXT = "Please find a partner from the"
+
+
+def _facility_salon(tree: Path) -> bool:
+    """Unbound's Battle Salon: the trainers there have empty scripts (the hack picks the partner in its own code). Give
+    each one a script that offers itself as the multi battle partner (UpcFacilityOfferPartner / UpcFacilityTakePartner)
+    and then sends the player on to the battle rooms, as the lobby does."""
+    import json
+    done = False
+    shared = (tree / SHARED_FILE).read_text(errors="ignore") if (tree / SHARED_FILE).exists() else ""
+    for sc in (tree / "data/maps").rglob("scripts.inc"):
+        text = sc.read_text(errors="ignore")
+        if "MAP_TRAINER_TOWER" not in text and "TrainerTower" not in sc.parent.name:
+            continue
+        labels = re.findall(r"msgbox (\w+), MSGBOX_AUTOCLOSE", text)
+        if not any(re.search(rf"^{l}::\n\t\.string \"[^\"]*{SALON_TEXT}", shared + text, re.M) for l in labels):
+            continue
+        mj = sc.parent / "map.json"
+        m = json.loads(mj.read_text())
+        add = []
+        for k, o in enumerate(m.get("object_events") or []):
+            body = re.search(rf"^{re.escape(o.get('script', ''))}::\n((?:\t.*\n)*)", shared + "\n" + text, re.M)
+            if k == 0 or not body or body[1].strip() != "end":
+                continue
+            lab = f"UpcSalon_{sc.parent.name}_{k}"
+            o["script"] = lab
+            add.append(f"""{lab}::
+\tlock
+\tfaceplayer
+\tsetvar VAR_0x8004, {k}
+\tspecial UpcFacilityOfferPartner
+\tmsgbox UpcSalon_{sc.parent.name}_Offer, MSGBOX_YESNO
+\tgoto_if_eq VAR_RESULT, NO, UpcSalon_{sc.parent.name}_No
+\tspecial UpcFacilityTakePartner
+\tmsgbox UpcSalon_{sc.parent.name}_Taken, MSGBOX_DEFAULT
+\twarpsilent MAP_TRAINER_TOWER_ELEVATOR, 0, 0, 0
+\twaitstate
+\trelease
+\tend
+""")
+        if not add:
+            continue
+        add.append(f"""UpcSalon_{sc.parent.name}_No::
+\trelease
+\tend
+
+UpcSalon_{sc.parent.name}_Offer::
+\t.string "I'm {{STR_VAR_1}}. I'm bringing\\n{{STR_VAR_2}} and {{STR_VAR_3}}.\\pShall we team up?$"
+
+UpcSalon_{sc.parent.name}_Taken::
+\t.string "Let's go!$"
+""")
+        sc.write_text(text.rstrip() + "\n\n" + "\n".join(add))
+        mj.write_text(json.dumps(m, indent=2) + "\n")
+        done = True
+    return done
 
 
 def _enable_npc_followers(tree: Path) -> None:
