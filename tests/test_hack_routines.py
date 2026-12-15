@@ -29,7 +29,7 @@ def _rom(data):
 
 def test_hack_special_becomes_a_helper():
     for name, sig in native.SPECIAL_SIGNATURES.items():
-        if name == "dyn_multi":
+        if name in ("dyn_multi", "dyn_multi_ash"):
             continue   # not a helper: rewritten into dynmultipush (test below)
         data = bytearray(0x70000)
         struct.pack_into("<I", data, native.SPECIAL_TABLE_LITERAL, 0x08000800)

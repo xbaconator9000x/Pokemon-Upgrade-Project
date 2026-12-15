@@ -187,6 +187,24 @@ after it). Boot-tested through a long battle.
 The player's team is levelled to the challenge level (50, or 100 for open level) for each battle, up or down, as
 Unbound does, and gets its real levels back after it; the party choice therefore takes Pokemon of any level.
 
+### Ash Gray's own specials (December 2026)
+
+Ash Gray fills FireRed's empty special slots with its own Thumb code: a Pokemon-editing set and a dynamic multichoice.
+The translator matches them by their code (as for Unbound) and writes helpers in `src/upc_script_helpers.c`:
+
+- special 6 loads a party Pokemon (VAR_0x8004 = slot) into a scratch copy, and the next special 6 writes it back; in
+  between, specials read or change its EVs and contest stats (7, 15), IVs (8), friendship (13, 19), held item (14, 21),
+  ball (20), species (22, 24) and moves (23). The hack does this on the Pokemon's decrypted substructures; the helpers
+  use the expansion's `GetMonData`/`SetMonData` on a copy, and recalculate stats when it is written back. Species and
+  item numbers in the scripts are FireRed's, so the helpers convert them (the table is written from the port's own
+  species and item names).
+- special 101 and 102 read and change a party Pokemon's HP (slot 15 is the whole party).
+- special 37 is its dynamic multichoice (a text pointer per option, 0 to 6), written as `dynmultipush`/`dynmultistack`.
+
+Of Ash Gray's 342 unnamed-special issues, 314 are now translated; the 28 left are specials 129, 86, 87, 74, 100, 79,
+81, 82, 83, 70 and 43, each used one to eight times, and not yet read. Not boot-tested in the emulator: the Pokemon
+editing (the intro to Ash Gray does not get past its first Help System screen with scripted key presses).
+
 ### Bad Eggs from variables and flags past the end of the save
 
 Ash Gray's Bad Eggs have a known cause (patrickfcarey/pokemon-ashgray-bugfix, `audit/d1-var-classification.md`): its

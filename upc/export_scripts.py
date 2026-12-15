@@ -1185,6 +1185,219 @@ void UpcListMenuResult(void)
         gSpecialVar_Result = 0xFFFF;
 }
 """,
+    "UpcAshCommon": """
+// ---- Ash Gray's Pokemon editing specials. The hack loads a party Pokemon into a scratch buffer with special 6
+// (VAR_0x8004 = slot), edits it with other specials and writes it back with a second special 6. The same here, on a copy.
+static struct Pokemon sUpcAshMon;
+static bool8 sUpcAshActive;
+static u8 sUpcAshSlot;
+// FireRed's species and item numbers (what the scripts hold) to the expansion's
+static const u16 sUpcFrSpecies[] = {/*SPECIES*/};
+static const u16 sUpcFrItem[] = {/*ITEMS*/};
+
+static u16 UpcToFr(const u16 *tbl, u16 n, u16 v)
+{
+    u16 i;
+
+    for (i = 1; i < n; i++)
+        if (tbl[i] == v)
+            return i;
+    return v;
+}
+
+static u16 UpcFromFr(const u16 *tbl, u16 n, u16 id)
+{
+    return (id < n && tbl[id] != 0) ? tbl[id] : id;
+}
+
+static void UpcAshAddByte(u16 field, u16 amount)
+{
+    u8 v = GetMonData(&sUpcAshMon, field);
+    u16 n;
+
+    if (amount <= 255) {
+        n = v + amount;
+        if (n > 255)
+            n = 255;
+    } else {
+        amount -= 256;
+        if (amount > 255)
+            return;
+        n = v > amount ? v - amount : 0;
+    }
+    v = n;
+    SetMonData(&sUpcAshMon, field, &v);
+}
+""",
+    "UpcAshMonSwap": """
+// Special 6: with nothing loaded, load party Pokemon VAR_0x8004; otherwise write the edited one back.
+u16 UpcAshMonSwap(void)
+{
+    u16 slot = gSpecialVar_0x8004;
+
+    if (sUpcAshActive) {
+        if (slot >= PARTY_SIZE)
+            slot = sUpcAshSlot;
+        gPlayerParty[slot] = sUpcAshMon;
+        CalculateMonStats(&gPlayerParty[slot]);
+        sUpcAshActive = FALSE;
+        return 0;
+    }
+    if (slot >= PARTY_SIZE)
+        return 1;
+    sUpcAshSlot = slot;
+    sUpcAshMon = gPlayerParty[slot];
+    sUpcAshActive = TRUE;
+    return 0;
+}
+""",
+    "UpcAshGetEV": """
+// EV 0-5 (HP, Atk, Def, Speed, Sp.Atk, Sp.Def) or contest stat 6-11 (Cool, Beauty, Cute, Smart, Tough, Sheen) VAR_0x8005
+u16 UpcAshGetEV(void)
+{
+    static const u16 f[] = {MON_DATA_HP_EV, MON_DATA_ATK_EV, MON_DATA_DEF_EV, MON_DATA_SPEED_EV, MON_DATA_SPATK_EV, MON_DATA_SPDEF_EV,
+                            MON_DATA_COOL, MON_DATA_BEAUTY, MON_DATA_CUTE, MON_DATA_SMART, MON_DATA_TOUGH, MON_DATA_SHEEN};
+    u16 i = gSpecialVar_0x8005;
+
+    return i < ARRAY_COUNT(f) ? GetMonData(&sUpcAshMon, f[i]) : 0;
+}
+""",
+    "UpcAshGetIV": """
+u16 UpcAshGetIV(void)
+{
+    static const u16 f[] = {MON_DATA_HP_IV, MON_DATA_ATK_IV, MON_DATA_DEF_IV, MON_DATA_SPEED_IV, MON_DATA_SPATK_IV, MON_DATA_SPDEF_IV};
+    u16 i = gSpecialVar_0x8005;
+
+    return i < ARRAY_COUNT(f) ? GetMonData(&sUpcAshMon, f[i]) : 0;
+}
+""",
+    "UpcAshGetFriendship": """
+u16 UpcAshGetFriendship(void)
+{
+    return GetMonData(&sUpcAshMon, MON_DATA_FRIENDSHIP);
+}
+""",
+    "UpcAshGetItem": """
+u16 UpcAshGetItem(void)
+{
+    return UpcToFr(sUpcFrItem, ARRAY_COUNT(sUpcFrItem), GetMonData(&sUpcAshMon, MON_DATA_HELD_ITEM));
+}
+""",
+    "UpcAshGetSpecies": """
+u16 UpcAshGetSpecies(void)
+{
+    return UpcToFr(sUpcFrSpecies, ARRAY_COUNT(sUpcFrSpecies), GetMonData(&sUpcAshMon, MON_DATA_SPECIES));
+}
+""",
+    "UpcAshAddEV": """
+// EV or contest stat VAR_0x8005 (as UpcAshGetEV) += VAR_0x8006; 256 and up takes that much off instead.
+void UpcAshAddEV(void)
+{
+    static const u16 f[] = {MON_DATA_HP_EV, MON_DATA_ATK_EV, MON_DATA_DEF_EV, MON_DATA_SPEED_EV, MON_DATA_SPATK_EV, MON_DATA_SPDEF_EV,
+                            MON_DATA_COOL, MON_DATA_BEAUTY, MON_DATA_CUTE, MON_DATA_SMART, MON_DATA_TOUGH, MON_DATA_SHEEN};
+    u16 i = gSpecialVar_0x8005;
+
+    if (i < ARRAY_COUNT(f))
+        UpcAshAddByte(f[i], gSpecialVar_0x8006);
+}
+""",
+    "UpcAshAddFriendship": """
+void UpcAshAddFriendship(void)
+{
+    UpcAshAddByte(MON_DATA_FRIENDSHIP, gSpecialVar_0x8005);
+}
+""",
+    "UpcAshSetBall": """
+void UpcAshSetBall(void)
+{
+    u8 ball = gSpecialVar_0x8005;
+
+    if (ball != 0 && ball <= 12)
+        SetMonData(&sUpcAshMon, MON_DATA_POKEBALL, &ball);
+}
+""",
+    "UpcAshSetItem": """
+// Held item VAR_0x8005 (a FireRed item number); 0 takes it away.
+void UpcAshSetItem(void)
+{
+    u16 id = gSpecialVar_0x8005;
+    u16 item = UpcFromFr(sUpcFrItem, ARRAY_COUNT(sUpcFrItem), id);
+
+    if (id == 0 || GetMonData(&sUpcAshMon, MON_DATA_HELD_ITEM) == 0) {
+        if (id == 0)
+            item = 0;
+        SetMonData(&sUpcAshMon, MON_DATA_HELD_ITEM, &item);
+    }
+}
+""",
+    "UpcAshSetSpecies": """
+void UpcAshSetSpecies(void)
+{
+    u16 id = gSpecialVar_0x8005;
+    u16 species = UpcFromFr(sUpcFrSpecies, ARRAY_COUNT(sUpcFrSpecies), id);
+
+    if (id < 412)
+        SetMonData(&sUpcAshMon, MON_DATA_SPECIES, &species);
+}
+""",
+    "UpcAshSetMove": """
+// Move VAR_0x8006 goes in the first free slot (VAR_0x8005 if all four are full); move 0 removes the move in that slot.
+void UpcAshSetMove(void)
+{
+    u16 slot = gSpecialVar_0x8005, move = gSpecialVar_0x8006;
+    u16 i, m;
+    u8 pp;
+
+    if (slot > 3 || move > 354)
+        return;
+    if (move == 0) {
+        for (i = slot; i < 3; i++) {
+            m = GetMonData(&sUpcAshMon, MON_DATA_MOVE1 + i + 1);
+            pp = GetMonData(&sUpcAshMon, MON_DATA_PP1 + i + 1);
+            SetMonData(&sUpcAshMon, MON_DATA_MOVE1 + i, &m);
+            SetMonData(&sUpcAshMon, MON_DATA_PP1 + i, &pp);
+        }
+        m = 0;
+        pp = 0;
+        SetMonData(&sUpcAshMon, MON_DATA_MOVE1 + 3, &m);
+        SetMonData(&sUpcAshMon, MON_DATA_PP1 + 3, &pp);
+        return;
+    }
+    for (i = 0; i < MAX_MON_MOVES; i++) {
+        if (GetMonData(&sUpcAshMon, MON_DATA_MOVE1 + i) == MOVE_NONE) {
+            slot = i;
+            break;
+        }
+    }
+    SetMonMoveSlot(&sUpcAshMon, move, slot);
+}
+""",
+    "UpcAshGetHP": """
+u16 UpcAshGetHP(void)
+{
+    return gSpecialVar_0x8004 < PARTY_SIZE ? GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_HP) : 0;
+}
+""",
+    "UpcAshAddHP": """
+// Party Pokemon VAR_0x8004 (15 = the whole party) gets VAR_0x8005 HP added (VAR_0x8006 = 1) or taken off, within 0 and its maximum.
+void UpcAshAddHP(void)
+{
+    u16 slot = gSpecialVar_0x8004, amount = gSpecialVar_0x8005, add = gSpecialVar_0x8006 == 1;
+    u16 first = slot == 15 ? 0 : slot, last = slot == 15 ? PARTY_SIZE - 1 : slot;
+    u16 i, hp, max;
+
+    if (slot != 15 && slot >= PARTY_SIZE)
+        return;
+    for (i = first; i <= last; i++) {
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES) == SPECIES_NONE)
+            continue;
+        hp = GetMonData(&gPlayerParty[i], MON_DATA_HP);
+        max = GetMonData(&gPlayerParty[i], MON_DATA_MAX_HP);
+        hp = add ? (hp + amount > max ? max : hp + amount) : (hp > amount ? hp - amount : 0);
+        SetMonData(&gPlayerParty[i], MON_DATA_HP, &hp);
+    }
+}
+""",
     "UpcMathSubtract": """
 // Variable VAR_0x8004 -= VAR_0x8005 (each may name a variable), floored at 0. Returns TRUE if it went below 0.
 u16 UpcMathSubtract(void)
@@ -1320,6 +1533,13 @@ void UpcShowEasyChatMessage(void)
 }
 
 
+def _fr_table(tree: Path, header: str, prefix: str, kind: str, count: int) -> str:
+    """C initialiser: FireRed's number -> the expansion's constant (0 where it has none)."""
+    from . import export_learnsets as el
+    res = el._resolver(tree, header, prefix, kind)
+    return ", ".join(res(i) or "0" for i in range(count))
+
+
 def install_helpers(tree: Path) -> list[str]:
     """Add the small C helpers the translated scripts call (only the ones some script does)."""
     tree = Path(tree)
@@ -1328,13 +1548,19 @@ def install_helpers(tree: Path) -> list[str]:
     used = [n for n in HELPERS if n in text_all]
     if any(n.startswith("UpcFacility") and n != "UpcFacilitySetStyle" for n in used) and "UpcFacilityPickTrainer" not in used:
         used.insert(0, "UpcFacilityPickTrainer")   # holds the code the other facility helpers share
+    if any(n.startswith("UpcAsh") and n != "UpcAshCommon" for n in used):
+        used.insert(0, "UpcAshCommon")   # the scratch Pokemon and the number conversions the Ash Gray helpers share
     if not used:
         return []
-    (tree / "src/upc_script_helpers.c").write_text(HELPER_HEAD + "".join(HELPERS[n] for n in used))
+    body = "".join(HELPERS[n] for n in used)
+    if "UpcAshCommon" in used:
+        body = body.replace("/*SPECIES*/", _fr_table(tree, "species.h", "SPECIES_", "species", 412)) \
+                   .replace("/*ITEMS*/", _fr_table(tree, "items.h", "ITEM_", "items", 378))
+    (tree / "src/upc_script_helpers.c").write_text(HELPER_HEAD + body)
     sp = tree / "data/specials.inc"
     text = sp.read_text()
     for n in used:
-        if n not in text:
+        if n not in text and n != "UpcAshCommon":
             text = text.rstrip("\n") + f"\n\tdef_special {n}\n"
     sp.write_text(text)
     if "UpcTrainerFromVar" in used:

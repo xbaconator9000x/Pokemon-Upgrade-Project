@@ -35,9 +35,29 @@ SPECIAL_SIGNATURES: dict[str, tuple] = {
     "hour": ((3, 0x03005EA0), 0x7998, 0x4770,),
     "weekday": ((3, 0x03005EA0), 0x7958, 0x4770,),
     "ab_held": (0x2003, (3, 0x04000130), 0x881B, 0x4398, 0x4770,),
+    # Ash Gray's own specials (read from its Thumb code): a scratch copy of a party Pokemon that is loaded with special 6
+    # (VAR_0x8004 = slot), edited, and written back by a second special 6; plus a party HP editor and a dynamic
+    # multichoice kept in its own table. The hack works on the Pokemon's decrypted substructures; the helpers use
+    # the expansion's Get/SetMonData on a copy instead.
+    "ash_mon_swap": (0xB5FE, (7, 0x0203F400), 0x683E, 0x687D, 0x432E, 0x2E00, 0xD03E, 0xE001,),
+    "ash_get_ev": (0xB506, (2, 0x020370C2), 0x8811, (0, 0x0203F400), 0x290B, 0xDC03, 0x306C, 0x6800, 0x1840,),
+    "ash_get_iv": (0xB50E, (2, 0x020370C2), 0x8811, (0, 0x0203F400), 0x2905, 0xDC0E, 0x3070, 0x6800, 0x231F,),
+    "ash_get_friendship": ((0, 0x0203F464), 0x6800, 0x7A40, 0x4770,),
+    "ash_get_item": ((0, 0x0203F464), 0x6800, 0x8840, 0x4770,),
+    "ash_add_ev": (0xB50F, (2, 0x020370C2), 0x8810, 0x280B, 0xDC19, 0x3202, 0x8811, (3, 0x0203F46C), 0x681B,),
+    "ash_add_friendship": (0xB507, (0, 0x020370C2), 0x8800, (2, 0x0203F464), 0x6812, 0x7A51, 0x28FF, 0xDC03, 0x1841,),
+    "ash_set_ball": (0xB50F, (0, 0x020370C2), 0x8800, 0x2800, 0xD00A, 0x280C, 0xDC08, (3, 0x0203F470), 0x00C0,),
+    "ash_set_item": (0xB50F, (0, 0x020370C2), 0x8802, (3, 0x0203F464), 0x681B, 0x3010, 0x8859, 0x2A00, 0xD001,),
+    "ash_set_species": (0xB503, (0, 0x020370C2), 0x8800, 0x2167, 0x0089, 0x4288, 0xDA02, (1, 0x0203F464), 0x6809,),
+    "ash_set_move": (0xB53F, (0, 0x020370C2), 0x8801, (3, 0x0203F468), 0x8840, 0x681B, 0x2903, 0xDC20, 0x22B1,),
+    "ash_get_species": ((0, 0x0203F464), 0x6800, 0x8800, 0x46F7,),
+    "dyn_multi_ash": (0xB50F, (3, 0x020370C4), 0x8819, (0, 0x03000F14), 0x6800, (2, 0x0203F4A0), 0x2906, 0xDC02, 0x00C9,),
+    "ash_get_hp": (0xB502, (0, 0x020370C0), 0x2164, 0x7800, 0x2805, 0xDC03, 0x4348, (1, 0x020242DA), 0x1840,),
+    "ash_add_hp": (0xB51E, (1, 0x020370C0), 0x8848, 0x888B, 0x8809, 0x290F, 0xD014, 0x2905, 0xDCFE,),
 }
 SPECIAL_HELPERS = {"facility_pick": "UpcFacilityPickTrainer", "facility_intro": "UpcFacilityIntroText", "facility_streak": "UpcFacilityStreak", "facility_reduce": "UpcFacilityReduceParty", "choose_item": "UpcChooseItem", "follower_set": "UpcSetFollower", "follower_destroy": "UpcDestroyFollower", "follower_face": "UpcFaceFollower", "follower_check": "UpcCheckFollower", "math_sub": "UpcMathSubtract", "dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
-                   "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld"}
+                   "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld",
+                   "ash_mon_swap": "UpcAshMonSwap", "ash_get_ev": "UpcAshGetEV", "ash_get_iv": "UpcAshGetIV", "ash_get_friendship": "UpcAshGetFriendship", "ash_get_item": "UpcAshGetItem", "ash_add_ev": "UpcAshAddEV", "ash_add_friendship": "UpcAshAddFriendship", "ash_set_ball": "UpcAshSetBall", "ash_set_item": "UpcAshSetItem", "ash_set_species": "UpcAshSetSpecies", "ash_set_move": "UpcAshSetMove", "ash_get_species": "UpcAshGetSpecies", "dyn_multi_ash": "UPC_DYN_MULTI", "ash_get_hp": "UpcAshGetHP", "ash_add_hp": "UpcAshAddHP"}
 
 # the intro's character select: reads the buttons, steps a choice with left and right, A confirms (result 1)
 CHARSELECT = ((3, 0x020370B8), 0x881B, 0xB573, (4, 0x020370D0), 0x069A, 0xD519, 0x466B, 0x1C9E, 0x1CDD, (3, 0x020370BA), 0x0032, 0x8818, 0xA901, 0x002B, ("bl", 0x3801), 0x9A01, 0x7831, 0x8813, 0x4299, 0xD101, 0x782B, 0xE000, 0x3B01, 0x8013, 0x2005, (3, 0x080722CD), ("bl", 0x4718), 0x2302, 0x8023, 0xE017, 0x06DA, 0xD510, 0x466B, 0x1CDE, 0x1C9D, (3, 0x020370BA), 0x002A, 0x8818, 0xA901, 0x0033, ("bl", 0x3801), 0x9A01, 0x7831, 0x8813, 0x4299, 0xD0E3, 0x3301, 0xE7E4, 0x2201, 0x001D, 0x4015, 0xD001, 0x8022, 0xBD73, 0x079B, 0xD5E1, 0x2016, (3, 0x080722CD), ("bl", 0x4718), 0x8025, 0xE7F6,)
