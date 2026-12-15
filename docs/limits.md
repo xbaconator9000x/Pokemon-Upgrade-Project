@@ -171,7 +171,9 @@ show Unbound's options. A win was played through (test build with weakened oppon
 opponent is announced and a new trainer comes in, battle after battle.
 
 Not done: the rules picked in those menus (tiers such as Smogon OU, inverse battles, music) are not enforced; the
-multi partner (920) battles as an ordinary generated trainer.
+Multi Battle and Random Multi Battle (styles 2 and 6) are the expansion's Tower multi battles: two generated
+opponents and a generated partner with two Pokemon from its own set; you choose two Pokemon. Unbound's Battle Salon,
+where you pick the partner yourself, still ends in a random partner. Link Multi is refused by Unbound's own script.
 
 Battle Points: Unbound's scripts keep BP in variable 0x5034 (now stored, see below); the routine that sets how many a
 won round gives is replaced by `UpcFacilityBpAmount` (2, or 4 after five rounds of the streak).

@@ -84,6 +84,6 @@ feature in the expansion, not a translation fix.
   stopped copying the track at it, so the rest of the track and its GOTO were left behind and the track ran into
   garbage after a while, which hung the sound code inside VBlank. `m4a.scan_track` now only stops at PEND inside a
   pattern. Found by sampling the CPU in the frozen state (mGBA built from /tmp/mgbah, `boot16pc`).
-- **Multi battles** (Unbound's style 2 and up, trainer 920 as partner) run as singles against one generated trainer.
-- **Battle Points** are not awarded.
+- **Multi battles** run as the expansion's Tower multis with a random partner; choosing the partner in the Battle
+  Salon is not carried.
 

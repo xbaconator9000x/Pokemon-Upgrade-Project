@@ -912,7 +912,21 @@ static u16 sUpcFacilityTrainer;
 static void UpcFacilitySetup(void)
 {
     VarSet(VAR_FRONTIER_FACILITY, FRONTIER_FACILITY_TOWER);
-    VarSet(VAR_FRONTIER_BATTLE_MODE, VarGet(0x50C3) == 1 ? FRONTIER_MODE_DOUBLES : FRONTIER_MODE_SINGLES);
+    switch (VarGet(0x50C3))   // Unbound's styles: 0 single, 1 double, 2 multi, 6 random multi, 5 Metronome
+    {
+    case 1:
+        VarSet(VAR_FRONTIER_BATTLE_MODE, FRONTIER_MODE_DOUBLES);
+        break;
+    case 2:
+    case 3:
+    case 4:
+    case 6:
+        VarSet(VAR_FRONTIER_BATTLE_MODE, FRONTIER_MODE_MULTIS);
+        break;
+    default:
+        VarSet(VAR_FRONTIER_BATTLE_MODE, FRONTIER_MODE_SINGLES);
+        break;
+    }
     gSaveBlock2Ptr->frontier.lvlMode = VarGet(0x50C2) >= 100 ? FRONTIER_LVL_OPEN : FRONTIER_LVL_50;
     SetFacilityPtrsGetLevel();
 }
@@ -986,6 +1000,32 @@ static void UpcFacilityRestoreParty(void)
     }
 }
 
+// Multi battles: a second opponent and a partner (with two Pokemon from its own set), all generated trainers.
+static u16 UpcFacilityOtherTrainer(u16 a, u16 b)
+{
+    u16 id;
+
+    do
+        id = Random() % FRONTIER_TRAINERS_COUNT;
+    while (id == a || id == b);
+    return id;
+}
+
+static void UpcFacilitySetupMulti(void)
+{
+    u16 partner = UpcFacilityOtherTrainer(sUpcFacilityTrainer, sUpcFacilityTrainer);
+    const u16 *set = gFacilityTrainers[partner].monSet;
+    u32 count = 0, first;
+
+    TRAINER_BATTLE_PARAM.opponentB = UpcFacilityOtherTrainer(sUpcFacilityTrainer, partner);
+    gSaveBlock2Ptr->frontier.trainerIds[17] = partner;
+    while (set[count] != 0xFFFF)
+        count++;
+    first = count ? Random() % count : 0;
+    gSaveBlock2Ptr->frontier.trainerIds[18] = count ? set[first] : 0;
+    gSaveBlock2Ptr->frontier.trainerIds[19] = count > 1 ? set[(first + 1 + Random() % (count - 1)) % count] : gSaveBlock2Ptr->frontier.trainerIds[18];
+}
+
 // Battle the picked trainer with the expansion's Battle Tower battle (scripts wait for it).
 void UpcFacilityBattle(void)
 {
@@ -994,6 +1034,8 @@ void UpcFacilityBattle(void)
 
     UpcFacilitySetup();
     UpcFacilityScaleParty();
+    if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_MULTIS)
+        UpcFacilitySetupMulti();
     TRAINER_BATTLE_PARAM.opponentA = sUpcFacilityTrainer;
     ctx.scriptPtr = sFacility;
     DoFacilityTrainerBattle(&ctx);
@@ -1054,7 +1096,18 @@ void UpcFacilityChooseParty(void)
 {
     UpcFacilitySetup();
     gSpecialVar_0x8004 = FRONTIER_LVL_OPEN;   // Unbound levels every Pokemon to the challenge level: none is too high
-    gSpecialVar_0x8005 = VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES ? FRONTIER_DOUBLES_PARTY_SIZE : FRONTIER_PARTY_SIZE;
+    switch (VarGet(VAR_FRONTIER_BATTLE_MODE))
+    {
+    case FRONTIER_MODE_DOUBLES:
+        gSpecialVar_0x8005 = FRONTIER_DOUBLES_PARTY_SIZE;
+        break;
+    case FRONTIER_MODE_MULTIS:
+        gSpecialVar_0x8005 = FRONTIER_MULTI_PARTY_SIZE;
+        break;
+    default:
+        gSpecialVar_0x8005 = FRONTIER_PARTY_SIZE;
+        break;
+    }
     ChoosePartyForBattleFrontier();
 }
 
