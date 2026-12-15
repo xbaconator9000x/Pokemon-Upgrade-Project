@@ -169,7 +169,10 @@ show Unbound's options. A win was played through (test build with weakened oppon
 opponent is announced and a new trainer comes in, battle after battle.
 
 Not done: the rules picked in those menus (tiers such as Smogon OU, inverse battles, music) are not enforced; the
-multi partner (920) battles as an ordinary generated trainer; Battle Points.
+multi partner (920) battles as an ordinary generated trainer.
+
+Battle Points: Unbound's scripts keep BP in variable 0x5034 (now stored, see below); the routine that sets how many a
+won round gives is replaced by `UpcFacilityBpAmount` (2, or 4 after five rounds of the streak).
 
 Metronome Battle Rooms: every Pokemon on both sides knows only Metronome for the battle (the real moves come back
 after it). Boot-tested through a long battle.

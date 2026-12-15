@@ -1041,6 +1041,14 @@ u16 UpcFacilityLost(void)
 
 void ChoosePartyForBattleFrontier(void);
 
+// BP for a won round in VAR_0x8005: Unbound gives 2, and 4 once its round counter passes 5 (here: past the 5th
+// round of seven battles in the current streak).
+void UpcFacilityBpAmount(void)
+{
+    UpcFacilitySetup();
+    gSpecialVar_0x8005 = gSaveBlock2Ptr->frontier.towerWinStreaks[VarGet(VAR_FRONTIER_BATTLE_MODE)][gSaveBlock2Ptr->frontier.lvlMode] / 7 <= 5 ? 2 : 4;
+}
+
 // Choose the Pokemon to enter with (3 for singles, 4 for doubles); VAR_RESULT is 0 if cancelled.
 void UpcFacilityChooseParty(void)
 {
@@ -1066,6 +1074,7 @@ void UpcFacilityReduceParty(void)
     "UpcFacilityBattle": "",
     "UpcFacilityLost": "",
     "UpcFacilityChooseParty": "",
+    "UpcFacilityBpAmount": "",
     "UpcFacilityReduceParty": "",
     "UpcListMenuResult": """
 // After a CFRU list menu: B gives 0xFFFF, as the hack's ListMenu did.

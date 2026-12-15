@@ -120,11 +120,13 @@ CALLNATIVE_SIGNATURES: dict[str, tuple] = {
                         0x42B0, 0xD902),
     # Unbound: the Battle Tower style chosen in a menu (VAR_RESULT) goes to variable 0x50C3
     "facility_style": (0xB5F8, 0x4B4C, 0x881E, 0x484C, 0x0635, 0x4C4C, 0x0E2D, 0xF002, 0xFE12, 0x2801),
+    # Unbound Battle Tower: BP for a won round in VAR_0x8005 (2, or 4 later on); the scripts add it to variable 0x5034
+    "facility_bp": (0x4B04, 0x781A, 0x4B04, 0x2A05, 0xD802, 0x2202, 0x801A, 0x4770, 0x2204, 0xE7FB),
     "save_pos": (0xB507, (0, 0x03005008), 0x6801, (2, 0x020370BC), 0x8812, 0x800A, 0x3102, (2, 0x020370BE), 0x8812, 0x800A, 0xBD07),
 }
 
 
-CALLNATIVE_HELPERS = {"facility_style": "UpcFacilitySetStyle", "save_pos": "UpcSetSavedPos", "box_name": "UpcBufferBoxName", "game_stat": "UpcGetGameStat",
+CALLNATIVE_HELPERS = {"facility_bp": "UpcFacilityBpAmount", "facility_style": "UpcFacilitySetStyle", "save_pos": "UpcSetSavedPos", "box_name": "UpcBufferBoxName", "game_stat": "UpcGetGameStat",
                       "enemy_best_stat": "UpcEnemyBestStat"}
 
 
