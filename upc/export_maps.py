@@ -287,6 +287,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     xs.hook_includes(tree)
     xs.install_helpers(tree)
     from . import hack_save_ids
+    srep["bad_egg_risk"] = hack_save_ids.bad_egg_report(tree)   # where they were stored in the original game
     srep["hack_save_ids"] = hack_save_ids.install(tree)  # the hack's own vars/flags get real storage
     # a map group can hold more than 255 maps (a hack that adds hundreds): the generated count table must not be bytes
     mj = tree / "tools/mapjson/mapjson.cpp"

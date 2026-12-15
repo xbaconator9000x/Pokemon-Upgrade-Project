@@ -116,3 +116,33 @@ u16 *UpcHackVarPointer(u16 id)
                       "    if (id >= FLAGS_COUNT && id < SPECIAL_FLAGS_START)\n        return UpcHackFlagPointer(id);\n", 1)
         ev.write_text(t)
     return len(vars_), len(flag_bytes)
+
+
+# FireRed's save layout (pokefirered): SaveBlock1 is followed by the PC boxes. Flags start at 0xEE0 and variables at
+# 0x1000 of SaveBlock1, so a hack id past their ends lands further into SaveBlock1 or in the boxes (Ash Gray's story
+# variables 0x6000 to 0x70xx sit in Boxes 2, 3 and 6: the cause of its Bad Eggs).
+FR_SB1, FR_STORAGE = 0x0202552C, 0x02029314
+BOX_MON, BOX_SLOTS = 80, 30
+
+
+def _where(addr: int) -> str:
+    if addr < FR_STORAGE:
+        return "other save data"
+    o = addr - (FR_STORAGE + 4)
+    box, slot = divmod(o // BOX_MON, BOX_SLOTS)
+    return f"Box {box + 1} slot {slot + 1}" if 0 <= box < 14 else "past the PC boxes"
+
+
+def bad_egg_report(tree: Path) -> dict:
+    """Where the hack's own variables and flags were stored in the original game. Those landing in the PC boxes
+    overwrite Pokemon there (Bad Eggs) and are overwritten by them; the port gives them their own storage."""
+    vars_, flag_bytes = collect(tree)
+    rows = {}
+    for v in vars_:
+        rows[f"var 0x{v:04X}"] = _where(FR_SB1 + 0x1000 + 2 * (v - 0x4000))
+    for b in flag_bytes:
+        rows[f"flags 0x{b << 3:04X}-0x{(b << 3) + 7:04X}"] = _where(FR_SB1 + 0xEE0 + b)
+    boxes = sorted({w for w in rows.values() if w.startswith("Box")})
+    return {"in_pc_boxes": sum(1 for w in rows.values() if w.startswith("Box")),
+            "in_other_save_data": sum(1 for w in rows.values() if w == "other save data"),
+            "boxes": sorted({w.split(" slot")[0] for w in boxes}), "ids": rows}

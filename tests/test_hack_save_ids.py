@@ -30,3 +30,12 @@ def test_install_adds_storage_and_routes_lookups(tmp_path):
     ev = (tree / "src/event_data.c").read_text()
     assert "return UpcHackVarPointer(id);" in ev and "return UpcHackFlagPointer(id);" in ev
     assert "0x5011,0x50C4,0x50DF" in (tree / "src/upc_hack_save.c").read_text()
+
+
+def test_bad_egg_report_matches_the_ash_gray_audit():
+    # patrickfcarey/pokemon-ashgray-bugfix audit/d1-var-classification.md: 0x6000 is Box 2's 28th slot,
+    # 0x6079 Box 3's first, 0x7014 Box 6's 11th
+    w = hack_save_ids._where
+    assert w(hack_save_ids.FR_SB1 + 0x1000 + 2 * (0x6000 - 0x4000)) == "Box 2 slot 28"
+    assert w(hack_save_ids.FR_SB1 + 0x1000 + 2 * (0x6079 - 0x4000)) == "Box 3 slot 1"
+    assert w(hack_save_ids.FR_SB1 + 0x1000 + 2 * (0x7014 - 0x4000)) == "Box 6 slot 11"

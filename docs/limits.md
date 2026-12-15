@@ -186,6 +186,16 @@ after it). Boot-tested through a long battle.
 The player's team is levelled to the challenge level (50, or 100 for open level) for each battle, up or down, as
 Unbound does, and gets its real levels back after it; the party choice therefore takes Pokemon of any level.
 
+### Bad Eggs from variables and flags past the end of the save
+
+Ash Gray's Bad Eggs have a known cause (patrickfcarey/pokemon-ashgray-bugfix, `audit/d1-var-classification.md`): its
+story variables 0x6000 to 0x70xx are past FireRed's variable table, and in FireRed's save they land in PC Boxes 2, 3
+and 6, so a Pokemon stored there and the story overwrite each other. The export now reports this for every hack
+(`bad_egg_risk` in the export report: each hack variable and flag, and the box and slot it shared in the original
+game; Ash Gray: 187 ids in Boxes 2, 3, 6, 7 and 8, matching the audit's slots). It is only meaningful for hacks that
+kept FireRed's save layout (CFRU hacks such as Unbound move their save). In the port these ids have their own
+storage (below), so this cause of Bad Eggs is gone.
+
 ### Variables and flags past the end of the save (fixed, December 2026)
 
 Unbound adds its own saved variables (0x5000 and up) and flags past FireRed's 0x8FF. The expansion did not check the
