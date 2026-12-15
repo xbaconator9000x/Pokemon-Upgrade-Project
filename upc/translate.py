@@ -671,7 +671,6 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             continue
         if c["name"] == "callnative":
             addr = c["args"].get("func", 0)
-            res.count(f"native 0x{addr:08X} calls")
             if addr not in NATIVE_RESULTS:
                 lines = None
                 if native.is_charselect(rom, addr):
@@ -689,7 +688,8 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             same = None if addr in NATIVE_RESULTS else native_equivalent(rom, addr)
             if same == "caught" and not (out and out[-1].startswith("\tsetvar VAR_0x8000, SPECIES_")):
                 same = None  # a species number with no match: asking about the raw number would check the wrong Pokemon
-            if same is None and native_constant_result(rom, addr) is None and addr not in NATIVE_RESULTS and any("VAR_RESULT" in str(x["args"]) or x["name"] in ("compare_var_to_value", "copyvar") for x in cmds[i + 1:i + 3]):
+            if same is None and native_constant_result(rom, addr) is None and addr not in NATIVE_RESULTS \
+                    and native.callnative_kind(rom, addr) is None and any("VAR_RESULT" in str(x["args"]) or x["name"] in ("compare_var_to_value", "copyvar") for x in cmds[i + 1:i + 3]):
                 res.count(f"native 0x{addr:08X} branch")
             if addr in NATIVE_RESULTS:  # the answer chosen by hand with --native-results
                 res.count("callnative_set_by_hand")
@@ -727,6 +727,7 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             # a call into the hack's own machine code, which a port does not carry: the address would point at nothing
             # in the new ROM. Do nothing, and drop the `waitstate` after it, since the code that ended the wait is gone.
             res.count("callnative_unported")
+            res.count(f"native 0x{c['args'].get('func', 0):08X} calls")
             out.append(f"\tnop @ UPC: callnative 0x{c['args'].get('func', 0):08X} is the hack's own code, not carried")
             i += 2 if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate" else 1
             continue
