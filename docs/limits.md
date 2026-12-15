@@ -202,13 +202,15 @@ The translator matches them by their code (as for Unbound) and writes helpers in
 - special 101 and 102 read and change a party Pokemon's HP (slot 15 is the whole party).
 - special 37 is its dynamic multichoice (a text pointer per option, 0 to 6), written as `dynmultipush`/`dynmultistack`.
 
-Of Ash Gray's 342 unnamed-special issues, 314 are now translated; the 28 left are specials 129, 86, 87, 74, 100, 79,
-81, 82, 83, 70 and 43, each used one to eight times. 70, 74 and 79 are a hardware-timer stopwatch (the Pallet Town
-house reads seconds from it) and 43 reads the D-pad; 129, 86, 87, 81, 82, 83 and 100 are not read yet.
+Of Ash Gray's 342 unnamed-special issues, 321 are now translated, including the stopwatch (specials 70, 74 and 79: two
+chained hardware timers that count seconds, used by Mom's berry errand in the Pallet Town house) and the A/B-held read (43).
+The 21 left are specials 81, 82 and 83 (screen effects at Kindle Road and Icefall Cave), 100, and 86, 87 and 129. The last
+three only set up or clear scratch memory of the hack's own (129 stores a text pointer a script loaded just before) and
+are left as no-ops; the others are not read.
 
 Boot-tested on an Ash Gray build: a new Pikachu loaded with special 6, given 50 Beauty, a held item (FireRed item 195),
 a move and 19 friendship, then written back, read back as 50, 195, 89 and species 25 (FireRed's number again, converted
-both ways). Not tested: the HP special, the dynamic multichoice in Ash Gray, and the moves going into a full set.
+both ways); the stopwatch read 3 seconds after a 180-frame wait. Not tested: the HP special, the dynamic multichoice in Ash Gray, and the moves going into a full set.
 
 ### Bad Eggs from variables and flags past the end of the save
 

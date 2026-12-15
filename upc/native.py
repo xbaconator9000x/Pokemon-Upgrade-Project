@@ -39,6 +39,10 @@ SPECIAL_SIGNATURES: dict[str, tuple] = {
     # (VAR_0x8004 = slot), edited, and written back by a second special 6; plus a party HP editor and a dynamic
     # multichoice kept in its own table. The hack works on the Pokemon's decrypted substructures; the helpers use
     # the expansion's Get/SetMonData on a copy instead.
+    "ab_held_ash": (0xB502, (0, 0x04000130), 0x8800, 0x43C0, 0x2103, 0x4008, 0xBD02,),
+    "ash_timer_start": (0xB500, (0, 0x04000108), 0x2100, 0x7101, 0x2184, 0x7181, 0x21C0, 0x0209, 0x8001,),
+    "ash_timer_read": (0xB500, (1, 0x04000108), 0x8888, 0xBD00,),
+    "ash_timer_resume": (0xB500, ("bl", 0xB500), (1, 0x0203F4DC), 0x2200, 0x7182, 0x880A, 0x8082, 0x2284, 0x7182,),
     "ash_mon_swap": (0xB5FE, (7, 0x0203F400), 0x683E, 0x687D, 0x432E, 0x2E00, 0xD03E, 0xE001,),
     "ash_get_ev": (0xB506, (2, 0x020370C2), 0x8811, (0, 0x0203F400), 0x290B, 0xDC03, 0x306C, 0x6800, 0x1840,),
     "ash_get_iv": (0xB50E, (2, 0x020370C2), 0x8811, (0, 0x0203F400), 0x2905, 0xDC0E, 0x3070, 0x6800, 0x231F,),
@@ -56,7 +60,7 @@ SPECIAL_SIGNATURES: dict[str, tuple] = {
     "ash_add_hp": (0xB51E, (1, 0x020370C0), 0x8848, 0x888B, 0x8809, 0x290F, 0xD014, 0x2905, 0xDCFE,),
 }
 SPECIAL_HELPERS = {"facility_pick": "UpcFacilityPickTrainer", "facility_intro": "UpcFacilityIntroText", "facility_streak": "UpcFacilityStreak", "facility_reduce": "UpcFacilityReduceParty", "choose_item": "UpcChooseItem", "follower_set": "UpcSetFollower", "follower_destroy": "UpcDestroyFollower", "follower_face": "UpcFaceFollower", "follower_check": "UpcCheckFollower", "math_sub": "UpcMathSubtract", "dyn_multi": "UPC_DYN_MULTI", "stop_se": "UpcStopSoundEffects", "math_add": "UpcMathAdd", "math_div": "UpcMathDivide", "time_of_day": "UpcGetTimeOfDay",
-                   "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld",
+                   "hour": "UpcGetHour", "weekday": "UpcGetDayOfWeek", "ab_held": "UpcGetABHeld", "ab_held_ash": "UpcGetABHeld", "ash_timer_start": "UpcAshTimerStart", "ash_timer_read": "UpcAshTimerRead", "ash_timer_resume": "UpcAshTimerStart",
                    "ash_mon_swap": "UpcAshMonSwap", "ash_get_ev": "UpcAshGetEV", "ash_get_iv": "UpcAshGetIV", "ash_get_friendship": "UpcAshGetFriendship", "ash_get_item": "UpcAshGetItem", "ash_add_ev": "UpcAshAddEV", "ash_add_friendship": "UpcAshAddFriendship", "ash_set_ball": "UpcAshSetBall", "ash_set_item": "UpcAshSetItem", "ash_set_species": "UpcAshSetSpecies", "ash_set_move": "UpcAshSetMove", "ash_get_species": "UpcAshGetSpecies", "dyn_multi_ash": "UPC_DYN_MULTI", "ash_get_hp": "UpcAshGetHP", "ash_add_hp": "UpcAshAddHP"}
 
 # the intro's character select: reads the buttons, steps a choice with left and right, A confirms (result 1)

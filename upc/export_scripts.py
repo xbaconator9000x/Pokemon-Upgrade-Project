@@ -1191,6 +1191,7 @@ void UpcListMenuResult(void)
 static struct Pokemon sUpcAshMon;
 static bool8 sUpcAshActive;
 static u8 sUpcAshSlot;
+static u32 sUpcAshTimerStart;
 // FireRed's species and item numbers (what the scripts hold) to the expansion's
 static const u16 sUpcFrSpecies[] = {/*SPECIES*/};
 static const u16 sUpcFrItem[] = {/*ITEMS*/};
@@ -1396,6 +1397,20 @@ void UpcAshAddHP(void)
         hp = add ? (hp + amount > max ? max : hp + amount) : (hp > amount ? hp - amount : 0);
         SetMonData(&gPlayerParty[i], MON_DATA_HP, &hp);
     }
+}
+""",
+    "UpcAshTimerStart": """
+// Ash Gray counts seconds with two chained hardware timers: special 70 starts them at 0, 79 restarts them from a stored count
+// (always 0 in its scripts) and 74 reads the seconds. Here the frame counter does the same job.
+void UpcAshTimerStart(void)
+{
+    sUpcAshTimerStart = gMain.vblankCounter1;
+}
+""",
+    "UpcAshTimerRead": """
+u16 UpcAshTimerRead(void)
+{
+    return (u32)(gMain.vblankCounter1 - sUpcAshTimerStart) * 100 / 5973;
 }
 """,
     "UpcMathSubtract": """
