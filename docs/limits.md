@@ -49,7 +49,9 @@ check is mGBA pressing buttons automatically for about four minutes of game time
   start sheet.
 - Overworld sprites a hack adds past FireRed's 152 are carried when the maps use them (`upc/export_newobjects.py`): each
   becomes `OBJ_EVENT_GFX_UPC_<n>` with its frames, its palette under a new tag, and the graphics info of the FireRed sprite
-  that shares its animation table and size. Unbound: 75 sprites, 900 or so map objects.
+  that shares its animation table and size. A sprite whose first frame (in its colours) and frame count match one the
+  expansion already has uses that one instead; checked against vanilla FireRed, 105 of its 152 sprites are found this
+  way. Unbound: none of its 75 match (three are recolours of the Biker), so all are added.
 - Species animations, trainer back animations and overworld sprite animations are not carried. Trainer back pictures are (a picture with another frame count is left alone). Tileset animations are not
   exported for new tilesets.
 - Interface art that `resolve` cannot find or match is left alone; see `skipped` and `not_located` in `resolve.json`.

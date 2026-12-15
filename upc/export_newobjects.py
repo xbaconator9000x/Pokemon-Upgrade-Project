@@ -18,6 +18,77 @@ from .export_tilesets import gba_pal_to_jasc, tiles_to_png
 from .rom import Rom
 
 FR_COUNT = 152
+
+
+def _frame_key(idx: bytes, w: int, h: int, colours: list[tuple[int, int, int]]) -> bytes:
+    """A frame as 5-bit colours (index 0 transparent), so the same picture matches whatever its palette order."""
+    out = bytearray()
+    for v in idx[:w * h]:
+        out += b"\xff\xff\xff" if v == 0 else bytes(c >> 3 for c in colours[v][:3]) if v < len(colours) else b"\xfe\xfe\xfe"
+    return bytes(w.to_bytes(2, "little") + h.to_bytes(2, "little") + out)
+
+
+def _hack_frame(raw: bytes, w: int, h: int) -> bytes:
+    """4bpp tiles in row order -> one index per pixel."""
+    tw = w // 8
+    px = bytearray(w * h)
+    for t in range(len(raw) // 32):
+        tx, ty = t % tw, t // tw
+        for k in range(32):
+            b = raw[t * 32 + k]
+            x, y = tx * 8 + (k % 4) * 2, ty * 8 + k // 4
+            if y < h:
+                px[y * w + x], px[y * w + x + 1] = b & 15, b >> 4
+    return bytes(px)
+
+
+def _bgr555(pal: bytes) -> list[tuple[int, int, int]]:
+    out = []
+    for i in range(0, len(pal) - 1, 2):
+        c = pal[i] | pal[i + 1] << 8
+        out.append(((c & 31) << 3, (c >> 5 & 31) << 3, (c >> 10 & 31) << 3))
+    return out
+
+
+def _tree_sprites(tree: Path, m: dict) -> dict[bytes, tuple[str, int]]:
+    """The expansion's own overworld sprites by their first frame: key -> (graphics constant, frame count)."""
+    from PIL import Image
+    out: dict[bytes, tuple[str, int]] = {}
+    infos = m["info"]
+    for const, info_name in m["ptrs"].items():
+        info = infos.get(info_name)
+        if not info:
+            continue
+        tag, table, w, h = info
+        frames = m["tables"].get(table)
+        if not frames or frames[0][0] not in m["pics"]:
+            continue
+        png = tree / m["pics"][frames[0][0]]
+        palf = m["tagpal"].get(tag)
+        try:
+            im = Image.open(png)
+            if im.mode != "P":
+                continue
+            colours = None
+            if palf and (tree / palf).exists():
+                lines = (tree / palf).read_text().split()
+                vals = [int(x) for x in lines[3:3 + 48]]
+                colours = [tuple(vals[k:k + 3]) for k in range(0, len(vals), 3)]
+            if not colours:
+                p = im.getpalette() or []
+                colours = [tuple(p[k:k + 3]) for k in range(0, min(len(p), 48), 3)]
+            fi = max(frames[0][3], 0)
+            per_row = im.width // w
+            if per_row == 0:
+                continue
+            x, y = (fi % per_row) * w, (fi // per_row) * h
+            if y + h > im.height:
+                continue
+            idx = im.crop((x, y, x + w, y + h)).tobytes()
+        except Exception:
+            continue
+        out.setdefault(_frame_key(idx, w, h, colours), (const, len(frames)))
+    return out
 PAL_TAG_BASE = 0x3000   # clear of the expansion's 0x1100 to 0x11FF object palette tags
 
 
@@ -87,12 +158,20 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
 
     consts, pics, tables, infos, ptrs, pals, palregs = [], [], [], [], [], [], []
     renames: dict[int, str] = {}
+    existing: dict[int, str] = {}   # hack sprites the expansion already has (same picture and frame count)
+    own = _tree_sprites(tree, m)
     for i in sorted(used):
         g = gfx.get(i)
         if not g or not g["pics"] or info_at.get(i) is None:
             rep["skipped"][i] = "no graphics entry"
             continue
         pal = g.get("pal") or _find_palette(rom, g["tag"])
+        if pal is not None:
+            key = _frame_key(_hack_frame(rom.raw(g["pics"][0], g["size"]), g["w"], g["h"]), g["w"], g["h"], _bgr555(pal))
+            hit = own.get(key)
+            if hit and hit[1] == len(g["pics"]):
+                existing[i] = hit[0]
+                continue
         body = template(i)
         if pal is None or body is None:
             rep["skipped"][i] = "no palette" if pal is None else "no FireRed sprite of that size"
@@ -128,7 +207,11 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         palregs.append(f"    {{gObjectEventPal_{name}, {tag}}},")
         renames[i] = const
         rep["added"].append(i)
-    if not renames or dry_run:
+    rep["existing"] = existing
+    if dry_run:
+        return rep
+    _rename_objects(used, existing)
+    if not renames:
         return rep
     # constants: graphics ids before NUM_OBJ_EVENT_GFX, palette tags at the end
     ev = tree / "include/constants/event_objects.h"
@@ -155,11 +238,15 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     k = t.index("sObjectEventSpritePalettes[] = {")
     end = t.index("    {NULL,", k)
     mv.write_text(t[:end] + "\n".join(palregs) + "\n" + t[end:])
-    for i, const in renames.items():
-        for f in used[i]:
-            mj = json.loads(f.read_text())
-            for o in mj.get("object_events") or []:
-                if str(o.get("graphics_id")) == str(i):
-                    o["graphics_id"] = const
-            f.write_text(json.dumps(mj, indent=2) + "\n")
+    _rename_objects(used, renames)
     return rep
+
+
+def _rename_objects(used: dict[int, list[Path]], names: dict[int, str]) -> None:
+    for f in {f for i in names for f in used[i]}:
+        mj = json.loads(f.read_text())
+        for o in mj.get("object_events") or []:
+            g = str(o.get("graphics_id"))
+            if g.isdigit() and int(g) in names:
+                o["graphics_id"] = names[int(g)]
+        f.write_text(json.dumps(mj, indent=2) + "\n")
