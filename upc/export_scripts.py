@@ -771,6 +771,7 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "script_pokemon_util.h"
 #include "constants/battle_frontier.h"
 #include "constants/script_menu.h"
+#include "move.h"
 #include "constants/frontier_util.h"
 #include "constants/battle_frontier_trainers.h"
 #include "pokemon_storage_system.h"
@@ -996,6 +997,28 @@ void UpcFacilityBattle(void)
     TRAINER_BATTLE_PARAM.opponentA = sUpcFacilityTrainer;
     ctx.scriptPtr = sFacility;
     DoFacilityTrainerBattle(&ctx);
+    if (VarGet(0x50C4) == 0x12)   // Metronome Battle Rooms: every Pokemon knows only Metronome (restored after)
+    {
+        u32 i, k, side;
+        u16 move = MOVE_METRONOME;
+        u8 pp = GetMovePP(MOVE_METRONOME) * 2;
+
+        for (side = 0; side < 2; side++)
+        {
+            for (i = 0; i < PARTY_SIZE; i++)
+            {
+                struct Pokemon *mon = side ? &gParties[B_TRAINER_OPPONENT_A][i] : &gPlayerParty[i];
+
+                if (GetMonData(mon, MON_DATA_SPECIES) == SPECIES_NONE)
+                    continue;
+                for (k = 0; k < MAX_MON_MOVES; k++)
+                {
+                    SetMonData(mon, MON_DATA_MOVE1 + k, &move);
+                    SetMonData(mon, MON_DATA_PP1 + k, &pp);
+                }
+            }
+        }
+    }
 }
 
 // After UpcFacilityBattle: TRUE if the player lost (the streak ends), FALSE if they won (the streak goes up).

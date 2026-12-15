@@ -35,8 +35,10 @@ class Song:
         return min(s for s, _ in self.segments), max(e for _, e in self.segments)
 
 
-def scan_track(r: bytes, start: int, limit: int = 0x4000):
-    """Walk one track or pattern from `start`. Returns (end, pointer_slots, targets, pattern_targets)."""
+def scan_track(r: bytes, start: int, limit: int = 0x4000, pattern: bool = True):
+    """Walk one track or pattern from `start`. Returns (end, pointer_slots, targets, pattern_targets).
+    PEND ends a pattern; in a track that was not called as a pattern the player ignores it and carries on (Unbound's
+    battle songs have stray PENDs), so `pattern=False` walks past it."""
     o, slots, goto, patt = start, [], [], []
     voices = scan_track.voices = set()
     n = len(r)
@@ -44,7 +46,7 @@ def scan_track(r: bytes, start: int, limit: int = 0x4000):
         b = r[o]
         if b == 0xB1:                       # FINE
             return o + 1, slots, goto, patt
-        if b == 0xB4:                       # PEND
+        if b == 0xB4 and pattern:           # PEND
             return o + 1, slots, goto, patt
         if b in (0xB2, 0xB3):               # GOTO / PATT
             t = u32(r, o + 1)
@@ -79,23 +81,23 @@ def read_song(r: bytes, header: int) -> Song:
         if not is_ptr(p, size):
             s.problems.append("bad track pointer")
             return s
-        queue.append(p - ROM_BASE)
+        queue.append((p - ROM_BASE, False))
     junk = {header, s.voicegroup - ROM_BASE}      # a track that jumps into the header or voice table is a bug in the song
     while queue:
-        a = queue.pop()
-        if a in seen:
+        a, is_pattern = queue.pop()
+        if (a, is_pattern) in seen:
             continue
         if a in junk and a != header:
             s.problems_soft = getattr(s, "problems_soft", []) + ["jump into the voice table"]
             continue
-        seen.add(a)
-        end, slots, goto, patt = scan_track(r, a)
+        seen.add((a, is_pattern))
+        end, slots, goto, patt = scan_track(r, a, pattern=is_pattern)
         s.voices |= scan_track.voices
         s.segments.append((a, end))
         s.slots += slots
-        for t in goto + patt:
+        for t, as_pattern in [(t, is_pattern) for t in goto] + [(t, True) for t in patt]:
             if is_ptr(t, size):
-                queue.append(t - ROM_BASE)
+                queue.append((t - ROM_BASE, as_pattern))
             else:
                 s.problems.append("bad jump target")
     s.slots = sorted(set(s.slots))

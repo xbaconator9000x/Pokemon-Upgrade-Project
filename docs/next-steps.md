@@ -79,12 +79,11 @@ feature in the expansion, not a translation fix.
 
 ## Found during the Battle Tower work (December 2026), not fixed
 
-- **The move Metronome can freeze a battle in the Unbound port.** Tried for the Metronome Battle Rooms (every Pokemon
-  given only Metronome): the player's Metronome worked, but twice the game stopped while printing the opponent's
-  "Waggling a finger let it use ..." (after Discharge once, and before the move once). The text stops mid-word, so the
-  game is stuck in a loop, not waiting. Not seen with other moves. Look at `GetMetronomeMove` /
-  `RandomUniformExcept` with the hack's exported move table (a move whose effect makes every pick invalid, or a called
-  move's script that never ends). Until then the Metronome rooms run as ordinary battles.
+- **Fixed (December 2026): battles froze in the Unbound port.** It looked like Metronome, but it was the battle music.
+  Unbound's Battle Tower song has a stray PEND in a main track; the player ignores it there, but the music exporter
+  stopped copying the track at it, so the rest of the track and its GOTO were left behind and the track ran into
+  garbage after a while, which hung the sound code inside VBlank. `m4a.scan_track` now only stops at PEND inside a
+  pattern. Found by sampling the CPU in the frozen state (mGBA built from /tmp/mgbah, `boot16pc`).
 - **Multi battles** (Unbound's style 2 and up, trainer 920 as partner) run as singles against one generated trainer.
 - **Battle Points** are not awarded.
 

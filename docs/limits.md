@@ -169,8 +169,10 @@ show Unbound's options. A win was played through (test build with weakened oppon
 opponent is announced and a new trainer comes in, battle after battle.
 
 Not done: the rules picked in those menus (tiers such as Smogon OU, inverse battles, music) are not enforced; the
-multi partner (920) battles as an ordinary generated trainer; Metronome rooms are ordinary battles (giving every
-Pokemon only Metronome froze some battles, see docs/next-steps.md); Battle Points.
+multi partner (920) battles as an ordinary generated trainer; Battle Points.
+
+Metronome Battle Rooms: every Pokemon on both sides knows only Metronome for the battle (the real moves come back
+after it). Boot-tested through a long battle.
 
 The player's team is levelled to the challenge level (50, or 100 for open level) for each battle, up or down, as
 Unbound does, and gets its real levels back after it; the party choice therefore takes Pokemon of any level.

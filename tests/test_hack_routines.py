@@ -147,3 +147,13 @@ def test_cfru_list_menu_becomes_dynmultistack():
     assert got[3:7] == ["\tdynmultipush UpcList_6_0, 0", "\tdynmultipush UpcList_6_1, 1",
                         "\tdynmultistack 0, 0, FALSE, 6, FALSE, 0, DYN_MULTICHOICE_CB_NONE",
                         "\tspecial UpcListMenuResult"]
+
+
+def test_pend_in_a_main_track_does_not_end_it():
+    from upc import m4a
+    # header: 1 track, voicegroup, track at 0x10; track: VOL, PEND (stray), wait, GOTO back to 0x10
+    r = bytearray(0x40)
+    r[0:4] = bytes([1, 0, 0, 0]); r[4:8] = (0x08000030).to_bytes(4, "little"); r[8:12] = (0x08000010).to_bytes(4, "little")
+    r[0x10:0x1B] = bytes([0xBE, 0x40, 0xB4, 0x80, 0xB2]) + (0x08000010).to_bytes(4, "little") + b"\xb1\xb1"
+    s = m4a.read_song(bytes(r), 0)
+    assert s.segments == [(0x10, 0x19)] and s.slots == [0x15]
