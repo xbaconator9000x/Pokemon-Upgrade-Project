@@ -26,6 +26,22 @@ from .rom import Rom
 EVO_FRIENDSHIP = "{IF_MIN_FRIENDSHIP, FRIENDSHIP_EVO_THRESHOLD}"
 
 
+# --modernise: the vanilla ROM. Species whose data the hack left as in vanilla FireRed are skipped, so they keep the
+# expansion's modern learnsets, evolutions and compatibility.
+BASE: Rom | None = None
+
+
+def _same_as_base(reader, rom_value_by_sid: dict) -> set:
+    """Species ids whose value from `reader` is the same in the vanilla ROM."""
+    if BASE is None:
+        return set()
+    try:
+        base = reader(BASE)
+    except Exception:  # noqa: BLE001 - no delta then
+        return set()
+    return {sid for sid, v in rom_value_by_sid.items() if base.get(sid) == v}
+
+
 def _resolver(tree: Path, header: str, prefix: str, kind: str):
     """ROM id -> the expansion's constant name: through its alias lines, then by ignoring underscores
     (MOVE_SMELLING_SALT is MOVE_SMELLINGSALT there). None when the expansion has no such constant."""
@@ -85,6 +101,8 @@ def export_level_up(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     sp, mv, _ = _maps(rom, tree)
     rep: dict = {"unmapped": []}
     rom_lists = fd.read_level_up(rom)
+    for sid in _same_as_base(fd.read_level_up, rom_lists):
+        rom_lists.pop(sid)
     by_name = {}
     ids = species_names.data_ids(rom, tree, sp, rom_lists)
     for sid, lst in rom_lists.items():
@@ -137,6 +155,8 @@ def export_egg_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {"unmapped": []}
     eggs = {}
     rom_eggs = fd.read_egg_moves(rom)
+    for sid in _same_as_base(fd.read_egg_moves, rom_eggs):
+        rom_eggs.pop(sid)
     ids = species_names.data_ids(rom, tree, sp, rom_eggs)
     # clear added species' egg moves only when the list read is one that covers added species
     longer = any(i >= firered.NUM_SPECIES for i in rom_eggs)
@@ -267,6 +287,8 @@ def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {"unmapped": []}
     want = {}
     rom_evos = fd.read_evolutions(rom)
+    for sid in _same_as_base(fd.read_evolutions, rom_evos):
+        rom_evos.pop(sid)
     ids = species_names.data_ids(rom, tree, sp, rom_evos)
     expanded = max(rom_evos, default=0) >= firered.NUM_SPECIES
 
@@ -338,12 +360,16 @@ def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                           "a format upc reads: the expansion's lists are kept")
         return _finish(rep)
     tm, (_, tut) = fd.read_tmhm_learnsets(rom), fd.read_tutors(rom)
+    same = set()
+    if BASE is not None:
+        blu, btm, (_, btut) = fd.read_level_up(BASE), fd.read_tmhm_learnsets(BASE), fd.read_tutors(BASE)
+        same = {sid for sid in range(1, firered.NUM_SPECIES) if (lu.get(sid), tm[sid], tut[sid]) == (blu.get(sid), btm[sid], btut[sid])}
     path = tree / "src/data/pokemon/all_learnables.json"
     data = json.loads(path.read_text())
     changed = False
     for sid in range(1, firered.NUM_SPECIES):
         n = sp(sid)
-        if not n:
+        if not n or sid in same:
             continue
         ids = {m for _, m in lu[sid]} | set(tm[sid]) | set(tut[sid])
         names = set()
@@ -392,6 +418,8 @@ def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     _, mv, _ = _maps(rom, tree)
     rep: dict = {"unmapped": []}
     moves = fd.read_tmhm_moves(rom)
+    if BASE is not None and fd.read_tmhm_moves(BASE) == moves:
+        return {"skipped": "--modernise: the TM and HM moves are vanilla FireRed's"}
     names = []
     for m in moves:
         n = mv(m)

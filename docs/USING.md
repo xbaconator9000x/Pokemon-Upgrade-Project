@@ -116,3 +116,17 @@ it, so look at these). A line with "size ... check it" means the hack's data is 
   still apply on top.
 
 Everything else that doesn't carry is in [limits.md](limits.md).
+
+## Faithful or modernised data (`--modernise`)
+
+By default the port is faithful: every species, move, item, learnset and evolution value is taken from the ROM, so a
+FireRed hack comes out with FireRed's numbers even where the hack never touched them (Gen 3 stats, typings and move
+data). The engine still brings its own features: the physical/special split (each move keeps the expansion's
+category), abilities, Fairy as a type, newer mechanics.
+
+`--modernise` (on `port`, or `export` with `--base`) compares the ROM with vanilla FireRed and carries only what the
+hack changed. Everything else keeps the expansion's modern data: newer base stats and typings, learnsets, move power,
+accuracy and flags, evolutions. Where the hack changed something, its value wins. Ash Gray with the community fixes,
+fields written: species types 15 -> 1, abilities 104 -> 1, move accuracy 47 -> 4 (and none of the move flags), level-up
+learnsets 382 -> 194, evolutions 46 -> 14.
+

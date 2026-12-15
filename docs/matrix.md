@@ -11,6 +11,7 @@ is the share of black pixels in the last screenshot). Size is the last byte of t
 | FireRed v1.1 (clean) | 419 (0) | 624 | 385/386 | 353/354 | 302/306 | 0 | 0 | ok | ok | ok | 16,801,976 (50.1%) | 16,752,456 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr11/original.png), [converted](matrix/fr11/converted.png), [scene](matrix/fr11/scene.png) |
 | LeafGreen v1.1 (clean) | 419 (0) | 624 | 385/386 | 350/354 | 294/306 | 0 | 0 | ok | ok | ok | 16,801,388 (50.1%) | 16,753,044 | picture shown, 97% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/lg11/original.png), [converted](matrix/lg11/converted.png), [scene](matrix/lg11/scene.png) |
 | Ash Gray 4.5.3 | 544 (125) | 624 | 388/389 | 350/354 | 284/308 | 0 | 2 | ok | ok | ok | 17,407,692 (51.9%) | 16,146,740 | picture shown, 65% same as original at that frame (original ok) | 50 colours, 45% black | [original](matrix/ashgray/original.png), [converted](matrix/ashgray/converted.png), [scene](matrix/ashgray/scene.png) |
+| Ash Gray 4.5.3 + community fixes | 544 (125) | 624 | 388/389 | 350/354 | 284/308 | 0 | 2 | ok | ok | ok | 17,407,704 (51.9%) | 16,146,728 | picture shown, 65% same as original at that frame (original ok) | 50 colours, 45% black | [original](matrix/ashgrayfix/original.png), [converted](matrix/ashgrayfix/converted.png), [scene](matrix/ashgrayfix/scene.png) |
 | Rocket Edition | 419 (0) | 624 | 384/386 | 476/485 | 289/313 | 11 | 12 | ok | ok | ok | 18,515,768 (55.2%) | 15,038,664 | picture shown, 100% same as original at that frame (original ok) | 50 colours, 1% black | [original](matrix/rocket/original.png), [converted](matrix/rocket/converted.png), [scene](matrix/rocket/scene.png) |
 | Unbound 2.1.1+ | 639 (222) | 624 | 1132/1270 | 688/957 | 596/690 | 491 | 1356 | ok | ok | ok | 30,988,268 (92.4%) | 2,566,164 | picture shown, 40% same as original at that frame (original ok) | 45 colours, 80% black | [original](matrix/unbound/original.png), [converted](matrix/unbound/converted.png), [scene](matrix/unbound/scene.png) |
 | Ultra Violet 1.22 (file as supplied) (same file as fr11) | 419 (0) | 624 | 385/386 | 353/354 | 302/306 | 0 | 0 | ok | ok | ok | 16,801,976 (50.1%) | 16,752,456 | picture shown, 91% same as original at that frame (original ok) | 44 colours, 22% black | [original](matrix/fr11/original.png), [converted](matrix/fr11/converted.png), [scene](matrix/fr11/scene.png) |
@@ -84,6 +85,22 @@ pokemon, move and item data     619,960     619,960          +0
 map headers and events          96,000      74,060     +21,940
 total                       17,405,472  16,799,756    +605,716
 free below 32 MB            16,148,960
+```
+
+### Ash Gray 4.5.3 + community fixes
+
+```
+built        base       added
+code and other               4,353,546   4,730,623    -377,077
+graphics                     4,241,234   4,276,334     -35,100
+voicegroups and cries        2,969,664   2,967,332      +2,332
+scripts, text and movement   2,247,203   1,901,750    +345,453
+map layouts and tilesets     2,189,137   1,539,597    +649,540
+songs                          688,740     690,100      -1,360
+pokemon, move and item data     619,960     619,960          +0
+map headers and events          96,000      74,060     +21,940
+total                       17,405,484  16,799,756    +605,728
+free below 32 MB            16,148,948
 ```
 
 ### Rocket Edition

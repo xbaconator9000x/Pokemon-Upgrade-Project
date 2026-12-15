@@ -5,7 +5,8 @@ you which of these your ROM runs into.
 
 ## The hack ports
 
-Odyssey 4.1.1, Ash Gray 4.5.3, Rocket Edition and Unbound 2.1.1 build and boot; `docs/matrix.md` has the latest run of each, with screenshots. None has been played through. The boot
+Odyssey 4.1.1, Ash Gray 4.5.3 (as released, and with patrickfcarey's community bug-fix patch, which `matrix.py`
+fetches and applies), Rocket Edition and Unbound 2.1.1 build and boot; `docs/matrix.md` has the latest run of each, with screenshots. None has been played through. The boot
 check is mGBA pressing buttons automatically for about four minutes of game time, and this is what it ran into:
 
 - Unbound: the new game intro now runs through to the overworld (8 December 2026; it used to stop on the intro background).

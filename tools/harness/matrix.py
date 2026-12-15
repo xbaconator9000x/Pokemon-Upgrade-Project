@@ -39,6 +39,7 @@ ROMS = [
     ("fr11", "FireRed v1.1 (clean)", "fr11.gba"),
     ("lg11", "LeafGreen v1.1 (clean)", "lg11.gba"),
     ("ashgray", "Ash Gray 4.5.3", "ashgray.gba"),
+    ("ashgrayfix", "Ash Gray 4.5.3 + community fixes", "ashgray-bugfix.gba"),
     ("rocket", "Rocket Edition", "rocket.gba"),
     ("unbound", "Unbound 2.1.1+", "unbound.gba"),
     ("uv122", "Ultra Violet 1.22 (file as supplied)", "uv122.gba"),
@@ -68,6 +69,11 @@ def prepare(src: Path, dst: Path) -> None:
     cp("*Rocket Edition*.gba", "rocket.gba")
     cp("*.gba", "lg11.gba", unzip("*Leaf Green*V1.1*.zip"))
     cp("*.gba", "uv122.gba", unzip("*Ultra Violet*.zip"))
+    # Ash Gray with the community bug-fix patch (patrickfcarey/pokemon-ashgray-bugfix, MIT): crash and softlock fixes
+    fix = Path(tempfile.mkdtemp(prefix="matrix_ashfix_"))
+    if subprocess.run(["git", "clone", "-q", "--depth", "1", "https://github.com/patrickfcarey/pokemon-ashgray-bugfix", str(fix)]).returncode == 0:
+        subprocess.run([sys.executable, str(REPO / "tools/apply_patch.py"), str(dst / "fr10.gba"), str(fix / "patches/ashgray-fork.ips"),
+                        str(dst / "ashgray-bugfix.gba")], check=True)
     for pat, out in (("*Unbound*.zip", "unbound.gba"), ("*Odyssey*.zip", "odyssey.gba")):
         d = unzip(pat)
         ups = next(d.rglob("*.ups"))

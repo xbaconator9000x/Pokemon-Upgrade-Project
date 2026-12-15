@@ -144,11 +144,21 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))
         step("maps", lambda: export_maps.export_maps(rom, firered.read_maps(rom), tree, only, scripts=not a.no_scripts, tilesets=a.tilesets, remap_behaviors=not a.raw_behaviors))
+    modern = None
+    if getattr(a, "modernise", False):
+        # carry only what the hack changed from vanilla FireRed; the rest keeps the expansion's modern data
+        if not a.base:
+            print("error: --modernise needs --base vanilla.gba", file=sys.stderr)
+            return 2
+        from .rom import Rom as _Rom
+        from . import export_learnsets as _el
+        modern = _Rom(Path(a.base).read_bytes())
+        _el.BASE = modern
     data = [k for k in ("species", "moves", "items") if getattr(a, k)]
     if data:
         from . import export_species
         for k in data:
-            step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry))
+            step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=modern))
     if (a.maps or a.all) and not a.no_scripts and not dry and "failed" not in report.get("maps", {}):
         from . import sanitize
         step("sanitize", lambda: sanitize.sanitize(tree, only=set((report.get("maps") or {}).get("written_maps") or []) or None))
@@ -403,7 +413,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '')
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise)
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -423,6 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("rom", help="the FireRed or LeafGreen game or hack (.gba)")
     p.add_argument("out_dir", help="a new or empty folder for the result (an existing expansion tree made earlier also works)")
     p.add_argument("--no-build", action="store_true", help="stop after the export and resolve; do not build")
+    p.add_argument("--modernise", action="store_true", help="carry only the species, move, item, learnset and evolution data the hack changed from vanilla FireRed; everything else keeps the expansion's modern values")
     p.add_argument("--dev", action="store_true", help="build the developer build (stops on a blue error screen when a script misbehaves) instead of the release build")
     p.add_argument("--keep-cries", action="store_true", help="keep the expansion's own cries instead of carrying the hack's")
     p.add_argument("--keep-all-species", action="store_true", help="keep every species the expansion has (otherwise families the hack has no member of are switched off to save space)")
@@ -473,6 +484,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data", action="store_true", help="every data exporter: --species --moves --items --effects --graphics --learnsets --evolutions --text")
     p.add_argument("--all", action="store_true", help="everything: all maps with scripts and tilesets, trainers, and every --data exporter")
     p.add_argument("--learnsets", action="store_true", help="write level-up learnsets, egg moves and TM/HM/tutor compatibility")
+    p.add_argument("--modernise", action="store_true", help="with --base: carry only the species, move, item, learnset and evolution data the hack changed from vanilla FireRed; the rest keeps the expansion's modern values (Fairy types, newer stats and learnsets)")
     p.add_argument("--encounters", action="store_true", help="write wild encounters (land, water, rock smash, fishing) into wild_encounters.json")
     p.add_argument("--music", action="store_true", help="carry over songs the hack added or edited (exact bytes) into data/upc_music.s and the song table")
     p.add_argument("--base", help="the vanilla ROM the hack is built on; lets --music find songs edited in place")
