@@ -16,3 +16,6 @@ Test ROMs live in the private repo xbaconator9000x/TESTING-ENVIRONMENT (patches 
 - `scene.keys`: Start, then A every 20 frames for 4 minutes of game time, with screenshots at 6000, 10000 and 14000. Key scripts
   must not contain comments (the parser reads every word).
 - LeafGreen ROMs build with `make leafgreen` (output `pokeleafgreen.gba`); port.sh and matrix.py choose that from the game code.
+- `boot16pc.c`: `boot16` that, after the key script ends, samples the CPU (PC, LR, R0 in system mode) for 4,000 steps and
+  dumps IWRAM to /tmp/iwram.bin. For a frozen game: map the PCs and the music players' track pointers with the build's
+  `.map`. Build: `gcc -O2 -DENABLE_VFS -DUSE_PNG -DUSE_ZLIB -DM_CORE_GBA -o boot16pc boot16pc.c -I<mgba>/include -I<mgba>/bld/include <mgba>/bld/libmgba.a -lz -lpng -lm -lpthread`.
