@@ -493,3 +493,17 @@ def read_pic_coords(rom: Rom, count: int = NUM_SPECIES) -> dict[int, dict]:
         for i in range(count + 1):
             out[i][which] = (rom.u8(o + COORD_STRIDE * i), rom.u8(o + COORD_STRIDE * i + 1))
     return out
+
+
+def changed_vanilla_objects(rom: Rom, base: Rom, count: int = 152) -> set[int]:
+    """The ids of FireRed's own overworld sprites that the hack redrew or recoloured (picture, size or palette)."""
+    a, b = read_object_graphics(rom, count), read_object_graphics(base, count)
+    out = set()
+    for i in range(count):
+        x, y = a.get(i), b.get(i)
+        if not x or not y or not x["pics"] or not y["pics"]:
+            continue
+        if (x["w"], x["h"], x["size"], len(x["pics"])) != (y["w"], y["h"], y["size"], len(y["pics"])) or x["pal"] != y["pal"] \
+                or any(rom.raw(p, x["size"]) != base.raw(q, y["size"]) for p, q in zip(x["pics"], y["pics"])):
+            out.add(i)
+    return out

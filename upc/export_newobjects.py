@@ -120,11 +120,13 @@ def _used_ids(tree: Path) -> dict[int, list[Path]]:
     return out
 
 
-def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None = None) -> dict:
     tree = Path(tree)
     rep: dict = {"added": [], "skipped": {}}
     used = _used_ids(tree)
-    if not used:
+    changed = firered_gfx.changed_vanilla_objects(rom, base) if base is not None else set()
+    rep["recoloured_vanilla"] = sorted(changed)
+    if not used and not changed:
         return rep
     names = json.loads((Path(__file__).parent / "data" / "frlg_objgfx.json").read_text())["gfx"]
     paged = firered_gfx.paged_object_graphics(rom)
@@ -162,7 +164,8 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     renames: dict[int, str] = {}
     existing: dict[int, str] = {}   # hack sprites the expansion already has (same picture and frame count)
     own = _tree_sprites(tree, m)
-    for i in sorted(used):
+    replaced: dict[int, str] = {}   # FireRed's own sprites the hack changed: the original constant is repointed
+    for i in sorted(set(used) | changed):
         g = gfx.get(i)
         if not g or not g["pics"] or info_at.get(i) is None:
             rep["skipped"][i] = "no graphics entry"
@@ -172,7 +175,8 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             key = _frame_key(_hack_frame(rom.raw(g["pics"][0], g["size"]), g["w"], g["h"]), g["w"], g["h"], _bgr555(pal))
             hit = own.get(key)
             if hit and hit[1] == len(g["pics"]):
-                existing[i] = hit[0]
+                if i in used:
+                    existing[i] = hit[0]
                 continue
         body = template(i)
         if pal is None or body is None:
@@ -205,20 +209,27 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         b = re.sub(r"\.height\s*=\s*\d+", f".height = {h}", b)
         b = re.sub(r"\.tileTag\s*=\s*\w+", ".tileTag = TAG_NONE", b)
         infos.append(f"const struct ObjectEventGraphicsInfo gObjectEventGraphicsInfo_{name} = {{{b}\n}};")
-        ptrs.append(f"    [{const}] = &gObjectEventGraphicsInfo_{name},")
         palregs.append(f"    {{gObjectEventPal_{name}, {tag}}},")
-        renames[i] = const
+        if i in changed:
+            orig = names.get(str(i), "")
+            orig = orig + "_FRLG" if orig + "_FRLG" in m["ptrs"] else orig
+            replaced[i] = orig
+            ptrs.append(f"@{orig}=gObjectEventGraphicsInfo_{name}")
+        else:
+            ptrs.append(f"    [{const}] = &gObjectEventGraphicsInfo_{name},")
+            renames[i] = const
         rep["added"].append(i)
     rep["existing"] = existing
     if dry_run:
         return rep
     _rename_objects(used, existing)
-    if not renames:
+    if not renames and not replaced:
         return rep
     # constants: graphics ids before NUM_OBJ_EVENT_GFX, palette tags at the end
     ev = tree / "include/constants/event_objects.h"
     t = ev.read_text()
-    t = t.replace("    NUM_OBJ_EVENT_GFX,", "".join(f"    {c},\n" for c in renames.values()) + "    NUM_OBJ_EVENT_GFX,", 1)
+    if renames:
+        t = t.replace("    NUM_OBJ_EVENT_GFX,", "".join(f"    {c},\n" for c in renames.values()) + "    NUM_OBJ_EVENT_GFX,", 1)
     t = t.rstrip()
     t = t[:t.rfind("#endif")] + "\n".join(consts) + "\n\n" + t[t.rfind("#endif"):] + "\n"
     ev.write_text(t)
@@ -233,8 +244,12 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     k = t.index("gObjectEventGraphicsInfoPointers[")
     end = t.index("\n};", k)
     line = t.rfind("\n", 0, k) + 1   # the infos are defined after this file is included: declare them first
-    ext = "".join(f"extern const struct ObjectEventGraphicsInfo gObjectEventGraphicsInfo_Upc{i};\n" for i in renames)
-    pp.write_text(t[:line] + ext + t[line:end] + "\n" + "\n".join(ptrs) + t[end:])
+    ext = "".join(f"extern const struct ObjectEventGraphicsInfo gObjectEventGraphicsInfo_Upc{i};\n" for i in list(renames) + list(replaced))
+    body = t[line:end]
+    for p_ in [x for x in ptrs if x.startswith("@")]:
+        orig, new = p_[1:].split("=")
+        body, n = re.subn(rf"(\[{re.escape(orig)}\]\s*=\s*)&\w+", rf"\g<1>&{new}", body)
+    pp.write_text(t[:line] + ext + body + "\n" + "\n".join(x for x in ptrs if not x.startswith("@")) + t[end:])
     mv = tree / "src/event_object_movement.c"
     t = mv.read_text()
     k = t.index("sObjectEventSpritePalettes[] = {")
