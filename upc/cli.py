@@ -300,7 +300,7 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     for d in res["failed"]:
         print(f"new game: could not apply {d} (the expansion source did not match what the resolver expects)")
     for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run):
-        print(f"engine default: {c} (a retail game has no developer quickstart)")
+        print(f"engine default: {c} (retail behaviour)")
     from . import resolve_strings
     sres = resolve_strings.apply(Path(a.tree), resolve_strings.changed_strings(hack, base, Path(a.map).read_text()), a.dry_run)
     print(f"text: {len(sres['written'])} strings the hack rewrote {'would be' if a.dry_run else 'are'} carried over, "

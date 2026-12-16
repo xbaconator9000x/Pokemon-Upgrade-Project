@@ -399,15 +399,21 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
 
 def resolve_engine_defaults(tree: Path, dry_run: bool = False) -> list[str]:
     """Engine features a retail game never had, switched off: the expansion's developer quickstart (SELECT on the title screen
-    starts a new game and draws a prompt over the title). Returns what changed."""
+    starts a new game and draws a prompt over the title). And a feature every Game Boy Advance game had that the expansion
+    drops by default: SELECT swaps move slots in battle. Returns what changed."""
     import re
-    f = tree / "include/config/quickstart.h"
-    if not f.exists():
-        return []
-    t = f.read_text()
-    n = re.sub(r"(#define\s+ENABLE_QUICKSTART\s+)TRUE", r"\1FALSE", t)
-    if n == t:
-        return []
-    if not dry_run:
-        f.write_text(n)
-    return ["ENABLE_QUICKSTART FALSE"]
+    out = []
+    for rel, pat, rep_, label in (
+            ("include/config/quickstart.h", r"(#define\s+ENABLE_QUICKSTART\s+)TRUE", r"\1FALSE", "ENABLE_QUICKSTART FALSE"),
+            ("include/config/battle.h", r"(#define\s+B_MOVE_REARRANGEMENT_IN_BATTLE\s+)GEN_\w+", r"\1GEN_3", "B_MOVE_REARRANGEMENT_IN_BATTLE GEN_3")):
+        f = tree / rel
+        if not f.exists():
+            continue
+        t = f.read_text()
+        n = re.sub(pat, rep_, t)
+        if n == t:
+            continue
+        if not dry_run:
+            f.write_text(n)
+        out.append(label)
+    return out
