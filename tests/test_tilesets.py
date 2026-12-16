@@ -226,3 +226,17 @@ def test_retail_defaults(tmp_path):
     assert "OW_ENABLE_DNS                   FALSE    // tint" in t and "OW_PC_HEAL GEN_3" in t
     assert "GEN_3" in (cfg / "battle.h").read_text() and len(got) == 3
     assert resolve.resolve_engine_defaults(tmp_path) == []   # idempotent
+
+
+def test_strings_loose_and_nested(tmp_path):
+    from upc import resolve_strings as rs
+    (tmp_path / "src/data/text").mkdir(parents=True)
+    (tmp_path / "include").mkdir()
+    (tmp_path / "src/data/text/quest_log.h").write_text('const u8 gText_QuestLog_SSAnne[] = _("S.S. ANNE");\n')
+    (tmp_path / "src/strings.c").write_text('const u8 gText_OddEggFoundByCouple[] = _("An odd POKéMON EGG found\\nby the DAY CARE couple.");\n')
+    ch = [{"name": "gText_QuestLog_SSAnne", "old": "S.S. ANNE", "new": "ST. ANNE"},
+          {"name": "gText_PokeSum_EggOrigin_DayCare", "old": "An odd POKéMON EGG found by the\\nDAY-CARE couple.",
+           "new": "An odd POKéMON EGG discovered at\\nGRANDPA CANYON."}]
+    rep = rs.apply(tmp_path, ch)
+    assert "ST. ANNE" in (tmp_path / "src/data/text/quest_log.h").read_text()
+    assert "GRANDPA CANYON" in (tmp_path / "src/strings.c").read_text() and not rep["missing"]

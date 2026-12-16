@@ -91,6 +91,15 @@ def _norm(s: str) -> str:
     return s.replace("\u2019", "'").replace("\u2018", "'")
 
 
+def _loose(s: str) -> str:
+    """The words of a string without its layout: the expansion re-breaks lines and respells a few words (DAY-CARE is
+    DAY CARE), so line breaks, spacing, hyphens and case are ignored."""
+    t = _norm(s)
+    for code in ("\\n", "\\l", "\\p", "\n"):
+        t = t.replace(code, " ")
+    return re.sub(r"[\s\-]+", " ", t).strip().upper()
+
+
 def _inc_blocks(tree: Path) -> list[dict]:
     """Strings in data/text/*.inc: a label followed by .string lines, the last ending in $."""
     out = []
@@ -150,7 +159,7 @@ def _apply_inc(tree: Path, changed: list[dict], rep: dict, dry_run: bool) -> Non
 
 def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
     """Rewrite each string in the tree's sources. Returns {"written": [...], "kept": [...], "missing": [...]}."""
-    files = sorted(list((tree / "src").glob("*.c")) + list((tree / "include").glob("*.h")))
+    files = sorted(list((tree / "src").rglob("*.c")) + list((tree / "src").rglob("*.h")) + list((tree / "include").glob("*.h")))
     texts = {f: f.read_text() for f in files}
     rep = {"written": [], "kept": [], "missing": [], "ambiguous": []}
     for c in changed:
@@ -171,6 +180,12 @@ def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
             # the expansion may call it something else; accept a declaration with exactly the original text, if there is one
             hits = [(f, m) for f, t in texts.items() if not _OTHER_TEXT.search(str(f)) for m in _LITERAL.finditer(t)
                     if _norm(m.group(2)) == _norm(c["old"])]
+            if not hits and len(c["old"]) >= 12:
+                # reworded only in layout: accept one declaration whose words match
+                hits = [(f, m) for f, t in texts.items() if not _OTHER_TEXT.search(str(f)) for m in _LITERAL.finditer(t)
+                        if _loose(m.group(2)) == _loose(c["old"])]
+                if len(hits) != 1:
+                    hits = []
             # several declarations with the same wording are fine when the hack gave every vanilla string
             # with that wording the same new text (the expansion keeps its own static copies, e.g. the main menu)
             same = {x["new"] for x in changed if x["old"] == c["old"]} == {c["new"]} and sum(1 for x in changed if x["old"] == c["old"]) >= 2
