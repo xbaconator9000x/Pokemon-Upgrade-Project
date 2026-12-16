@@ -247,3 +247,7 @@ are not carried.
 - Wild levels that follow the party (variable 0x4051: mode in bits 8 to 11, offset in the low byte): highest, lowest,
   average, each plus or minus n, a range, or a fixed level. Patched into `ChooseWildMonLevel`. Builds; not yet seen in play.
   Also found in Unbound.
+- Safari Zone step hook: the hack's version keeps the vanilla step limit (the flag it tests, 0x800, is `FLAG_SYS_SAFARI_MODE`)
+  and adds step counters in a scratch block that nothing else reads. Nothing to port.
+- Not decoded yet: specials 82 to 89 set up a small config block (a flag byte plus parameters) that the hack's trainer-sight
+  and Unown-region code reads. They are left as no-ops, so those features do not run. Which maps use them is the next thing to check.
