@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import codediff, text
 
-_SYM = re.compile(r"^\s+0x0*([0-9a-f]{8})\s+((?:gText|sText)_\w+)\s*$", re.M)
+_SYM = re.compile(r"^\s+0x0*([0-9a-f]{8})\s+((?:gText|sText)_\w+|g\w+_Text_\w+)\s*$", re.M)
 _MAX = 400
 
 
