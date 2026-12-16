@@ -295,6 +295,8 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
     xs.install_helpers(tree)
+    srep["ghost_battle_hook"] = xs.hook_ghost_battle(rom, tree)
+    srep["wild_level_hook"] = xs.hook_wild_level(rom, tree)
     from . import hack_save_ids
     srep["bad_egg_risk"] = hack_save_ids.bad_egg_report(tree)   # where they were stored in the original game
     srep["hack_save_ids"] = hack_save_ids.install(tree)  # the hack's own vars/flags get real storage

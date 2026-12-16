@@ -1686,6 +1686,98 @@ def _enable_npc_followers(tree: Path) -> None:
         hdr.write_text(t[:i] + "void TurnNPCIntoFollower(u32 localId, u32 followerFlags, u32 setScript, const u8 *script);\n" + t[i:])
 
 
+GHOST_HOOK = bytes.fromhex("fe210091" "0c210191" "00210291" "054b1988")   # Ash Gray's Marowak setup: reads VAR_0x8004
+
+
+def hook_ghost_battle(rom, tree: Path) -> bool:
+    """Ash Gray makes `special StartMarowakBattle` start the ghost battle against any species: when VAR_0x8004 is not 0 (and
+    the level in VAR_0x8005 is at most 100) the ghost is that species at that level, with the IVs in VAR_0x8006/7."""
+    if rom.data.find(GHOST_HOOK) < 0:
+        return False
+    bs = Path(tree) / "src/battle_setup.c"
+    t = bs.read_text()
+    old = ("        u32 personality = GetMonPersonality(SPECIES_MAROWAK, MON_FEMALE, NATURE_SERIOUS, RANDOM_UNOWN_LETTER);\n\n"
+           "        CreateMonWithIVsPersonality(&gParties[B_TRAINER_OPPONENT_A][0], SPECIES_MAROWAK, 30, 31, personality);\n")
+    new = ("        u32 species = SPECIES_MAROWAK, level = 30, ivs = 31;\n"
+           "        if (gSpecialVar_0x8004 != 0 && gSpecialVar_0x8005 <= 100)\n"
+           "        {\n            species = gSpecialVar_0x8004;\n            level = gSpecialVar_0x8005;\n"
+           "            ivs = gSpecialVar_0x8006 | (gSpecialVar_0x8007 << 16);\n        }\n"
+           "        u32 personality = GetMonPersonality(species, MON_FEMALE, NATURE_SERIOUS, RANDOM_UNOWN_LETTER);\n\n"
+           "        CreateMonWithIVsPersonality(&gParties[B_TRAINER_OPPONENT_A][0], species, level, ivs, personality);\n")
+    if old not in t:
+        return False
+    bs.write_text(t.replace(old, new, 1))
+    return True
+
+
+WILD_LEVEL_HOOK = re.compile(rb"\xc0\xb4\x01\xb4.\x48\x00\xf0..\x00\x88\x01\x05\x09\x0f", re.S)
+
+WILD_LEVEL_FN = """// Ash Gray: the variable 0x4051 sets how wild levels follow the party. The high nibble of its low 12 bits is the mode
+// (1 highest, 2 +n, 3 -n; 4 lowest, 5 +n, 6 -n; 7 average, 8 +n, 9 -n; 10 lowest to highest, 11 highest +/- n,
+// 12 lowest +/- n, 13 average +/- n; 15 exactly n), the low byte is n. Mode 0 keeps the area's own levels.
+static bool8 UpcWildLevel(u8 *min, u8 *max)
+{
+    u16 v = VarGet(0x4051);
+    u32 mode = (v >> 8) & 0xF, n = v & 0xFF, i, lvl, lo = 255, hi = 0, sum = 0, avg;
+    s32 a, b;
+
+    if (mode == 0 || mode > 15 || mode == 14 || gPartiesCount[B_TRAINER_PLAYER] == 0)
+        return FALSE;
+    if (mode == 15)
+    {
+        *min = *max = n;
+        return TRUE;
+    }
+    for (i = 0; i < gPartiesCount[B_TRAINER_PLAYER]; i++)
+    {
+        lvl = GetMonData(&gParties[B_TRAINER_PLAYER][i], MON_DATA_LEVEL);
+        if (lvl > hi) hi = lvl;
+        if (lvl < lo) lo = lvl;
+        sum += lvl;
+    }
+    avg = sum / gPartiesCount[B_TRAINER_PLAYER];
+    switch (mode)
+    {
+    case 1: a = b = hi; break;
+    case 2: a = b = hi + n; break;
+    case 3: a = b = (s32)hi - n; break;
+    case 4: a = b = lo; break;
+    case 5: a = b = lo + n; break;
+    case 6: a = b = (s32)lo - n; break;
+    case 7: a = b = avg; break;
+    case 8: a = b = avg + n; break;
+    case 9: a = b = (s32)avg - n; break;
+    case 10: a = lo; b = hi; break;
+    case 11: a = (s32)hi - n; b = hi + n; break;
+    case 12: a = (s32)lo - n; b = lo + n; break;
+    default: a = (s32)avg - n; b = avg + n; break;
+    }
+    *min = a < 1 ? 1 : a > 100 ? 100 : a;
+    *max = b < 1 ? 1 : b > 100 ? 100 : b;
+    return TRUE;
+}
+
+"""
+
+
+def hook_wild_level(rom, tree: Path) -> bool:
+    """Ash Gray's wild levels that follow the player's party (see WILD_LEVEL_FN)."""
+    if not WILD_LEVEL_HOOK.search(rom.data):
+        return False
+    f = Path(tree) / "src/wild_encounter.c"
+    t = f.read_text()
+    if "UpcWildLevel" in t:
+        return True
+    anchor = "        range = max - min + 1;\n        rand = Random() % range;"
+    head = "u8 ChooseWildMonLevel(const struct WildPokemon *wildPokemon, u8 wildMonIndex, enum WildPokemonArea area)"
+    if anchor not in t or head not in t:
+        return False
+    t = t.replace(anchor, "        UpcWildLevel(&min, &max);\n" + anchor, 1)
+    t = t.replace(head, WILD_LEVEL_FN + head, 1)
+    f.write_text(t)
+    return True
+
+
 def _hook_trainer_var(tree: Path) -> None:
     """ConfigureTrainerBattle uses the id in the variable UpcTrainerFromVar recorded, once."""
     bs = tree / "src/battle_setup.c"

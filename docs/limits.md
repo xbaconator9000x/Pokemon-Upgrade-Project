@@ -239,3 +239,11 @@ padding and picks a page of a table of graphics infos. The maps now read that by
 sprite as `OBJ_EVENT_GFX_UPC_<id>`. Ash Gray port: 139 sprites added, none left as a bare number, build succeeds. Not yet
 seen in play: that each page-1 sprite looks right in its map. The hack's player and variable-driven sprites (page 255)
 are not carried.
+
+## Ash Gray's overworld hooks (December 2026)
+
+- Ghost battle (`special StartMarowakBattle`): when VAR_0x8004 is not 0 and VAR_0x8005 is 100 or less, the ghost is that
+  species and level, with the IVs from VAR_0x8006/7. Patched into the tree's `StartMarowakBattle`. Also found in Unbound.
+- Wild levels that follow the party (variable 0x4051: mode in bits 8 to 11, offset in the low byte): highest, lowest,
+  average, each plus or minus n, a range, or a fixed level. Patched into `ChooseWildMonLevel`. Builds; not yet seen in play.
+  Also found in Unbound.
