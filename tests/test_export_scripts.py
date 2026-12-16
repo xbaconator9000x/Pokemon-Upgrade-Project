@@ -43,8 +43,11 @@ def make_tree(tmp_path: Path) -> Path:
     (t / "data/scripts").mkdir(parents=True)
     (t / "data/text").mkdir(parents=True)
     (t / "asm/macros/movement.inc").write_text("create_movement_action walk_down, MOVEMENT_ACTION_WALK_NORMAL_DOWN\n"
-                                               "create_movement_action step_end, MOVEMENT_ACTION_STEP_END\n")
-    (t / "include/constants/event_object_movement.h").write_text("#define MOVEMENT_ACTION_WALK_NORMAL_DOWN 0x8\n#define MOVEMENT_ACTION_STEP_END 0xFE\n")
+                                               "create_movement_action step_end, MOVEMENT_ACTION_STEP_END\n"
+                                               "create_movement_action face_left, MOVEMENT_ACTION_FACE_LEFT\n"
+                                               "create_movement_action delay_1, MOVEMENT_ACTION_DELAY_1\n"
+                                               "create_movement_action emote_exclamation_mark, MOVEMENT_ACTION_EMOTE_EXCLAMATION_MARK\n")
+    (t / "include/constants/event_object_movement.h").write_text("#define MOVEMENT_ACTION_WALK_NORMAL_DOWN 0x8\n#define MOVEMENT_ACTION_STEP_END 0xFE\n#define MOVEMENT_ACTION_FACE_LEFT 0x2\n#define MOVEMENT_ACTION_DELAY_1 0x10\n#define MOVEMENT_ACTION_EMOTE_EXCLAMATION_MARK 0x56\n")
     (t / "include/constants/flags.h").write_text("")
     (t / "data/specials.inc").write_text(".macro def_special, ptr:req\n.endm\n\tdef_special NullFieldSpecial\n")
     (t / "data/event_scripts.s").write_text('\t.include "data/scripts/trainers_frlg.inc"\n')
@@ -98,6 +101,17 @@ def test_text_movement_mart_rendered(tmp_path):
     assert "\t.2byte ITEM_MASTER_BALL\n\tpokemartlistend" in body
     assert "TestTown_Frlg_MapScripts::\n\t.byte 0" in body           # every map still gets its table
     assert plan.maps["0.0"]["root_label"][("obj", 0)] == "TestTown_EventScript_Obj1"
+
+
+def test_emote_followed_by_a_command_gets_a_delay(tmp_path):
+    # FireRed 0x62 = emote_exclamation_mark, 0x02 = face_left; the expansion loses the turn without a frame between
+    parts = dict(PARTS)
+    parts[0x300] = bytes([0x62, 0x02, 0xFE])
+    parts[0x100] = bytes([OP["applymovement"], 1, 0]) + u32(BASE + 0x300) + END
+    rom = make_rom(parts)
+    plan, tree = build(tmp_path, rom, [events(objects=[obj(0x100)])])
+    files, rep = plan.render()
+    assert "\temote_exclamation_mark\n\tdelay_1\n\tface_left\n\tstep_end" in files["data/maps/TestTown_Frlg/scripts.inc"]
 
 
 def test_shared_script_goes_to_the_shared_file(tmp_path):

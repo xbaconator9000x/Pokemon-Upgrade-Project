@@ -633,11 +633,15 @@ class Plan:
         if raw is None:
             self.rep.setdefault("bad_data_pointer", []).append(label)
             return out + ["\tstep_end", ""]
-        for b in raw:
+        for i, b in enumerate(raw):
             name = MOVE["macro"].get(str(b))
             const = MOVE["const"].get(str(b))
             if name and name in self.exp_move_macros:
                 out.append(f"\t{name}")
+                # The expansion drops the next command when an emote is followed straight away by another
+                # (Ash's "!" then face left left him facing down). One frame of delay in between keeps it.
+                if name.startswith("emote_") and i + 1 < len(raw) - 1 and "delay_1" in self.exp_move_macros:
+                    out.append("\tdelay_1")
             elif const and const in self.exp_move_consts:
                 out.append(f"\t.byte {const}")
             else:
