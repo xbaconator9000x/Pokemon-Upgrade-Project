@@ -417,3 +417,26 @@ def resolve_engine_defaults(tree: Path, dry_run: bool = False) -> list[str]:
             f.write_text(n)
         out.append(label)
     return out
+
+
+def resolve_intro_gender(tree: Path, dry_run: bool = False) -> list[str]:
+    """A hack with no boy/girl question (Ash Gray: you are always Ash) has some other string where the retail game asks it.
+    Showing that string in front of a boy/girl menu is wrong, so the step is skipped and the player is the male avatar."""
+    import re
+    txt = tree / "data/text/new_game_intro_frlg.inc"
+    src = tree / "src/oak_speech.c"
+    if not txt.exists() or not src.exists():
+        return []
+    m = re.search(r"gOakSpeech_Text_AskPlayerGender::\n(.*?)\$\"", txt.read_text(), re.S)
+    if not m or re.search(r"\b(boy|girl)\b", m.group(1), re.I):
+        return []
+    t = src.read_text()
+    old = ("            OakSpeechPrintMessage(gOakSpeech_Text_AskPlayerGender, sOakSpeechResources->textSpeed, FALSE);\n"
+           "            gTasks[taskId].func = Task_OakSpeech_ShowGenderOptions;")
+    new = ("            gSaveBlock2Ptr->playerGender = MALE; // the hack has no boy/girl question\n"
+           "            gTasks[taskId].func = Task_OakSpeech_LoadPlayerPic;")
+    if old not in t:
+        return []
+    if not dry_run:
+        src.write_text(t.replace(old, new))
+    return ["boy/girl question skipped (the hack has none; the player is always the male avatar)"]
