@@ -40,6 +40,15 @@ def _var_name(v: int, vanilla: str | None, numbered: dict[str, int], defined: se
     return next((n for n, x in numbered.items() if x == v), hex(v))
 
 
+def _object_gfx(o: dict, rep: dict) -> str:
+    """An object's graphics: FireRed's name, or the bare 16-bit id of a hack's paged sprite (its high byte is in the
+    template's padding), which `export_new_objects` turns into a new sprite."""
+    hi = o.get("graphics_hi", 0)
+    if 0 < hi < 255:
+        return str(o["graphics_id"] + 256 * hi)
+    return "0" if o["graphics_id"] == 0 else _name("gfx", o["graphics_id"], rep)
+
+
 def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
     if kind == "vars" and TREE_VARS is not None:
         return _var_name(v, T[kind].get(str(v)), *TREE_VARS)
@@ -178,7 +187,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
         if o["kind"] != 0:
             rep.setdefault("object_kind_unknown", []).append(f"{ent['const']}#{i}")
         d.update({
-            "type": "object", "graphics_id": "0" if o["graphics_id"] == 0 else _name("gfx", o["graphics_id"], rep),
+            "type": "object", "graphics_id": _object_gfx(o, rep),
             "x": o["x"], "y": o["y"], "elevation": o["elevation"],
             "movement_type": _checked(_name("movement", o["movement_type"], rep), "movement", rep, "MOVEMENT_TYPE_NONE"),
             "movement_range_x": o["movement_range"] & 0xF, "movement_range_y": o["movement_range"] >> 4,

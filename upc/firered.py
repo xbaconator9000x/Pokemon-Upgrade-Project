@@ -437,7 +437,7 @@ def _read_events(rom: Rom, ev: int) -> dict:
             o = p + 24 * k
             objs.append(
                 {
-                    "local_id": rom.u8(o), "graphics_id": rom.u8(o + 1), "kind": rom.u8(o + 2),
+                    "local_id": rom.u8(o), "graphics_id": rom.u8(o + 1), "graphics_hi": rom.u8(o + 3), "kind": rom.u8(o + 2),
                     "x": rom.s16(o + 4), "y": rom.s16(o + 6), "elevation": rom.u8(o + 8),
                     "movement_type": rom.u8(o + 9), "movement_range": rom.u8(o + 10),
                     "trainer_type": rom.u16(o + 12), "trainer_range_or_berry": rom.u16(o + 14),

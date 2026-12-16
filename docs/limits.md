@@ -231,3 +231,11 @@ slot in SaveBlock3 (Unbound: 233 variables and 128 flag bytes), looked up from a
 right values. Saved to flash with the in-game save, soft reset, Continue: the values come back (1234 and 77).
 
 **Trainers 919 to 921 (37 issues).** These are generated facility trainers, not fixed ones. Unbound's own party builder (`CreateNPCTrainerParty`, moved to `0x08BFC98`) still indexes the vanilla 743-entry table, so ids 919 to 921 have no row anywhere in the ROM. The scripts around them set Unbound variables `0x50D2` and `0x50D3` and call its specials `0x113` and `0x114` before the battle, and the ROM has a separate trainer picture table keyed by ids `0x391` to `0x39C` (at `0x19E00B8`). Together that is a battle facility: the team is built at run time from a pool. The expansion has no such facility, so these battles cannot be carried as plain trainer battles. Porting them means writing a facility for the expansion, which is a feature, not a translation. The battles whose trainer id is a variable (`0x8000` to `0x800F`) are carried: the script sets `VAR_0x8007` to the variable's number and calls the special `UpcTrainerFromVar`, and a two-line hook the export adds to `ConfigureTrainerBattle` in `battle_setup.c` reads that variable for the next battle. Unbound has 18 of these. Tested in a battle (December 2026): the right trainer's party loads.
+
+## 16-bit object graphics ids (December 2026)
+
+Ash Gray, Rocket Edition and Unbound widen an overworld sprite id to 16 bits: the high byte sits in the object template's
+padding and picks a page of a table of graphics infos. The maps now read that byte, and `export_new_objects` adds each paged
+sprite as `OBJ_EVENT_GFX_UPC_<id>`. Ash Gray port: 139 sprites added, none left as a bare number, build succeeds. Not yet
+seen in play: that each page-1 sprite looks right in its map. The hack's player and variable-driven sprites (page 255)
+are not carried.

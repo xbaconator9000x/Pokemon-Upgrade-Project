@@ -127,9 +127,11 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     if not used:
         return rep
     names = json.loads((Path(__file__).parent / "data" / "frlg_objgfx.json").read_text())["gfx"]
-    gfx = firered_gfx.read_object_graphics(rom, 256)
+    paged = firered_gfx.paged_object_graphics(rom)
+    gfx = firered_gfx.read_object_graphics(rom, 256, paged)
     base = firered_gfx.anchor_object_graphics(rom)
     info_at = {i: rom.ptr_at(base + 4 * i) for i in range(256)}
+    info_at.update(paged)
     m = _object_tree_maps(tree)
     d = tree / "src/data/object_events"
     info_text = (d / "object_event_graphics_info.h").read_text()

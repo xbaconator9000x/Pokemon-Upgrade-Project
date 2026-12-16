@@ -373,7 +373,43 @@ def anchor_object_palettes(rom: Rom) -> int:
     raise RomError("could not anchor the object event palette table")
 
 
-def read_object_graphics(rom: Rom, count: int = OBJ_GFX_ENTRIES) -> dict[int, dict]:
+def paged_object_graphics(rom: Rom) -> dict[int, int]:
+    """Hacks that widen the object graphics id to 16 bits (Ash Gray, Rocket Edition, ...) keep a table of pages, each a
+    table like FireRed's pointer table; the id's high byte picks the page. Returns {id: graphics info offset} for every
+    entry of the pages past the first. The page table is found as a word pointing at FireRed's table followed by a
+    pointer to a second table that is full of plausible infos."""
+    base = anchor_object_graphics(rom)
+    ref = 0x08000000 + base
+    pages: dict[int, int] = {}
+    best: dict[int, int] = {}
+    for o in range(0, rom.size - 12, 4):
+        if rom.u32(o) != ref:
+            continue
+        cand: dict[int, int] = {}
+        for pg in range(1, 16):
+            if o + 4 * pg + 4 > rom.size:
+                break
+            t = rom.ptr_at(o + 4 * pg)
+            if t is None:
+                continue
+            if t == base:
+                continue
+            n = sum(1 for i in range(256) if t + 4 * i + 4 <= rom.size and _plausible_obj_info(rom, rom.ptr_at(t + 4 * i)))
+            if n >= 40:
+                cand[pg] = t
+        if len(cand) > len(best):
+            best = cand
+    for pg, t in best.items():
+        for i in range(256):
+            if t + 4 * i + 4 > rom.size:
+                break
+            q = rom.ptr_at(t + 4 * i)
+            if q is not None and _plausible_obj_info(rom, q):
+                pages[pg * 256 + i] = q
+    return pages
+
+
+def read_object_graphics(rom: Rom, count: int = OBJ_GFX_ENTRIES, extra: dict[int, int] | None = None) -> dict[int, dict]:
     """object event graphics id -> {tag, w, h, sheet (frames side by side, raw 4bpp frame blocks), frames (distinct frame
     pictures in the pic table), pal (32 bytes) or None}.  The sheet starts at the lowest picture of the entry's pic table
     and runs on in frame-sized blocks; how many frames the sheet has is the tree's business (`frames` is only what the
@@ -387,10 +423,11 @@ def read_object_graphics(rom: Rom, count: int = OBJ_GFX_ENTRIES) -> dict[int, di
         k += 1
     rom.ledger.claim(base, 4 * count, "graphics", "object event graphics table")
     rom.ledger.claim(po, 8 * k, "graphics", "object event palette table")
-    infos = [rom.ptr_at(base + 4 * i) for i in range(count)]
-    starts = sorted({q for q in (rom.ptr_at(p + 0x1C) for p in infos if p is not None) if q is not None})
+    infos = {i: rom.ptr_at(base + 4 * i) for i in range(count)}
+    infos.update(extra or {})
+    starts = sorted({q for q in (rom.ptr_at(p + 0x1C) for p in infos.values() if p is not None) if q is not None})
     out: dict[int, dict] = {}
-    for i, p in enumerate(infos):
+    for i, p in infos.items():
         if p is None:
             continue
         w, h = rom.s16(p + 8), rom.s16(p + 10)
