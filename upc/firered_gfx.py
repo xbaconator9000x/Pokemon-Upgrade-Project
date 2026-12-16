@@ -373,6 +373,17 @@ def anchor_object_palettes(rom: Rom) -> int:
     raise RomError("could not anchor the object event palette table")
 
 
+_ALIAS_PAGES: dict[str, set[int]] = {}
+
+
+def alias_pages(rom: Rom) -> set[int]:
+    """Pages of a 16-bit sprite id table that point back at FireRed's own table (Ash Gray's page 2): id `page*256 + n`
+    there is FireRed sprite n."""
+    if rom.sha1 not in _ALIAS_PAGES:
+        paged_object_graphics(rom)
+    return _ALIAS_PAGES.get(rom.sha1, set())
+
+
 def paged_object_graphics(rom: Rom) -> dict[int, int]:
     """Hacks that widen the object graphics id to 16 bits (Ash Gray, Rocket Edition, ...) keep a table of pages, each a
     table like FireRed's pointer table; the id's high byte picks the page. Returns {id: graphics info offset} for every
@@ -386,6 +397,7 @@ def paged_object_graphics(rom: Rom) -> dict[int, int]:
         if rom.u32(o) != ref:
             continue
         cand: dict[int, int] = {}
+        alias: set[int] = set()
         for pg in range(1, 16):
             if o + 4 * pg + 4 > rom.size:
                 break
@@ -393,12 +405,14 @@ def paged_object_graphics(rom: Rom) -> dict[int, int]:
             if t is None:
                 continue
             if t == base:
+                alias.add(pg)
                 continue
             n = sum(1 for i in range(256) if t + 4 * i + 4 <= rom.size and _plausible_obj_info(rom, rom.ptr_at(t + 4 * i)))
             if n >= 40:
                 cand[pg] = t
         if len(cand) > len(best):
             best = cand
+            _ALIAS_PAGES[rom.sha1] = alias
     for pg, t in best.items():
         for i in range(256):
             if t + 4 * i + 4 > rom.size:

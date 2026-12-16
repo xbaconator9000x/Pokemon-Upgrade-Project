@@ -397,25 +397,50 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
     return rep
 
 
+# Expansion defaults that make a ported GBA game look or behave unlike any GBA game. Each entry: config file, switch,
+# retail value, why. The battle rules (B_* generation switches) are not here: the Classic/Modern option chooses those at
+# run time (battle_rules.py).
+RETAIL_DEFAULTS = [
+    ("quickstart.h", "ENABLE_QUICKSTART", "FALSE", "SELECT on the title screen starts a developer new game"),
+    ("general.h", "EXPANSION_INTRO", "FALSE", "the expansion's own intro movie after the copyright screen"),
+    ("overworld.h", "OW_ENABLE_DNS", "FALSE", "time-of-day tint over the whole overworld"),
+    ("overworld.h", "OW_OBJECT_VANILLA_SHADOWS", "TRUE", "a shadow under every overworld sprite"),
+    ("overworld.h", "OW_POISON_DAMAGE", "GEN_3", "poison hurts in the field, as in every GBA game"),
+    ("overworld.h", "OW_WHITEOUT_CUTSCENE", "GEN_3", "an extra cutscene after whiting out"),
+    ("overworld.h", "OW_PC_PRESS_B", "GEN_3", "B while holding a Pokemon in the PC"),
+    ("overworld.h", "OW_PC_HEAL", "GEN_3", "deposited Pokemon heal, as in every GBA game"),
+    ("overworld.h", "OW_PC_MOVE_ORDER", "GEN_3", "PC menu order"),
+    ("overworld.h", "OW_PC_RELEASE_ITEM", "GEN_3", "a released Pokemon's item"),
+    ("overworld.h", "OW_IGNORE_EGGS_ON_HEAL", "GEN_3", "Pokemon Center nurse heals Eggs too"),
+    ("battle.h", "B_MOVE_REARRANGEMENT_IN_BATTLE", "GEN_3", "SELECT swaps move slots in battle, as in every GBA game"),
+    ("battle.h", "B_SHOW_EFFECTIVENESS", "SHOW_EFFECTIVENESS_NEVER", "a type-effectiveness label in place of the PP count"),
+    ("battle.h", "B_SHOW_CATEGORY_ICON", "FALSE", "move category icons on the summary screen"),
+    ("battle.h", "B_SHOW_MOVE_DESCRIPTION", "FALSE", "L opens a move description in battle"),
+    ("battle.h", "B_LAST_USED_BALL", "FALSE", "R throws the last used Ball in battle"),
+    ("battle.h", "B_SHOW_TARGETS", "FALSE", "target arrows before choosing a move"),
+    ("summary_screen.h", "P_SUMMARY_SCREEN_RENAME", "FALSE", "a rename option on the summary screen"),
+    ("summary_screen.h", "P_SUMMARY_SCREEN_IV_HYPERTRAIN", "FALSE", "hyper-training marks on stats"),
+    ("summary_screen.h", "P_SUMMARY_SCREEN_MOVE_RELEARNER", "FALSE", "a move relearner on the summary screen"),
+    ("summary_screen.h", "P_SUMMARY_SCREEN_NATURE_COLORS", "FALSE", "nature colours on stats"),
+]
+
+
 def resolve_engine_defaults(tree: Path, dry_run: bool = False) -> list[str]:
-    """Engine features a retail game never had, switched off: the expansion's developer quickstart (SELECT on the title screen
-    starts a new game and draws a prompt over the title). And a feature every Game Boy Advance game had that the expansion
-    drops by default: SELECT swaps move slots in battle. Returns what changed."""
+    """Set RETAIL_DEFAULTS in the tree's config headers. Returns 'SWITCH VALUE (why)' for each switch it changed; a switch
+    the tree does not have is skipped (older or newer expansions)."""
     import re
     out = []
-    for rel, pat, rep_, label in (
-            ("include/config/quickstart.h", r"(#define\s+ENABLE_QUICKSTART\s+)TRUE", r"\1FALSE", "ENABLE_QUICKSTART FALSE"),
-            ("include/config/battle.h", r"(#define\s+B_MOVE_REARRANGEMENT_IN_BATTLE\s+)GEN_\w+", r"\1GEN_3", "B_MOVE_REARRANGEMENT_IN_BATTLE GEN_3")):
-        f = tree / rel
+    for fn, name, value, why in RETAIL_DEFAULTS:
+        f = tree / "include/config" / fn
         if not f.exists():
             continue
         t = f.read_text()
-        n = re.sub(pat, rep_, t)
+        n = re.sub(rf"(#define\s+{name}\s+)\S+", lambda m: m.group(1) + value, t, count=1)
         if n == t:
             continue
         if not dry_run:
             f.write_text(n)
-        out.append(label)
+        out.append(f"{name} {value} ({why})")
     return out
 
 

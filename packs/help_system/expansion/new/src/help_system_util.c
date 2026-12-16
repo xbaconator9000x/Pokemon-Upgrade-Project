@@ -43,7 +43,7 @@ static void HS_GenerateFontHalfRowLookupTable(u8 fg, u8 bg, u8 shadow)
     color.background = bg;
     color.foreground = fg;
     color.shadow = shadow;
-    color.accent = fg;
+    color.accent = bg; // the expansion's fonts draw glyph background with the accent colour
     GenerateFontHalfRowLookupTable(color);
 }
 EWRAM_DATA bool8 gHelpSystemToggleWithRButtonDisabled = FALSE;
@@ -386,6 +386,12 @@ void HS_ShowOrHideScrollArrows(u8 which, u8 mode)
     }
 }
 
+// FireRed's normal font is 14 pixels tall and the expansion's 15: the help pages are laid out for 14
+static u8 HS_LineHeight(u8 fontId)
+{
+    return fontId == FONT_SMALL ? gCurGlyph.height : 14;
+}
+
 void HelpSystemRenderText(u8 fontId, u8 * dest, const u8 * src, u8 x, u8 y, u8 width, u8 height)
 {
     // fontId -> sp+24
@@ -411,7 +417,7 @@ void HelpSystemRenderText(u8 fontId, u8 * dest, const u8 * src, u8 x, u8 y, u8 w
             return;
         case CHAR_NEWLINE:
             x = orig_x;
-            y += gCurGlyph.height + 1;
+            y += HS_LineHeight(fontId) + 1;
             break;
         case PLACEHOLDER_BEGIN:
             curChar = *src;
@@ -470,7 +476,7 @@ void HelpSystemRenderText(u8 fontId, u8 * dest, const u8 * src, u8 x, u8 y, u8 w
         case CHAR_PROMPT_SCROLL:
         case CHAR_PROMPT_CLEAR:
             x = orig_x;
-            y += gCurGlyph.height + 1;
+            y += HS_LineHeight(fontId) + 1;
             break;
         case EXT_CTRL_CODE_BEGIN:
             curChar = *src;
@@ -591,35 +597,35 @@ void DecompressAndRenderGlyph(u8 fontId, u16 glyph, struct Bitmap *srcBlit, stru
 void HelpSystem_PrintTextInTopLeftCorner(const u8 * str)
 {
     HS_GenerateFontHalfRowLookupTable(TEXT_COLOR_WHITE, TEXT_DYNAMIC_COLOR_6, TEXT_COLOR_DARK_GRAY);
-    HelpSystemRenderText(5, gDecompressionBuffer + 0x3D00, str, 6, 2, 7, 2);
+    HelpSystemRenderText(FONT_FEMALE, gDecompressionBuffer + 0x3D00, str, 6, 2, 7, 2);
 }
 
 void HelpSystem_PrintTextRightAlign_Row52(const u8 * str)
 {
     s32 left = 0x7C - GetStringWidth(FONT_SMALL, str, 0);
     HS_GenerateFontHalfRowLookupTable(TEXT_COLOR_WHITE, TEXT_DYNAMIC_COLOR_6, TEXT_COLOR_DARK_GRAY);
-    HelpSystemRenderText(0, gDecompressionBuffer + 0x3400, str, left, 2, 16, 2);
+    HelpSystemRenderText(FONT_SMALL, gDecompressionBuffer + 0x3400, str, left, 2, 16, 2);
 }
 
 void HelpSystem_PrintTextAt(const u8 * str, u8 x, u8 y)
 {
     HS_GenerateFontHalfRowLookupTable(TEXT_COLOR_WHITE, TEXT_DYNAMIC_COLOR_6, TEXT_COLOR_DARK_GRAY);
-    HelpSystemRenderText(2, gDecompressionBuffer + 0x0000, str, x, y, 26, 16);
+    HelpSystemRenderText(FONT_NORMAL, gDecompressionBuffer + 0x0000, str, x, y, 26, 16);
 }
 
 void HelpSystem_PrintQuestionAndAnswerPair(const u8 * question, const u8 * answer)
 {
     CpuFill16(0xEEEE, gDecompressionBuffer + 0x0000, 0x3400);
     HS_GenerateFontHalfRowLookupTable(TEXT_COLOR_WHITE, TEXT_DYNAMIC_COLOR_5, TEXT_COLOR_DARK_GRAY);
-    HelpSystemRenderText(2, gDecompressionBuffer + 0x0000, question, 0, 0, 26, 16);
-    HelpSystemRenderText(2, gDecompressionBuffer + 0x09C0, answer, 0, 0, 26, 13);
+    HelpSystemRenderText(FONT_NORMAL, gDecompressionBuffer + 0x0000, question, 0, 0, 26, 16);
+    HelpSystemRenderText(FONT_NORMAL, gDecompressionBuffer + 0x09C0, answer, 0, 0, 26, 13);
 }
 
 void HelpSystem_PrintTopicMouseoverDescription(const u8 * str)
 {
     CpuFill16(0x1111, gDecompressionBuffer + 0x23C0, 0x1040);
     HS_GenerateFontHalfRowLookupTable(TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
-    HelpSystemRenderText(2, gDecompressionBuffer + 0x23C0, str, 2, 6, 26, 5);
+    HelpSystemRenderText(FONT_NORMAL, gDecompressionBuffer + 0x23C0, str, 2, 6, 26, 5);
 }
 
 void HelpSystem_FillPanel3(void)

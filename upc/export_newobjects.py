@@ -106,6 +106,88 @@ def _find_palette(rom: Rom, tag: int) -> bytes | None:
     return None
 
 
+OUTFIT_VARS = list(range(0x4054, 0x405A))
+OUTFIT_SIG = b"".join(v.to_bytes(4, "little") for v in OUTFIT_VARS)
+
+
+def has_outfit_hook(rom: Rom) -> bool:
+    """Ash Gray's player-outfit hook: each player state (walk, bike, surf, field move/VS Seeker, fish, other) reads one
+    variable, 0x4054 to 0x4059, and a non-zero value is the 16-bit sprite id the player wears. Its literal pool holds the
+    six variable numbers in a row."""
+    return OUTFIT_SIG in rom.data
+
+
+def _var_numbers(tree: Path) -> dict[str, int]:
+    num: dict[str, int] = {}
+    for f in (tree / "include/constants").glob("vars*.h"):
+        for m in re.finditer(r"#define\s+(VAR_\w+)\s+(0x[0-9A-Fa-f]+)", f.read_text()):
+            num.setdefault(m[1], int(m[2], 16))
+    return num
+
+
+def _outfit_ids(tree: Path) -> set[int]:
+    """Sprite ids the hack's scripts put in the outfit variables."""
+    num = _var_numbers(tree)
+    out: set[int] = set()
+    files = list((tree / "data/maps").glob("*/scripts.inc")) + list((tree / "data/scripts").glob("*.inc"))
+    for f in files:
+        for m in re.finditer(r"setvar\s+(\w+),\s*(0x[0-9A-Fa-f]+|\d+)\b", f.read_text()):
+            v = int(m[1], 16) if m[1].startswith("0x") else num.get(m[1])
+            if v in OUTFIT_VARS:
+                out.add(int(m[2], 0))
+    return out
+
+
+OUTFIT_C = """
+// upc: the hack's player outfits. Each player state reads one variable; a non-zero value is the hack's 16-bit sprite
+// id, translated here to this game's sprite.
+static u16 UpcHackGfx(u16 id)
+{
+    switch (id)
+    {
+%s
+    default: return OBJ_EVENT_GFX_NONE_UPC;
+    }
+}
+
+static u16 UpcPlayerOutfit(u8 state)
+{
+    u16 var, id;
+    switch (state)
+    {
+    case PLAYER_AVATAR_STATE_NORMAL:     var = 0x4054; break;
+    case PLAYER_AVATAR_STATE_MACH_BIKE:
+    case PLAYER_AVATAR_STATE_ACRO_BIKE:  var = 0x4055; break;
+    case PLAYER_AVATAR_STATE_SURFING:
+    case PLAYER_AVATAR_STATE_UNDERWATER: var = 0x4056; break;
+    case PLAYER_AVATAR_STATE_FIELD_MOVE:
+    case PLAYER_AVATAR_STATE_VSSEEKER:   var = 0x4057; break;
+    case PLAYER_AVATAR_STATE_FISHING:    var = 0x4058; break;
+    default:                             var = 0x4059; break;
+    }
+    id = VarGet(var);
+    return id == 0 ? OBJ_EVENT_GFX_NONE_UPC : UpcHackGfx(id);
+}
+"""
+
+
+def _install_outfit_hook(tree: Path, cases: dict[int, str]) -> bool:
+    f = tree / "src/field_player_avatar.c"
+    t = f.read_text()
+    old = "    return sPlayerAvatarGfxIds[state][gender];"
+    if old not in t or "UpcPlayerOutfit" in t:
+        return False
+    body = "\n".join(f"    case 0x{k:X}: return {v};" for k, v in sorted(cases.items()))
+    code = (OUTFIT_C % body).replace("OBJ_EVENT_GFX_NONE_UPC", "0xFFFF")
+    k = t.index("u16 GetPlayerAvatarGraphicsIdByStateIdAndGender(")
+    t = t[:k] + code.lstrip("\n") + "\n" + t[k:]
+    t = t.replace(old, "    u16 outfit = UpcPlayerOutfit(state);\n    if (outfit != 0xFFFF)\n        return outfit;\n" + old, 1)
+    if '#include "event_data.h"' not in t:
+        t = t.replace('#include "global.h"', '#include "global.h"\n#include "event_data.h"', 1)
+    f.write_text(t)
+    return True
+
+
 def _used_ids(tree: Path) -> dict[int, list[Path]]:
     out: dict[int, list[Path]] = {}
     for f in (tree / "data/maps").glob("*/map.json"):
@@ -124,9 +206,16 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
     tree = Path(tree)
     rep: dict = {"added": [], "skipped": {}}
     used = _used_ids(tree)
+    aliases = firered_gfx.alias_pages(rom)
+    outfits = {(v & 0xFF) if (v >> 8) in aliases else v for v in _outfit_ids(tree)} if has_outfit_hook(rom) else set()
+    raw_outfits = _outfit_ids(tree) if outfits else set()
+    for v in outfits:
+        if v >> 8 and v >> 8 != 255:
+            used.setdefault(v, [])
+    rep["outfits"] = sorted(outfits)
     changed = firered_gfx.changed_vanilla_objects(rom, base) if base is not None else set()
     rep["recoloured_vanilla"] = sorted(changed)
-    if not used and not changed:
+    if not used and not changed and not outfits:
         return rep
     names = json.loads((Path(__file__).parent / "data" / "frlg_objgfx.json").read_text())["gfx"]
     paged = firered_gfx.paged_object_graphics(rom)
@@ -139,11 +228,19 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
     info_text = (d / "object_event_graphics_info.h").read_text()
     bodies = {mm[1]: mm[2] for mm in re.finditer(r"const struct ObjectEventGraphicsInfo (gObjectEventGraphicsInfo_\w+)\s*=\s*\{(.*?)\n\};", info_text, re.S)}
 
+    map_names = json.loads((Path(__file__).parent / "data" / "frlg_maps.json").read_text())["gfx"]
+
+    def tree_const(fr_id: int) -> str | None:
+        """The tree's constant for FireRed sprite `fr_id`. The expansion renames a few (RS_MAY is LINK_RS_MAY, CUT_TREE is
+        CUTTABLE_TREE_FRLG, HO_OH is HOOH), so every known spelling is tried; None if the tree has none of them."""
+        cands = []
+        for n in (names.get(str(fr_id)), map_names.get(str(fr_id))):
+            if n:
+                cands += [n + "_FRLG", n, n.replace("OBJ_EVENT_GFX_", "OBJ_EVENT_GFX_LINK_", 1)]
+        return next((c for c in cands if c in m["ptrs"]), None)
+
     def tree_info(fr_id: int) -> str | None:
-        const = names.get(str(fr_id))
-        if const and const + "_FRLG" in m["ptrs"]:
-            const += "_FRLG"
-        return bodies.get(m["ptrs"].get(const or "", ""))
+        return bodies.get(m["ptrs"].get(tree_const(fr_id) or "", ""))
 
     def template(i: int) -> str | None:
         g, p = gfx[i], info_at[i]
@@ -211,8 +308,10 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
         infos.append(f"const struct ObjectEventGraphicsInfo gObjectEventGraphicsInfo_{name} = {{{b}\n}};")
         palregs.append(f"    {{gObjectEventPal_{name}, {tag}}},")
         if i in changed:
-            orig = names.get(str(i), "")
-            orig = orig + "_FRLG" if orig + "_FRLG" in m["ptrs"] else orig
+            orig = tree_const(i)
+            if orig is None:
+                rep["skipped"][i] = "no constant for this FireRed sprite in the expansion"
+                continue
             replaced[i] = orig
             ptrs.append(f"@{orig}=gObjectEventGraphicsInfo_{name}")
         else:
@@ -223,7 +322,7 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
     if dry_run:
         return rep
     _rename_objects(used, existing)
-    if not renames and not replaced:
+    if not renames and not replaced and not outfits:
         return rep
     # constants: graphics ids before NUM_OBJ_EVENT_GFX, palette tags at the end
     ev = tree / "include/constants/event_objects.h"
@@ -256,6 +355,24 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
     end = t.index("    {NULL,", k)
     mv.write_text(t[:end] + "\n".join(palregs) + "\n" + t[end:])
     _rename_objects(used, renames)
+    if outfits:
+        cases = {}
+        for v in outfits:
+            if v == 0:
+                continue
+            if v >> 8 == 0:
+                c = replaced.get(v) or tree_const(v)
+                if c:
+                    cases[v] = c
+            elif v in renames:
+                cases[v] = renames[v]
+            elif v in existing:
+                cases[v] = existing[v]
+        for v in raw_outfits:
+            if (v >> 8) in aliases and (v & 0xFF) in cases:
+                cases[v] = cases[v & 0xFF]
+        rep["outfit_hook"] = _install_outfit_hook(tree, cases)
+        rep["outfit_unmapped"] = sorted(v for v in outfits if v and v not in cases)
     return rep
 
 

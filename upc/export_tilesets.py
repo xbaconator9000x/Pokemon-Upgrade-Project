@@ -302,6 +302,20 @@ def remap_attributes(raw: bytes, table: dict | None = None) -> bytes:
     return bytes(out)
 
 
+def pad_to_referenced(tiles: bytes, metatiles: bytes, secondary: bool) -> bytes:
+    """Blank tiles up to the highest tile slot this tileset's metatiles draw. A hack's metatile can point past the end of
+    its tileset's tiles; on FireRed that video memory is empty, so the tile draws nothing. The expansion keeps other
+    graphics there (Ash Gray's bedroom TV grew a striped stand), so the slots are filled with transparent tiles."""
+    first, limit = (640, 1024) if secondary else (0, 640)
+    top = 0
+    for k in range(0, len(metatiles) - 1, 2):
+        i = (metatiles[k] | metatiles[k + 1] << 8) & 0x3FF
+        if first <= i < limit:
+            top = max(top, i - first + 1)
+    have = len(tiles) // 32
+    return tiles + bytes(32 * (top - have)) if top > have else tiles
+
+
 def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layouts: list[dict], remap_behaviors: bool = True) -> dict:
     """pairs: (ROM layout dict, expansion layout entry) for every exported map. Writes the tileset files into `tree`."""
     tree = Path(tree)
@@ -345,6 +359,7 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
         for rel in files["palettes"]:
             (tree / rel).parent.mkdir(parents=True, exist_ok=True)
         (tree / files["tiles"]).parent.mkdir(parents=True, exist_ok=True)
+        tiles = pad_to_referenced(tiles, rom.raw(t["metatiles"], 16 * n) if n else b"", t["secondary"])
         (tree / files["tiles"]).write_bytes(tiles_to_png(tiles, pal_raw[:32]))
         for i, rel in enumerate(files["palettes"][:16]):
             with open(tree / rel, "w", newline="") as f:

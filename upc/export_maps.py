@@ -40,10 +40,15 @@ def _var_name(v: int, vanilla: str | None, numbered: dict[str, int], defined: se
     return next((n for n, x in numbered.items() if x == v), hex(v))
 
 
+ALIAS_PAGES: set[int] = set()   # set per ROM by the exporter: pages that are FireRed's own table
+
+
 def _object_gfx(o: dict, rep: dict) -> str:
     """An object's graphics: FireRed's name, or the bare 16-bit id of a hack's paged sprite (its high byte is in the
     template's padding), which `export_new_objects` turns into a new sprite."""
     hi = o.get("graphics_hi", 0)
+    if hi in ALIAS_PAGES:
+        hi = 0
     if 0 < hi < 255:
         return str(o["graphics_id"] + 256 * hi)
     return "0" if o["graphics_id"] == 0 else _name("gfx", o["graphics_id"], rep)
@@ -341,6 +346,9 @@ def _drop_missing_localids(tree: Path) -> list[str]:
 
 def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, scripts: bool = True, tilesets: bool = False, remap_behaviors: bool = True, new_maps: bool = True) -> dict:
     """Write map.json, layouts.json entries and block data for the selected MAP_ constants (None = all)."""
+    global ALIAS_PAGES
+    from . import firered_gfx as _fg
+    ALIAS_PAGES = _fg.alias_pages(rom)
     tree = Path(tree)
     rep: dict = {}
     if new_maps and only is None:  # a hack's own maps: give them names, a layout and a group so everything below treats them like any map

@@ -141,7 +141,8 @@ def test_export_tilesets(tmp_path):
     rep = ts.export_tilesets(rom, [(LAYOUT, ENTRY)], tree, [LAYOUT], remap_behaviors=False)
     assert rep["tilesets_written"] == 2 and not rep["errors"] and not rep["conflicts"]
     a = tmp_path / "data/tilesets/primary/a"
-    assert ts.png_to_tiles((a / "tiles.png").read_bytes()) == bytes(range(64))
+    got = ts.png_to_tiles((a / "tiles.png").read_bytes())
+    assert got[:64] == bytes(range(64)) and not any(got[64:])  # metatiles past the 2 tiles get blank padding
     assert (a / "metatiles.bin").read_bytes() == bytes(i & 255 for i in range(64))  # count from the stock file: 4
     assert len((a / "metatile_attributes.bin").read_bytes()) == 16
     pal = (a / "palettes/01.pal").read_bytes().decode()
@@ -204,3 +205,24 @@ def test_new_tileset_is_declared_then_exported_like_any_other(tmp_path):
     rep = ts.export_tilesets(make_rom(), [(LAYOUT, ent)], tree, [LAYOUT], remap_behaviors=False)
     assert not rep["errors"] and rep["tilesets_written"] == 2
     assert (tree / "data/tilesets/secondary/upc_1040/metatiles.bin").exists()
+
+
+def test_pad_to_referenced():
+    # a secondary metatile drawing slot 0x393 (tile 0x113 of the secondary) when the tileset has 2 tiles
+    mt = (0x393).to_bytes(2, "little") + (0x281).to_bytes(2, "little") + (0x57).to_bytes(2, "little")
+    out = ts.pad_to_referenced(bytes(64), mt, True)
+    assert len(out) == 32 * 0x114 and not any(out)
+    assert ts.pad_to_referenced(bytes(64), (0x10).to_bytes(2, "little"), True) == bytes(64)   # primary slot: not ours
+
+
+def test_retail_defaults(tmp_path):
+    from upc import resolve
+    cfg = tmp_path / "include/config"
+    cfg.mkdir(parents=True)
+    (cfg / "overworld.h").write_text("#define OW_ENABLE_DNS                   TRUE    // tint\n#define OW_PC_HEAL GEN_LATEST\n")
+    (cfg / "battle.h").write_text("#define B_MOVE_REARRANGEMENT_IN_BATTLE  GEN_LATEST\n")
+    got = resolve.resolve_engine_defaults(tmp_path)
+    t = (cfg / "overworld.h").read_text()
+    assert "OW_ENABLE_DNS                   FALSE    // tint" in t and "OW_PC_HEAL GEN_3" in t
+    assert "GEN_3" in (cfg / "battle.h").read_text() and len(got) == 3
+    assert resolve.resolve_engine_defaults(tmp_path) == []   # idempotent
