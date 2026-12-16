@@ -240,3 +240,21 @@ def test_strings_loose_and_nested(tmp_path):
     rep = rs.apply(tmp_path, ch)
     assert "ST. ANNE" in (tmp_path / "src/data/text/quest_log.h").read_text()
     assert "GRANDPA CANYON" in (tmp_path / "src/strings.c").read_text() and not rep["missing"]
+
+
+def test_bag_sheet_and_windows():
+    from upc import bag_skin
+    fr = b"".join(bytes([i]) * bag_skin.FRAME for i in range(4))
+    out = bag_skin.expansion_bag_sheet(fr)
+    assert len(out) == 6 * bag_skin.FRAME and [out[i * bag_skin.FRAME] for i in range(6)] == [0, 2, 3, 1, 2, 2]
+    t = "    [WIN_DESCRIPTION] = {\n        .bg = 0,\n        .tilemapLeft = 0,\n        .tilemapTop = 13,\n        .width = 14,\n        .height = 6,\n        .paletteNum = 1,\n        .baseBlock = 0x117,\n    },"
+    t2, ok = bag_skin._window(t, "WIN_DESCRIPTION", (5, 14, 25, 6, 11, 0x338))
+    assert ok and ".tilemapLeft = 5" in t2 and ".width = 25" in t2 and ".baseBlock = 0x338" in t2
+
+
+def test_reflow_wrap(tmp_path):
+    from upc import reflow
+    cmap = {c: i for i, c in enumerate(" abcdefghijklmnopqrstuvwxyz")}
+    widths = [3] + [6] * 26
+    lines = reflow.wrap("aaaa bbbb cccc dddd", 60, cmap, widths)
+    assert lines == ["aaaa bbbb", "cccc dddd"]
