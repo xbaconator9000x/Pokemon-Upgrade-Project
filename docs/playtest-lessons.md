@@ -79,3 +79,9 @@ and how to spot the same class in the next hack. The rule: fix the class, not th
   expansion font.
 - Facing in scripted scenes (Mom, Gary): scripts and sprite animation tables match the original; needs a side-by-side
   capture from the original to tell what differs.
+
+## Emote followed straight by another movement (found in the Ash Gray Mom scene)
+
+In the expansion, `emote_exclamation_mark` followed immediately by `face_left` leaves the object facing down; the turn is lost.
+FireRed does not do this. The movement export now puts a `delay_1` after any emote that is followed by another command.
+Checked by patching the ROM bytes (no emote: turns left; `delay_1`: turns left) and then in a rebuilt ROM.
