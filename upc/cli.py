@@ -299,7 +299,7 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"new game: the hack starts on map group {w['group']} number {w['num']} at ({w['x']}, {w['y']})")
     for d in res["failed"]:
         print(f"new game: could not apply {d} (the expansion source did not match what the resolver expects)")
-    for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run):
+    for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run, keep=("EXPANSION_INTRO",) if getattr(a, "keep_intro", False) else ()):
         print(f"engine default: {c}")
     from . import resolve_strings
     sres = resolve_strings.apply(Path(a.tree), resolve_strings.changed_strings(hack, base, Path(a.map).read_text()), a.dry_run)
@@ -428,7 +428,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise)
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False))
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -445,6 +445,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="upc", description="Pokemon Upgrade Project")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("port", help="do the whole job: make the expansion tree, get a vanilla base, export, resolve, build")
+    p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("rom", help="the FireRed or LeafGreen game or hack (.gba)")
     p.add_argument("out_dir", help="a new or empty folder for the result (an existing expansion tree made earlier also works)")
     p.add_argument("--no-build", action="store_true", help="stop after the export and resolve; do not build")
@@ -531,6 +532,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--markdown", help="with --classify: write the result as a Markdown report")
     p.set_defaults(fn=cmd_codediff)
     p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen, interface graphics, new game) into the converted tree")
+    p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("rom", help="the hack ROM")
     p.add_argument("tree", help="the converted pokeemerald-expansion tree")

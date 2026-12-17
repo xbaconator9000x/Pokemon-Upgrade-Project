@@ -425,12 +425,14 @@ RETAIL_DEFAULTS = [
 ]
 
 
-def resolve_engine_defaults(tree: Path, dry_run: bool = False) -> list[str]:
+def resolve_engine_defaults(tree: Path, dry_run: bool = False, keep: tuple = ()) -> list[str]:
     """Set RETAIL_DEFAULTS in the tree's config headers. Returns 'SWITCH VALUE (why)' for each switch it changed; a switch
     the tree does not have is skipped (older or newer expansions)."""
     import re
     out = []
     for fn, name, value, why in RETAIL_DEFAULTS:
+        if name in keep:
+            continue
         f = tree / "include/config" / fn
         if not f.exists():
             continue
