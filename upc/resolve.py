@@ -568,4 +568,14 @@ def resolve_chosen_modern(tree: Path, dry_run: bool = False) -> list[str]:
             if not dry_run:
                 f.write_text(t.replace(old, "    return TRUE; // upc: Exp. Share on the whole party, always", 1))
             out.append("Exp. Share: the whole party gains experience, always")
+    f = tree / "src/battle_script_commands.c"
+    if f.exists():
+        t = f.read_text()
+        anchor = "                    ApplyExperienceMultipliers(&gBattleStruct->battlerExpReward, *expMonId, gBattlerFainted);"
+        bonus = ("                    if (holdEffect == HOLD_EFFECT_EXP_SHARE) // upc: held Exp. Share bonus: x1.25 if it battled, x1.5 of the reserve half (3/4 of full) if not\n"
+                 "                        gBattleStruct->battlerExpReward += wasSentOut ? gBattleStruct->battlerExpReward / 4 : gBattleStruct->battlerExpReward / 2;\n")
+        if anchor in t and "upc: held Exp. Share bonus" not in t:
+            if not dry_run:
+                f.write_text(t.replace(anchor, bonus + anchor, 1))
+            out.append("held Exp. Share: bonus on top (125% if it battled, 75% of full if it did not)")
     return out
