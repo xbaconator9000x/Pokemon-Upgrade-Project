@@ -269,3 +269,18 @@ def test_chosen_extras_stay_modern(tmp_path):
     resolve.resolve_engine_defaults(tmp_path)
     t = (cfg / "overworld.h").read_text()
     assert "OW_ENABLE_DNS TRUE" in t and "OW_PC_HEAL GEN_3" in t
+
+
+def test_shiny_odds(tmp_path):
+    from upc import resolve
+    (tmp_path / "include/constants").mkdir(parents=True)
+    f = tmp_path / "include/constants/pokemon.h"
+    f.write_text("#define SHINY_ODDS 8 // x\n")
+    mp = "                0x08000010                IsMonShiny\n"
+    base = bytes(0x200)
+    assert "4096" in resolve.resolve_shiny_odds(tmp_path, base, base, mp)[0]
+    assert "SHINY_ODDS 16" in f.read_text()
+    f.write_text("#define SHINY_ODDS 8\n")
+    hack = bytearray(base); hack[0x20] = 1
+    assert "changed" in resolve.resolve_shiny_odds(tmp_path, bytes(hack), base, mp)[0]
+    assert "SHINY_ODDS 8" in f.read_text()

@@ -318,6 +318,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"bag: {rres['reflowed']} item descriptions re-broken to fit the description box" + (f", {len(rres['too_long'])} still need more than 3 lines" if rres["too_long"] else ""))
     for g_ in resolve.resolve_intro_gender(Path(a.tree), a.dry_run):
         print(f"new game: {g_}")
+    for q_ in resolve.resolve_shiny_odds(Path(a.tree), hack, base, Path(a.map).read_text(), getattr(a, 'shiny_odds', 16) or 16, a.dry_run):
+        print(f"engine: {q_}")
     for q_ in resolve.resolve_faceplayer(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_quest_log(Path(a.tree), a.dry_run):
@@ -432,7 +434,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False), keep=tuple(getattr(a, "keep", None) or ()))
+                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False), keep=tuple(getattr(a, "keep", None) or ()), shiny_odds=getattr(a, "shiny_odds", 16))
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -450,6 +452,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("port", help="do the whole job: make the expansion tree, get a vanilla base, export, resolve, build")
     p.add_argument("--keep", action="append", metavar="SWITCH", help="leave an expansion switch at its modern value instead of the retail one (repeatable), e.g. --keep P_SUMMARY_SCREEN_NATURE_COLORS")
+    p.add_argument("--shiny-odds", type=int, default=16, metavar="N", help="shiny chance N/65536 (default 16 = 1 in 4096 like Gen 6+; 8 = 1 in 8192 like Gen 3). Left alone if the hack changed its own odds")
     p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("rom", help="the FireRed or LeafGreen game or hack (.gba)")
     p.add_argument("out_dir", help="a new or empty folder for the result (an existing expansion tree made earlier also works)")
@@ -538,6 +541,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(fn=cmd_codediff)
     p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen, interface graphics, new game) into the converted tree")
     p.add_argument("--keep", action="append", metavar="SWITCH", help="leave an expansion switch at its modern value instead of the retail one (repeatable), e.g. --keep P_SUMMARY_SCREEN_NATURE_COLORS")
+    p.add_argument("--shiny-odds", type=int, default=16, metavar="N", help="shiny chance N/65536 (default 16 = 1 in 4096 like Gen 6+; 8 = 1 in 8192 like Gen 3). Left alone if the hack changed its own odds")
     p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("rom", help="the hack ROM")

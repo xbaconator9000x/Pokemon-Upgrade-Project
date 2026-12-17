@@ -510,3 +510,29 @@ def resolve_faceplayer(tree: Path, dry_run: bool = False) -> list[str]:
     if not dry_run:
         f.write_text(t.replace(old, new, 1))
     return ["faceplayer no longer turns the player when no object was talked to"]
+
+
+def resolve_shiny_odds(tree: Path, hack: bytes, base: bytes, map_text: str, odds: int = 16, dry_run: bool = False) -> list[str]:
+    """Shiny odds follow later generations (16/65536 = 1 in 4096; the expansion ships Gen 3's 8 = 1 in 8192) unless the
+    hack changed the odds itself, which shows as different code in IsMonShiny. The Shiny Charm's extra rolls and the
+    force flags are in the expansion and keep working on top of whichever value is set."""
+    m = re.search(r"0x0*([0-9a-fA-F]{8})\s+IsMonShiny\b", map_text)
+    if not m:
+        return ["shiny odds: left alone (IsMonShiny not found in the map)"]
+    off = int(m.group(1), 16) & 0x1FFFFFF
+    n = 0x60
+    if hack[off:off + n] != base[off:off + n]:
+        return ["shiny odds: left at the expansion's value, the hack changed its shiny check (check by hand)"]
+    f = tree / "include/constants/pokemon.h"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    cur = re.search(r"#define SHINY_ODDS\s+(\d+)", t)
+    if cur and int(cur.group(1)) != 8:
+        return [f"shiny odds: left at {cur.group(1)}/65536, the hack sets its own"]
+    new, k = re.subn(r"(#define SHINY_ODDS\s+)\d+", lambda mm: mm.group(1) + str(odds), t, count=1)
+    if not k:
+        return []
+    if not dry_run:
+        f.write_text(new)
+    return [f"shiny odds: SHINY_ODDS {odds} of 65536 (1 in {65536 // odds}); Shiny Charm unchanged"]
