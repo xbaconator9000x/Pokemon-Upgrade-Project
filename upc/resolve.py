@@ -536,3 +536,36 @@ def resolve_shiny_odds(tree: Path, hack: bytes, base: bytes, map_text: str, odds
     if not dry_run:
         f.write_text(new)
     return [f"shiny odds: SHINY_ODDS {odds} of 65536 (1 in {65536 // odds}); Shiny Charm unchanged"]
+
+
+# Chosen by Wade, 17 Dec 2026: modern values that are not the expansion's own defaults.
+CHOSEN_MODERN = [
+    ("battle.h", "B_SHOW_PARTNER_TARGET", "TRUE", "doubles show which foe your partner is aiming at"),
+    ("battle.h", "B_SHOW_TYPES", "SHOW_TYPES_SEEN", "foe types next to the HP bar when choosing a target"),
+]
+
+
+def resolve_chosen_modern(tree: Path, dry_run: bool = False) -> list[str]:
+    """Switches set modern on purpose, plus the Exp. Share for the whole party (Gen 6+ behaviour, always on, no item
+    or flag needed)."""
+    import re
+    out = []
+    for fn, name, val, why in CHOSEN_MODERN:
+        f = tree / "include/config" / fn
+        if not f.exists():
+            continue
+        t = f.read_text()
+        new, k = re.subn(r"(#define " + name + r"\s+)\S+", lambda m: m.group(1) + val, t, count=1)
+        if k and new != t:
+            if not dry_run:
+                f.write_text(new)
+            out.append(f"{name} {val} ({why})")
+    f = tree / "src/battle_util.c"
+    if f.exists():
+        t = f.read_text()
+        old = "    if (I_EXP_SHARE_FLAG <= TEMP_FLAGS_END)\n        return FALSE;\n\n    return FlagGet(I_EXP_SHARE_FLAG);"
+        if old in t:
+            if not dry_run:
+                f.write_text(t.replace(old, "    return TRUE; // upc: Exp. Share on the whole party, always", 1))
+            out.append("Exp. Share: the whole party gains experience, always")
+    return out

@@ -284,3 +284,13 @@ def test_shiny_odds(tmp_path):
     hack = bytearray(base); hack[0x20] = 1
     assert "changed" in resolve.resolve_shiny_odds(tmp_path, bytes(hack), base, mp)[0]
     assert "SHINY_ODDS 8" in f.read_text()
+
+
+def test_chosen_modern(tmp_path):
+    from upc import resolve
+    (tmp_path / "include/config").mkdir(parents=True)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "include/config/battle.h").write_text("#define B_SHOW_PARTNER_TARGET FALSE // x\n#define B_SHOW_TYPES SHOW_TYPES_NEVER // y\n")
+    (tmp_path / "src/battle_util.c").write_text("    if (I_EXP_SHARE_FLAG <= TEMP_FLAGS_END)\n        return FALSE;\n\n    return FlagGet(I_EXP_SHARE_FLAG);")
+    assert len(resolve.resolve_chosen_modern(tmp_path)) == 3
+    assert "return TRUE" in (tmp_path / "src/battle_util.c").read_text()
