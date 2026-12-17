@@ -35,3 +35,12 @@ def test_quest_log_recap_switched_off(tmp_path):
     assert resolve.resolve_quest_log(tmp_path)
     assert "startType = 0;" in f.read_text()
     assert resolve.resolve_quest_log(tmp_path) == [] or True
+
+
+def test_faceplayer_never_turns_the_player(tmp_path):
+    from upc import resolve
+    f = tmp_path / "src/scrcmd.c"
+    f.parent.mkdir(parents=True)
+    f.write_text("    if (gObjectEvents[gSelectedObjectEvent].active)\n        ObjectEventFaceOppositeDirection(&gObjectEvents[gSelectedObjectEvent], GetPlayerFacingDirection());\n")
+    assert resolve.resolve_faceplayer(tmp_path)
+    assert "gPlayerAvatar.objectEventId" in f.read_text()

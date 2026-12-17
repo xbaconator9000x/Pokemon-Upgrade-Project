@@ -484,3 +484,20 @@ def resolve_quest_log(tree: Path, dry_run: bool = False) -> list[str]:
     if not dry_run:
         f.write_text(t.replace(old, new, 1))
     return ["Quest Log recap off on Continue (it replays the hack's scenes in grey and can hang)"]
+
+
+def resolve_faceplayer(tree: Path, dry_run: bool = False) -> list[str]:
+    """`faceplayer` must never turn the player. When a script has no talked-to object (a step-on trigger followed by a
+    standard NPC message), the expansion's stale 'selected object' is the player, so Ash was turned to face away from
+    the person he was speaking to. FireRed leaves him as he was."""
+    f = tree / "src/scrcmd.c"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    old = "    if (gObjectEvents[gSelectedObjectEvent].active)\n        ObjectEventFaceOppositeDirection(&gObjectEvents[gSelectedObjectEvent], GetPlayerFacingDirection());"
+    new = "    if (gObjectEvents[gSelectedObjectEvent].active && gSelectedObjectEvent != gPlayerAvatar.objectEventId) // upc: never turn the player\n        ObjectEventFaceOppositeDirection(&gObjectEvents[gSelectedObjectEvent], GetPlayerFacingDirection());"
+    if old not in t:
+        return []
+    if not dry_run:
+        f.write_text(t.replace(old, new, 1))
+    return ["faceplayer no longer turns the player when no object was talked to"]
