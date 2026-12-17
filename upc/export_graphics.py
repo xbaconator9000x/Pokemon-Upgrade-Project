@@ -28,7 +28,8 @@ from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_palet
 from .rom import Rom
 
 KINDS = ("front", "back", "pal", "shiny", "icon", "icon_pal", "footprint")
-SYMBOLS = {"front": "frontPic", "back": "backPic", "pal": "palette", "shiny": "shinyPalette", "icon": "iconSprite", "footprint": "footprint"}
+SYMBOLS = {"front": "frontPic", "back": "backPic", "pal": "palette", "shiny": "shinyPalette", "icon": "iconSprite", "footprint": "footprint",
+           "frontf": "frontPicFemale", "backf": "backPicFemale"}
 
 
 def bits_to_png(fp: bytes) -> bytes:
@@ -122,6 +123,10 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             if kind not in g:
                 continue
             files = paths[name].get(kind)
+            if kind in ("front", "back"):
+                # FireRed has no female pictures; the expansion's own are drawn for its own palette order and come out
+                # in the wrong colours (a red female Rattata), so they take the hack's picture too
+                files = list(files or []) + list(paths[name].get(kind + "f") or [])
             if not files:
                 rep["no_file"].setdefault(kind, []).append(name)
                 continue

@@ -138,7 +138,20 @@ def anchor_footprints(rom: Rom) -> int:
     found = [i * 4 for i in range(0, len(mv) - 260)
              if mv[i] == mv[i + 1] and rom.is_ptr(mv[i]) and _ascending_ptrs(rom, i * 4, 1, 250)]
     if found:
-        return rom.live(found)[0]
+        live = rom.live(found)
+        if len(live) > 1:
+            # another ascending pointer table can sit alongside (FireRed has one at 0x25D7B4); footprints are sparse
+            # 1-bit pictures, so the real table points at data with few bits set
+            def density(a: int) -> float:
+                bits = n = 0
+                for sp in range(1, 252):
+                    q = rom.ptr_at(a + 4 * sp)
+                    if q is not None and q + FOOTPRINT_SIZE <= rom.size:
+                        bits += sum(bin(b).count("1") for b in rom.raw(q, FOOTPRINT_SIZE))
+                        n += 1
+                return bits / n if n else 1e9
+            live = sorted(live, key=density)
+        return live[0]
     raise RomError("could not anchor the footprint table")
 
 
