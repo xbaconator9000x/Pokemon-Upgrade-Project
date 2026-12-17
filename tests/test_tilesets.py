@@ -215,8 +215,9 @@ def test_pad_to_referenced():
     assert ts.pad_to_referenced(bytes(64), (0x10).to_bytes(2, "little"), True) == bytes(64)   # primary slot: not ours
 
 
-def test_retail_defaults(tmp_path):
+def test_retail_defaults(tmp_path, monkeypatch):
     from upc import resolve
+    monkeypatch.setattr(resolve, "default_extras", lambda: [])
     cfg = tmp_path / "include/config"
     cfg.mkdir(parents=True)
     (cfg / "overworld.h").write_text("#define OW_ENABLE_DNS                   TRUE    // tint\n#define OW_PC_HEAL GEN_LATEST\n")
@@ -258,3 +259,13 @@ def test_reflow_wrap(tmp_path):
     widths = [3] + [6] * 26
     lines = reflow.wrap("aaaa bbbb cccc dddd", 60, cmap, widths)
     assert lines == ["aaaa bbbb", "cccc dddd"]
+
+
+def test_chosen_extras_stay_modern(tmp_path):
+    from upc import resolve
+    cfg = tmp_path / "include/config"
+    cfg.mkdir(parents=True)
+    (cfg / "overworld.h").write_text("#define OW_ENABLE_DNS TRUE\n#define OW_PC_HEAL GEN_LATEST\n")
+    resolve.resolve_engine_defaults(tmp_path)
+    t = (cfg / "overworld.h").read_text()
+    assert "OW_ENABLE_DNS TRUE" in t and "OW_PC_HEAL GEN_3" in t

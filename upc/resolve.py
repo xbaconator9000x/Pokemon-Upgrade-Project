@@ -425,11 +425,20 @@ RETAIL_DEFAULTS = [
 ]
 
 
+def default_extras() -> list[str]:
+    """Switches the user wants at their modern value in every port (upc/data/engine_extras.txt)."""
+    f = Path(__file__).parent / "data" / "engine_extras.txt"
+    if not f.exists():
+        return []
+    return [l.strip() for l in f.read_text().splitlines() if l.strip() and not l.startswith("#")]
+
+
 def resolve_engine_defaults(tree: Path, dry_run: bool = False, keep: tuple = ()) -> list[str]:
     """Set RETAIL_DEFAULTS in the tree's config headers. Returns 'SWITCH VALUE (why)' for each switch it changed; a switch
     the tree does not have is skipped (older or newer expansions)."""
     import re
     out = []
+    keep = tuple(keep) + tuple(default_extras())
     for fn, name, value, why in RETAIL_DEFAULTS:
         if name in keep:
             continue

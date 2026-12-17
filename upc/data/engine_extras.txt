@@ -1,0 +1,13 @@
+# Expansion switches left at their modern value in every port (one per line). Everything else in RETAIL_DEFAULTS
+# is set back to the retail GBA value. Chosen by Wade, 17 Dec 2026. Delete a line to go back to retail for that switch.
+B_SHOW_EFFECTIVENESS
+B_SHOW_CATEGORY_ICON
+B_SHOW_MOVE_DESCRIPTION
+B_LAST_USED_BALL
+B_SHOW_TARGETS
+P_SUMMARY_SCREEN_RENAME
+P_SUMMARY_SCREEN_IV_HYPERTRAIN
+P_SUMMARY_SCREEN_NATURE_COLORS
+EXPANSION_INTRO
+OW_ENABLE_DNS
+OW_POISON_DAMAGE
