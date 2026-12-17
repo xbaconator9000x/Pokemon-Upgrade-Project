@@ -271,7 +271,7 @@ def _fail(msg: str, code: int) -> int:
 
 def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | None = None, decomp: str | None = None,
              reports: str | None = None, no_build: bool = False, dev: bool = False, keep_cries: bool = False,
-             keep_all_species: bool = False, include_gens: str = '', include_forms: str = '', include_species: str = '', expansion: str | None = None, jobs: int | None = None, hard_roster: str = '', difficulty: str = 'menu', hard_generate: bool = False, native_results: str = '', modernise: bool = False, keep_intro: bool = False) -> int:
+             keep_all_species: bool = False, include_gens: str = '', include_forms: str = '', include_species: str = '', expansion: str | None = None, jobs: int | None = None, hard_roster: str = '', difficulty: str = 'menu', hard_generate: bool = False, native_results: str = '', modernise: bool = False, keep_intro: bool = False, keep: tuple = ()) -> int:
     """`upc port ROM OUT_DIR`: detect, make the tree, get the vanilla base, export, resolve, build, summarise."""
     from . import envsetup as es
     t0 = time.time()
@@ -405,6 +405,8 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     rargv = ["resolve", rom, str(out), "--base", base, "--map", map_file, "--report", str(rep / "resolve.json")]
     if keep_intro:
         rargv.append("--keep-intro")
+    for k_ in keep:
+        rargv += ["--keep", k_]
     if decomp:
         rargv += ["--decomp", decomp]
     if hard_roster or hard_generate:
