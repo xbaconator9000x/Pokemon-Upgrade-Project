@@ -467,3 +467,20 @@ def resolve_intro_gender(tree: Path, dry_run: bool = False) -> list[str]:
     if not dry_run:
         src.write_text(t.replace(old, new))
     return ["boy/girl question skipped (the hack has none; the player is always the male avatar)"]
+
+
+def resolve_quest_log(tree: Path, dry_run: bool = False) -> list[str]:
+    """Turn off the Quest Log recap ("Previously on your quest...") on Continue. The recap replays scenes recorded in
+    the hack's own maps and sprites; in an Ash Gray port it ran in greyscale and never finished, leaving the player
+    frozen. Saved scenes are dropped on load so older saves recover too."""
+    f = tree / "src/quest_log.c"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    old = "        if (gSaveBlock1Ptr->questLog[i].startType != 0)\n            sNumScenes++;"
+    new = "        gSaveBlock1Ptr->questLog[i].startType = 0; // upc: recap off\n        if (gSaveBlock1Ptr->questLog[i].startType != 0)\n            sNumScenes++;"
+    if old not in t:
+        return []
+    if not dry_run:
+        f.write_text(t.replace(old, new, 1))
+    return ["Quest Log recap off on Continue (it replays the hack's scenes in grey and can hang)"]

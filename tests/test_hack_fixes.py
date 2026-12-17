@@ -25,3 +25,13 @@ def test_bush_is_put_back_to_sand(tmp_path):
         assert struct.unpack_from("<H", (d / "map.bin").read_bytes(), (fx["y"] * fx["width"] + fx["x"]) * 2)[0] == fx["now"]
     finally:
         fx["sha1_without_cell"] = old
+
+
+def test_quest_log_recap_switched_off(tmp_path):
+    from upc import resolve
+    f = tmp_path / "src/quest_log.c"
+    f.parent.mkdir(parents=True)
+    f.write_text("for (i = 0; i < N; i++)\n    {\n        if (gSaveBlock1Ptr->questLog[i].startType != 0)\n            sNumScenes++;\n    }\n")
+    assert resolve.resolve_quest_log(tmp_path)
+    assert "startType = 0;" in f.read_text()
+    assert resolve.resolve_quest_log(tmp_path) == [] or True

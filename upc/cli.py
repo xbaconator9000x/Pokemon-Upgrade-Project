@@ -318,6 +318,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"bag: {rres['reflowed']} item descriptions re-broken to fit the description box" + (f", {len(rres['too_long'])} still need more than 3 lines" if rres["too_long"] else ""))
     for g_ in resolve.resolve_intro_gender(Path(a.tree), a.dry_run):
         print(f"new game: {g_}")
+    for q_ in resolve.resolve_quest_log(Path(a.tree), a.dry_run):
+        print(f"engine: {q_}")
     for h_ in hack_fixes.apply_layout_fixes(Path(a.tree), a.dry_run):
         print(f"map fix: {h_}")
     print(f"title screen: {len(rep['written'])} files {'would change' if a.dry_run else 'written'}, {len(rep['unchanged'])} already match, {len(rep['skipped'])} skipped"
