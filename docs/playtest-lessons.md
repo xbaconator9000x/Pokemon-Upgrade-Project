@@ -85,3 +85,28 @@ and how to spot the same class in the next hack. The rule: fix the class, not th
 In the expansion, `emote_exclamation_mark` followed immediately by `face_left` leaves the object facing down; the turn is lost.
 FireRed does not do this. The movement export now puts a `delay_1` after any emote that is followed by another command.
 Checked by patching the ROM bytes (no emote: turns left; `delay_1`: turns left) and then in a rebuilt ROM.
+
+## Quest Log recap never finishes
+Continue runs the Quest Log recap when scenes are saved; in a port it never ended and froze the player under a grey tint.
+The resolve pass clears the saved scene count on load, so old saves recover and the recap never runs.
+
+## faceplayer and the player
+A step-on script followed by a standard NPC message left the expansion's selected object as the player, so faceplayer turned
+the player away. faceplayer now never turns the player.
+
+## Community bug-fixed ROMs
+A hack's bug-fixed ROM can differ from its base release in places the author never meant (Ash Gray: one bush tile in the
+Pallet Town layout). Compare layouts against the base ROM; known cases live in `upc/hack_fixes.py`, found by content hash.
+
+## Female sprite palettes and footprints
+The expansion's female pictures use their own palette order, so a hack's palette gave a red female Rattata. Female pictures
+now take the hack's art. The footprint table is anchored on the sparsest of the ascending-pointer tables, not the first.
+
+## Engine extras and defaults
+`upc/data/engine_extras.txt` lists switches left modern in every port; `--keep SWITCH` adds more, `--keep-intro` keeps the
+splash, `--shiny-odds N` sets the shiny chance (default 16 of 65536, left alone if the hack changed its own).
+The Exp. Share is whole-party always, with a held-item bonus (x1.25 if it battled, 3/4 of full if not).
+
+## Hack-specific battle code
+Ash Gray patches the FireRed 'modern fateful encounter' helper to make some mons disobey. `resolve_ash_obedience` recognises
+the routine by its bytes and writes the same rule into the expansion's obedience code. Unverified in play.
