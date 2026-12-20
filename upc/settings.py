@@ -1,0 +1,60 @@
+"""Saved upgrade defaults, so the same choices apply to every ROM without retyping options.
+
+The file is JSON (default `~/.config/upc/settings.json`, or `--settings PATH`). Anything given on the command line wins.
+Keys: modernise (bool), keep (list of expansion switch names), keep_intro (bool), shiny_odds (int, of 65536),
+keep_cries, keep_all_species, dev (bool)."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+DEFAULTS = {
+    "modernise": True,
+    "keep": [],
+    "keep_intro": False,
+    "shiny_odds": 16,
+    "keep_cries": False,
+    "keep_all_species": False,
+    "dev": False,
+}
+KNOWN = set(DEFAULTS)
+
+
+def default_path() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "upc" / "settings.json"
+
+
+def load(path: str | Path | None = None) -> dict:
+    p = Path(path) if path else default_path()
+    out = dict(DEFAULTS)
+    if p.is_file():
+        data = json.loads(p.read_text())
+        bad = sorted(set(data) - KNOWN)
+        if bad:
+            raise ValueError(f"unknown setting(s) in {p}: {', '.join(bad)}")
+        out.update(data)
+    out["keep"] = list(out["keep"])
+    out["shiny_odds"] = int(out["shiny_odds"])
+    return out
+
+
+def save(values: dict, path: str | Path | None = None) -> Path:
+    p = Path(path) if path else default_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    clean = {k: values[k] for k in DEFAULTS if k in values}
+    p.write_text(json.dumps(clean, indent=2, sort_keys=True) + "\n")
+    return p
+
+
+def apply_to_port_args(a, s: dict) -> None:
+    """Fill port options the command line left at their defaults from the saved settings."""
+    if not getattr(a, "modernise", False) and s["modernise"]:
+        a.modernise = True
+    a.keep = sorted(set(list(getattr(a, "keep", None) or []) + s["keep"]))
+    for k in ("keep_intro", "keep_cries", "keep_all_species", "dev"):
+        if s[k] and not getattr(a, k, False):
+            setattr(a, k, True)
+    if getattr(a, "shiny_odds", 16) == 16 and s["shiny_odds"] != 16:
+        a.shiny_odds = s["shiny_odds"]

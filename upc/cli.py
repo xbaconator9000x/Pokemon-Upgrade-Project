@@ -435,8 +435,53 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     return 1 if (rep["problems"] or rep["unmapped"] or rep["hack_signs"]) else 0
 
 
+def cmd_settings(a: argparse.Namespace) -> int:
+    from . import settings
+    cur = settings.load(a.settings)
+    if a.show or not any([a.modernise is not None, a.keep, a.keep_intro is not None, a.shiny_odds is not None]):
+        print(f"settings file: {Path(a.settings) if a.settings else settings.default_path()}")
+        for k, v in cur.items():
+            print(f"  {k}: {v}")
+        return 0
+    if a.modernise is not None:
+        cur["modernise"] = a.modernise == "on"
+    if a.keep:
+        cur["keep"] = sorted(set(cur["keep"]) | set(a.keep))
+    if a.keep_intro is not None:
+        cur["keep_intro"] = a.keep_intro == "on"
+    if a.shiny_odds is not None:
+        cur["shiny_odds"] = a.shiny_odds
+    print(f"saved to {settings.save(cur, a.settings)}")
+    return 0
+
+
+def cmd_upgrade(a: argparse.Namespace) -> int:
+    """Re-run the whole upgrade for a ROM with the saved settings; the finished ROM lands next to the original."""
+    from . import port, settings
+    s = settings.load(a.settings)
+    rom = Path(a.rom)
+    out = Path(a.out_dir) if a.out_dir else rom.with_name(rom.stem + "-upgrade-tree")
+    ns = argparse.Namespace(**{k: getattr(a, k, None) for k in ("base", "map", "decomp", "reports")})
+    ns.modernise = False; ns.keep = []; ns.keep_intro = False; ns.shiny_odds = 16
+    ns.keep_cries = ns.keep_all_species = ns.dev = False
+    settings.apply_to_port_args(ns, s)
+    rc = port.run_easy(str(rom), str(out), ns.base, ns.map, ns.decomp, ns.reports, no_build=False, dev=ns.dev,
+                       keep_cries=ns.keep_cries, keep_all_species=ns.keep_all_species, modernise=ns.modernise,
+                       keep_intro=ns.keep_intro, keep=tuple(ns.keep), shiny_odds=ns.shiny_odds)
+    if rc == 0:
+        for name in ("pokefirered-release.gba", "pokeleafgreen-release.gba", "pokefirered.gba", "pokeleafgreen.gba"):
+            built = out / name
+            if built.is_file():
+                dest = rom.with_name(rom.stem + " upgraded.gba")
+                dest.write_bytes(built.read_bytes())
+                print(f"upgraded ROM: {dest}")
+                break
+    return rc
+
+
 def cmd_port(a: argparse.Namespace) -> int:
-    from . import port
+    from . import port, settings
+    settings.apply_to_port_args(a, settings.load(getattr(a, "settings", None)))
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
                          keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False), keep=tuple(getattr(a, "keep", None) or ()), shiny_odds=getattr(a, "shiny_odds", 16))
 
@@ -479,6 +524,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--reports", help="folder for reports and logs (default: <out_dir>/upc-reports)")
     p.add_argument("--jobs", type=int, help="make -j value (default: your CPU count)")
     p.set_defaults(fn=cmd_port)
+    p.add_argument("--settings", help="settings file (default ~/.config/upc/settings.json); command line options win")
+    p = sub.add_parser("settings", help="show or change the saved upgrade defaults")
+    p.add_argument("--settings", help="settings file to use")
+    p.add_argument("--show", action="store_true")
+    p.add_argument("--modernise", choices=["on", "off"])
+    p.add_argument("--keep", action="append", metavar="SWITCH")
+    p.add_argument("--keep-intro", dest="keep_intro", choices=["on", "off"])
+    p.add_argument("--shiny-odds", dest="shiny_odds", type=int)
+    p.set_defaults(fn=cmd_settings)
+    p = sub.add_parser("upgrade", help="upgrade a ROM with your saved settings; the new ROM lands beside the original")
+    p.add_argument("rom")
+    p.add_argument("out_dir", nargs="?", help="work folder (default: next to the ROM)")
+    p.add_argument("--settings")
+    p.add_argument("--base"); p.add_argument("--map"); p.add_argument("--decomp"); p.add_argument("--reports")
+    p.set_defaults(fn=cmd_upgrade)
     p = sub.add_parser("port-tree", help="the step by step version of port: export and resolve into an expansion tree you made yourself, no build")
     p.add_argument("rom")
     p.add_argument("tree", help="a pokeemerald-expansion checkout with both packs applied")
