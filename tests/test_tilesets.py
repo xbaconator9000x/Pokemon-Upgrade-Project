@@ -294,3 +294,10 @@ def test_chosen_modern(tmp_path):
     (tmp_path / "src/battle_util.c").write_text("    if (I_EXP_SHARE_FLAG <= TEMP_FLAGS_END)\n        return FALSE;\n\n    return FlagGet(I_EXP_SHARE_FLAG);")
     assert len(resolve.resolve_chosen_modern(tmp_path)) == 3
     assert "return TRUE" in (tmp_path / "src/battle_util.c").read_text()
+
+
+def test_ash_obedience_needs_the_rom_routine(tmp_path):
+    from upc import resolve
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/battle_util.c").write_text("x")
+    assert resolve.resolve_ash_obedience(tmp_path, bytes(0x900000)) == []

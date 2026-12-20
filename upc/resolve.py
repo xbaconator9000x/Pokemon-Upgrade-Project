@@ -579,3 +579,39 @@ def resolve_chosen_modern(tree: Path, dry_run: bool = False) -> list[str]:
                 f.write_text(t.replace(anchor, bonus + anchor, 1))
             out.append("held Exp. Share: bonus on top (125% if it battled, 75% of full if it did not)")
     return out
+
+
+# Ash Gray's obedience rule, found by the bytes of its routine in the ROM (the hook patched into the FireRed
+# 'IsBattlerModernFatefulEncounter' helper). Pikachu stays wilful until variable 0x6079 reaches 3, Charmeleon, Charizard
+# and Mew until 0x6199 is non-zero, and Primeape while 0x7025 is 1. While wilful, a mon obeys only about 29% of the
+# time (a random byte above 180) and otherwise ignores its trainer whatever the badges.
+ASH_OBEDIENCE = {"offset": 0x89ccb0, "length": 0x96, "sha1": "7f4d0da3132004c9305e0f9a5f63086368b52b9f"}
+
+
+def resolve_ash_obedience(tree: Path, hack: bytes, dry_run: bool = False) -> list[str]:
+    import hashlib
+    o, n = ASH_OBEDIENCE["offset"], ASH_OBEDIENCE["length"]
+    if hashlib.sha1(hack[o:o + n]).hexdigest() != ASH_OBEDIENCE["sha1"]:
+        return []
+    f = tree / "src/battle_util.c"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    if "upc: Ash Gray obedience" in t:
+        return []
+    a1 = "    if (B_OBEDIENCE_MECHANICS < GEN_8 && !IsOtherTrainer(gBattleMons[gBattlerAttacker].otId, gBattleMons[gBattlerAttacker].otName))\n        return OBEYS;\n    if (FlagGet(FLAG_BADGE08_GET))"
+    b1 = ("    bool32 upcWilful = FALSE; // upc: Ash Gray obedience\n"
+          "    switch (gBattleMons[gBattlerAttacker].species)\n    {\n"
+          "    case SPECIES_PIKACHU: upcWilful = VarGet(0x6079) < 3; break;\n"
+          "    case SPECIES_CHARMELEON: case SPECIES_CHARIZARD: case SPECIES_MEW: upcWilful = VarGet(0x6199) == 0; break;\n"
+          "    case SPECIES_PRIMEAPE: upcWilful = VarGet(0x7025) == 1; break;\n    }\n"
+          "    if (upcWilful && (Random() & 255) > 180)\n        upcWilful = FALSE;\n"
+          "    if (!upcWilful && B_OBEDIENCE_MECHANICS < GEN_8 && !IsOtherTrainer(gBattleMons[gBattlerAttacker].otId, gBattleMons[gBattlerAttacker].otName))\n        return OBEYS;\n"
+          "    if (!upcWilful && FlagGet(FLAG_BADGE08_GET))")
+    a2 = "    if (levelReferenced <= obedienceLevel)\n        return OBEYS;"
+    b2 = "    if (upcWilful)\n    {\n        obedienceLevel = 0;\n        levelReferenced = gBattleMons[gBattlerAttacker].level;\n    }\n" + a2
+    if a1 not in t or a2 not in t:
+        return ["Ash Gray obedience: the expansion's obedience code is not in the expected shape, left alone"]
+    if not dry_run:
+        f.write_text(t.replace(a1, b1, 1).replace(a2, b2, 1))
+    return ["Ash Gray obedience: Pikachu, Charmeleon, Charizard, Mew and Primeape disobey until their story variables say otherwise"]
