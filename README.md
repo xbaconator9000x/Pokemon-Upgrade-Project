@@ -162,3 +162,14 @@ UPC_ROM_V10=/path/to/firered_v1.0.gba UPC_ROM_V11=/path/to/firered_v1.1.gba pyth
 - [docs/music.md](docs/music.md): how songs and cries come across
 - [docs/DESIGN.md](docs/DESIGN.md): the plan and what I've learned
 - [docs/SCRIPT_COMMANDS.md](docs/SCRIPT_COMMANDS.md): FireRed and Emerald script commands compared
+
+## Saved settings, one-command upgrade and a window
+
+```
+python3 -m upc settings --shiny-odds 16 --keep B_SHOW_PARTNER_TARGET   # saved to ~/.config/upc/settings.json
+python3 -m upc upgrade /path/to/your-hack.gba                            # port + build, ROM lands next to the original
+python3 -m upc gui                                                       # small local page: pick a ROM, tick options, Upgrade
+```
+
+`upc settings` with no options shows what is saved. Options on the command line win over the saved ones. The window only
+listens on your own computer and nothing is uploaded anywhere.
