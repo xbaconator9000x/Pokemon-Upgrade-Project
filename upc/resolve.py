@@ -601,10 +601,10 @@ def resolve_ash_obedience(tree: Path, hack: bytes, dry_run: bool = False) -> lis
         return []
     a1 = "    if (B_OBEDIENCE_MECHANICS < GEN_8 && !IsOtherTrainer(gBattleMons[gBattlerAttacker].otId, gBattleMons[gBattlerAttacker].otName))\n        return OBEYS;\n    if (FlagGet(FLAG_BADGE08_GET))"
     b1 = ("    bool32 upcWilful = FALSE; // upc: Ash Gray obedience\n"
-          "    switch (gBattleMons[gBattlerAttacker].species)\n    {\n"
-          "    case SPECIES_PIKACHU: upcWilful = VarGet(0x6079) < 3; break;\n"
-          "    case SPECIES_CHARMELEON: case SPECIES_CHARIZARD: case SPECIES_MEW: upcWilful = VarGet(0x6199) == 0; break;\n"
-          "    case SPECIES_PRIMEAPE: upcWilful = VarGet(0x7025) == 1; break;\n    }\n"
+          "    u32 upcSpecies = gBattleMons[gBattlerAttacker].species;\n"
+          "    if (upcSpecies == SPECIES_PIKACHU) upcWilful = VarGet(0x6079) < 3;\n"
+          "    else if (upcSpecies == SPECIES_CHARMELEON || upcSpecies == SPECIES_CHARIZARD || upcSpecies == SPECIES_MEW) upcWilful = VarGet(0x6199) == 0;\n"
+          "    else if (upcSpecies == SPECIES_PRIMEAPE) upcWilful = VarGet(0x7025) == 1;\n"
           "    if (upcWilful && (Random() & 255) > 180)\n        upcWilful = FALSE;\n"
           "    if (!upcWilful && B_OBEDIENCE_MECHANICS < GEN_8 && !IsOtherTrainer(gBattleMons[gBattlerAttacker].otId, gBattleMons[gBattlerAttacker].otName))\n        return OBEYS;\n"
           "    if (!upcWilful && FlagGet(FLAG_BADGE08_GET))")
