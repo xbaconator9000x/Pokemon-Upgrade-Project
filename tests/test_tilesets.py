@@ -301,3 +301,14 @@ def test_ash_obedience_needs_the_rom_routine(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "src/battle_util.c").write_text("x")
     assert resolve.resolve_ash_obedience(tmp_path, bytes(0x900000)) == []
+
+
+def test_start_help_patch(tmp_path):
+    from upc import resolve
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/help_message.c").write_text("")
+    (tmp_path / "src/start_menu.c").write_text('#include "global.h"\nstatic void RemoveExtraStartMenuWindows(void)\n{\nstatic bool32 InitStartMenuStep(void)\n{\n'
+        '        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions, sStartMenuCursorPos);\n'
+        '        sStartMenuCursorPos = Menu_MoveCursor(-1);\n        sStartMenuCursorPos = Menu_MoveCursor(1);\nstatic bool8 StartMenuSaveCallback(void)\n{\n')
+    assert "description bar" in resolve.resolve_start_help(tmp_path)[0]
+    assert resolve.resolve_start_help(tmp_path) == []

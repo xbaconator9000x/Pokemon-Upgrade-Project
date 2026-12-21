@@ -322,6 +322,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"new game: {g_}")
     for q_ in resolve.resolve_shiny_odds(Path(a.tree), hack, base, Path(a.map).read_text(), getattr(a, 'shiny_odds', 16) or 16, a.dry_run):
         print(f"engine: {q_}")
+    for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
+        print(f"engine: {q_}")
     for q_ in resolve.resolve_ash_obedience(Path(a.tree), hack, a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_chosen_modern(Path(a.tree), a.dry_run):

@@ -615,3 +615,51 @@ def resolve_ash_obedience(tree: Path, hack: bytes, dry_run: bool = False) -> lis
     if not dry_run:
         f.write_text(t.replace(a1, b1, 1).replace(a2, b2, 1))
     return ["Ash Gray obedience: Pikachu, Charmeleon, Charizard, Mew and Primeape disobey until their story variables say otherwise"]
+
+
+START_HELP_TEXT = {
+    "POKEDEX": "A device that records POKéMON secrets\\nupon meeting or catching them.",
+    "POKEMON": "Check and organize POKéMON that are\\ntraveling with you in your party.",
+    "BAG": "Equipped with pockets for storing items\\nyou bought, received, or found.",
+    "PLAYER": "Check your money and other game data.",
+    "SAVE": "Save your game with a complete record\\nof your progress to take a break.",
+    "OPTION": "Adjust various game settings such as text\\nspeed, game rules, etc.",
+    "EXIT": "Close this MENU window.",
+    "RETIRE_SAFARI": "Retire from the SAFARI GAME and return to\\nthe registration counter.",
+}
+
+
+def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
+    """FireRed's start menu shows a one-line help bar under the menu when the button mode is HELP (the default). The
+    expansion carries the bar's window code (help_message.c) but its start menu never uses it."""
+    f = tree / "src/start_menu.c"
+    if not f.exists() or not (tree / "src/help_message.c").exists():
+        return []
+    t = f.read_text()
+    if "upc: start menu help" in t:
+        return []
+    strings = "".join(f'static const u8 sUpcStartHelp_{k}[] = _("{v}");\n' for k, v in START_HELP_TEXT.items())
+    cases = "".join(f"    case MENU_ACTION_{k}: d = sUpcStartHelp_{k}; break;\n" for k in START_HELP_TEXT)
+    helper = ("// upc: start menu help\n" + strings +
+              "static void UpcStartHelp(bool32 first)\n{\n    const u8 *d = NULL;\n"
+              "    if (!IS_FRLG || IsOverworldLinkActive() || InUnionRoom() == TRUE || gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_NORMAL)\n        return;\n"
+              "    switch (sCurrentStartMenuActions[sStartMenuCursorPos])\n    {\n" + cases + "    default: break;\n    }\n"
+              "    if (d == NULL)\n        return;\n    if (first)\n        CreateHelpMessageWindow();\n"
+              "    PrintTextOnHelpMessageWindow(d, 2);\n}\n\n")
+    edits = [
+        ("static bool32 InitStartMenuStep(void)\n{", helper + "static bool32 InitStartMenuStep(void)\n{"),
+        ("        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions, sStartMenuCursorPos);\n",
+         "        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions, sStartMenuCursorPos);\n        UpcStartHelp(TRUE);\n"),
+        ("        sStartMenuCursorPos = Menu_MoveCursor(-1);\n", "        sStartMenuCursorPos = Menu_MoveCursor(-1);\n        UpcStartHelp(FALSE);\n"),
+        ("        sStartMenuCursorPos = Menu_MoveCursor(1);\n", "        sStartMenuCursorPos = Menu_MoveCursor(1);\n        UpcStartHelp(FALSE);\n"),
+        ("static void RemoveExtraStartMenuWindows(void)\n{", "static void RemoveExtraStartMenuWindows(void)\n{\n    DestroyHelpMessageWindow(2);"),
+        ("static bool8 StartMenuSaveCallback(void)\n{", "static bool8 StartMenuSaveCallback(void)\n{\n    DestroyHelpMessageWindow(2);"),
+    ]
+    if any(t.count(a) != 1 for a, _ in edits):
+        return ["start menu help: the expansion's start menu is not in the expected shape, left alone"]
+    for a, b in edits:
+        t = t.replace(a, b, 1)
+    t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "help_message.h"\n', 1)
+    if not dry_run:
+        f.write_text(t)
+    return ["start menu help: the description bar under the menu (button mode HELP)"]
