@@ -645,15 +645,16 @@ def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
               "    if (!IS_FRLG || IsOverworldLinkActive() || InUnionRoom() == TRUE || gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_NORMAL)\n        return;\n"
               "    switch (sCurrentStartMenuActions[sStartMenuCursorPos])\n    {\n" + cases + "    default: break;\n    }\n"
               "    if (d == NULL)\n        return;\n    if (first)\n        CreateHelpMessageWindow();\n"
-              "    PrintTextOnHelpMessageWindow(d, 2);\n}\n\n")
+              "    PrintTextOnHelpMessageWindow(d, COPYWIN_FULL);\n}\n\n")
     edits = [
         ("static bool32 InitStartMenuStep(void)\n{", helper + "static bool32 InitStartMenuStep(void)\n{"),
         ("        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions, sStartMenuCursorPos);\n",
          "        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions, sStartMenuCursorPos);\n        UpcStartHelp(TRUE);\n"),
         ("        sStartMenuCursorPos = Menu_MoveCursor(-1);\n", "        sStartMenuCursorPos = Menu_MoveCursor(-1);\n        UpcStartHelp(FALSE);\n"),
         ("        sStartMenuCursorPos = Menu_MoveCursor(1);\n", "        sStartMenuCursorPos = Menu_MoveCursor(1);\n        UpcStartHelp(FALSE);\n"),
-        ("static void RemoveExtraStartMenuWindows(void)\n{", "static void RemoveExtraStartMenuWindows(void)\n{\n    DestroyHelpMessageWindow(2);"),
-        ("static bool8 StartMenuSaveCallback(void)\n{", "static bool8 StartMenuSaveCallback(void)\n{\n    DestroyHelpMessageWindow(2);"),
+        ("static void RemoveExtraStartMenuWindows(void)\n{", "static void RemoveExtraStartMenuWindows(void)\n{\n    DestroyHelpMessageWindow(COPYWIN_FULL);"),
+        ("static bool8 StartMenuSaveCallback(void)\n{", "static bool8 StartMenuSaveCallback(void)\n{\n    DestroyHelpMessageWindow(COPYWIN_FULL);"),
+        ("sStartMenuItems[sCurrentStartMenuActions[index]].text, 8, (index << 4) + 9);", "sStartMenuItems[sCurrentStartMenuActions[index]].text, 8, IS_FRLG ? index * 15 : (index << 4) + 9);"),
         ("(index << 4) + 9, TEXT_SKIP_DRAW", "IS_FRLG ? index * 15 : (index << 4) + 9, TEXT_SKIP_DRAW"),
         ("InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions", "InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, IS_FRLG ? 0 : 9, IS_FRLG ? 15 : 16, sNumStartMenuActions"),
     ]
