@@ -644,7 +644,7 @@ def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
               "static void UpcStartHelp(bool32 first)\n{\n    const u8 *d = NULL;\n"
               "    if (!IS_FRLG || IsOverworldLinkActive() || InUnionRoom() == TRUE || gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_NORMAL)\n        return;\n"
               "    switch (sCurrentStartMenuActions[sStartMenuCursorPos])\n    {\n" + cases + "    default: break;\n    }\n"
-              "    if (d == NULL)\n        return;\n    if (first)\n        CreateHelpMessageWindow();\n"
+              "    if (d == NULL)\n        return;\n    if (first)\n    {\n        LoadPalette(GetTextWindowPalette(2), BG_PLTT_ID(DLG_WINDOW_PALETTE_NUM), PLTT_SIZE_4BPP);\n        MapNamePopupWindowIdSetDummy();\n        CreateHelpMessageWindow();\n        sUpcHelpUp = TRUE;\n    }\n"
               "    PrintTextOnHelpMessageWindow(d, COPYWIN_FULL);\n}\n\n")
     edits = [
         ("static bool32 InitStartMenuStep(void)\n{", helper + "static bool32 InitStartMenuStep(void)\n{"),
@@ -652,8 +652,8 @@ def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
          "        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions, sStartMenuCursorPos);\n        UpcStartHelp(TRUE);\n"),
         ("        sStartMenuCursorPos = Menu_MoveCursor(-1);\n", "        sStartMenuCursorPos = Menu_MoveCursor(-1);\n        UpcStartHelp(FALSE);\n"),
         ("        sStartMenuCursorPos = Menu_MoveCursor(1);\n", "        sStartMenuCursorPos = Menu_MoveCursor(1);\n        UpcStartHelp(FALSE);\n"),
-        ("static void RemoveExtraStartMenuWindows(void)\n{", "static void RemoveExtraStartMenuWindows(void)\n{\n    DestroyHelpMessageWindow(COPYWIN_FULL);"),
-        ("static bool8 StartMenuSaveCallback(void)\n{", "static bool8 StartMenuSaveCallback(void)\n{\n    DestroyHelpMessageWindow(COPYWIN_FULL);"),
+        ("static void RemoveExtraStartMenuWindows(void)\n{", "static bool8 sUpcHelpUp; // upc: start menu help\nstatic void UpcHideStartHelp(void)\n{\n    if (sUpcHelpUp)\n    {\n        DestroyHelpMessageWindow(COPYWIN_FULL);\n        sUpcHelpUp = FALSE;\n    }\n}\n\nstatic void RemoveExtraStartMenuWindows(void)\n{\n    UpcHideStartHelp();"),
+        ("static bool8 StartMenuSaveCallback(void)\n{", "static bool8 StartMenuSaveCallback(void)\n{\n    UpcHideStartHelp();"),
         ("sStartMenuItems[sCurrentStartMenuActions[index]].text, 8, (index << 4) + 9);", "sStartMenuItems[sCurrentStartMenuActions[index]].text, 8, IS_FRLG ? index * 15 : (index << 4) + 9);"),
         ("(index << 4) + 9, TEXT_SKIP_DRAW", "IS_FRLG ? index * 15 : (index << 4) + 9, TEXT_SKIP_DRAW"),
         ("InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions", "InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, IS_FRLG ? 0 : 9, IS_FRLG ? 15 : 16, sNumStartMenuActions"),
