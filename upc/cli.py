@@ -306,7 +306,9 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     print(f"text: {len(sres['written'])} strings the hack rewrote {'would be' if a.dry_run else 'are'} carried over, "
           f"{len(sres['kept'])} kept (the expansion words them differently), {len(sres['missing'])} have no matching string in the expansion "
           f"({len(sres['ambiguous'])} of those match several unrelated places and are left alone)")
-    from . import bag_skin, reflow
+    from . import bag_skin, reflow, party_skin
+    for q_ in party_skin.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run):
+        print(f"engine: {q_}")
     bres = bag_skin.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
     if bres.get("skipped"):
         print(f"bag: FireRed look not applied ({bres['skipped']})")
