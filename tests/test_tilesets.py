@@ -307,8 +307,9 @@ def test_start_help_patch(tmp_path):
     from upc import resolve
     (tmp_path / "src").mkdir()
     (tmp_path / "src/help_message.c").write_text("")
+    (tmp_path / "src/menu.c").write_text("x AddWindowParameterized(0, 22, 1, 7, (numActions * 2) + 2, 15, 0x139) y")
     (tmp_path / "src/start_menu.c").write_text('#include "global.h"\nstatic void RemoveExtraStartMenuWindows(void)\n{\nstatic bool32 InitStartMenuStep(void)\n{\n'
         '        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions, sStartMenuCursorPos);\n'
-        '        sStartMenuCursorPos = Menu_MoveCursor(-1);\n        sStartMenuCursorPos = Menu_MoveCursor(1);\nstatic bool8 StartMenuSaveCallback(void)\n{\n')
+        '        sStartMenuCursorPos = Menu_MoveCursor(-1);\n        sStartMenuCursorPos = Menu_MoveCursor(1);\nstatic bool8 StartMenuSaveCallback(void)\n{\n(index << 4) + 9, TEXT_SKIP_DRAW\n')
     assert "description bar" in resolve.resolve_start_help(tmp_path)[0]
     assert resolve.resolve_start_help(tmp_path) == []

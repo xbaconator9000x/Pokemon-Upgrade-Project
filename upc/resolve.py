@@ -654,12 +654,20 @@ def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
         ("        sStartMenuCursorPos = Menu_MoveCursor(1);\n", "        sStartMenuCursorPos = Menu_MoveCursor(1);\n        UpcStartHelp(FALSE);\n"),
         ("static void RemoveExtraStartMenuWindows(void)\n{", "static void RemoveExtraStartMenuWindows(void)\n{\n    DestroyHelpMessageWindow(2);"),
         ("static bool8 StartMenuSaveCallback(void)\n{", "static bool8 StartMenuSaveCallback(void)\n{\n    DestroyHelpMessageWindow(2);"),
+        ("(index << 4) + 9, TEXT_SKIP_DRAW", "IS_FRLG ? index * 15 : (index << 4) + 9, TEXT_SKIP_DRAW"),
+        ("InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 9, 16, sNumStartMenuActions", "InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, IS_FRLG ? 0 : 9, IS_FRLG ? 15 : 16, sNumStartMenuActions"),
     ]
     if any(t.count(a) != 1 for a, _ in edits):
         return ["start menu help: the expansion's start menu is not in the expected shape, left alone"]
     for a, b in edits:
         t = t.replace(a, b, 1)
-    t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "help_message.h"\n', 1)
+    t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "help_message.h"\n#include "text_window.h"\n', 1)
+    m = tree / "src/menu.c"
+    mt = m.read_text() if m.exists() else ""
+    wold = "AddWindowParameterized(0, 22, 1, 7, (numActions * 2) + 2, 15, 0x139)"
+    if wold not in mt:
+        return ["start menu help: the expansion's start menu window is not in the expected shape, left alone"]
     if not dry_run:
+        m.write_text(mt.replace(wold, "AddWindowParameterized(0, 22, 1, 7, IS_FRLG ? (numActions * 2) - 1 : (numActions * 2) + 2, 15, 0x139)", 1))
         f.write_text(t)
     return ["start menu help: the description bar under the menu (button mode HELP)"]
