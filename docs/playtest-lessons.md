@@ -111,11 +111,11 @@ The Exp. Share is whole-party always, with a held-item bonus (x1.25 if it battle
 Ash Gray patches the FireRed 'modern fateful encounter' helper to make some mons disobey. `resolve_ash_obedience` recognises
 the routine by its bytes and writes the same rule into the expansion's obedience code. Unverified in play.
 
-## Start menu help bar (not done)
-FireRed shows a description bar under the start menu (button mode HELP). `resolve.resolve_start_help` adds it to the
-expansion's start menu, but the first build drew a striped block with no text, because the bar's palette is not loaded
-(FireRed loads it with LoadHelpMessageWindowGfx into the dialogue palette slot), and the expansion's menu rows are 16 px
-high against FireRed's 15, so the last entry sits under the bar. It stays unwired until both are fixed.
+## Start menu help bar
+FireRed shows a description bar under the start menu (button mode HELP). `resolve.resolve_start_help` adds it. What it took:
+the bar's palette loaded into the dialogue slot (`GetTextWindowPalette(2)`), FireRed's 15 px menu rows and 13-tile window so
+the last entry clears the bar, the help window id initialised (it starts as 0, which is the dialogue window, until
+`MapNamePopupWindowIdSetDummy` runs) and the tilemap copied (COPYWIN_FULL, not just the graphics).
 
 ## Party screen background
 The expansion's party screen is olive; FireRed's is blue-green. `upc/party_skin.py` takes the hack's own background.
