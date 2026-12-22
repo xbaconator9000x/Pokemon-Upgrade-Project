@@ -316,8 +316,12 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
         so, do = ex_s["daycare"][0], ex_d["daycare"][0]
         for i in range(2):
             daycare_mon(so + i * 0x8C, do + i * 0x8C)
-        off, steps = struct.unpack_from("<HB", sb1s, so + 2 * 0x8C)
-        struct.pack_into("<II", sb1, do + 2 * 0x8C, off, steps)
+        dc = m.get("daycare") or {"src": {"mon": 0x8C, "pers_off": 0x118, "pers_sz": 2, "step_off": 0x11A, "step_sz": 1},
+                                  "dst": {"mon": 0x8C, "pers_off": 0x118, "pers_sz": 4, "step_off": 0x11C, "step_sz": 4}}
+        rd = lambda b, base, o, n: int.from_bytes(b[base + o:base + o + n], "little")
+        pers, steps = rd(sb1s, so, dc["src"]["pers_off"], dc["src"]["pers_sz"]), rd(sb1s, so, dc["src"]["step_off"], dc["src"]["step_sz"])
+        sb1[do + dc["dst"]["pers_off"]:do + dc["dst"]["pers_off"] + dc["dst"]["pers_sz"]] = pers.to_bytes(dc["dst"]["pers_sz"], "little")
+        sb1[do + dc["dst"]["step_off"]:do + dc["dst"]["step_off"] + dc["dst"]["step_sz"]] = steps.to_bytes(dc["dst"]["step_sz"], "little")
     if "route5DayCareMon" in ex_s and "route5DayCareMon" in ex_d:
         daycare_mon(ex_s["route5DayCareMon"][0], ex_d["route5DayCareMon"][0])
     for n in ("daycare",):

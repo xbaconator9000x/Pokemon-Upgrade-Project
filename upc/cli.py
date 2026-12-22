@@ -631,6 +631,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
+    p.add_argument("--save-converter", action="store_true", help="Emerald hacks: also write <tree>/save-converter, a script that moves the hack's saves into the port (clones pret/pokeemerald once for the save layout)")
+    p.add_argument("--decomp", help="Emerald hacks: a pokeemerald source folder to read the save layout from (default: a cached clone)")
     p.set_defaults(fn=cmd_export)
     p = sub.add_parser("audit", help="list every routine the hack changed and whether the port carries it (nothing dropped silently)")
     p.add_argument("rom", help="the hack ROM")

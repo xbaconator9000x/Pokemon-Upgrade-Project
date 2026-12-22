@@ -18,6 +18,7 @@ from pathlib import Path
 
 EXPANSION_URL = "https://github.com/rh-hideout/pokeemerald-expansion.git"
 POKEFIRERED_URL = "https://github.com/pret/pokefirered.git"
+POKEEMERALD_URL = "https://github.com/pret/pokeemerald.git"
 AGBCC_URL = "https://github.com/pret/agbcc.git"
 
 # (game code, revision) -> the pokefirered make target. Its files are pokefirered[_rev1].gba/.map or pokeleafgreen[_rev1].
@@ -242,6 +243,29 @@ def vanilla_names(game: bytes, rev: int) -> tuple[str, str]:
         raise SetupError(f"no vanilla build is known for {game.decode()} revision {rev}")
     stem = ("pokeleafgreen" if game == b"BPGE" else "pokefirered") + (f"_rev{rev}" if rev else "")
     return target, stem
+
+
+def ensure_pokeemerald(say=print) -> Path:
+    """The vanilla pokeemerald source (no build): the save converter reads Emerald's save structs from its headers."""
+    root = cache_dir() / "pokeemerald"
+    if not (root / "include" / "global.h").is_file():
+        say("      cloning pret/pokeemerald (once, for the save layout)")
+        shutil.rmtree(root, ignore_errors=True)
+        git(["clone", "-q", "--depth", "1", POKEEMERALD_URL, str(root)], None, cache_dir() / "logs" / "pokeemerald-clone.log", "cloning pret/pokeemerald")
+    return root
+
+
+def ensure_generated(tree: Path, say=print) -> None:
+    """The headers a build generates (map_groups.h and friends), made without building the ROM, so the structs can be read."""
+    tree = Path(tree)
+    if (tree / "include/constants/map_groups.h").is_file():
+        return
+    logs = cache_dir() / "logs"
+    j = f"-j{os.cpu_count() or 2}"
+    say("      making the map headers the save layout needs (a minute or two)")
+    for step in (["make", "tools", j], ["make", "generated", j]):
+        if run_logged(step, tree, logs / f"generated-{step[1]}.log", f"make {step[1]}", say):
+            raise SetupError(f"make {step[1]} failed. See {logs / ('generated-' + step[1] + '.log')}")
 
 
 def ensure_vanilla(game: bytes, rev: int, say=print, jobs: int | None = None) -> tuple[Path, Path]:

@@ -31,3 +31,13 @@ box bytes and the save file checksums.
 The quest log, people's positions on the current map (they reload), the Battle Tower and link records, and mystery gift data. Save somewhere ordinary,
 not in a cutscene or battle. Other hacks' extra data (an expansion of the bag, custom structures) is only carried when it sits
 in the standard fields. Saves from an Emerald-based hack are not supported.
+
+## Emerald hacks
+
+`upc export HACK.gba TREE --base EMERALD.gba --save-converter` also writes `TREE/save-converter/` for an Emerald hack (add
+`--decomp PATH` to use your own pokeemerald checkout; otherwise pret/pokeemerald is cloned once into the cache). The old layout is
+read from the vanilla pokeemerald headers and the new one from the expansion in Emerald mode (the tool runs `make tools` and
+`make generated` once so the map headers exist). The same script converts it: Emerald's day care block (a 4 byte personality and a
+1 byte step counter, which the expansion widens to 4) is walked by sizes read from the headers, and maps keep their Emerald
+group and number. Species, items and moves are renumbered by name (Emerald's Treecko is 277, the expansion's 252).
+Not carried: Hall of Fame, secret base decorations that moved, and anything an Emerald hack stored outside Emerald's arrays.

@@ -14,16 +14,21 @@ import tempfile
 from pathlib import Path
 
 CC = "arm-none-eabi-gcc"
-FLAGS = ["-mthumb", "-mabi=apcs-gnu", "-march=armv4t", "-mcpu=arm7tdmi", "-DMODERN=1", "-DFIRERED", "-DTESTING=0", "-std=gnu17"]
+def flags(game: str = "FIRERED") -> list[str]:
+    """Compiler flags for a tree of `game` ("FIRERED" or "EMERALD"): the define that picks which game's structs get compiled."""
+    return ["-mthumb", "-mabi=apcs-gnu", "-march=armv4t", "-mcpu=arm7tdmi", "-DMODERN=1", f"-D{game}", "-DTESTING=0", "-std=gnu17"]
+
+
+FLAGS = flags()
 STRUCTS = ("SaveBlock2", "SaveBlock1", "PokemonStorage", "SaveBlock3")
 PRELUDE = '#include "global.h"\n#include "pokemon_storage_system.h"\n#include <stddef.h>\n'
 
 
-def _run(args: list[str], tree: Path, src: str) -> str:
+def _run(args: list[str], tree: Path, src: str, game: str = "FIRERED") -> str:
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "x.c"
         f.write_text(src)
-        r = subprocess.run([CC, *args, *FLAGS, "-iquote", str(Path(tree) / "include"), str(f), "-o", "-"],
+        r = subprocess.run([CC, *args, *flags(game), "-iquote", str(Path(tree) / "include"), str(f), "-o", "-"],
                            capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "compiler failed")
@@ -77,9 +82,9 @@ def _fields(body: str) -> list[str]:
     return out
 
 
-def layout(tree: Path) -> dict:
+def layout(tree: Path, game: str = "FIRERED") -> dict:
     """{struct: {"size": n, "fields": {name: [offset, size]}}} for the save structs of `tree`."""
-    pre = _run(["-E", "-P"], tree, PRELUDE)
+    pre = _run(["-E", "-P"], tree, PRELUDE, game)
     lay: dict = {}
     for st in STRUCTS:
         try:
@@ -90,7 +95,7 @@ def layout(tree: Path) -> dict:
         src += f"const unsigned size_{st} = sizeof(struct {st}) + 1;\n"
         for n in names:
             src += f"const unsigned off_{n} = offsetof(struct {st}, {n}) + 1;\nconst unsigned sz_{n} = sizeof(((struct {st} *)0)->{n}) + 1;\n"
-        asm = _run(["-S"], tree, src)
+        asm = _run(["-S"], tree, src, game)
         vals = {m.group(1): int(m.group(2)) for m in re.finditer(r"^(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
         fields = {n: [vals[f"off_{n}"] - 1, vals[f"sz_{n}"] - 1] for n in names if f"off_{n}" in vals}
         lay[st] = {"size": vals[f"size_{st}"] - 1, "fields": fields}
@@ -101,7 +106,7 @@ COUNTS = {"pc_items": "PC_ITEMS_COUNT", "bag_items": "BAG_ITEMS_COUNT", "bag_key
           "bag_balls": "BAG_POKEBALLS_COUNT", "bag_tm": "BAG_TMHM_COUNT", "bag_berries": "BAG_BERRIES_COUNT"}
 
 
-def _consts(tree: Path, names: dict[str, str]) -> dict[str, int]:
+def _consts(tree: Path, names: dict[str, str], game: str = "FIRERED") -> dict[str, int]:
     """Numeric values of C constants: {key: expression} -> {key: value}. Constants the tree does not define are left out."""
     names = dict(names)
     for _ in range(12):
@@ -110,7 +115,7 @@ def _consts(tree: Path, names: dict[str, str]) -> dict[str, int]:
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "x.c"
             f.write_text(src)
-            r = subprocess.run([CC, "-S", *FLAGS, "-iquote", str(Path(tree) / "include"), str(f), "-o", "-"], capture_output=True, text=True)
+            r = subprocess.run([CC, "-S", *flags(game), "-iquote", str(Path(tree) / "include"), str(f), "-o", "-"], capture_output=True, text=True)
         if r.returncode == 0:
             vals = {m.group(1): int(m.group(2)) for m in re.finditer(r"^c_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", r.stdout, re.M)}
             return {k: vals[k] - 1 for k in names if k in vals}
@@ -121,7 +126,7 @@ def _consts(tree: Path, names: dict[str, str]) -> dict[str, int]:
     raise RuntimeError("too many undefined constants")
 
 
-def id_maps(rom, tree: Path) -> dict:
+def id_maps(rom, tree: Path, game: str = "FIRERED") -> dict:
     """{"species": {hack id: port id}, "items": ..., "moves": ...}: the hack's numbering to the port's, by name."""
     import copy
 
@@ -129,6 +134,8 @@ def id_maps(rom, tree: Path) -> dict:
 
     saved = copy.deepcopy(species_names.TABLES)
     try:
+        if game == "EMERALD":
+            species_names.TABLES["items"].clear()  # FireRed's item numbering is not Emerald's: items are matched by name only
         species_names.apply(rom, tree)
         species_names.apply_moves(rom, tree)
         tables = {k: dict(species_names.TABLES[k]) for k in ("species", "items", "moves")}
@@ -138,20 +145,23 @@ def id_maps(rom, tree: Path) -> dict:
     out: dict = {}
     for kind, table in tables.items():
         want = {f"{kind}_{i}": c for i, c in table.items() if re.fullmatch(r"(SPECIES|ITEM|MOVE)_\w+", c)}
-        vals = _consts(tree, want)
+        vals = _consts(tree, want, game)
         out[kind] = {i[len(kind) + 1:]: v for i, v in vals.items() if str(v) != i[len(kind) + 1:]}
     return out
 
 
-def map_ids(tree: Path) -> dict:
-    """{"g.n": [group, num]}: where each of the hack's maps (by its group and number there) is in the port. A map FireRed
-    has keeps FireRed's constant (the expansion may rename it); a hack's own map is MAP_UPC_MAP_<group>_<num>."""
-    from .export_maps import T
-
+def map_ids(tree: Path, game: str = "FIRERED") -> dict:
+    """{"g.n": [group, num]}: where each of the hack's maps (by its group and number there) is in the port. A FireRed map keeps
+    FireRed's constant (the expansion may rename it); a hack's own map is MAP_UPC_MAP_<group>_<num>. In an Emerald port the
+    expansion numbers Emerald's maps the same way Emerald does, so every map the port has maps to itself."""
     text = (Path(tree) / "include/constants/map_groups.h").read_text(errors="ignore")
     ports = {m.group(1): (int(m.group(3)), int(m.group(2))) for m in
              re.finditer(r"\b(MAP_\w+)\s*=\s*\((\d+)\s*\|\s*\((\d+)\s*<<\s*8\)\)", text)}
     out = {}
+    if game == "EMERALD":
+        return {f"{g}.{n}": [g, n] for g, n in ports.values()}
+    from .export_maps import T
+
     for key, ent in T["maps"].items():
         for c in (ent.get("exp_const"), ent.get("const")):
             if c in ports:
@@ -164,25 +174,43 @@ def map_ids(tree: Path) -> dict:
     return out
 
 
-def build(rom, tree: Path, base_tree: Path) -> dict:
-    """Everything the save converter needs for one port."""
+DAYCARE = ("#include <stddef.h>\nconst unsigned dc_mon = sizeof(struct DaycareMon) + 1;\n"
+           "const unsigned dc_pers_off = offsetof(struct DayCare, offspringPersonality) + 1;\n"
+           "const unsigned dc_pers_sz = sizeof(((struct DayCare *)0)->offspringPersonality) + 1;\n"
+           "const unsigned dc_step_off = offsetof(struct DayCare, stepCounter) + 1;\n"
+           "const unsigned dc_step_sz = sizeof(((struct DayCare *)0)->stepCounter) + 1;\n")
+
+
+def daycare_layout(tree: Path, game: str = "FIRERED") -> dict:
+    """Sizes inside the day care block: the converter walks it by these, so Emerald's (a u32 personality and a u8 step counter)
+    and FireRed's (a u16 and a u8) both convert."""
+    asm = _run(["-S"], tree, PRELUDE + DAYCARE, game)
+    return {m.group(1): int(m.group(2)) - 1 for m in re.finditer(r"^dc_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
+
+
+def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game: str | None = None) -> dict:
+    """Everything the save converter needs for one port. `base_tree` is the vanilla source of the game the hack was built on
+    (pokefirered or pokeemerald); `tree` is the expansion it is ported into."""
     from . import hack_save_ids
 
+    dst_game = dst_game or src_game
     tree, base_tree = Path(tree), Path(base_tree)
-    lay = {"src": layout(base_tree), "dst": layout(tree)}
+    lay = {"src": layout(base_tree, src_game), "dst": layout(tree, dst_game)}
     counts = {}
-    for k, t in (("src", base_tree), ("dst", tree)):
-        counts[k] = _consts(t, {n: m for n, m in COUNTS.items()}) if False else {}
-        want = {n: m for n, m in COUNTS.items()}
-        src = PRELUDE + "".join(f"const unsigned c_{n} = ({m}) + 1;\n" for n, m in want.items())
-        asm = _run(["-S"], t, src)
+    for k, t, g in (("src", base_tree, src_game), ("dst", tree, dst_game)):
+        src = PRELUDE + "".join(f"const unsigned c_{n} = ({m}) + 1;\n" for n, m in COUNTS.items())
+        asm = _run(["-S"], t, src, g)
         counts[k] = {m.group(1): int(m.group(2)) - 1 for m in re.finditer(r"^c_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
-    vars_, flag_bytes = hack_save_ids.collect(tree)
+    if src_game == "FIRERED":
+        vars_, flag_bytes = hack_save_ids.collect(tree)
+    else:
+        vars_, flag_bytes = [], []  # an Emerald hack's flags and variables fit Emerald's arrays; nothing lives past them
     sb3 = lay["dst"].get("SaveBlock3", {})
     f3 = sb3.get("fields", {})
-    maps = id_maps(rom, tree)
-    return {"version": 1, "maps": map_ids(tree), "layout": lay, "counts": counts, "species": maps["species"], "items": maps["items"],
-            "moves": maps["moves"],
+    maps = id_maps(rom, tree, dst_game)
+    return {"version": 2, "game": src_game, "target": dst_game, "maps": map_ids(tree, dst_game), "layout": lay, "counts": counts,
+            "daycare": {"src": daycare_layout(base_tree, src_game), "dst": daycare_layout(tree, dst_game)},
+            "species": maps["species"], "items": maps["items"], "moves": maps["moves"],
             "sb3": {"size": sb3.get("size", 0)},
             "hack": {"vars": vars_, "flag_bytes": flag_bytes,
                      "sb3_vars_offset": f3.get("upcHackVars", [0])[0], "sb3_flags_offset": f3.get("upcHackFlags", [0])[0]}}

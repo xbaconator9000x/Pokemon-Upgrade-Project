@@ -106,3 +106,34 @@ def test_daycare_mon_converted():
     do = ld["SaveBlock1"]["fields"]["daycare"][0]
     assert decode(d1[do:do + 80])["species"] == 150
     assert struct.unpack_from("<II", d1, do + 2 * 0x8C) == (0x1234, 7)
+
+
+def test_emerald_layout_save_converts():
+    """An Emerald hack's save (Emerald's own layout, 4 byte day care personality and 1 byte step counter) converts. Needs the
+    map.json made by `upc export --save-converter` (skipped without it)."""
+    p = os.environ.get("EMERALD_MAP", "/tmp/em_map.json")
+    if not os.path.exists(p):
+        pytest.skip("no Emerald map.json")
+    m = json.load(open(p))
+    ls, ld = m["layout"]["src"], m["layout"]["dst"]
+    F = lambda st, n: ls[st]["fields"][n][0]
+    sb2 = bytearray(ls["SaveBlock2"]["size"])
+    sb1 = bytearray(ls["SaveBlock1"]["size"])
+    pc = bytearray(ls["PokemonStorage"]["size"])
+    struct.pack_into("<I", sb2, F("SaveBlock2", "encryptionKey"), 0xA5A5)
+    sb1[F("SaveBlock1", "playerPartyCount")] = 1
+    p0 = F("SaveBlock1", "playerParty")
+    sb1[p0:p0 + 100] = vanilla_mon(277, 12, [33, 45, 0, 0], item=13) + bytes(20)   # Emerald's Treecko is 277
+    struct.pack_into("<bbbbhh", sb1, F("SaveBlock1", "location"), 0, 9, -1, 0, 5, 6)
+    dc = F("SaveBlock1", "daycare")
+    sb1[dc:dc + 80] = vanilla_mon(277, 5, [1, 0, 0, 0])
+    struct.pack_into("<IB", sb1, dc + 280, 0xDEADBEEF, 7)
+    raw = savecv.build_save(bytes(sb2), bytes(sb1), bytes(pc), bytes(116 * 14))
+    out, rep = savecv.convert(raw, m)
+    _, d1, _ = savecv.load_blocks(out, ld)
+    G = lambda n: ld["SaveBlock1"]["fields"][n][0]
+    mon = decode(d1[G("playerParty"):G("playerParty") + 80])
+    assert mon["species"] == 252 and mon["item"] == 28 and mon["moves"] == [33, 45, 0, 0]   # the expansion numbers Treecko 252, Potion 28
+    assert struct.unpack_from("<bbbbhh", d1, G("location"))[:2] == (0, 9)
+    assert decode(d1[G("daycare"):G("daycare") + 80])["species"] == 252
+    assert struct.unpack_from("<I", d1, G("daycare") + 280)[0] == 0xDEADBEEF and d1[G("daycare") + 284] == 7

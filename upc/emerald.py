@@ -149,6 +149,29 @@ def report(rom: Rom, rep: dict) -> dict:
 
 # ---- export (Emerald mode of the expansion) ----------------------------------------------------------------------------
 
+def write_save_converter(rom: Rom, tree, decomp: str | None = None) -> bool:
+    """<tree>/save-converter: moves a save of the Emerald hack into the expansion. Reads Emerald's save structs from the vanilla
+    pokeemerald source (`decomp`, or a cached clone) and the expansion's from `tree`."""
+    import json
+    import shutil
+    from pathlib import Path
+    from . import envsetup, savecv, savemap
+    try:
+        tree = Path(tree)
+        base = Path(decomp) if decomp else envsetup.ensure_pokeemerald(lambda m: print(m))
+        envsetup.ensure_generated(tree, lambda m: print(m))
+        sc = tree / "save-converter"
+        sc.mkdir(exist_ok=True)
+        (sc / "map.json").write_text(json.dumps(savemap.build(rom, tree, base, "EMERALD")))
+        shutil.copy(savecv.__file__, sc / "convert_save.py")
+        (sc / "README.txt").write_text(savemap.README)
+        print(f"save converter: {sc} (python3 convert_save.py OLD.sav NEW.sav)")
+        return True
+    except Exception as e:  # noqa: BLE001 - never stops an export
+        print(f"save converter skipped: {e}")
+        return False
+
+
 def cmd_export(a, rom: Rom) -> int:
     """Export an Emerald hack into a plain pokeemerald-expansion tree (no FRLG packs; see tools/harness/mk_tree.sh --emerald).
 
@@ -197,6 +220,8 @@ def cmd_export(a, rom: Rom) -> int:
             step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
     if True:  # like FireRed, trainers are always exported
         step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=base))
+    if getattr(a, "save_converter", False) or getattr(a, "decomp", None):
+        write_save_converter(rom, tree, getattr(a, "decomp", None))
     text_ = json.dumps(report, indent=1, default=lambda o: sorted(o, key=str) if isinstance(o, (set, frozenset)) else str(o))
     if a.report:
         Path(a.report).write_text(text_)
