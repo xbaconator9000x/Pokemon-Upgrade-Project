@@ -35,3 +35,18 @@ def test_audit_marks_known(monkeypatch):
     monkeypatch.setattr(audit.classify, "clusters", lambda b, h, m, c: [])
     st = {r["function"]: r["status"] for r in audit.audit(b"", b"", "")["rows"]}
     assert st == {"GetMoveTarget": "handled", "GetMoveTarget2": "review", "Q": "carried", "StartNewGameScene": "handled"}
+
+
+def test_ash_status_specials_recognised():
+    import os
+    from upc import native
+    path = "/home/claude/rom/ashgray-bugfix.gba"
+    if not os.path.exists(path):
+        import pytest
+        pytest.skip("hack ROM not available")
+
+    class R:
+        data = open(path, "rb").read()
+
+    assert native.special_helper(R, 99) == "UpcAshGetStatus"
+    assert native.special_helper(R, 100) == "UpcAshSetStatus"

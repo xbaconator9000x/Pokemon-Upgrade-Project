@@ -251,3 +251,11 @@ are not carried.
   and adds step counters in a scratch block that nothing else reads. Nothing to port.
 - Not decoded yet: specials 82 to 89 set up a small config block (a flag byte plus parameters) that the hack's trainer-sight
   and Unown-region code reads. They are left as no-ops, so those features do not run. Which maps use them is the next thing to check.
+
+## Ash Gray player back sprite outfits and tileset animations
+
+Ash Gray picks the player's battle back sprite from a table indexed by
+VAR 0x4062, and animates tiles from a per-tileset record table. The port
+uses the expansion's single back sprite and its own animation callbacks, so
+outfit-specific back sprites and the hack's extra animated tiles do not
+appear.

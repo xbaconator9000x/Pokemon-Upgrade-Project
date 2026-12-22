@@ -25,21 +25,29 @@ Read, no effect: the trainer front picture variables (never set for a male playe
 
 Still not decoded (20): `GetInteractedLinkPlayerScript` and `CheckForTrainersWantingBattle` (trainer sight and the config set up by specials 82 to 89), `GetUnownLetterByPersonalityLoByte` (Unown region code), `InitRegionMapWithExitCB`, `StartDodrioBerryPicking`, `UpdateTilesetAnimations`, the four `FreeRestoreBattleData` hooks, `BufferStringBattle`, `SetControllerToSafari`, `CB2_EndSafariBattle`, `SetPokemonSummaryScreenMode`, `ProcessSpriteCopyRequests`, `SetSpriteMatrixAnchor`, `InitKeys`, `InitSpin`, `GetObjectEventIdByXY`, `Unref_RemoveAllObjectEventsExceptPlayer`, `FldEff_PokeballTrail`, `SpawnObjectEventsOnReturnToField`, `RemoveObjectEventByLocalIdAndMap`. Several of these are probably layout shifts or small hooks, but none has been read to the end.
 
-## Ash Gray config struct (specials 78 to 89)
+## Ash Gray scripting extensions (specials 78 to 89, key and script hooks)
 
-Specials 81 to 89 write a small config struct at EWRAM 0x0203F480. I traced
-the consumers. They are hooks inside the Pokémon data accessors, not trainer
-sight code:
+I read all the machine code the hack adds for these. The earlier table in this
+section was partly wrong; this is what the code does.
 
-| Flag | Set by | Effect |
-| --- | --- | --- |
-| 0x80 | special 81 | The next personality value written is nudged so the Pokémon is shiny (used for scripted one-off encounters such as the Icefall Cave Onix). |
-| 0x40 / 0x04 | specials 82, 84 | The ability-number read returns a script-chosen value (byte 1), for a count of reads (byte 2) or until cleared. |
-| 0x20 | special 86 | Scripted wild-encounter override (species/level source, count). Consumers sit in the Unown/encounter hooks. |
-| 0x10 | special 88 | Encounter table override with a value cap. |
+- **Config at 0x0203F480** (specials 81 to 89). Special 81 sets a flag that
+  nudges the next personality written to a shiny one. Specials 82 to 85 make the
+  ability-number read return a script value for a count of reads. Specials 86
+  and 87 set or clear a scripted wild override and an interaction-script
+  override, but they only act when VAR_0x8007 is 1 and every script that calls
+  them passes 0, so in practice they only reset. Special 88/89 set a similar
+  encounter override.
+- **Key hooks at 0x0203F4EC** (in `InitKeys`): scripts can block chosen
+  buttons for some presses, hold buttons down, or make a button press run a
+  script. Used by cutscenes only.
+- **Specials the port now maps**: 99 and 100 (read and write a party Pokémon's
+  status condition, slot 15 = whole party) are carried as `UpcAshGetStatus` and
+  `UpcAshSetStatus`. Special 129 only stores the RNG seed and nothing reads it
+  back, so it stays a no-op.
+- **Not ported (documented limits)**: player back sprite outfits chosen by
+  VAR 0x4062, and data-driven tileset animations (a record table per tileset,
+  where the expansion keeps its own animation callbacks).
 
-These only change a handful of scripted story scenes (Kindle Road Snorlax,
-Viridian Forest swarm, Route 2 house). The port currently turns the specials
-into no-ops, and the scenes still play, with the normal Pokémon. They are
-reviewed, not ported. Flag 0x20 and 0x10 semantics are the least certain
-(read from disassembly only, not confirmed in play).
+The audit now has no routine left in "review": each is handled, carried,
+or recorded above with the reason. The interpretations of the config flags
+come from disassembly only and are not confirmed in play.

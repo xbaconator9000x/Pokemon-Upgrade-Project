@@ -1403,6 +1403,30 @@ void UpcAshAddHP(void)
     }
 }
 """,
+    "UpcAshGetStatus": """
+// Ash Gray: the status condition byte of party Pokemon VAR_0x8004.
+u16 UpcAshGetStatus(void)
+{
+    return gSpecialVar_0x8004 < PARTY_SIZE ? (GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_STATUS) & 0xFF) : 0;
+}
+""",
+    "UpcAshSetStatus": """
+// Ash Gray: party Pokemon VAR_0x8004 (15 = the whole party) gets the status condition VAR_0x8005 (0 cures it).
+void UpcAshSetStatus(void)
+{
+    u16 slot = gSpecialVar_0x8004;
+    u32 status = gSpecialVar_0x8005 & 0xFF;
+    u16 first = slot == 15 ? 0 : slot, last = slot == 15 ? PARTY_SIZE - 1 : slot;
+    u16 i;
+
+    if (slot != 15 && slot >= PARTY_SIZE)
+        return;
+    for (i = first; i <= last; i++) {
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES) != SPECIES_NONE)
+            SetMonData(&gPlayerParty[i], MON_DATA_STATUS, &status);
+    }
+}
+""",
     "UpcAshTimerStart": """
 // Ash Gray counts seconds with two chained hardware timers: special 70 starts them at 0, 79 restarts them from a stored count
 // (always 0 in its scripts) and 74 reads the seconds. Here the frame counter does the same job.
