@@ -401,6 +401,7 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
 # retail value, why. The battle rules (B_* generation switches) are not here: the Classic/Modern option chooses those at
 # run time (battle_rules.py).
 RETAIL_DEFAULTS = [
+    ("species_enabled.h", "P_NEW_EVOS_IN_REGIONAL_DEX", "FALSE", "Pichu, Cleffa, Crobat and the like inside the Kanto Pokedex, which shifts every number after them"),
     ("quickstart.h", "ENABLE_QUICKSTART", "FALSE", "SELECT on the title screen starts a developer new game"),
     ("general.h", "EXPANSION_INTRO", "FALSE", "the expansion's own intro movie after the copyright screen"),
     ("overworld.h", "OW_ENABLE_DNS", "FALSE", "time-of-day tint over the whole overworld"),
@@ -695,18 +696,18 @@ def resolve_npc_text_colour(tree: Path, dry_run: bool = False) -> list[str]:
     e3 = "    InitScriptContext(&sGlobalScriptContext, gScriptCmdTable, gScriptCmdTableEnd);\n    SetupBytecodeScript(&sGlobalScriptContext, ptr);"
     if a.count(e1) != 1 or b.count(e2) != 1 or c.count(e3) != 1 or b.count("    AddTextPrinterForMessage(") != 2:
         return ["speaker text colour: the expansion's code is not in the expected shape, left alone"]
-    helper = ("u16 gUpcTextColor = 255; // upc: speaker colour set by the textcolor command (255 = none)\n"
+    helper = ("EWRAM_DATA u16 gUpcTextColor = 0; // upc: speaker colour set by the textcolor command, stored plus one (0 = none)\n"
               "static void UpcAddNpcText(bool8 allowSkippingDelayWithButtonPress)\n{\n"
-              "    if (gUpcTextColor == 0 || gUpcTextColor == 1)\n    {\n"
+              "    if (gUpcTextColor == 1 || gUpcTextColor == 2)\n    {\n"
               "        gTextFlags.canABSpeedUpPrint = allowSkippingDelayWithButtonPress;\n"
               "        AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, GetPlayerTextSpeedDelay(), NULL,\n"
-              "                                     gUpcTextColor == 0 ? TEXT_COLOR_BLUE : TEXT_COLOR_RED, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);\n"
+              "                                     gUpcTextColor == 1 ? TEXT_COLOR_BLUE : TEXT_COLOR_RED, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);\n"
               "    }\n    else\n    {\n        AddTextPrinterForMessage(allowSkippingDelayWithButtonPress);\n    }\n}\n\n")
     if not dry_run:
-        sc.write_text(a.replace(e1, "    extern u16 gUpcTextColor;\n    gUpcTextColor = ScriptReadByte(ctx); // upc", 1))
+        sc.write_text(a.replace(e1, "    extern u16 gUpcTextColor;\n    gUpcTextColor = ScriptReadByte(ctx) + 1; // upc", 1))
         nb = b.replace(e2, helper + e2, 1)
         nb = nb.replace("    AddTextPrinterForMessage(allowSkippingDelayWithButtonPress);\n    CreateTask_DrawFieldMessage", "    UpcAddNpcText(allowSkippingDelayWithButtonPress);\n    CreateTask_DrawFieldMessage", 1)
         nb = nb.replace("    AddTextPrinterForMessage(TRUE);\n    CreateTask_DrawFieldMessage", "    UpcAddNpcText(TRUE);\n    CreateTask_DrawFieldMessage", 1)
         fm.write_text(nb)
-        sr.write_text(c.replace(e3, e3 + "\n    { extern u16 gUpcTextColor; gUpcTextColor = 255; } // upc", 1))
+        sr.write_text(c.replace(e3, e3 + "\n    { extern u16 gUpcTextColor; gUpcTextColor = 0; } // upc", 1))
     return ["speaker text colour: textcolor sets red or blue message text, as in FireRed"]
