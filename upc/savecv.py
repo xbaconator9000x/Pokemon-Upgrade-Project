@@ -485,6 +485,9 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     # the hack's variables that sat in boxes were moved to SaveBlock3 above; those slots are not Pokemon
     for lo, hi in m["hack"].get("box_ranges_src", []):
         pass
+    for n in ("questLog",):   # skipped by the generic copy because the layouts rarely agree; say so when the port has nowhere to put it
+        if n in ls["SaveBlock1"]["fields"] and n not in ld["SaveBlock1"]["fields"]:
+            report["dropped"]["SaveBlock1"].append(n)
     _remap_ids(sb1, ls, ld, m, report)
     hof = read_hof(raw)
     report["hall_of_fame"] = bool(hof)
