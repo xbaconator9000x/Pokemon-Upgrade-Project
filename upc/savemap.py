@@ -201,7 +201,7 @@ Then load NEW.sav in the ported game (same file name as the ROM, with .sav) and 
 you saved, with a fresh copy of the map around you.
 
 Carried: trainer name, id, play time, options, Pokedex, party, every PC box, bag, PC items, money, coins, flags, variables, the
-hack's own variables and flags, rival name, easy chat phrases, daycare is not carried yet.
+hack's own variables and flags, rival name, easy chat phrases, day care Pokemon.
 Not carried: the quest log, people's positions on the map, and anything the port has no place for. Save in a normal place (not
 in the middle of a cutscene or a battle) before converting. Keep your old save: nothing here changes it.
 """

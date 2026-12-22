@@ -86,3 +86,23 @@ def test_real_ash_gray_save():
         pytest.skip("no sample save")
     out, rep = savecv.convert(open(f, "rb").read(), m)
     assert len(out) == 0x20000 and rep["map_found"]
+
+
+@pytest.mark.skipif(not os.path.exists("/tmp/map.json"), reason="needs a ported tree's map.json")
+def test_daycare_mon_converted():
+    m = json.load(open("/tmp/map.json"))
+    f = "/mnt/user-data/uploads/77549cb6-Pokemon_Ash_Gray_2_4.5.3.sav"
+    if not os.path.exists(f):
+        pytest.skip("no sample save")
+    ls = m["layout"]["src"]
+    sb2, sb1, pc = savecv.load_blocks(open(f, "rb").read(), ls)
+    sb1 = bytearray(sb1)
+    so = ls["SaveBlock1"]["fields"]["daycare"][0]
+    sb1[so:so + 80] = vanilla_mon(150, 40, [94, 0, 0, 0])
+    struct.pack_into("<HB", sb1, so + 2 * 0x8C, 0x1234, 7)
+    out, _ = savecv.convert(savecv.build_save(sb2, bytes(sb1), pc, b""), m)
+    ld = m["layout"]["dst"]
+    _, d1, _ = savecv.load_blocks(out, ld)
+    do = ld["SaveBlock1"]["fields"]["daycare"][0]
+    assert decode(d1[do:do + 80])["species"] == 150
+    assert struct.unpack_from("<II", d1, do + 2 * 0x8C) == (0x1234, 7)

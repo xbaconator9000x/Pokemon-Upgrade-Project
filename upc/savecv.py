@@ -306,12 +306,23 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     struct.pack_into("<hh", sb1, 0, px, py)
     sb2[_field(ld, "SaveBlock2", "specialSaveWarpFlags")[0]] |= 1
     report["map_found"] = ok
-    for n in ("daycare", "route5DayCareMon"):
-        fs, fd = _extents(ls, "SaveBlock1").get(n), _extents(ld, "SaveBlock1").get(n)
-        if fs and fd and fs[1] == fd[1]:
-            sb1[fd[0]:fd[0] + fs[1]] = sb1s[fs[0]:fs[0] + fs[1]]
-        else:
-            report["dropped"]["SaveBlock1"].append(n)
+    # day care: each DaycareMon is a BoxPokemon plus mail and a step count; the counters after the two of them grew
+    def daycare_mon(so: int, do: int):
+        sb1[do:do + 80] = convert_box_mon(sb1s[so:so + 80], m)
+        sb1[do + 80:do + 0x8C] = sb1s[so + 80:so + 0x8C]
+
+    ex_s, ex_d = _extents(ls, "SaveBlock1"), _extents(ld, "SaveBlock1")
+    if "daycare" in ex_s and "daycare" in ex_d:
+        so, do = ex_s["daycare"][0], ex_d["daycare"][0]
+        for i in range(2):
+            daycare_mon(so + i * 0x8C, do + i * 0x8C)
+        off, steps = struct.unpack_from("<HB", sb1s, so + 2 * 0x8C)
+        struct.pack_into("<II", sb1, do + 2 * 0x8C, off, steps)
+    if "route5DayCareMon" in ex_s and "route5DayCareMon" in ex_d:
+        daycare_mon(ex_s["route5DayCareMon"][0], ex_d["route5DayCareMon"][0])
+    for n in ("daycare",):
+        if n in report["dropped"]["SaveBlock1"]:
+            report["dropped"]["SaveBlock1"].remove(n)
 
     # --- flags and variables, including the hack's own that lived past the arrays
     mem = bytes(sb1s) + bytes(SB1_VAR_GAP + max(0, 0)) + bytes(pcs)   # the RAM the hack's unchecked accesses saw

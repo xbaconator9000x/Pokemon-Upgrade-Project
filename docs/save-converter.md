@@ -28,7 +28,6 @@ box bytes and the save file checksums.
 
 ## Not carried
 
-The quest log, people's positions on the current map (they reload), day care Pokémon (the day care struct differs in size, so
-the old one is dropped; withdraw them first), the Battle Tower and link records, and mystery gift data. Save somewhere ordinary,
+The quest log, people's positions on the current map (they reload), the Battle Tower and link records, and mystery gift data. Save somewhere ordinary,
 not in a cutscene or battle. Other hacks' extra data (an expansion of the bag, custom structures) is only carried when it sits
 in the standard fields. Saves from an Emerald-based hack are not supported.
