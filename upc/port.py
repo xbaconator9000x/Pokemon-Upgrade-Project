@@ -421,6 +421,16 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         print(f"      resolve had problems, see {rep / 'resolve.log'}")
         status = 1
 
+    # code audit: which routines the hack changed that nothing carries
+    try:
+        from . import audit as _audit
+        arep = _audit.audit(Path(base).read_bytes(), Path(rom).read_bytes(), Path(map_file).read_text())
+        (rep / "audit.md").write_text(_audit.markdown(arep))
+        sm = _audit.summary(arep)
+        print(f"      code audit: {sm['carried']} routines carried as data, {sm['handled']} handled, {sm['review']} not carried (see {rep / 'audit.md'})")
+    except Exception as e:  # never stops a port
+        print(f"      code audit skipped: {e}")
+
     # 5. build
     built: Path | None = None
     if not no_build:

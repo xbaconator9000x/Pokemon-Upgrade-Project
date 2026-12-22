@@ -341,6 +341,24 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_audit(a: argparse.Namespace) -> int:
+    """Every changed routine against the vanilla build, and whether the port carries it."""
+    from . import audit, resolve
+    base = Path(a.base).read_bytes()
+    hack = Path(a.rom).read_bytes()
+    wrong = resolve.base_mismatch(hack, base)
+    if wrong:
+        print(f"error: {wrong}", file=sys.stderr)
+        return 2
+    rep = audit.audit(base, hack, Path(a.map).read_text())
+    print(audit.render(rep))
+    if a.markdown:
+        Path(a.markdown).write_text(audit.markdown(rep))
+    if a.report:
+        Path(a.report).write_text(json.dumps(rep, indent=1))
+    return 0
+
+
 def cmd_codediff(a: argparse.Namespace) -> int:
     """Which decomp modules (title screen, main menu, ...) a hack ROM changed against the matching vanilla ROM."""
     from . import codediff
@@ -602,6 +620,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
     p.set_defaults(fn=cmd_export)
+    p = sub.add_parser("audit", help="list every routine the hack changed and whether the port carries it (nothing dropped silently)")
+    p.add_argument("rom", help="the hack ROM")
+    p.add_argument("--base", required=True, help="the vanilla ROM the hack is built on")
+    p.add_argument("--map", required=True, help="that build's pokefirered.map")
+    p.add_argument("--markdown", help="write the result as a Markdown report")
+    p.add_argument("--report", help="write the result as JSON")
+    p.set_defaults(fn=cmd_audit)
     p = sub.add_parser("codediff", help="which decomp modules a hack ROM changed against the matching vanilla ROM and its linker map")
     p.add_argument("rom", help="the hack ROM")
     p.add_argument("--base", required=True, help="the vanilla ROM the hack is built on (the decomp's matching build)")

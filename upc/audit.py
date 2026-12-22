@@ -1,0 +1,77 @@
+"""`upc audit`: every routine the hack changed against the vanilla build, and whether the port carries it.
+
+The data exporters carry changes to data and to constants. A changed routine (logic, a hook into new code, a retargeted call)
+is only carried if a resolver re-implements it. This lists each one and marks it `handled` (a resolver knows it) or
+`review` (nobody re-implemented it, so the port runs the expansion's own version and the hack's change is lost until
+someone reads the code). Nothing is dropped silently."""
+from __future__ import annotations
+
+from . import classify
+
+# (function, text that must appear in the hook list or "" for any, resolver, what it does)
+HANDLED = [
+    ("StartNewGameScene", "", "resolve_newgame", "new game intro and Battle Mode screen"),
+    ("StartMarowakBattle", "", "specials tables", "special script converted"),
+    ("OpenMuseumFossilPic", "", "specials tables", "special script converted"),
+    ("GetMoveTarget", "0x89CCB0", "resolve_ash_obedience", "Ash Gray's disobedience helper (Pikachu, Charmeleon, Primeape)"),
+    ("IsMonShiny", "", "resolve_shiny_odds", "hack's own shiny odds: the resolver leaves the odds alone"),
+]
+CARRIED = {"data", "constant"}
+
+
+def audit(base: bytes, hack: bytes, map_text: str) -> dict:
+    cls = classify.classify(base, hack, map_text)
+    rows = []
+    for name, v in sorted(cls.items(), key=lambda kv: (kv[1]["module"], kv[0])):
+        c = v["class"]
+        hooks = " ".join(v.get("hooks") or [])
+        status, by = "review", ""
+        if c in CARRIED:
+            status, by = "carried", "data exporters"
+        else:
+            for fn, key, resolver, _ in HANDLED:
+                if fn == name and key in hooks:
+                    status, by = "handled", resolver
+                    break
+        rows.append({"function": name, "module": v["module"], "class": c, "status": status, "by": by,
+                     "changed": v["changed_instructions"], "total": v["total_instructions"], "hooks": v.get("hooks") or []})
+    return {"rows": rows, "blocks": classify.clusters(base, hack, map_text, cls)}
+
+
+def summary(rep: dict) -> dict:
+    out = {"carried": 0, "handled": 0, "review": 0}
+    for r in rep["rows"]:
+        out[r["status"]] += 1
+    return out
+
+
+def render(rep: dict) -> str:
+    s = summary(rep)
+    lines = [f"{len(rep['rows'])} functions differ from the vanilla build: {s['carried']} carried by the data exporters, "
+             f"{s['handled']} handled by a resolver, {s['review']} not carried (need review)."]
+    rev = sorted((r for r in rep["rows"] if r["status"] == "review"), key=lambda r: -r["changed"])
+    if rev:
+        lines.append("Not carried (the port runs the expansion's own version):")
+        for r in rev:
+            extra = f", hooks {', '.join(r['hooks'])}" if r["hooks"] else ""
+            lines.append(f"  {r['function']:36s} {r['module']:30s} {r['class']:8s} {r['changed']}/{r['total']} instructions{extra}")
+    return "\n".join(lines)
+
+
+def markdown(rep: dict) -> str:
+    s = summary(rep)
+    o = ["# Code audit", "",
+         f"{len(rep['rows'])} functions differ from the vanilla build: **{s['carried']}** carried by the data exporters, "
+         f"**{s['handled']}** handled by a resolver, **{s['review']}** not carried.", "",
+         "A function that is not carried runs as the expansion's own version in the port. Read its diff with "
+         "`upc codediff ROM --base BASE --map MAP --disasm NAME`.", "",
+         "| Function | Module | Kind | Status | By | Changed |", "|---|---|---|---|---|---|"]
+    for r in rep["rows"]:
+        if r["status"] == "carried":
+            continue
+        o.append(f"| `{r['function']}` | `{r['module']}` | {r['class']} | {r['status']} | {r['by']} | {r['changed']}/{r['total']} |")
+    o += ["", f"Also {s['carried']} data/constant-only functions, which the exporters carry.", "",
+          f"## Blocks of new code ({len(rep['blocks'])})", ""]
+    for g in rep["blocks"]:
+        o.append(f"- 0x{g['start']:06X}-0x{g['end']:06X}: {len(g['hooks'])} hooks, {', '.join(g['areas'])}")
+    return "\n".join(o) + "\n"
