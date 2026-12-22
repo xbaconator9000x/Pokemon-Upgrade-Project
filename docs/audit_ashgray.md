@@ -1,6 +1,6 @@
 # Code audit
 
-65 functions differ from the vanilla build: **19** carried by the data exporters, **4** handled by a resolver, **42** not carried.
+65 functions differ from the vanilla build: **19** carried by the data exporters, **6** handled by a resolver, **40** not carried.
 
 A function that is not carried runs as the expansion's own version in the port. Read its diff with `upc codediff ROM --base BASE --map MAP --disasm NAME`.
 
@@ -25,7 +25,7 @@ A function that is not carried runs as the expansion's own version in the port. 
 | `Unref_RemoveAllObjectEventsExceptPlayer` | `src/event_object_movement` | logic | review |  | 13/332 |
 | `GetInteractedLinkPlayerScript` | `src/field_control_avatar` | logic | review |  | 285/1064 |
 | `IsDestinationBoxFull` | `src/field_specials` | logic | review |  | 4/66 |
-| `SetWhiteoutRespawnWarpAndHealerNpc` | `src/heal_location` | logic | review |  | 20/320 |
+| `SetWhiteoutRespawnWarpAndHealerNpc` | `src/heal_location` | logic | handled | resolve_whiteout_vars | 20/320 |
 | `AgbMain` | `src/main` | logic | review |  | 4/208 |
 | `InitKeys` | `src/main` | hook | review |  | 0/100 |
 | `MetatileBehavior_IsLongGrass` | `src/metatile_behavior` | logic | review |  | 2/2 |
@@ -33,7 +33,7 @@ A function that is not carried runs as the expansion's own version in the port. 
 | `MetatileBehavior_IsTallGrass` | `src/metatile_behavior` | logic | review |  | 3/12 |
 | `StartNewGameScene` | `src/oak_speech` | logic | handled | resolve_newgame | 121/5734 |
 | `TransferPlttBuffer` | `src/palette` | logic | review |  | 7/46 |
-| `CalculateBaseDamage` | `src/pokemon` | logic | review |  | 375/1124 |
+| `CalculateBaseDamage` | `src/pokemon` | logic | handled | resolve_ash_light_ball | 375/1124 |
 | `GiveMonToPlayer` | `src/pokemon` | logic | review |  | 4/148 |
 | `SetBoxMonData` | `src/pokemon` | logic | review |  | 4/796 |
 | `SetMonData` | `src/pokemon` | logic | review |  | 2/170 |
