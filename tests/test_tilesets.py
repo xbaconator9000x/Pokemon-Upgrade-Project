@@ -324,3 +324,35 @@ def test_npc_text_colour(tmp_path):
     assert "red or blue" in resolve.resolve_npc_text_colour(tmp_path)[0]
     assert "UpcAddNpcText(TRUE)" in (s / "field_message_box.c").read_text()
     assert resolve.resolve_npc_text_colour(tmp_path) == []
+
+
+def test_ash_light_ball_and_whiteout(tmp_path):
+    import hashlib
+    from upc import resolve
+    (tmp_path / "include/config").mkdir(parents=True)
+    (tmp_path / "include/config/battle.h").write_text("#define B_LIGHT_BALL_ATTACK_BOOST   GEN_LATEST\n")
+    assert resolve.resolve_ash_light_ball(tmp_path, bytes(0x800000)) == []
+    hack = bytearray(0x800000)
+    hack[0x728950:0x728980] = b"\x01" * 0x30
+    resolve.ASH_LIGHT_BALL = dict(resolve.ASH_LIGHT_BALL, sha1=hashlib.sha1(bytes(hack[0x728950:0x728980])).hexdigest())
+    assert resolve.resolve_ash_light_ball(tmp_path, bytes(hack))
+    assert "GEN_4" in (tmp_path / "include/config/battle.h").read_text()
+
+
+def test_whiteout_vars(tmp_path):
+    from upc import resolve
+    (tmp_path / "src").mkdir()
+    src = ("void SetWhiteoutRespawnWarpAndHealerNPC(struct WarpData *warp)\n{\n    if (!x)\n    {\n"
+           "        *(warp) = gSaveBlock1Ptr->lastHealLocation;\n        return;\n    }\n"
+           "    gSpecialVar_0x800B = healNpcLocalId;\n}\n")
+    (tmp_path / "src/heal_location.c").write_text(src)
+    mp = "  0x08000100  SetWhiteoutRespawnWarpAndHealerNpc\n  0x08000200  Next\n"
+    hack = bytearray(0x400)
+    base = bytearray(0x400)
+    for i, v in enumerate((0x405A, 0x405B, 0x405C)):
+        hack[0x180 + 4 * i:0x184 + 4 * i] = v.to_bytes(4, "little")
+    out = resolve.resolve_whiteout_vars(tmp_path, bytes(hack), bytes(base), mp)
+    assert out and out[0].startswith("Ash Gray whiteout")
+    t = (tmp_path / "src/heal_location.c").read_text()
+    assert t.count("UpcWhiteoutVars(warp);") == 2 and "VarGet(0x405A)" in t
+    assert resolve.resolve_whiteout_vars(tmp_path, bytes(hack), bytes(base), mp) == []

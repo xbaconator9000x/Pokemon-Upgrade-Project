@@ -618,6 +618,66 @@ def resolve_ash_obedience(tree: Path, hack: bytes, dry_run: bool = False) -> lis
     return ["Ash Gray obedience: Pikachu, Charmeleon, Charizard, Mew and Primeape disobey until their story variables say otherwise"]
 
 
+def _literal_words(rom: bytes, lo: int, hi: int) -> set[int]:
+    return {int.from_bytes(rom[a:a + 4], "little") for a in range(lo + (lo & 3), hi - 3, 4)}
+
+
+def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, dry_run: bool = False) -> list[str]:
+    """Ash Gray reads where a whiteout respawns from three variables (0x405A map group and number, 0x405B x, 0x405C y)
+    instead of the heal location table. Found from the three variable ids in the hack's SetWhiteoutRespawnWarpAndHealerNpc.
+    When the group/number variable is 0 the standard table is used, so a save that never set it still works."""
+    from . import codediff
+    fr = codediff.function_ranges(map_text, {"SetWhiteoutRespawnWarpAndHealerNpc"}, len(hack)).get("SetWhiteoutRespawnWarpAndHealerNpc")
+    if not fr:
+        return []
+    lits = _literal_words(hack, *fr)
+    if not {0x405A, 0x405B, 0x405C} <= lits or {0x405A, 0x405B, 0x405C} <= _literal_words(base, *fr):
+        return []
+    f = tree / "src/heal_location.c"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    if "upc: Ash Gray whiteout" in t:
+        return []
+    a_head = "void SetWhiteoutRespawnWarpAndHealerNPC(struct WarpData *warp)\n{"
+    a_early = "        *(warp) = gSaveBlock1Ptr->lastHealLocation;\n        return;"
+    a_end = "    gSpecialVar_0x800B = healNpcLocalId;\n}"
+    if a_head not in t or a_early not in t or a_end not in t:
+        return ["Ash Gray whiteout: the expansion's whiteout code is not in the expected shape, left alone"]
+    helper = ("// upc: Ash Gray whiteout respawn point comes from variables 0x405A (group, number << 8), 0x405B (x), 0x405C (y)\n"
+              "static void UpcWhiteoutVars(struct WarpData *warp)\n{\n"
+              "    u16 gm = VarGet(0x405A);\n    if (gm == 0)\n        return;\n"
+              "    warp->mapGroup = gm & 0xFF;\n    warp->mapNum = gm >> 8;\n    warp->warpId = WARP_ID_NONE;\n"
+              "    warp->x = VarGet(0x405B);\n    warp->y = VarGet(0x405C);\n}\n\n")
+    t = t.replace(a_head, helper + a_head, 1)
+    t = t.replace(a_early, a_early.replace("        return;", "        UpcWhiteoutVars(warp);\n        return;"), 1)
+    t = t.replace(a_end, "    gSpecialVar_0x800B = healNpcLocalId;\n    UpcWhiteoutVars(warp);\n}", 1)
+    if not dry_run:
+        f.write_text(t)
+    return ["Ash Gray whiteout: respawn warp read from variables 0x405A/0x405B/0x405C (standard table when 0x405A is 0)"]
+
+
+# Ash Gray's Light Ball also doubles Pikachu's Attack (Gen 4 rule): a hook in CalculateBaseDamage, found by its bytes.
+ASH_LIGHT_BALL = {"offset": 0x728950, "length": 0x30, "sha1": "afaed80824085483607b87b98e4a93ba8dbfb33c"}
+
+
+def resolve_ash_light_ball(tree: Path, hack: bytes, dry_run: bool = False) -> list[str]:
+    import hashlib
+    o, n = ASH_LIGHT_BALL["offset"], ASH_LIGHT_BALL["length"]
+    if hashlib.sha1(hack[o:o + n]).hexdigest() != ASH_LIGHT_BALL["sha1"]:
+        return []
+    f = tree / "include/config/battle.h"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    new, k = re.subn(r"(#define B_LIGHT_BALL_ATTACK_BOOST\s+)\S+", lambda m: m.group(1) + "GEN_4", t, count=1)
+    if not k or new == t:
+        return []
+    if not dry_run:
+        f.write_text(new)
+    return ["Ash Gray Light Ball: doubles Pikachu's Attack as well as Sp. Atk (B_LIGHT_BALL_ATTACK_BOOST GEN_4)"]
+
+
 START_HELP_TEXT = {
     "POKEDEX": "A device that records POKéMON secrets\\nupon meeting or catching them.",
     "POKEMON": "Check and organize POKéMON that are\\ntraveling with you in your party.",

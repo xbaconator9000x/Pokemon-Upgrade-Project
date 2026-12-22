@@ -14,6 +14,8 @@ HANDLED = [
     ("StartMarowakBattle", "", "specials tables", "special script converted"),
     ("OpenMuseumFossilPic", "", "specials tables", "special script converted"),
     ("GetMoveTarget", "0x89CCB0", "resolve_ash_obedience", "Ash Gray's disobedience helper (Pikachu, Charmeleon, Primeape)"),
+    ("CalculateBaseDamage", "0x728950", "resolve_ash_light_ball", "Light Ball also doubles Pikachu's Attack (the second hook only re-reads the move type)"),
+    ("SetWhiteoutRespawnWarpAndHealerNpc", "", "resolve_whiteout_vars", "whiteout respawn point from variables 0x405A-0x405C"),
     ("IsMonShiny", "", "resolve_shiny_odds", "hack's own shiny odds: the resolver leaves the odds alone"),
 ]
 CARRIED = {"data", "constant"}

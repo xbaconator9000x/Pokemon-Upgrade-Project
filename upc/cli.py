@@ -328,6 +328,10 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"engine: {q_}")
     for q_ in resolve.resolve_ash_obedience(Path(a.tree), hack, a.dry_run):
         print(f"engine: {q_}")
+    for q_ in resolve.resolve_ash_light_ball(Path(a.tree), hack, a.dry_run):
+        print(f"engine: {q_}")
+    for q_ in resolve.resolve_whiteout_vars(Path(a.tree), hack, base, Path(a.map).read_text(), a.dry_run):
+        print(f"engine: {q_}")
     for q_ in resolve.resolve_chosen_modern(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_faceplayer(Path(a.tree), a.dry_run):
