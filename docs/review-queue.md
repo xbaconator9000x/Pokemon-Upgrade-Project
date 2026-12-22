@@ -1,0 +1,21 @@
+# Review queue
+
+Work through these in order. For each cluster: read the hack's new code in disassembly (`/tmp/discode.py` style, or
+`upc codediff --disasm`), write what it does in `docs/review-decoded.md`, then either implement the equivalent in the port,
+or record why the expansion already covers it. Update the verdict in `upc/reviews/<hack>.json` and tick it here.
+Commit and push after each cluster. Run `python3 -m pytest -q tests` (deselect `test_chain_with_the_slow_parts_faked` if the
+disk has under 2 GB free).
+
+Order: J&J v1.2, J&J QoL, Rocket, Odyssey, Unbound. Cluster lists: `docs/review-clusters.md`.
+
+- [ ] J&J v1.2: trainer battle music (class table, per-variable table) - decoded, needs an exporter
+- [ ] J&J v1.2: player avatar override flag 0x406
+- [ ] J&J v1.2: trainer picture table
+- [ ] J&J v1.2: scripted battle movesets (VAR 0x40FF)
+- [ ] J&J v1.2: battle UI and special animations (0x970460 to 0x9713CC)
+- [ ] J&J v1.2: global field tint modes
+- [ ] J&J v1.2: remaining small routines (GetEvolutionTargetSpecies, MovePlayerNotOnBike, StartTrainerBattle, NewGameInitData, ItemUseCB_EvolutionStone, UpdateRepelCounter, FieldUseFunc_Repel, SetMoveEffect, GetMoveTarget, CalculateBaseDamage)
+- [ ] J&J QoL RC125 (95 routines): diff against v1.2 first, since most are shared
+- [ ] Rocket (60)
+- [ ] Odyssey (151)
+- [ ] Unbound (537): start with the 49 gaps, then the 115 that were sorted by name only
