@@ -1,0 +1,88 @@
+"""The save converter: a vanilla-layout Pokemon goes through and comes out as the expansion's bit-packed one."""
+import json
+import os
+import struct
+
+import pytest
+
+from upc import savecv
+
+ORD = savecv.ORDERS
+
+
+def vanilla_mon(species, level, moves, item=0, pid=0x12345678, otid=0x0A0B0C0D, ball=3, ability=1, egg=0, ivs=0x1F | 0x1F << 5):
+    g = struct.pack("<HHIBBH", species, item, 1000, 0, 70, 0)
+    a = struct.pack("<4H4B", *moves, 10, 20, 30, 40)
+    e = bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    ivword = ivs | egg << 30 | ability << 31
+    mi = struct.pack("<BBHII", 0, 5, level | 3 << 7 | ball << 11 | 1 << 15, ivword, 1 << 31 | 0b101)
+    sub = {"G": g, "A": a, "E": e, "M": mi}
+    dec = b"".join(sub[c] for c in ORD[pid % 24])
+    chk = sum(struct.unpack("<24H", dec)) & 0xFFFF
+    key = pid ^ otid
+    enc = struct.pack("<12I", *[w ^ key for w in struct.unpack("<12I", dec)])
+    head = struct.pack("<II10sBB7sBHH", pid, otid, b"\xbb\xbc\xbd\xff" + bytes(6), 2, 2, b"\xc1\xc2\xff" + bytes(4), 3, chk, 0)
+    return head + enc
+
+
+def decode(mon):
+    pid, otid = struct.unpack_from("<II", mon, 0)
+    key = pid ^ otid
+    dec = struct.pack("<12I", *[w ^ key for w in struct.unpack("<12I", mon[32:80])])
+    sub = {c: dec[i * 12:(i + 1) * 12] for i, c in enumerate(ORD[pid % 24])}
+    assert sum(struct.unpack("<24H", dec)) & 0xFFFF == struct.unpack_from("<H", mon, 0x1C)[0]
+    w0, w1, w2 = struct.unpack_from("<HHI", sub["G"], 0)
+    a = struct.unpack_from("<4H", sub["A"], 0)
+    ball = struct.unpack_from("<H", sub["G"], 10)[0] & 0x3F
+    mi = struct.unpack_from("<BBHII", sub["M"], 0)
+    return {"species": w0 & 0x7FF, "item": w1 & 0x3FF, "exp": w2 & 0x1FFFFF, "moves": [x & 0x7FF for x in a], "ball": ball,
+            "level": mi[2] & 0x7F, "game": mi[2] >> 7 & 0xF, "gender": mi[2] >> 15, "ivs": mi[3] & 0x3FFFFFFF, "egg": mi[3] >> 30 & 1,
+            "ability": mi[4] >> 29 & 3, "fateful": mi[4] >> 31, "ribbons": mi[4] & 0x7FFFFFF, "lang": mon[0x12] & 7, "flags": mon[0x13]}
+
+
+M = {"species": {"6": 6, "150": 150, "252": 73}, "items": {"13": 13, "4": 4}, "moves": {}}
+
+
+def test_mon_fields_survive():
+    src = vanilla_mon(6, 36, [52, 53, 83, 0], item=13, ability=1, egg=0, ball=2)
+    d = decode(savecv.convert_box_mon(src, M))
+    assert d["species"] == 6 and d["item"] == 13 and d["moves"] == [52, 53, 83, 0] and d["exp"] == 1000
+    assert d["level"] == 36 and d["game"] == 3 and d["gender"] == 1
+    assert d["ball"] == 2           # gen 3 ball 2 (Great) is the expansion's BALL_GREAT = 2
+    assert d["ability"] == 1        # the ability bit moved from the IV word to a two bit field
+    assert d["ivs"] == 0x1F | 0x1F << 5 and d["egg"] == 0 and d["fateful"] == 1
+    assert d["ribbons"] == 0b101 and d["lang"] == 2 and d["flags"] == 2
+
+
+def test_species_renumbered_and_ball_mapped():
+    d = decode(savecv.convert_box_mon(vanilla_mon(252, 5, [1, 0, 0, 0], ball=3), M))
+    assert d["species"] == 73 and d["ball"] == 1
+
+
+def test_stray_bytes_are_not_pokemon():
+    junk = bytes(range(80))
+    assert savecv.convert_box_mon(junk, M) == bytes(80)
+    assert savecv.convert_box_mon(bytes(80), M) == bytes(80)
+
+
+def test_checksum_and_save_roundtrip():
+    sb2, sb1, pc = bytes([1]) * 0xF24, bytes([2]) * 0x3D68, bytes([3]) * 0x83D0
+    raw = savecv.build_save(sb2, sb1, pc, bytes([9]) * 200)
+    lay = {"SaveBlock2": {"size": 0xF24}, "SaveBlock1": {"size": 0x3D68}, "PokemonStorage": {"size": 0x83D0}}
+    a, b, c = savecv.load_blocks(raw, lay)
+    assert (a, b, c) == (sb2, sb1, pc)
+    bad = bytearray(raw)
+    bad[10] ^= 1
+    bad[0x10000 + 10] ^= 1
+    with pytest.raises(savecv.SaveError):
+        savecv.load_blocks(bytes(bad), lay)
+
+
+@pytest.mark.skipif(not os.path.exists("/tmp/map.json"), reason="needs a ported tree's map.json")
+def test_real_ash_gray_save():
+    m = json.load(open("/tmp/map.json"))
+    f = "/mnt/user-data/uploads/77549cb6-Pokemon_Ash_Gray_2_4.5.3.sav"
+    if not os.path.exists(f):
+        pytest.skip("no sample save")
+    out, rep = savecv.convert(open(f, "rb").read(), m)
+    assert len(out) == 0x20000 and rep["map_found"]

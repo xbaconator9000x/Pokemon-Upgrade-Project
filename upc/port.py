@@ -421,6 +421,23 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         print(f"      resolve had problems, see {rep / 'resolve.log'}")
         status = 1
 
+    # save converter: a script and the numbering tables to move the hack's saves into this port
+    try:
+        from . import savecv, savemap
+        mf = Path(p["map"]) if p.get("map") else None
+        if mf and (mf.parent / "include").is_dir():
+            sc = Path(tree) / "save-converter"
+            sc.mkdir(exist_ok=True)
+            m = savemap.build(_load(rom, "ROM"), Path(tree), mf.parent)
+            (sc / "map.json").write_text(json.dumps(m))
+            shutil.copy(savecv.__file__, sc / "convert_save.py")
+            (sc / "README.txt").write_text(savemap.README)
+            print(f"      save converter: {sc} (python3 convert_save.py OLD.sav NEW.sav)")
+        else:
+            print("      save converter skipped: needs the vanilla pokefirered source (--decomp) to read the old save layout")
+    except Exception as e:  # never stops a port
+        print(f"      save converter skipped: {e}")
+
     # code audit: which routines the hack changed that nothing carries
     try:
         from . import audit as _audit
