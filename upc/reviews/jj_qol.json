@@ -265,8 +265,8 @@
  },
  "GetWhoStrikesFirst": {
   "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "area": "speed",
+  "note": "badge speed boost (FLAG 0x822) removed and paralysis speed halved instead of quartered: the expansion's Modern defaults (B_BADGE_BOOST, B_PARALYSIS_SPEED) are the same; the Classic profile restores the Gen 3 values",
   "cfru": [
    "CaptureExperienceEvolutionHook",
    "EndBattleFlagClearHook",
@@ -294,7 +294,8 @@
    "gBattleSpritesDataPtr",
    "gHitMarker"
   ],
-  "ext_refs": 9
+  "ext_refs": 9,
+  "basis": "decoded in disassembly: four changes at 0x14E1A, 0x14E60, 0x14F02, 0x14F40"
  },
  "IsRunningFromBattleImpossible": {
   "verdict": "engine",
@@ -686,16 +687,17 @@
   "ext_refs": 0
  },
  "ObjectEventSetGraphicsId": {
-  "verdict": "gap",
-  "area": "character customisation",
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "engine",
+  "area": "object palettes",
+  "note": "the hack skips the vanilla palette patch because its dynamic palettes load the palette; the expansion does the same",
   "cfru": [
    "EventObjectSetGraphicsIdFix"
   ],
   "target": [],
   "calls": [],
   "ram": [],
-  "ext_refs": 0
+  "ext_refs": 0,
+  "basis": "decoded in disassembly: branch at 0x5F092 and a store removed at 0x5F114"
  },
  "PatchObjectPaletteRange": {
   "verdict": "engine",
@@ -1528,10 +1530,10 @@
  },
  "CalculateBaseDamage": {
   "verdict": "engine",
-  "area": "battle and item rules",
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "area": "damage",
+  "note": "gym badge stat boosts (flags 0x822, 0x824, 0x826) removed: the expansion's Modern default has none; the Classic profile restores them",
   "cfru": [],
-  "basis": "name and hook target region",
+  "basis": "decoded in disassembly: four FlagGet results forced to 0 at 0x3EE24, 0x3EE56, 0x3EE8C, 0x3EEC4",
   "target": [
    "0xf52000"
   ],
@@ -1586,8 +1588,8 @@
  },
  "GetEvolutionTargetSpecies": {
   "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "area": "evolution",
+  "note": "the hack lets evolutions past species 151 happen without the National Dex; the expansion has no such limiter",
   "cfru": [
    "GetEvolutionTargetSpecies",
    "Remove GF Evolution Limiters"
@@ -1595,7 +1597,8 @@
   "target": [],
   "calls": [],
   "ram": [],
-  "ext_refs": 0
+  "ext_refs": 0,
+  "basis": "decoded in disassembly: one branch made unconditional at 0x43156"
  },
  "MonGainEVs": {
   "verdict": "engine",

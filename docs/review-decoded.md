@@ -39,3 +39,13 @@ Addresses are ROM offsets in the named build.
   Checker. Port: the expansion's dynamic palettes and weather cover the engine side; the tint modes themselves are not carried.
 - **Save, flags** (0xA9CB90 and up): extended flags in RAM at 0x0203C000 with save sectors 30 and 31. Carried by the save
   converter; the port keeps the flags in SaveBlock3.
+
+## Small changes inside larger routines (J&J v1.2 and the QoL build, both the same)
+
+- `GetEvolutionTargetSpecies` (0x43156): evolution into a species above 151 no longer needs the National Dex. The expansion has no such limit.
+- `GetWhoStrikesFirst` (0x14E1A, 0x14E60, 0x14F02, 0x14F40) and `CalculateBaseDamage` (0x3EE24, 0x3EE56, 0x3EE8C, 0x3EEC4): the
+  gym badge stat boosts are gone (the FlagGet result is forced to 0 for flags 0x822, 0x824 and 0x826) and paralysis halves
+  speed instead of quartering it. The expansion's Modern defaults (`B_BADGE_BOOST`, `B_PARALYSIS_SPEED`) do the same; its Classic
+  profile gives the Gen 3 values back, which these hacks never had.
+- `ObjectEventSetGraphicsId` (0x5F092, 0x5F114): skips the vanilla palette patch, since the hack loads palettes itself. Expansion: same.
+- `TryWriteSpecialSaveSector` (0xDA5E0): returns 0xFF at once; the special sector is unused. No port change.
