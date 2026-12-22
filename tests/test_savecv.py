@@ -137,3 +137,41 @@ def test_emerald_layout_save_converts():
     assert struct.unpack_from("<bbbbhh", d1, G("location"))[:2] == (0, 9)
     assert decode(d1[G("daycare"):G("daycare") + 80])["species"] == 252
     assert struct.unpack_from("<I", d1, G("daycare") + 280)[0] == 0xDEADBEEF and d1[G("daycare") + 284] == 7
+
+
+def test_hall_of_fame_is_repacked_and_species_renumbered():
+    tid, pers = 0x00010002, 0x00010003            # xor of the halves is 0: shiny
+    nick = bytes([0xC1, 0xC2, 0xFF] + [0] * 7)
+    mon = struct.pack("<IIH", tid, pers, 277 | 63 << 9) + nick
+    hof = bytearray(7936)
+    hof[0:20] = mon
+    hof = bytes(hof)
+    m = {"species": {"277": 252}, "probe": {"dst": {"hof_size": 24, "hof_lvl": 10, "hof_nick": 11}}}
+    out = savecv.convert_hof(hof, m)
+    t, p, bits = struct.unpack_from("<IIH", out, 0)
+    assert (t, p) == (tid, pers) and bits & 1 == 1 and bits >> 1 == 252      # shiny flag, new species
+    assert out[10] == 63 and out[11:21] == nick
+    assert out[24:48] == bytes(24)                                           # an empty slot stays empty
+
+
+def test_hall_of_fame_sectors_roundtrip():
+    hof = bytes(range(256)) * 31
+    raw = savecv.build_save(bytes(10), bytes(10), bytes(10), b"", hof=hof)
+    assert savecv.read_hof(raw) == hof
+    assert savecv.read_hof(bytes(0x20000)) is None
+
+
+def test_ids_outside_pokemon_are_renumbered():
+    ls = {"SaveBlock1": {"size": 100, "fields": {"registeredItem": [0, 2], "roamer": [4, 28], "mail": [40, 72]}}}
+    sb1 = bytearray(200)
+    struct.pack_into("<H", sb1, 0, 13)                 # registered item: Potion
+    struct.pack_into("<H", sb1, 4 + 8, 277)            # roamer species
+    struct.pack_into("<HH", sb1, 40 + 36 + 30, 277, 13)   # second mail: species, item
+    m = {"species": {"277": 252}, "items": {"13": 28}, "moves": {},
+         "probe": {"dst": {"roamer_species": 8, "mail_size": 36, "mail_species": 30, "mail_item": 32}}}
+    rep = {}
+    savecv._remap_ids(sb1, ls, ls, m, rep)
+    assert struct.unpack_from("<H", sb1, 0)[0] == 28
+    assert struct.unpack_from("<H", sb1, 12)[0] == 252
+    assert struct.unpack_from("<HH", sb1, 40 + 36 + 30) == (252, 28)
+    assert rep["ids_renumbered_elsewhere"] == 4

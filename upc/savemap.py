@@ -188,6 +188,47 @@ def daycare_layout(tree: Path, game: str = "FIRERED") -> dict:
     return {m.group(1): int(m.group(2)) - 1 for m in re.finditer(r"^dc_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
 
 
+# Places inside the save structs that hold a species, item or move number. They are renumbered when the port numbers things
+# differently from the hack. Each entry: key -> (struct, member expression, C header to include besides global.h).
+PROBES = {
+    "roamer_species": ("struct Roamer", "species"),
+    "mail_size": ("struct Mail", None),
+    "mail_species": ("struct Mail", "species"),
+    "mail_item": ("struct Mail", "itemId"),
+    "secret_size": ("struct SecretBase", None),
+    "secret_species": ("struct SecretBase", "party.species"),
+    "secret_moves": ("struct SecretBase", "party.moves"),
+    "secret_items": ("struct SecretBase", "party.heldItems"),
+    "winner_size": ("struct ContestWinner", None),
+    "winner_species": ("struct ContestWinner", "species"),
+    "gabby_mon1": ("struct GabbyAndTyData", "mon1"),
+    "gabby_mon2": ("struct GabbyAndTyData", "mon2"),
+    "gabby_move": ("struct GabbyAndTyData", "lastMove"),
+    "daycare_mail_species": ("struct DaycareMon", "mail.message.species"),
+    "daycare_mail_item": ("struct DaycareMon", "mail.message.itemId"),
+    "hof_size": ("struct HallofFameMon", None, "hall_of_fame.h"),
+    "hof_lvl": ("struct HallofFameMon", "lvl", "hall_of_fame.h"),
+    "hof_nick": ("struct HallofFameMon", "nickname", "hall_of_fame.h"),
+}
+
+
+def probe(tree: Path, game: str) -> dict:
+    """{key: offset or size} for the PROBES this tree's headers can answer (a struct the game does not have is left out)."""
+    out = {}
+    for key, ent in PROBES.items():
+        st, mem = ent[0], ent[1]
+        inc = f'#include "{ent[2]}"\n' if len(ent) > 2 else ""
+        e = f"sizeof({st})" if mem is None else f"offsetof({st}, {mem})"
+        try:
+            asm = _run(["-S"], tree, PRELUDE + inc + f"const unsigned v = {e} + 1;\n", game)
+        except RuntimeError:
+            continue
+        m = re.search(r"^v:\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)
+        if m:
+            out[key] = int(m.group(1)) - 1
+    return out
+
+
 def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game: str | None = None) -> dict:
     """Everything the save converter needs for one port. `base_tree` is the vanilla source of the game the hack was built on
     (pokefirered or pokeemerald); `tree` is the expansion it is ported into."""
@@ -208,8 +249,9 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
     sb3 = lay["dst"].get("SaveBlock3", {})
     f3 = sb3.get("fields", {})
     maps = id_maps(rom, tree, dst_game)
-    return {"version": 2, "game": src_game, "target": dst_game, "maps": map_ids(tree, dst_game), "layout": lay, "counts": counts,
+    return {"version": 3, "game": src_game, "target": dst_game, "maps": map_ids(tree, dst_game), "layout": lay, "counts": counts,
             "daycare": {"src": daycare_layout(base_tree, src_game), "dst": daycare_layout(tree, dst_game)},
+            "probe": {"src": probe(base_tree, src_game), "dst": probe(tree, dst_game)},
             "species": maps["species"], "items": maps["items"], "moves": maps["moves"],
             "sb3": {"size": sb3.get("size", 0)},
             "hack": {"vars": vars_, "flag_bytes": flag_bytes,
@@ -229,7 +271,11 @@ Then load NEW.sav in the ported game (same file name as the ROM, with .sav) and 
 you saved, with a fresh copy of the map around you.
 
 Carried: trainer name, id, play time, options, Pokedex, party, every PC box, bag, PC items, money, coins, flags, variables, the
-hack's own variables and flags, rival name, easy chat phrases, day care Pokemon.
-Not carried: the quest log, people's positions on the map, and anything the port has no place for. Save in a normal place (not
-in the middle of a cutscene or a battle) before converting. Keep your old save: nothing here changes it.
+hack's own variables and flags, rival name, easy chat phrases and extra phrases, day care Pokemon (and their mail), the Hall of
+Fame (every champion team, with new species numbers), the registered item, mail, the roamer, secret bases, contest winners
+and the other places a species, item or move number is kept (all renumbered to the port's), the map snapshot.
+Not carried: only what the port's engine has no place for (the Quest Log, Fame Checker, Mystery Gift, Enigma Berry, RAM scripts,
+Battle Tower records, registered texts). The converter prints exactly which of those your save held. People's positions on the
+map are not copied: the map and its people load fresh from the port, and the story flags decide who is where.
+Save in a normal place (not in the middle of a cutscene or a battle) before converting. Keep your old save: nothing here changes it.
 """

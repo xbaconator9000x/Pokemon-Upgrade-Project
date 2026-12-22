@@ -78,7 +78,7 @@ def load_blocks(raw: bytes, layout: dict) -> tuple[bytes, bytes, bytes]:
     return sb2, sb1, pc
 
 
-def build_save(sb2: bytes, sb1: bytes, pc: bytes, sb3: bytes, counter: int = 2) -> bytes:
+def build_save(sb2: bytes, sb1: bytes, pc: bytes, sb3: bytes, counter: int = 2, hof: bytes | None = None) -> bytes:
     """A full 128 KB save file: both slots hold the same data (the second one older)."""
     sizes = sector_sizes(len(sb2), len(sb1), len(pc))
     blobs = {0: sb2}
@@ -95,6 +95,49 @@ def build_save(sb2: bytes, sb1: bytes, pc: bytes, sb3: bytes, counter: int = 2) 
             sec += struct.pack("<HHII", sid, checksum(data[:sizes[sid]]), SIG, cnt)
             o = slot * NSECT * SECTOR + sid * SECTOR
             out[o:o + SECTOR] = sec
+    if hof:
+        for k, sid in enumerate((28, 29)):
+            data = hof[k * DATA:(k + 1) * DATA].ljust(DATA, b"\0")
+            out[sid * SECTOR:(sid + 1) * SECTOR] = data + bytes(CHUNK) + struct.pack("<HHII", sid, checksum(data), SIG, counter)
+    return bytes(out)
+
+
+def read_hof(raw: bytes) -> bytes | None:
+    """The two Hall of Fame sectors (28, 29) of a save, or None if they are not both there and valid."""
+    parts = []
+    for sid in (28, 29):
+        o = sid * SECTOR
+        if o + SECTOR > len(raw):
+            return None
+        i, chk, sig, _cnt = struct.unpack_from("<HHII", raw, o + 0xFF4)
+        if sig != SIG or i != sid or checksum(raw[o:o + DATA]) != chk:
+            return None
+        parts.append(raw[o:o + DATA])
+    return b"".join(parts)
+
+
+HOF_SRC_MON, HOF_TEAMS, HOF_TEAM_MONS = 20, 50, 6
+
+
+def convert_hof(hof: bytes, m: dict) -> bytes:
+    """Hall of Fame teams: the vanilla 20 byte entry (species:9 and level:7 share a u16) becomes the expansion's (a shiny flag and
+    a 15 bit species, then the level on its own), with the species renumbered."""
+    pr = (m.get("probe") or {}).get("dst", {})
+    dsz, dlvl, dnick = pr.get("hof_size", 24), pr.get("hof_lvl", 10), pr.get("hof_nick", 11)
+    out = bytearray(HOF_TEAMS * HOF_TEAM_MONS * dsz)
+    sp = m["species"]
+    for t in range(HOF_TEAMS * HOF_TEAM_MONS):
+        e = hof[t * HOF_SRC_MON:(t + 1) * HOF_SRC_MON]
+        tid, pers, bits = struct.unpack_from("<IIH", e, 0)
+        species, lvl = bits & 0x1FF, bits >> 9
+        if not species:
+            continue
+        species = int(sp.get(str(species), species))
+        shiny = ((tid >> 16) ^ (tid & 0xFFFF) ^ (pers >> 16) ^ (pers & 0xFFFF)) < 8
+        o = t * dsz
+        struct.pack_into("<IIH", out, o, tid, pers, int(shiny) | species << 1)
+        out[o + dlvl] = lvl
+        out[o + dnick:o + dnick + 10] = e[10:20]
     return bytes(out)
 
 
@@ -203,6 +246,83 @@ def _slots(buf: bytes, n: int) -> list[tuple[int, int]]:
     return [struct.unpack_from("<HH", buf, i * 4) for i in range(n)]
 
 
+# what each field of the old engine is, for the list of what the port has no place for
+WHY = {"questLog": "Quest Log (the port's engine has none)", "fameChecker": "Fame Checker", "enigmaBerry": "Enigma Berry",
+       "mysteryGift": "Mystery Gift data", "ramScript": "RAM script", "registeredTexts": "registered texts",
+       "battleTower": "Battle Tower records", "linkBattleRecords": "link battle records", "seen1": "Pokedex copy",
+       "seen2": "Pokedex copy", "mapView": "map snapshot"}
+
+# fields the port keeps under another name or in another block, and ones that shrank (the first bytes are the ones that mean anything)
+ALIASES = [("SaveBlock1", "additionalPhrases", "SaveBlock1", "unlockedTrendySayings"),   # FireRed's extra easy chat phrases
+           ("SaveBlock2", "mapView", "SaveBlock1", "mapView"),
+           ("SaveBlock1", "giftRibbons", "SaveBlock1", "giftRibbons"),
+           ("SaveBlock1", "unused_9C2", "SaveBlock1", "unused_9C2")]
+
+
+def _alias_fields(srcs: dict, dsts: dict, ls: dict, ld: dict, report: dict):
+    es = {st: _extents(ls, st) for st in ls}
+    ed = {st: _extents(ld, st) for st in ld}
+    for sst, sn, dst_, dn in ALIASES:
+        so, do = es.get(sst, {}).get(sn), ed.get(dst_, {}).get(dn)
+        if not so or not do:
+            continue
+        n = min(so[1], do[1])
+        dsts[dst_][do[0]:do[0] + n] = srcs[sst][so[0]:so[0] + n]
+        for nm in (sn,):
+            if nm in report["dropped"].get(sst, []):
+                report["dropped"][sst].remove(nm)
+
+
+def _remap_ids(sb1: bytearray, ls: dict, ld: dict, m: dict, report: dict):
+    """Species, item and move numbers stored outside Pokemon (the registered item, the roamer, mail, secret bases, contest
+    winners, Gabby and Ty, the outbreak) follow the port's numbering too."""
+    sp, it, mv = m["species"], m["items"], m["moves"]
+    pr = (m.get("probe") or {}).get("dst", {})
+    fs, fd = ls["SaveBlock1"]["fields"], ld["SaveBlock1"]["fields"]
+    n = 0
+
+    def fix(off: int, table: dict):
+        nonlocal n
+        v = struct.unpack_from("<H", sb1, off)[0]
+        new = table.get(str(v))
+        if new is not None and new != v:
+            struct.pack_into("<H", sb1, off, new)
+            n += 1
+
+    def base(name: str):
+        return fd[name][0] if name in fs and name in fd and fs[name][1] == fd[name][1] else None
+
+    if (b := base("registeredItem")) is not None:
+        fix(b, it)
+    if (b := base("roamer")) is not None and "roamer_species" in pr:
+        fix(b + pr["roamer_species"], sp)
+    if (b := base("outbreakPokemonSpecies")) is not None:
+        fix(b, sp)
+    if (b := base("outbreakPokemonMoves")) is not None:
+        for i in range(4):
+            fix(b + 2 * i, mv)
+    if (b := base("mail")) is not None and "mail_size" in pr:
+        for i in range(fd["mail"][1] // pr["mail_size"]):
+            fix(b + i * pr["mail_size"] + pr["mail_species"], sp)
+            fix(b + i * pr["mail_size"] + pr["mail_item"], it)
+    if (b := base("secretBases")) is not None and "secret_size" in pr:
+        for i in range(fd["secretBases"][1] // pr["secret_size"]):
+            o = b + i * pr["secret_size"]
+            for j in range(6):
+                fix(o + pr["secret_species"] + 2 * j, sp)
+                fix(o + pr["secret_items"] + 2 * j, it)
+            for j in range(24):
+                fix(o + pr["secret_moves"] + 2 * j, mv)
+    if (b := base("contestWinners")) is not None and "winner_size" in pr:
+        for i in range(fd["contestWinners"][1] // pr["winner_size"]):
+            fix(b + i * pr["winner_size"] + pr["winner_species"], sp)
+    if (b := base("gabbyAndTyData")) is not None and "gabby_mon1" in pr:
+        fix(b + pr["gabby_mon1"], sp)
+        fix(b + pr["gabby_mon2"], sp)
+        fix(b + pr["gabby_move"], mv)
+    report["ids_renumbered_elsewhere"] = n
+
+
 def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     ls, ld = m["layout"]["src"], m["layout"]["dst"]
     sb2s, sb1s, pcs = load_blocks(raw, ls)
@@ -214,6 +334,7 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
 
     for st, s, d in (("SaveBlock2", sb2s, sb2), ("SaveBlock1", sb1s, sb1), ("PokemonStorage", pcs, pc)):
         report["dropped"][st] = _copy_fields(s, d, ls, ld, st)
+    _alias_fields({"SaveBlock2": sb2s, "SaveBlock1": sb1s}, {"SaveBlock2": sb2, "SaveBlock1": sb1}, ls, ld, report)
 
     # --- SaveBlock2: keep the encryption key (money, coins, game stats and item counts stay valid), the Pokedex flags
     ks = _field(ls, "SaveBlock2", "encryptionKey")[0]
@@ -310,6 +431,12 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     def daycare_mon(so: int, do: int):
         sb1[do:do + 80] = convert_box_mon(sb1s[so:so + 80], m)
         sb1[do + 80:do + 0x8C] = sb1s[so + 80:so + 0x8C]
+        pr = (m.get("probe") or {}).get("dst", {})
+        for k, tab in (("daycare_mail_species", m["species"]), ("daycare_mail_item", m["items"])):   # mail held by the day care mon
+            if k in pr:
+                v = struct.unpack_from("<H", sb1, do + pr[k])[0]
+                if str(v) in tab:
+                    struct.pack_into("<H", sb1, do + pr[k], tab[str(v)])
 
     ex_s, ex_d = _extents(ls, "SaveBlock1"), _extents(ld, "SaveBlock1")
     if "daycare" in ex_s and "daycare" in ex_d:
@@ -358,7 +485,10 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     # the hack's variables that sat in boxes were moved to SaveBlock3 above; those slots are not Pokemon
     for lo, hi in m["hack"].get("box_ranges_src", []):
         pass
-    return build_save(bytes(sb2), bytes(sb1), bytes(pc), bytes(sb3)), report
+    _remap_ids(sb1, ls, ld, m, report)
+    hof = read_hof(raw)
+    report["hall_of_fame"] = bool(hof)
+    return build_save(bytes(sb2), bytes(sb1), bytes(pc), bytes(sb3), hof=convert_hof(hof, m) if hof else None), report
 
 
 def main(argv: list[str]) -> int:
@@ -379,8 +509,14 @@ def main(argv: list[str]) -> int:
     if not rep["map_found"]:
         print("  warning: the map the save was made on is not in the port; the player will start at the game's default place")
     print(f"  hack variables carried: {rep['hack_vars']}, flag bytes: {rep['hack_flag_bytes']}, bag items that did not fit: {rep['items_lost']}")
-    if any(rep["dropped"].values()):
-        print("  not carried (no place in the new engine):", ", ".join(f"{k}.{n}" for k, v in rep["dropped"].items() for n in v))
+    print(f"  Hall of Fame carried: {rep['hall_of_fame']}, other ids renumbered: {rep['ids_renumbered_elsewhere']}")
+    names = [n for v in rep["dropped"].values() for n in v]
+    unused = [n for n in names if n.startswith(("unused", "filler", "padding", "unk"))]
+    real = [n for n in names if n not in unused]
+    if real:
+        print("  not carried, because the port has no such feature:", ", ".join(WHY.get(n, n) for n in real))
+    if unused:
+        print(f"  ({len(unused)} unused or filler fields hold nothing and were left out)")
     return 0
 
 
