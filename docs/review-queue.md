@@ -9,7 +9,7 @@ disk has under 2 GB free).
 Order: J&J v1.2, J&J QoL, Rocket, Odyssey, Unbound. Cluster lists: `docs/review-clusters.md`.
 
 - [x] J&J v1.2: trainer battle music (class table, per-variable table): `export_battle_music`; also covers the QoL build and Rocket
-- [ ] J&J v1.2: player avatar override flag 0x406
+- [x] J&J v1.2: player avatar override flag 0x406: `export_avatar_override`
 - [ ] J&J v1.2: trainer picture table
 - [ ] J&J v1.2: scripted battle movesets (VAR 0x40FF)
 - [ ] J&J v1.2: battle UI and special animations (0x970460 to 0x9713CC)

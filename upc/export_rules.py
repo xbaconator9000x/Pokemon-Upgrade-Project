@@ -440,3 +440,55 @@ u16 GetBattleBGM(void)
         out = out.replace("u16 UpcVanillaGetBattleBGM(void)\n{", "static u16 UpcVanillaGetBattleBGM(void)\n{", 1)
         path.write_text(out + code)
     return rep
+
+
+# ---- player avatar override (J&J: a flag makes InitPlayerAvatar take the avatar's gender from a script variable) ----
+HOOK_AVATAR = 0x5CA4C       # inside FireRed 1.0's InitPlayerAvatar: `ldr r0, [pc]; bx r0`
+VAR_0X8000_RAM = 0x020370B8
+
+
+def read_avatar_override(data: bytes) -> int | None:
+    """The flag that switches the override on, or None. The code is `movs r0,#a; lsls r0,#b; adds r0,#c` (the flag),
+    FlagGet, then VAR_0x8000 replaces the gender unless it is 0xFF."""
+    if len(data) < HOOK_AVATAR + 8 or data[HOOK_AVATAR:HOOK_AVATAR + 4] != bytes.fromhex("0048" "0047"):
+        return None
+    tgt = int.from_bytes(data[HOOK_AVATAR + 4:HOOK_AVATAR + 8], "little") - 0x08000001
+    if not (0 < tgt < len(data) - 0x80):
+        return None
+    code = data[tgt:tgt + 0x40]
+    a, lsl, c = code[0:2], code[2:4], code[4:6]
+    if a[1] != 0x20 or lsl[1] != 0x00 or c[1] != 0x30 or (lsl[0] & 0x3F) != 0:
+        return None
+    flag = (a[0] << ((int.from_bytes(lsl, "little") >> 6) & 0x1F)) + c[0]
+    if VAR_0X8000_RAM.to_bytes(4, "little") not in data[tgt:tgt + 0x40]:
+        return None
+    return flag
+
+
+def export_avatar_override(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """InitPlayerAvatar: while the hack's flag is set, the avatar's gender comes from VAR_0x8000 (0xFF leaves it alone)."""
+    tree = Path(tree)
+    rep: dict = {"difference_counts": {}}
+    flag = read_avatar_override(rom.data)
+    if flag is None:
+        rep["skipped"] = "no avatar override in InitPlayerAvatar"
+        return rep
+    path = tree / "src/field_player_avatar.c"
+    src = path.read_text()
+    marker = "    struct ObjectEventTemplate playerObjEventTemplate;\n    u8 objectEventId;\n    struct ObjectEvent *objectEvent;\n"
+    head = "void InitPlayerAvatar(s16 x, s16 y, enum Direction direction, enum Gender gender)\n{\n"
+    if "UPC avatar override" in src:
+        rep["skipped"] = "already carried"
+        return rep
+    i = src.find(head)
+    if i < 0 or marker not in src[i:i + len(head) + len(marker) + 4]:
+        rep["skipped"] = "InitPlayerAvatar is not in the shape this edits"
+        return rep
+    j = i + len(head) + len(marker)
+    patch = (f"\n    // UPC avatar override: while flag {flag:#x} is set the hack takes the avatar from VAR_0x8000 (0 or 1; 0xFF leaves it alone)\n"
+             f"    if (FlagGet({flag:#x}) && gSpecialVar_0x8000 <= 1)\n        gender = gSpecialVar_0x8000;\n")
+    rep["flag"] = f"{flag:#x}"
+    rep["difference_counts"]["avatar_override"] = 1
+    if not dry_run:
+        path.write_text(src[:j] + patch + src[j:])
+    return rep

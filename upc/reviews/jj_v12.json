@@ -800,9 +800,9 @@
   "ext_refs": 7
  },
  "InitPlayerAvatar": {
-  "verdict": "gap",
-  "area": "character customisation",
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "carried",
+  "area": "avatar override",
+  "note": "flag 0x406 sets the avatar gender from VAR_0x8000: export_avatar_override",
   "cfru": [],
   "target": [
    "0x81fef0"
@@ -814,7 +814,8 @@
   "ram": [
    "gSpecialVar_0x8000"
   ],
-  "ext_refs": 21
+  "ext_refs": 21,
+  "basis": "decoded in disassembly"
  },
  "MovePlayerNotOnBike": {
   "verdict": "engine",

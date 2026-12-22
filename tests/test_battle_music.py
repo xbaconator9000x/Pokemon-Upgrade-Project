@@ -31,3 +31,8 @@ def test_jj_class_and_set_tables_are_read():
 def test_the_same_code_is_found_in_the_other_builds():
     for n in ("jj_qol_rc125.gba", "rocket.gba"):
         assert r.read_battle_music(_rom(n))["var"] >= 0x4000
+
+
+def test_avatar_override_flag_is_read():
+    assert r.read_avatar_override(_rom("jj_official_v12.gba")) == 0x406
+    assert r.read_avatar_override(_rom("fr10.gba")) is None
