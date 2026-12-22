@@ -506,6 +506,11 @@ def cmd_upgrade(a: argparse.Namespace) -> int:
                 dest = rom.with_name(rom.stem + " upgraded.gba")
                 dest.write_bytes(built.read_bytes())
                 print(f"upgraded ROM: {dest}")
+                sc = out / "save-converter"
+                if sc.is_dir():
+                    import shutil
+                    shutil.copytree(sc, rom.with_name(rom.stem + " save converter"), dirs_exist_ok=True)
+                    print(f"save converter: {rom.with_name(rom.stem + ' save converter')}")
                 break
     return rc
 

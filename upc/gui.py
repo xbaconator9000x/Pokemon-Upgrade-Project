@@ -29,13 +29,20 @@ pre{background:#111;color:#ddd;padding:1em;height:16em;overflow:auto}button{font
 <label>Shiny chance, out of 65536 (16 = 1 in 4096, 8 = 1 in 8192): <input type=number name=shiny_odds value=%(shiny_odds)s min=1 max=4096></label>
 <label>Extra switches to keep modern (one per line):<br><textarea name=keep rows=4 cols=50>%(keep)s</textarea></label>
 <p><button>Upgrade</button></p></form><pre id=log>Ready.</pre><p id=dl></p>
+<div id=sv style="display:none"><h2>Convert a save</h2><p>Pick the old .sav (from the game this was made from). The converted save is for the upgraded ROM.</p>
+<input type=file id=sav accept=.sav><button id=cv>Convert</button> <span id=cvm></span></div>
 <script>
 const f=document.getElementById('f'),log=document.getElementById('log');
 f.onsubmit=async e=>{e.preventDefault();const d=new FormData(f);
  const q=new URLSearchParams({keep_intro:d.get('keep_intro')?1:0,shiny_odds:d.get('shiny_odds'),keep:d.get('keep').split('\\n').map(s=>s.trim()).filter(Boolean).join(',')});
  const r=await fetch('/start?'+q,{method:'POST',headers:{'X-Name':d.get('rom').name},body:d.get('rom')});log.textContent=await r.text();poll()};
 async function poll(){const j=await (await fetch('/status')).json();log.textContent=j.log.join('\\n');log.scrollTop=log.scrollHeight;
+ if(j.state=='done')document.getElementById('sv').style.display='block';
  if(j.state=='running')setTimeout(poll,2000);else if(j.state=='done')document.getElementById('dl').innerHTML='<a href=/rom>Download '+j.name+'</a>'}
+document.getElementById('cv').onclick=async()=>{const fl=document.getElementById('sav').files[0];if(!fl)return;
+ const r=await fetch('/convertsave',{method:'POST',body:fl});const m=document.getElementById('cvm');
+ if(!r.ok){m.textContent=await r.text();return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=fl.name.replace(/\\.sav$/,'')+' converted.sav';a.click();m.textContent='Done.'};
 poll();
 </script>"""
 
@@ -53,7 +60,8 @@ def _run(rom: Path, s: dict, name: str) -> None:
     out = rom.with_name(rom.stem + " upgraded.gba")
     with LOCK:
         if rc == 0 and out.is_file():
-            JOB.update(state="done", rom=str(out), name=out.name)
+            JOB.update(state="done", rom=str(out), name=out.name,
+                       savemap=str(rom.with_name(rom.stem + "-upgrade-tree") / "save-converter" / "map.json"))
         else:
             JOB["state"] = "failed"
             JOB["log"].append(f"failed (exit {rc})")
@@ -83,7 +91,21 @@ class H(BaseHTTPRequestHandler):
         else:
             self._send(b"not found", "text/plain", 404)
 
+    def _convert_save(self):
+        from . import savecv
+        mp = JOB.get("savemap")
+        if not mp or not Path(mp).is_file():
+            return self._send(b"No save converter for this upgrade (it needs the vanilla pokefirered source).", "text/plain", 409)
+        data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        try:
+            out, _ = savecv.convert(data[:0x20000], json.loads(Path(mp).read_text()))
+        except Exception as e:
+            return self._send(f"Could not convert: {e}".encode(), "text/plain", 400)
+        self._send(out, "application/octet-stream")
+
     def do_POST(self):
+        if self.path.startswith("/convertsave"):
+            return self._convert_save()
         if not self.path.startswith("/start"):
             return self._send(b"not found", "text/plain", 404)
         with LOCK:
