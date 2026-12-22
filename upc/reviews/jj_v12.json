@@ -1131,9 +1131,9 @@
   "ext_refs": 0
  },
  "SetBattleMonMoveSlot": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "carried",
+  "area": "scripted moveset",
+  "note": "VAR 0x40FF with VAR_0x8003.. gives a new mon those moves: export_scripted_moveset",
   "cfru": [
    "GiveBoxMonInitialMoveset"
   ],
@@ -1156,7 +1156,8 @@
    "gSpecialVar_0x8003",
    "gSpecialVar_0x8004"
   ],
-  "ext_refs": 10
+  "ext_refs": 10,
+  "basis": "decoded in disassembly"
  },
  "HandleSavingData": {
   "verdict": "carried",

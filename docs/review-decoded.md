@@ -21,8 +21,11 @@ Addresses are ROM offsets in the named build.
   opponent's picture byte. Port: not carried; the expansion's own trainer pictures are used.
 - **Summary screen** (`SetPokemonSummaryScreenMode` at 0x13A178, code at 0x84FF40): copies a move-type icon graphic (48 bytes
   per type, base 0x84FD00) into VRAM for the selected move. Cosmetic; the expansion has its own move type icons.
-- **Scripted battle movesets** (`SetBattleMonMoveSlot` at 0x3EA46, code at 0x9568CC): when VAR 0x40FF is not 0, the battle mon
-  gets up to four moves from VAR 0x8003 onward. Scripts use it to force an opponent or ally moveset. Port: not carried.
+- **Scripted initial moveset** (`SetBattleMonMoveSlot` in the map, really the level up loop of `GiveMonInitialMoveset`, hook at
+  0x3EA46, code at 0x9568CC): while VAR 0x40FF is not 0 and VAR_0x8003 is not 0, the call that gives each level up move gives
+  the four moves in VAR_0x8003 to VAR_0x8006 instead. Scripts use it to create a Pokemon with a chosen moveset. With 0 in
+  VAR_0x8003 the hack gives no moves at all. Port: **carried** by `export_scripted_moveset` (that last case gives the level up
+  moves, since a mon with no moves cannot battle). Same code in the QoL build; not in Rocket.
 - **Battle UI and special animations** (hooks at 0x38668, 0x38A50, 0x33224, 0x2EC10, 0x2E438, 0x326C4, 0x3495C, 0x483A4,
   0x4BE80, 0x4BEDC, 0x154A0, 0x159DC; code 0x970460 to 0x9713CC): a special battle animation launcher (`LaunchBattleAnimation`
   and `InitAndLaunchSpecialAnimation`), health box placement and a hit animation. Not yet decoded in detail.

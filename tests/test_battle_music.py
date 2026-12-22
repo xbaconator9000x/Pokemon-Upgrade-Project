@@ -36,3 +36,8 @@ def test_the_same_code_is_found_in_the_other_builds():
 def test_avatar_override_flag_is_read():
     assert r.read_avatar_override(_rom("jj_official_v12.gba")) == 0x406
     assert r.read_avatar_override(_rom("fr10.gba")) is None
+
+
+def test_scripted_moveset_variable_is_read():
+    assert r.read_scripted_moveset(_rom("jj_official_v12.gba")) == 0x40FF
+    assert r.read_scripted_moveset(_rom("fr10.gba")) is None

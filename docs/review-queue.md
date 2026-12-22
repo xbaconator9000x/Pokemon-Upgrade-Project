@@ -11,7 +11,7 @@ Order: J&J v1.2, J&J QoL, Rocket, Odyssey, Unbound. Cluster lists: `docs/review-
 - [x] J&J v1.2: trainer battle music (class table, per-variable table): `export_battle_music`; also covers the QoL build and Rocket
 - [x] J&J v1.2: player avatar override flag 0x406: `export_avatar_override`
 - [ ] J&J v1.2: trainer picture table
-- [ ] J&J v1.2: scripted battle movesets (VAR 0x40FF)
+- [x] J&J v1.2: scripted movesets (VAR 0x40FF): `export_scripted_moveset`
 - [ ] J&J v1.2: battle UI and special animations (0x970460 to 0x9713CC)
 - [ ] J&J v1.2: global field tint modes
 - [ ] J&J v1.2: remaining small routines (GetEvolutionTargetSpecies, MovePlayerNotOnBike, StartTrainerBattle, NewGameInitData, ItemUseCB_EvolutionStone, UpdateRepelCounter, FieldUseFunc_Repel, SetMoveEffect, GetMoveTarget, CalculateBaseDamage)

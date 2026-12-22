@@ -492,3 +492,56 @@ def export_avatar_override(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     if not dry_run:
         path.write_text(src[:j] + patch + src[j:])
     return rep
+
+
+# ---- scripted initial moveset (J&J: while a variable is set, a new Pokemon gets the moves held in VAR_0x8003 onward) ----
+HOOK_MOVESET = 0x3EA46      # inside FireRed 1.0's GiveBoxMonInitialMoveset, the call that gives each level up move
+VAR_0X8003_RAM = 0x020370BE
+
+
+def read_scripted_moveset(data: bytes) -> int | None:
+    """The variable that switches the override on, or None. The code starts `push {r2,r3}; ldr r0,[pc,#n]` (the variable),
+    calls VarGet, and reads the four moves from gSpecialVar_0x8003."""
+    if len(data) < HOOK_MOVESET + 10 or data[HOOK_MOVESET:HOOK_MOVESET + 4] != bytes.fromhex("0148" "0047"):
+        return None
+    tgt = int.from_bytes(data[HOOK_MOVESET + 6:HOOK_MOVESET + 10], "little") - 0x08000001
+    if not (0 < tgt < len(data) - 0x100) or data[tgt:tgt + 2] != bytes.fromhex("0cb4") or data[tgt + 3] != 0x48:
+        return None
+    lit = ((tgt + 2 + 4) & ~3) + data[tgt + 2] * 4
+    var = int.from_bytes(data[lit:lit + 4], "little")
+    if not 0x4000 <= var < 0x8000 or VAR_0X8003_RAM.to_bytes(4, "little") not in data[tgt:tgt + 0x80]:
+        return None
+    return var
+
+
+def export_scripted_moveset(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """GiveBoxMonInitialMoveset: while the hack's variable is set and VAR_0x8003 holds a move, the new mon gets the moves in
+    VAR_0x8003 to VAR_0x8006 (zeros skipped) instead of its level up moves. With 0 in VAR_0x8003 the hack gives no moves at
+    all; the port gives the level up moves instead, since a Pokemon with no moves cannot battle."""
+    tree = Path(tree)
+    rep: dict = {"difference_counts": {}}
+    var = read_scripted_moveset(rom.data)
+    if var is None:
+        rep["skipped"] = "no scripted moveset in GiveBoxMonInitialMoveset"
+        return rep
+    path = tree / "src/pokemon.c"
+    src = path.read_text()
+    head = "void GiveBoxMonInitialMoveset(struct BoxPokemon *boxMon) //Credit: AsparagusEduardo\n{\n"
+    if "UPC scripted moveset" in src:
+        rep["skipped"] = "already carried"
+        return rep
+    i = src.find(head)
+    if i < 0:
+        rep["skipped"] = "GiveBoxMonInitialMoveset is not in the shape this edits"
+        return rep
+    patch = (f"    // UPC scripted moveset: while variable {var:#x} is set the hack gives the moves in VAR_0x8003 to VAR_0x8006\n"
+             f"    if (VarGet({var:#x}) != 0 && (u8)gSpecialVar_0x8003 != 0)\n    {{\n"
+             "        const u16 *scripted = &gSpecialVar_0x8003;\n        s32 slot;\n\n"
+             "        for (slot = 0; slot < MAX_MON_MOVES; slot++)\n"
+             "            if (scripted[slot] != 0)\n                GiveMoveToBoxMon(boxMon, scripted[slot]);\n        return;\n    }\n\n")
+    rep["variable"] = f"{var:#x}"
+    rep["difference_counts"]["scripted_moveset"] = 1
+    if not dry_run:
+        j = i + len(head)
+        path.write_text(src[:j] + patch + src[j:])
+    return rep
