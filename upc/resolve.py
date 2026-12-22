@@ -678,6 +678,53 @@ def resolve_ash_light_ball(tree: Path, hack: bytes, dry_run: bool = False) -> li
     return ["Ash Gray Light Ball: doubles Pikachu's Attack as well as Sp. Atk (B_LIGHT_BALL_ATTACK_BOOST GEN_4)"]
 
 
+# Ash Gray keeps boxes 2, 3 and 6 out of the automatic and scrolling box order (a pair of helper routines at 0x197600).
+ASH_BOXES = {"offset": 0x197600, "length": 0x2C, "sha1": "75d0293b4ffe97a280b71de07af2e6081b936fe5"}
+
+
+def resolve_ash_boxes(tree: Path, hack: bytes, dry_run: bool = False) -> list[str]:
+    import hashlib
+    o, n = ASH_BOXES["offset"], ASH_BOXES["length"]
+    if hashlib.sha1(hack[o:o + n]).hexdigest() != ASH_BOXES["sha1"]:
+        return []
+    st, h = tree / "src/pokemon_storage_system.c", tree / "include/pokemon_storage_system.h"
+    pk, fs = tree / "src/pokemon.c", tree / "src/field_specials.c"
+    if not all(x.exists() for x in (st, h, pk, fs)):
+        return []
+    ts, th, tp, tf = st.read_text(), h.read_text(), pk.read_text(), fs.read_text()
+    if "UpcNextBox" in ts:
+        return []
+    edits = [
+        (tp, "        boxNo++;\n        if (boxNo == TOTAL_BOXES_COUNT)\n            boxNo = 0;", "        boxNo = UpcNextBox(boxNo); // upc: Ash Gray skips boxes 2, 3 and 6"),
+        (tf, "        if (++box == TOTAL_BOXES_COUNT)\n            box = 0;", "        box = UpcNextBox(box); // upc: Ash Gray skips boxes 2, 3 and 6"),
+        (ts, "    if (++sChooseBoxMenu->curBox >= TOTAL_BOXES_COUNT)\n        sChooseBoxMenu->curBox = 0;", "    sChooseBoxMenu->curBox = UpcNextBox(sChooseBoxMenu->curBox);"),
+        (ts, "    sChooseBoxMenu->curBox = (sChooseBoxMenu->curBox == 0 ? TOTAL_BOXES_COUNT - 1 : sChooseBoxMenu->curBox - 1);", "    sChooseBoxMenu->curBox = UpcPrevBox(sChooseBoxMenu->curBox);"),
+        (ts, "            sStorage->newCurrBoxId = StorageGetCurrentBox() + 1;\n            if (sStorage->newCurrBoxId >= TOTAL_BOXES_COUNT)\n                sStorage->newCurrBoxId = 0;", "            sStorage->newCurrBoxId = UpcNextBox(StorageGetCurrentBox());"),
+        (ts, "            sStorage->newCurrBoxId = StorageGetCurrentBox() - 1;\n            if (sStorage->newCurrBoxId < 0)\n                sStorage->newCurrBoxId = TOTAL_BOXES_COUNT - 1;", "            sStorage->newCurrBoxId = UpcPrevBox(StorageGetCurrentBox());"),
+    ]
+    for text, a, _ in edits:
+        if a not in text:
+            return ["Ash Gray boxes: the expansion's box code is not in the expected shape, left alone"]
+    helper = ("\n// upc: Ash Gray never lands on boxes 2, 3 and 6 when stepping to the next or previous box (unless one is the current box)\n"
+              "static bool32 UpcSkippedBox(u8 b)\n{\n    return (b == 1 || b == 2 || b == 5) && b != StorageGetCurrentBox();\n}\n\n"
+              "u8 UpcNextBox(u8 b)\n{\n    do\n    {\n        if (++b >= TOTAL_BOXES_COUNT)\n            b = 0;\n    } while (UpcSkippedBox(b));\n    return b;\n}\n\n"
+              "u8 UpcPrevBox(u8 b)\n{\n    do\n    {\n        b = (b == 0 ? TOTAL_BOXES_COUNT - 1 : b - 1);\n    } while (UpcSkippedBox(b));\n    return b;\n}\n")
+    for text, a, b in edits:
+        pass
+    def sub(t, a, b):
+        return t.replace(a, b, 1)
+    for text_name, (a, b) in [("p", edits[0][1:]), ("f", edits[1][1:])]:
+        pass
+    tp = sub(tp, edits[0][1], edits[0][2]); tf = sub(tf, edits[1][1], edits[1][2])
+    for e in edits[2:]:
+        ts = sub(ts, e[1], e[2])
+    ts = ts.replace("u8 StorageGetCurrentBox(void)", helper.lstrip("\n") + "\nu8 StorageGetCurrentBox(void)", 1) if False else ts + helper
+    th = th.replace("u8 StorageGetCurrentBox(void);", "u8 StorageGetCurrentBox(void);\nu8 UpcNextBox(u8 b);\nu8 UpcPrevBox(u8 b);", 1)
+    if not dry_run:
+        st.write_text(ts); h.write_text(th); pk.write_text(tp); fs.write_text(tf)
+    return ["Ash Gray boxes: next/previous box and the automatic box choice skip boxes 2, 3 and 6"]
+
+
 START_HELP_TEXT = {
     "POKEDEX": "A device that records POKéMON secrets\\nupon meeting or catching them.",
     "POKEMON": "Check and organize POKéMON that are\\ntraveling with you in your party.",

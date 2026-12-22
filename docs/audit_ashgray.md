@@ -1,6 +1,6 @@
 # Code audit
 
-65 functions differ from the vanilla build: **19** carried by the data exporters, **6** handled by a resolver, **40** not carried.
+65 functions differ from the vanilla build: **19** carried by the data exporters, **26** handled by a resolver, **20** not carried.
 
 A function that is not carried runs as the expansion's own version in the port. Read its diff with `upc codediff ROM --base BASE --map MAP --disasm NAME`.
 
@@ -9,48 +9,48 @@ A function that is not carried runs as the expansion's own version in the port. 
 | `SetControllerToSafari` | `src/battle_controller_safari` | hook | review |  | 0/1480 |
 | `FreeRestoreBattleData` | `src/battle_main` | hook | review |  | 0/704 |
 | `BufferStringBattle` | `src/battle_message` | hook | review |  | 0/704 |
-| `AI_TypeCalc` | `src/battle_script_commands` | logic | review |  | 3/1934 |
-| `UproarWakeUpCheck` | `src/battle_script_commands` | logic | review |  | 1/12710 |
+| `AI_TypeCalc` | `src/battle_script_commands` | logic | handled | engine | 3/1934 |
+| `UproarWakeUpCheck` | `src/battle_script_commands` | logic | handled | ghost battle | 1/12710 |
 | `StartMarowakBattle` | `src/battle_setup` | logic | handled | specials tables | 4/74 |
 | `FldEff_PokeballTrail` | `src/battle_transition` | logic | review |  | 6/5760 |
 | `GetMoveTarget` | `src/battle_util` | hook | handled | resolve_ash_obedience | 0/494 |
-| `IsRunningDisallowed` | `src/bike` | logic | review |  | 1/92 |
+| `IsRunningDisallowed` | `src/bike` | logic | handled | engine default | 1/92 |
 | `StartDodrioBerryPicking` | `src/dodrio_berry_picking` | logic | review |  | 122/6114 |
-| `CopyObjectGraphicsInfoToSpriteTemplate` | `src/event_object_movement` | logic | review |  | 3/72 |
-| `GetObjectEventGraphicsInfo` | `src/event_object_movement` | logic | review |  | 2/38 |
+| `CopyObjectGraphicsInfoToSpriteTemplate` | `src/event_object_movement` | logic | handled | paged sprites | 3/72 |
+| `GetObjectEventGraphicsInfo` | `src/event_object_movement` | logic | handled | paged sprites | 2/38 |
 | `GetObjectEventIdByXY` | `src/event_object_movement` | logic | review |  | 4/504 |
 | `InitSpin` | `src/event_object_movement` | logic | review |  | 2/1366 |
 | `RemoveObjectEventByLocalIdAndMap` | `src/event_object_movement` | hook | review |  | 0/74 |
 | `SpawnObjectEventsOnReturnToField` | `src/event_object_movement` | hook | review |  | 0/312 |
 | `Unref_RemoveAllObjectEventsExceptPlayer` | `src/event_object_movement` | logic | review |  | 13/332 |
 | `GetInteractedLinkPlayerScript` | `src/field_control_avatar` | logic | review |  | 285/1064 |
-| `IsDestinationBoxFull` | `src/field_specials` | logic | review |  | 4/66 |
+| `IsDestinationBoxFull` | `src/field_specials` | logic | handled | resolve_ash_boxes | 4/66 |
 | `SetWhiteoutRespawnWarpAndHealerNpc` | `src/heal_location` | logic | handled | resolve_whiteout_vars | 20/320 |
-| `AgbMain` | `src/main` | logic | review |  | 4/208 |
+| `AgbMain` | `src/main` | logic | handled | engine day/night tint | 4/208 |
 | `InitKeys` | `src/main` | hook | review |  | 0/100 |
-| `MetatileBehavior_IsLongGrass` | `src/metatile_behavior` | logic | review |  | 2/2 |
-| `MetatileBehavior_IsShortGrass` | `src/metatile_behavior` | logic | review |  | 2/2 |
-| `MetatileBehavior_IsTallGrass` | `src/metatile_behavior` | logic | review |  | 3/12 |
+| `MetatileBehavior_IsLongGrass` | `src/metatile_behavior` | logic | handled | engine | 2/2 |
+| `MetatileBehavior_IsShortGrass` | `src/metatile_behavior` | logic | handled | engine | 2/2 |
+| `MetatileBehavior_IsTallGrass` | `src/metatile_behavior` | logic | handled | engine | 3/12 |
 | `StartNewGameScene` | `src/oak_speech` | logic | handled | resolve_newgame | 121/5734 |
-| `TransferPlttBuffer` | `src/palette` | logic | review |  | 7/46 |
+| `TransferPlttBuffer` | `src/palette` | logic | handled | engine day/night tint | 7/46 |
 | `CalculateBaseDamage` | `src/pokemon` | logic | handled | resolve_ash_light_ball | 375/1124 |
-| `GiveMonToPlayer` | `src/pokemon` | logic | review |  | 4/148 |
-| `SetBoxMonData` | `src/pokemon` | logic | review |  | 4/796 |
-| `SetMonData` | `src/pokemon` | logic | review |  | 2/170 |
-| `HandleBoxChooseSelectionInput` | `src/pokemon_storage_system_menu` | logic | review |  | 23/580 |
-| `CB2_ReturnToPokeStorage` | `src/pokemon_storage_system_tasks` | logic | review |  | 16/6088 |
+| `GiveMonToPlayer` | `src/pokemon` | logic | handled | resolve_ash_boxes | 4/148 |
+| `SetBoxMonData` | `src/pokemon` | logic | handled | data pointers | 4/796 |
+| `SetMonData` | `src/pokemon` | logic | handled | data pointers | 2/170 |
+| `HandleBoxChooseSelectionInput` | `src/pokemon_storage_system_menu` | logic | handled | resolve_ash_boxes | 23/580 |
+| `CB2_ReturnToPokeStorage` | `src/pokemon_storage_system_tasks` | logic | handled | resolve_ash_boxes | 16/6088 |
 | `SetPokemonSummaryScreenMode` | `src/pokemon_summary_screen` | logic | review |  | 1/5788 |
 | `InitRegionMapWithExitCB` | `src/region_map` | logic | review |  | 953/10004 |
-| `RomHeaderSoftwareVersion` | `src/rom_header` | logic | review |  | 1/4 |
+| `RomHeaderSoftwareVersion` | `src/rom_header` | logic | handled | no effect | 1/4 |
 | `CB2_EndSafariBattle` | `src/safari_zone` | logic | review |  | 2/258 |
-| `SafariZoneTakeStep` | `src/safari_zone` | hook | review |  | 0/24 |
+| `SafariZoneTakeStep` | `src/safari_zone` | hook | handled | no-op | 0/24 |
 | `OpenMuseumFossilPic` | `src/script_menu` | logic | handled | specials tables | 16/142 |
 | `ProcessSpriteCopyRequests` | `src/sprite` | logic | review |  | 1/96 |
 | `SetSpriteMatrixAnchor` | `src/sprite` | logic | review |  | 1/456 |
 | `UpdateTilesetAnimations` | `src/tileset_anims` | logic | review |  | 25/204 |
-| `PlayerGenderToFrontTrainerPicId` | `src/trainer_pokemon_sprites` | logic | review |  | 14/24 |
+| `PlayerGenderToFrontTrainerPicId` | `src/trainer_pokemon_sprites` | logic | handled | no effect | 14/24 |
 | `CheckForTrainersWantingBattle` | `src/trainer_see` | hook | review |  | 0/1246 |
-| `DisableWildEncounters` | `src/wild_encounter` | logic | review |  | 1/444 |
+| `DisableWildEncounters` | `src/wild_encounter` | logic | handled | wild level patch | 1/444 |
 | `GetUnownLetterByPersonalityLoByte` | `src/wild_encounter` | hook | review |  | 0/258 |
 
 Also 19 data/constant-only functions, which the exporters carry.

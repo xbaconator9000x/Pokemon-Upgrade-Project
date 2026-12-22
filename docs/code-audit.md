@@ -13,16 +13,12 @@ Hook lists name the nearest symbol before the hook address, so a hook may be rep
 
 ## Ash Gray (v1.0 bugfix build), 65 changed routines
 
-19 carried, 4 handled, 42 not carried. Full list: `docs/audit_ashgray.md`. Triage of the ones that change gameplay:
+Read one by one, 25 are now carried or covered, 19 are data only and 21 are still not carried. Details: `docs/audit_ashgray.md`.
 
-| Routine | What the hack does | Carried? |
-|---|---|---|
-| `SetWhiteoutRespawnWarpAndHealerNpc` | whiteout destination read from game variables | no |
-| `PlayerGenderToFrontTrainerPicId` | trainer card/front pic chosen by variable plus gender | no |
-| `CalculateBaseDamage` | damage formula takes an extra argument, calls new code | no |
-| `GetMoveTarget` (hook at 0x89CCB0) | obedience helper | yes, `resolve_ash_obedience` |
-| `StartNewGameScene` | custom new game | yes |
-| `MetatileBehavior_Is*Grass` | grass tile behaviour ids | no |
-| `UpdateTilesetAnimations`, `DisableWildEncounters`, `IsRunningDisallowed`, `IsDestinationBoxFull` | small tweaks | no |
+Carried by a resolver (re-implemented): whiteout respawn point from variables 0x405A to 0x405C, Light Ball doubles Attack, boxes 2, 3 and 6 skipped when stepping through boxes or choosing one automatically, the Pikachu/Charmeleon/Primeape obedience helper, the new game scene, ghost battle (`StartMarowakBattle`, plus the variable 0x7020 hook), wild levels that follow the party, 16-bit sprite ids.
 
-Many other entries are layout shifts or hooks that sit in data the exporters already carry. Each still needs a human read.
+Covered by the expansion already: the day/night tint (the hack reads the cartridge clock and tints the palette transfer), running indoors, long and short grass behaviours, the physical/special split (the hack's per-move category byte matches the expansion's category for all 354 moves, checked).
+
+Read, no effect: the trainer front picture variables (never set for a male player), the ROM header version, jump table pointer moves in `SetMonData` and `SetBoxMonData`, the Safari step counters.
+
+Still not decoded (21): `GetInteractedLinkPlayerScript` and `CheckForTrainersWantingBattle` (trainer sight and the config set up by specials 82 to 89), `GetUnownLetterByPersonalityLoByte` (Unown region code), `InitRegionMapWithExitCB`, `StartDodrioBerryPicking`, `UpdateTilesetAnimations`, the four `FreeRestoreBattleData` hooks, `BufferStringBattle`, `SetControllerToSafari`, `CB2_EndSafariBattle`, `SetPokemonSummaryScreenMode`, `ProcessSpriteCopyRequests`, `SetSpriteMatrixAnchor`, `InitKeys`, `InitSpin`, `GetObjectEventIdByXY`, `Unref_RemoveAllObjectEventsExceptPlayer`, `FldEff_PokeballTrail`, `SpawnObjectEventsOnReturnToField`, `RemoveObjectEventByLocalIdAndMap`. Several of these are probably layout shifts or small hooks, but none has been read to the end.
