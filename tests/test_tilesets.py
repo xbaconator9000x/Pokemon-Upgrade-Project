@@ -313,3 +313,14 @@ def test_start_help_patch(tmp_path):
         '        sStartMenuCursorPos = Menu_MoveCursor(-1);\n        sStartMenuCursorPos = Menu_MoveCursor(1);\nstatic bool8 StartMenuSaveCallback(void)\n{\n(index << 4) + 9, TEXT_SKIP_DRAW\nsStartMenuItems[sCurrentStartMenuActions[index]].text, 8, (index << 4) + 9);\n')
     assert "description bar" in resolve.resolve_start_help(tmp_path)[0]
     assert resolve.resolve_start_help(tmp_path) == []
+
+
+def test_npc_text_colour(tmp_path):
+    from upc import resolve
+    s = tmp_path / "src"; s.mkdir()
+    (s / "scrcmd.c").write_text("    u16 UNUSED gSpecialVar_TextColor = ScriptReadByte(ctx);")
+    (s / "field_message_box.c").write_text("static void ExpandStringAndStartDrawFieldMessage(const u8 *str, bool32 allowSkippingDelayWithButtonPress)\n{\n    AddTextPrinterForMessage(allowSkippingDelayWithButtonPress);\n    CreateTask_DrawFieldMessage();\n}\n    AddTextPrinterForMessage(TRUE);\n    CreateTask_DrawFieldMessage();\n")
+    (s / "script.c").write_text("    InitScriptContext(&sGlobalScriptContext, gScriptCmdTable, gScriptCmdTableEnd);\n    SetupBytecodeScript(&sGlobalScriptContext, ptr);")
+    assert "red or blue" in resolve.resolve_npc_text_colour(tmp_path)[0]
+    assert "UpcAddNpcText(TRUE)" in (s / "field_message_box.c").read_text()
+    assert resolve.resolve_npc_text_colour(tmp_path) == []

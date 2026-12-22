@@ -669,6 +669,44 @@ def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
     if wold not in mt:
         return ["start menu help: the expansion's start menu window is not in the expected shape, left alone"]
     if not dry_run:
+        o = tree / "src/option_menu.c"
+        if o.exists():
+            ot = o.read_text()
+            lab = '{SHADOW LIGHT_GREEN}NORMAL");'
+            if ot.count("gText_ButtonTypeNormal[]") == 1 and lab in ot:
+                o.write_text(ot.replace(lab, '{SHADOW LIGHT_GREEN}HELP");', 1))
         m.write_text(mt.replace(wold, "AddWindowParameterized(0, 22, 1, 7, IS_FRLG ? (numActions * 2) - 1 : (numActions * 2) + 2, 15, 0x139)", 1))
         f.write_text(t)
     return ["start menu help: the description bar under the menu (button mode HELP)"]
+
+
+def resolve_npc_text_colour(tree: Path, dry_run: bool = False) -> list[str]:
+    """FireRed's scripts pick a speaker colour with `textcolor` (red for women, blue for men) and the expansion's FRLG
+    mode stubs the command out, so every line comes out black. Make the command real: scripts keep the colour until the
+    next script starts. (Colour picked from the speaker's sprite when a script gives none is not carried over.)"""
+    sc, fm, sr = tree / "src/scrcmd.c", tree / "src/field_message_box.c", tree / "src/script.c"
+    if not (sc.exists() and fm.exists() and sr.exists()):
+        return []
+    a, b, c = sc.read_text(), fm.read_text(), sr.read_text()
+    if "gUpcTextColor" in a:
+        return []
+    e1 = "    u16 UNUSED gSpecialVar_TextColor = ScriptReadByte(ctx);"
+    e2 = "static void ExpandStringAndStartDrawFieldMessage(const u8 *str, bool32 allowSkippingDelayWithButtonPress)\n{"
+    e3 = "    InitScriptContext(&sGlobalScriptContext, gScriptCmdTable, gScriptCmdTableEnd);\n    SetupBytecodeScript(&sGlobalScriptContext, ptr);"
+    if a.count(e1) != 1 or b.count(e2) != 1 or c.count(e3) != 1 or b.count("    AddTextPrinterForMessage(") != 2:
+        return ["speaker text colour: the expansion's code is not in the expected shape, left alone"]
+    helper = ("u16 gUpcTextColor = 255; // upc: speaker colour set by the textcolor command (255 = none)\n"
+              "static void UpcAddNpcText(bool8 allowSkippingDelayWithButtonPress)\n{\n"
+              "    if (gUpcTextColor == 0 || gUpcTextColor == 1)\n    {\n"
+              "        gTextFlags.canABSpeedUpPrint = allowSkippingDelayWithButtonPress;\n"
+              "        AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, GetPlayerTextSpeedDelay(), NULL,\n"
+              "                                     gUpcTextColor == 0 ? TEXT_COLOR_BLUE : TEXT_COLOR_RED, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);\n"
+              "    }\n    else\n    {\n        AddTextPrinterForMessage(allowSkippingDelayWithButtonPress);\n    }\n}\n\n")
+    if not dry_run:
+        sc.write_text(a.replace(e1, "    extern u16 gUpcTextColor;\n    gUpcTextColor = ScriptReadByte(ctx); // upc", 1))
+        nb = b.replace(e2, helper + e2, 1)
+        nb = nb.replace("    AddTextPrinterForMessage(allowSkippingDelayWithButtonPress);\n    CreateTask_DrawFieldMessage", "    UpcAddNpcText(allowSkippingDelayWithButtonPress);\n    CreateTask_DrawFieldMessage", 1)
+        nb = nb.replace("    AddTextPrinterForMessage(TRUE);\n    CreateTask_DrawFieldMessage", "    UpcAddNpcText(TRUE);\n    CreateTask_DrawFieldMessage", 1)
+        fm.write_text(nb)
+        sr.write_text(c.replace(e3, e3 + "\n    { extern u16 gUpcTextColor; gUpcTextColor = 255; } // upc", 1))
+    return ["speaker text colour: textcolor sets red or blue message text, as in FireRed"]
