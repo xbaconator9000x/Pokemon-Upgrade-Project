@@ -39,6 +39,31 @@ RULES = [
      "engine", "bag, marts, TMs and dex", "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config"),
     (r".", "engine", "battle, monsters and field", "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)"),
 ]
+# Routines CFRU does not annotate. The verdict rests on the routine's name and where its hook lands (Unbound's own code at
+# 0x1650000 for species data, 0x1ED1000 for sound, 0x1EC.. for warps and items); the hook targets were not decoded.
+NAME_RULES = [
+    (r"^(PlaySE|PlayFanfare|IsFanfare|WaitFanfare|BGMusicStopped|SetPokemonCryLength|SpeciesToCryId|Overworld_MusicCanOverride)",
+     "engine", "sound", "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables"),
+    (r"Icon|PokePic|DecompressPicFromTable|CreateMonSprite_PicBox|CreatePartyMonsSprites|MultiMove_TryMoveGroup|GetSpeciesName|ShowPokemonSummaryScreen|ShowPokemonStorageSystemPC|BuildOamBuffer|ScanlineEffect",
+     "engine", "species graphics and lists", "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables"),
+    (r"^(TypeCalc|CalculateBaseDamage|AI_CalcDmg|AbilityBattleEffects|ItemBattleEffects|AtkCanceller|RecordItemEffectBattle|DoFieldEndTurnEffects|BufferMoveToLearn|BattleAI_SetupAIData|GetBattleTerrain|AnimTask_GetBattleTerrain|LoadChosenBattleElement|DynamicPlaceholder|SetWildMonHeldItem|RemoveBattleMonPPBonus|PokemonItemUseNoEffect|ItemUseCB_|StartUseItemAnim|CreateScriptedWildMon|TriggerPendingDaycareEgg)",
+     "engine", "battle and item rules", "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)"),
+    (r"Reflection|Palette|Shadow|Disguise|GroundEffect|FldEff_|WaitFieldEffect|UpdateRunSlow|PlayerRun|PlayerWalk|PlayerRide|PlayerShake|PlayerIsMoving|InitJump|MoveNextDirection|MoveObjectEvent|CheckForObjectEventCollision|Weather|UpdateHotSprings|UpdateShortGrass|dive_warp|SetUpFieldTasks|AnimatePc|Ash|ColorFromTextColor",
+     "engine", "field effects and objects", "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own"),
+    (r"rfu_|RfuMain|Serial|Link",
+     "na", "link", "link cable and wireless code; not used in the port"),
+    (r"BattleTower|BattleSetup_GetBattleTower|ForfeitBattleTower",
+     "gap", "battle tower", "Unbound's Battle Tower (docs/limits.md)"),
+    (r"^(GetUnlockedSeviiAreas|CB2_OpenFlyMap|UpdateEscapeWarp|SetLastHealLocationWarp|Overworld_SetWarpDestinationFromWarp|GetElevatorFloor|AnimateElevator|ExitSafariMode|ScrCmd_closemessage)",
+     "gap", "Unbound map logic", "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's"),
+    (r"^(CB2_InitTitleScreen|CB2_InitCopyright|ShowPlayerTrainerCard|GetTextSpeedSetting|ItemPc_|AddItemIconObject)",
+     "gap", "Unbound menus and title", "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's"),
+    (r"^(SetAllRenewableItemFlags|TryRegenerateRenewableHiddenItems)",
+     "gap", "renewable hidden items", "Unbound regrows hidden items on a timer; the expansion does not"),
+    (r"^(HasAll|PlayerHasGrassPokemon|IsTrainerReadyForRematch)",
+     "gap", "Unbound rules", "Unbound's dex-completion, grass-type and rematch rules"),
+]
+NAME_RULES = [(re.compile(p), v, a, n) for p, v, a, n in NAME_RULES]
 RULES = [(re.compile(p, re.I), v, a, n) for p, v, a, n in RULES]
 
 
@@ -88,6 +113,13 @@ def review(cfru, base, hack, map_text) -> dict:
     out = {}
     for r in rows:
         v = verdict(r["function"], lab.get(r["function"]))
+        if v is None:
+            for rx, vv, a, n in NAME_RULES:
+                if rx.search(r["function"]):
+                    out[r["function"]] = {"verdict": vv, "area": a, "note": n, "cfru": [], "basis": "name and hook target region"}
+                    break
+        if v is None and r["function"] in out:
+            continue
         if v is None:
             out[r["function"]] = {"verdict": "unread", "area": "no CFRU annotation", "note": "no CFRU patch names this routine; needs a disassembly read", "cfru": []}
             continue

@@ -1,0 +1,1268 @@
+{
+ "IdentifyFlash": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "RecordAbilityBattle": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "CompleteOnInactiveTextPrinter": {
+  "verdict": "gap",
+  "area": "level cap",
+  "note": "Unbound's story level cap; the port has none",
+  "cfru": [
+   "Max Level Updates##",
+   "MoveSelectionDisplayMoveEffectiveness",
+   "MoveSelectionDisplayMoveType",
+   "WriteTypeHook"
+  ]
+ },
+ "PlayerHandleGetRawMonData": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "PlayerHandleBallThrowAnim",
+   "PlayerHandleChooseAction",
+   "PlayerHandleDrawTrainerPic",
+   "PlayerHandleFormChange",
+   "PlayerHandleSuccessBallThrowAnim",
+   "PlayerHandleTrainerSlide"
+  ]
+ },
+ "SetControllerToPlayer": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "HandleInputChooseAction",
+   "Tag Team Fixes"
+  ]
+ },
+ "MoveBattleBar": {
+  "verdict": "gap",
+  "area": "raid battles",
+  "note": "Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "cfru": [
+   "ExpBarChangeAmountHook",
+   "HealthBarChangeAmountHook",
+   "RaidBossHPColourHook"
+  ]
+ },
+ "BattleIntroSlideEnd": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "Faster Battle Intro"
+  ]
+ },
+ "FaintClearSetData": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "BattleBeginFirstTurn",
+   "BattleIntroOpponent1SendsOutMonAnimation",
+   "LoadProperAbilityBattleDataHook",
+   "MultiBattleAddSecondOpponentHook",
+   "Remove Mr. DS Roost",
+   "TagTeamPartnerSendoutPokemonHook"
+  ]
+ },
+ "GetWhoStrikesFirst": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "CaptureExperienceEvolutionHook",
+   "EndBattleFlagClearHook",
+   "GetWhoStrikesFirst",
+   "HandleEndTurn_BattleLost",
+   "HandleEndTurn_BattleWon",
+   "HandleEndTurn_RanFromBattle"
+  ]
+ },
+ "TryRunFromBattle": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "TryRunFromBattle"
+  ]
+ },
+ "AI_CalcDmg": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "BufferMoveToLearnIntoBattleTextBuff2": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "SetMoveEffect": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "AutoScrollBattleLevelUpBoxHook1",
+   "AutoScrollBattleLevelUpBoxHook2",
+   "Fix Trainer Winnings String",
+   "FrontierCheckBattleOverHook",
+   "MultiMoneyCalcHook",
+   "OpenPartyScreenBatonPassExplosionFix"
+  ]
+ },
+ "TypeCalc": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "UproarWakeUpCheck": {
+  "verdict": "gap",
+  "area": "tiers and Camomons",
+  "note": "Unbound's Battle Tower tier bans and Camomons rule set",
+  "cfru": [
+   "CalcMonHiddenPowerType",
+   "DoubleWildDexHook1",
+   "DoubleWildDexHook2",
+   "GetCurrentPocketItemAmountHook",
+   "GiveRandomFrontierMonByTier"
+  ]
+ },
+ "BattleSetup_GetBattleTowerBattleTransition": {
+  "verdict": "gap",
+  "area": "battle tower",
+  "note": "Unbound's Battle Tower (docs/limits.md)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "BattleSetup_GetTerrainId": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "BattleSetup_GetTerrainId",
+   "GetTrainerBattleTransition"
+  ]
+ },
+ "StartTrainerBattle": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "BattleSetup_StartTrainerBattle",
+   "No Giving TMs To Hold By Choosing Party Menu Give"
+  ]
+ },
+ "AbilityBattleEffects": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "AtkCanceller_UnableToUseMove": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "CheckMoveLimitations": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "CheckMoveLimitations"
+  ]
+ },
+ "DoBattlerEndTurnEffects": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "TurnBasedEffects"
+  ]
+ },
+ "IsMonDisobedient": {
+  "verdict": "gap",
+  "area": "character customisation",
+  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "cfru": [
+   "BuildTMMoveset",
+   "BuildTutorMoveset",
+   "CanSpeciesEvolve",
+   "ChangeEventObjPal",
+   "ChangeTrainerBackPal",
+   "ChangeTrainerPicPal"
+  ]
+ },
+ "ItemBattleEffects": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "TrySetCantSelectMoveBattleScript": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "TrySetCantSelectMoveBattleScript"
+  ]
+ },
+ "InitBerryPouch": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "AllocateBerryPouchSpace",
+   "BerryPouchLRScroll",
+   "GetBerryNameBerryIdFix"
+  ]
+ },
+ "MovePlayerOnBike": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "BikeTurboBoostHook"
+  ]
+ },
+ "LoadSpecialPokePic": {
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "CB2_ShowDiploma": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": []
+ },
+ "IsMysteryGiftEnabled": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "IsNationalPokedexEnabled": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Display Foreign Pokemon's ID even without National Dex"
+  ]
+ },
+ "CreateFameCheckerObject": {
+  "verdict": "gap",
+  "area": "character customisation",
+  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "cfru": [
+   "SetPalNPC4"
+  ]
+ },
+ "CreateVirtualObject": {
+  "verdict": "gap",
+  "area": "character customisation",
+  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "cfru": [
+   "SetPalNPC3"
+  ]
+ },
+ "FreeAndReserveObjectSpritePalettes": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "GetLedgeJumpDirection": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "GetLedgeJumpDirection"
+  ]
+ },
+ "LoadPlayerObjectReflectionPalette": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "LoadSpecialObjectReflectionPalette": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "ObjectEventSetGraphicsId": {
+  "verdict": "gap",
+  "area": "character customisation",
+  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "cfru": [
+   "EventObjectSetGraphicsIdFix"
+  ]
+ },
+ "PatchObjectPalette": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "PatchObjectPaletteRange": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "ClearAllPalettes"
+  ]
+ },
+ "TradeEvolutionScene": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "CreateShedinja",
+   "EvolutionMovesHook",
+   "Remove GF Evolution Limiters",
+   "Remove Old Evolution Move Code",
+   "RemoveEvoItem"
+  ]
+ },
+ "UpdatePickStateFromSpecialVar8005": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalFameCheckerUnknown"
+  ]
+ },
+ "UseFameChecker": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "RefreshFameCheckerNPCs"
+  ]
+ },
+ "CreateTrainerSprite": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "FldEff_FieldMoveShowMonInit": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "FldEff_FlyOut": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalFly"
+  ]
+ },
+ "FldEff_NpcFlyOut": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalFly2"
+  ]
+ },
+ "FldEff_Shadow": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalShadow"
+  ]
+ },
+ "FldEff_SurfBlob": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalSurf"
+  ]
+ },
+ "SetSpriteInvisible": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "DeleteWarpArrow"
+  ]
+ },
+ "SetUpReflection": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "DeleteReflection",
+   "SetPalReflection"
+  ]
+ },
+ "ShowMountainDisguiseFieldEffect": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetUpRockDisguise"
+  ]
+ },
+ "ShowSandDisguiseFieldEffect": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetUpWeirdDisguise"
+  ]
+ },
+ "ShowTreeDisguiseFieldEffect": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetUpTreeDisguise"
+  ]
+ },
+ "ShowWarpArrowSprite": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalWarpArrow"
+  ]
+ },
+ "MovePlayerNotOnBike": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "AutoRunHook",
+   "DiveSpeedHook",
+   "Remove Old D/N Wild Switch Code"
+  ]
+ },
+ "PlayerIsMovingOnRockStairs": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "PlayerRideWaterCurrent": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "PlayerRun": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "PlayerWalkNormal": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "FadeScreen": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "GetFadeType2"
+  ]
+ },
+ "LoadCustomWeatherSpritePalette": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "LoadCloudOrSandstormPalette"
+  ]
+ },
+ "SetCurrentAndNextWeather": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "FogBrightenAndFadeIn",
+   "GetDarkeningType1",
+   "GetDarkeningType2",
+   "GetDarkeningType3",
+   "GetFadeType1",
+   "PaletteNeedsFogBrightening"
+  ]
+ },
+ "StartWeather": {
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "UpdateSpritePaletteWithWeather": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "FogBrightenOnStep"
+  ]
+ },
+ "Weather_UpdateBlend": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "FogBrightenAll"
+  ]
+ },
+ "Snow_Finish": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "Snowflake Fix"
+  ]
+ },
+ "RunHelpSystemCallback": {
+  "verdict": "carried",
+  "area": "saves",
+  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "cfru": [
+   "Remove Help System",
+   "Save Expansion"
+  ]
+ },
+ "AddBagItem": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "ApplyNewEncryptionKeyToBagItems": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "BagPocketGetFirstEmptySlot": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "CheckBagHasItem": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "CheckBagHasSpace": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "ClearBag": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "HasAtLeastOneBerry": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "DoesBagHaveBerry"
+  ]
+ },
+ "IsPocketNotEmpty": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "RemoveBagItem": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##"
+  ]
+ },
+ "SanitizeItemId": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "SanitizeItemId"
+  ]
+ },
+ "SetBagPocketsPointers": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "SetMemoryForBagStorage"
+  ]
+ },
+ "CB2_BagMenuFromBattle": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "AllocateBagItemListBuffers",
+   "BagLRScroll",
+   "BagListMenuGetItemNameColored",
+   "Bag_BuildListMenuTemplate",
+   "Expanded Bag##",
+   "PrintItemDescriptionOnMessageWindow"
+  ]
+ },
+ "ItemMenu_SetExitCallback": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "BagSorterHook",
+   "BagSorterHook2",
+   "BagSorterHook3",
+   "Expanded Bag##",
+   "PrepRedrawItemDescriptionOnEndMovingItem",
+   "RegisterItemHook"
+  ]
+ },
+ "PocketCalculateInitialCursorPosAndItemsAbove": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "OpenBagBugFix3",
+   "PocketCalculateInitialCursorPosAndItemsAbove"
+  ]
+ },
+ "Pocket_CalculateNItemsAndMaxShowed": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "CountItemsInBag",
+   "Expanded Bag##",
+   "GetSmallestItemAmount"
+  ]
+ },
+ "UseRegisteredKeyItemOnField": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "BackupPlayerBag",
+   "RestorePlayerBag"
+  ]
+ },
+ "FieldUseFunc_Repel": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "TaskRepel"
+  ]
+ },
+ "ItemUseOnFieldCB_Itemfinder": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalItemfinderArrow"
+  ]
+ },
+ "MoveSaveBlocks_ResetHeap": {
+  "verdict": "carried",
+  "area": "saves",
+  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "cfru": [
+   "Decryption##"
+  ]
+ },
+ "SetSaveBlocksPointers": {
+  "verdict": "carried",
+  "area": "saves",
+  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "cfru": [
+   "Decryption##"
+  ]
+ },
+ "RestoreSerialTimer3IntrHandlers": {
+  "verdict": "na",
+  "area": "link",
+  "note": "link cable and wireless code; not used in the port",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "CB2_InitMainMenu": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": [
+   "Main Menu RTC Warnings Helper",
+   "MainMenuBadSaveTypeMsgHook",
+   "MainMenuRTCWarningHook1",
+   "MainMenuRTCWarningHook2"
+  ]
+ },
+ "MetatileBehavior_IsJumpEast": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "MetatileBehavior_IsJumpNorth": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "MetatileBehavior_IsJumpSouth": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "MetatileBehavior_IsJumpWest": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "MetatileBehavior_IsPuddle": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "Really Tall Grass & Micro Grass Fix"
+  ]
+ },
+ "CopyTrainerId": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Pokedex RAM##"
+  ]
+ },
+ "NewGameInitData": {
+  "verdict": "carried",
+  "area": "saves",
+  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "cfru": [
+   "NewGameSaveClearHook"
+  ]
+ },
+ "CB1_Overworld": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "Fix Slow Camera Update (OverworldBasic - see special_inserts.asm)"
+  ]
+ },
+ "CB2_ReturnToFieldWithOpenMenu": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "IsUpdateLinkStateCBActive": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": [
+   "Remove Old Auto Run Code"
+  ]
+ },
+ "CB2_ShowPartyMenuForItemUse": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "ReusableTMCheck1",
+   "ReusableTMCheck2"
+  ]
+ },
+ "GetMonAilment": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "CanMonLearnTMTutor",
+   "GetExpandedTutorMove"
+  ]
+ },
+ "InitPartyMenu": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "DisplayPartyPokemonSelectForBattle",
+   "Increase Tutors to 72 (64 Regular + 8 Special)",
+   "gSelectedOrderFromParty 0x203C750##"
+  ]
+ },
+ "ItemUseCB_EvolutionStone": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": [
+   "Remove GF Evolution Limiters"
+  ]
+ },
+ "ItemUseCB_TMHM": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "PartyMenuAfterCancelLearnMoveHook",
+   "RemoveTMPPRestoreHook",
+   "ReusableTMCheck3",
+   "Task_DoLearnedMoveFanfareAfterText"
+  ]
+ },
+ "SpriteCB_BounceConfirmCancelButton": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "CursorCb_Summary",
+   "New Field Moves",
+   "Remove Old Field Move Expansion",
+   "SetPartyMonFieldSelectionActions"
+  ]
+ },
+ "Task_HandleChooseMonInput": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetNewPartySelectTarget2"
+  ]
+ },
+ "LoadBallGfx": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "LoadBallGfx"
+  ]
+ },
+ "DexScreen_DrawMonAreaPage": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Pokedex Screen Stats##",
+   "PokedexScreenStats"
+  ]
+ },
+ "DexScreen_GetSetPokedexFlag": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Expanded Bag##",
+   "Expanded Pokedex RAM##",
+   "FixPokedexCheckNullSpeciesHook"
+  ]
+ },
+ "DexScreen_PrintMonHeight": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "PokedexLoadAlternateHeightHook"
+  ]
+ },
+ "DexScreen_PrintMonWeight": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "PokedexLoadAlternateWeightHook"
+  ]
+ },
+ "CalculateBaseDamage": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "CalculateMonStats": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "CalculateMonStatsNew"
+  ]
+ },
+ "ClearBattleMonForms": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "GetMUS_ForBattle"
+  ]
+ },
+ "CreateBoxMon": {
+  "verdict": "gap",
+  "area": "level cap",
+  "note": "Unbound's story level cap; the port has none",
+  "cfru": [
+   "CreateBoxMonHook",
+   "Max Level Updates##",
+   "Remove Fixed Ability Prevention",
+   "Remove Old D/N Wild Switch Code"
+  ]
+ },
+ "DrawSpindaSpots": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "GetBoxMonData3": {
+  "verdict": "carried",
+  "area": "saves",
+  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "cfru": [
+   "Decryption##",
+   "Old PokeBall Expansion Data Reset##"
+  ]
+ },
+ "GetEvolutionTargetSpecies": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "GetEvolutionTargetSpecies",
+   "Remove GF Evolution Limiters"
+  ]
+ },
+ "GetNature": {
+  "verdict": "unread",
+  "area": "no CFRU annotation",
+  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "cfru": []
+ },
+ "MonGainEVs": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "Lower EV Cap to 252"
+  ]
+ },
+ "NationalPokedexNumToSpecies": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": []
+ },
+ "PokemonUseItemEffects": {
+  "verdict": "gap",
+  "area": "level cap",
+  "note": "Unbound's story level cap; the port has none",
+  "cfru": [
+   "Max Level Updates##",
+   "SitrusBerryOverworldEffectUpdate",
+   "XSpDefStatBoostHook"
+  ]
+ },
+ "SetBattleMonMoveSlot": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "GiveBoxMonInitialMoveset"
+  ]
+ },
+ "SetMultiuseSpriteTemplateToTrainerBack": {
+  "verdict": "carried",
+  "area": "saves",
+  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "cfru": [
+   "Decryption##"
+  ]
+ },
+ "ShouldIgnoreDeoxysForm": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": [
+   "Remove Deoxys Stat Changes"
+  ]
+ },
+ "SpeciesToCryId": {
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "SpeciesToPokedexNum": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "Display Foreign Pokemon's ID even without National Dex"
+  ]
+ },
+ "GetMonIconTiles": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": []
+ },
+ "IsPokemonJumpSpeciesInParty": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "ExpandedBerriesFix2"
+  ]
+ },
+ "StartUseItemAnim_CantEvolve": {
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "IsPageFlipInput": {
+  "verdict": "gap",
+  "area": "tiers and Camomons",
+  "note": "Unbound's Battle Tower tier bans and Camomons rule set",
+  "cfru": [
+   "CamomonsSummaryScreenHook",
+   "Display Foreign Pokemon's ID even without National Dex",
+   "DisplayTypeHook",
+   "Eggs Hatch at Level 1",
+   "ExpandedAbilityDescriptionsSummaryScreen",
+   "ExpandedAbilityNamesSummaryScreen"
+  ]
+ },
+ "TryStartQuestLogPlayback": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": [
+   "Remove Old D/N Wild Switch Code"
+  ]
+ },
+ "Save_ResetSaveCounters": {
+  "verdict": "carried",
+  "area": "saves",
+  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "cfru": [
+   "GetSaveValidStatus",
+   "HandleLoadSector",
+   "HandleWriteSector",
+   "SaveWriteToFlash",
+   "TryLoadSaveSector"
+  ]
+ },
+ "ScrCmd_bufferitemnameplural": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "ExpandedBerriesFix1"
+  ]
+ },
+ "ScrCmd_closemessage": {
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "CopyToSprites": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "DeleteAllOBJs"
+  ]
+ },
+ "CreateInvisibleSprite": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalMisc"
+  ]
+ },
+ "DestroySprite": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "DeleteOBJFreeTiles"
+  ]
+ },
+ "IndexOfSpritePaletteTag": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "FindPalette"
+  ]
+ },
+ "LoadSpritePalette": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "FindOrLoadPalette"
+  ]
+ },
+ "DoSSAnneDepartureCutscene": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalSSAnneSmoke",
+   "SetPalSSAnneWake"
+  ]
+ },
+ "Field_AskSaveTheGame": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SaveDialogCB_PrintAskSaveText"
+  ]
+ },
+ "ShowStartMenu": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": [
+   "StartCB_HandleInput"
+  ]
+ },
+ "CB2_InitTitleScreen": {
+  "verdict": "gap",
+  "area": "Unbound menus and title",
+  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
+ },
+ "InitTMCase": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "HmSymbolFix",
+   "LoadTMNameWithNo",
+   "Remove Old TM Expansion Stuff",
+   "TMCaseLRScroll"
+  ]
+ },
+ "Pokedude_InitTMCase": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "FixTmHmDiscLoader",
+   "FixTmHmDiscLoader2",
+   "FixTmHmDiscPal",
+   "FixTmHmDiscPos",
+   "PokeDudeBackupTMCaseHook",
+   "PokeDudeClearTMCaseHook"
+  ]
+ },
+ "ResetTMCaseCursorPos": {
+  "verdict": "engine",
+  "area": "bag, marts, TMs and dex",
+  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "cfru": [
+   "SelectItemFromTMCaseCheck",
+   "SelectedTmSymbolFix",
+   "UnsellableTmFix"
+  ]
+ },
+ "CB2_ReturnToTradeMenuFromSummary": {
+  "verdict": "na",
+  "area": "vanilla workarounds and removals",
+  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "cfru": [
+   "Disable Plot Related Trade Restrictions",
+   "Remove Deoxys Trade Limiter - b 0x4E590"
+  ]
+ },
+ "FldEff_QuestionMarkIcon": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "SetPalEmotionBubble"
+  ]
+ },
+ "UpdateRepelCounter": {
+  "verdict": "engine",
+  "area": "battle, monsters and field",
+  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "cfru": [
+   "UpdateRepelCounter"
+  ]
+ }
+}

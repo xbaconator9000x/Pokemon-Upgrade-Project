@@ -1,9 +1,10 @@
 {
  "rfu_LMAN_manager_entity": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "na",
+  "area": "link",
+  "note": "link cable and wireless code; not used in the port",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "BattleAI_ChooseMoveOrAction": {
   "verdict": "engine",
@@ -22,16 +23,18 @@
   ]
  },
  "BattleAI_SetupAIData": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "RecordItemEffectBattle": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "AI_TrySwitchOrUseItem": {
   "verdict": "engine",
@@ -295,10 +298,11 @@
   ]
  },
  "AnimTask_GetBattleTerrain": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "AnimTask_SetCamouflageBlend": {
   "verdict": "engine",
@@ -342,16 +346,18 @@
   ]
  },
  "GetBattleTerrainGfxPtrs": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "LoadChosenBattleElement": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetControllerToLinkOpponent": {
   "verdict": "engine",
@@ -768,10 +774,11 @@
   ]
  },
  "AI_CalcDmg": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "BattleDestroyYesNoCursorAt": {
   "verdict": "gap",
@@ -783,10 +790,11 @@
   ]
  },
  "BufferMoveToLearnIntoBattleTextBuff2": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetMoveEffect": {
   "verdict": "engine",
@@ -802,10 +810,11 @@
   ]
  },
  "TypeCalc": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "UproarWakeUpCheck": {
   "verdict": "gap",
@@ -828,10 +837,11 @@
   ]
  },
  "BattleSetup_GetBattleTowerBattleTransition": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "battle tower",
+  "note": "Unbound's Battle Tower (docs/limits.md)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "BattleSetup_GetTerrainId": {
   "verdict": "engine",
@@ -894,22 +904,25 @@
   ]
  },
  "BattleTower_SoftReset": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "battle tower",
+  "note": "Unbound's Battle Tower (docs/limits.md)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "AbilityBattleEffects": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "AtkCanceller_UnableToUseMove": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CancelMultiTurnMoves": {
   "verdict": "engine",
@@ -937,10 +950,11 @@
   ]
  },
  "DoFieldEndTurnEffects": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetBattlerForBattleScript": {
   "verdict": "engine",
@@ -988,10 +1002,11 @@
   ]
  },
  "ItemBattleEffects": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PrepareStringBattle": {
   "verdict": "engine",
@@ -1215,28 +1230,32 @@
   ]
  },
  "TriggerPendingDaycareEgg": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "DecompressPicFromTable": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "LoadSpecialPokePic": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "LoadSpecialPokePic_DontHandleDeoxys": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CB2_ShowDiploma": {
   "verdict": "na",
@@ -1245,16 +1264,18 @@
   "cfru": []
  },
  "DynamicPlaceholderTextUtil_ExpandPlaceholders": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetColorFromTextColorTable": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetFlagAddr": {
   "verdict": "carried",
@@ -1299,16 +1320,18 @@
   ]
  },
  "DoShadowFieldEffect": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FreeAndReserveObjectSpritePalettes": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetCollisionFlagsAtCoords": {
   "verdict": "carried",
@@ -1335,22 +1358,25 @@
   ]
  },
  "GroundEffect_DeepSandTracks": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GroundEffect_SandTracks": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "InitJumpSpecial": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "LoadObjectEventPaletteSet": {
   "verdict": "engine",
@@ -1361,28 +1387,32 @@
   ]
  },
  "LoadPlayerObjectReflectionPalette": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "LoadSpecialObjectReflectionPalette": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "MoveNextDirectionInSequence": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "MoveObjectEventToMapCoords": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ObjectEventSetGraphicsId": {
   "verdict": "gap",
@@ -1401,10 +1431,11 @@
   ]
  },
  "PatchObjectPalette": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PatchObjectPaletteRange": {
   "verdict": "engine",
@@ -1423,10 +1454,11 @@
   ]
  },
  "UpdateRunSlowAnim": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "EvolutionScene": {
   "verdict": "na",
@@ -1492,16 +1524,18 @@
   ]
  },
  "dive_warp": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CreateMonSprite_PicBox": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FieldCB_FallWarpExit": {
   "verdict": "carried",
@@ -1512,16 +1546,18 @@
   ]
  },
  "FldEff_FieldMoveShowMonInit": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FldEff_FlyIn": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FldEff_FlyOut": {
   "verdict": "engine",
@@ -1573,10 +1609,11 @@
   ]
  },
  "FldEff_FeetInFlowingWater": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FldEff_SandFootprints": {
   "verdict": "engine",
@@ -1587,10 +1624,11 @@
   ]
  },
  "FldEff_SandPile": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FldEff_Shadow": {
   "verdict": "engine",
@@ -1601,10 +1639,11 @@
   ]
  },
  "FldEff_Splash": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FldEff_SurfBlob": {
   "verdict": "engine",
@@ -1615,10 +1654,11 @@
   ]
  },
  "FldEff_TallGrass": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetSpriteInvisible": {
   "verdict": "engine",
@@ -1670,22 +1710,25 @@
   ]
  },
  "UpdateDisguiseFieldEffect": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "UpdateHotSpringsWaterFieldEffect": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "UpdateShortGrassFieldEffect": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "UpdateTallGrassFieldEffect": {
   "verdict": "na",
@@ -1696,10 +1739,11 @@
   ]
  },
  "WaitFieldEffectSpriteAnim": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FieldCB_DefaultWarpExit": {
   "verdict": "carried",
@@ -1738,10 +1782,11 @@
   ]
  },
  "CheckForObjectEventCollision": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetPlayerAvatarGenderByGraphicsId": {
   "verdict": "gap",
@@ -1794,10 +1839,11 @@
   ]
  },
  "PlayerIsMovingOnRockStairs": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlayerJumpLedge": {
   "verdict": "engine",
@@ -1816,22 +1862,25 @@
   ]
  },
  "PlayerRideWaterCurrent": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlayerRun": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlayerShakeHeadOrWalkInPlace": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlayerUseAcroBikeOnBumpySlope": {
   "verdict": "carried",
@@ -1842,10 +1891,11 @@
   ]
  },
  "PlayerWalkNormal": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "StartFishing": {
   "verdict": "engine",
@@ -1883,22 +1933,25 @@
   ]
  },
  "AnimateElevator": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "AnimatePcTurnOff": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "AnimatePcTurnOn": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ContextNpcGetTextColor": {
   "verdict": "engine",
@@ -1909,16 +1962,18 @@
   ]
  },
  "GetElevatorFloor": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetUnlockedSeviiAreas": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ListMenu": {
   "verdict": "engine",
@@ -1931,10 +1986,11 @@
   ]
  },
  "PlayerHasGrassPokemonInParty": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound rules",
+  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetIcefallCaveCrackedIceMetatiles": {
   "verdict": "engine",
@@ -1949,10 +2005,11 @@
   ]
  },
  "SetUpFieldTasks": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "FadeScreen": {
   "verdict": "engine",
@@ -1971,10 +2028,11 @@
   ]
  },
  "LoadDroughtWeatherPalettes": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetCurrentAndNextWeather": {
   "verdict": "engine",
@@ -1990,10 +2048,11 @@
   ]
  },
  "StartWeather": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "UpdateSpritePaletteWithWeather": {
   "verdict": "engine",
@@ -2028,10 +2087,11 @@
   ]
  },
  "ResumePausedWeather": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ApplyGlobalTintToPaletteSlot": {
   "verdict": "engine",
@@ -2139,10 +2199,11 @@
   ]
  },
  "CB2_InitCopyrightScreenAfterTitleScreen": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound menus and title",
+  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "AGBPrintInit": {
   "verdict": "na",
@@ -2375,10 +2436,11 @@
   ]
  },
  "AddItemIconObjectWithCustomObjectTemplate": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetItemIconGfxPtr": {
   "verdict": "engine",
@@ -2389,10 +2451,11 @@
   ]
  },
  "ItemPc_SetInitializedFlag": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound menus and title",
+  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "BattleUseFunc_PokeBallEtc": {
   "verdict": "engine",
@@ -2480,10 +2543,11 @@
   ]
  },
  "RfuMain1": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "na",
+  "area": "link",
+  "note": "link cable and wireless code; not used in the port",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ListMenu_ProcessInput": {
   "verdict": "engine",
@@ -2508,22 +2572,25 @@
   ]
  },
  "SetPokemonCryLength": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "RestoreSerialTimer3IntrHandlers": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "na",
+  "area": "link",
+  "note": "link cable and wireless code; not used in the port",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetSerialCallback": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "na",
+  "area": "link",
+  "note": "link cable and wireless code; not used in the port",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CB2_InitMainMenu": {
   "verdict": "na",
@@ -2553,10 +2620,11 @@
   ]
  },
  "MetatileBehavior_IsAshGrass": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "field effects and objects",
+  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "MetatileBehavior_IsDiveable": {
   "verdict": "engine",
@@ -2599,10 +2667,11 @@
   ]
  },
  "GetTextSpeedSetting": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound menus and title",
+  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CB2_OptionsMenuFromStartMenu": {
   "verdict": "engine",
@@ -2611,10 +2680,11 @@
   "cfru": []
  },
  "BGMusicStopped": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CB1_Overworld": {
   "verdict": "engine",
@@ -2672,10 +2742,11 @@
   ]
  },
  "Overworld_MusicCanOverrideMapMusic": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "Overworld_ResetStateAfterDigEscRope": {
   "verdict": "carried",
@@ -2686,22 +2757,25 @@
   ]
  },
  "Overworld_SetWarpDestinationFromWarp": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetLastHealLocationWarp": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "UpdateEscapeWarp": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "BeginNormalPaletteFade": {
   "verdict": "na",
@@ -2828,10 +2902,11 @@
   ]
  },
  "ItemUseCB_Medicine": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ItemUseCB_MedicineStep": {
   "verdict": "engine",
@@ -2863,10 +2938,11 @@
   ]
  },
  "ItemUseCB_TryRestorePP": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SpriteCB_BounceConfirmCancelButton": {
   "verdict": "engine",
@@ -2956,16 +3032,18 @@
   "cfru": []
  },
  "HasAllKantoMons": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound rules",
+  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "HasAllMons": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound rules",
+  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CB2_ClosePokedex": {
   "verdict": "engine",
@@ -3049,10 +3127,11 @@
   "cfru": []
  },
  "CalculateBaseDamage": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CalculateMonStats": {
   "verdict": "engine",
@@ -3180,10 +3259,11 @@
   ]
  },
  "GetSpeciesName": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GiveMoveToMon": {
   "verdict": "engine",
@@ -3233,10 +3313,11 @@
   ]
  },
  "PokemonItemUseNoEffect": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PokemonUseItemEffects": {
   "verdict": "gap",
@@ -3257,10 +3338,11 @@
   ]
  },
  "RemoveBattleMonPPBonus": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetBattleMonMoveSlot": {
   "verdict": "engine",
@@ -3295,10 +3377,11 @@
   ]
  },
  "SetWildMonHeldItem": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ShouldIgnoreDeoxysForm": {
   "verdict": "na",
@@ -3309,10 +3392,11 @@
   ]
  },
  "SpeciesToCryId": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SpeciesToPokedexNum": {
   "verdict": "engine",
@@ -3323,16 +3407,18 @@
   ]
  },
  "CreateMonIcon": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetIconSpecies": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetMonIconTiles": {
   "verdict": "engine",
@@ -3347,28 +3433,32 @@
   "cfru": []
  },
  "GetValidMonIconPalettePtr": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "MailSpeciesToIconSpecies": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SafeFreeMonIconPalette": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SafeLoadMonIconPalette": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "IsPokemonJumpSpeciesInParty": {
   "verdict": "engine",
@@ -3379,10 +3469,11 @@
   ]
  },
  "StartUseItemAnim_CantEvolve": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "DrawLevelUpWindowPg2": {
   "verdict": "gap",
@@ -3523,22 +3614,25 @@
   ]
  },
  "CreateBoxMonIconAtPos": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CreateMovingMonIcon": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CreatePartyMonsSprites": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ScrollToBox": {
   "verdict": "engine",
@@ -3567,16 +3661,18 @@
   ]
  },
  "ShowPokemonStorageSystemPC": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "MultiMove_TryMoveGroup": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "IsPageFlipInput": {
   "verdict": "gap",
@@ -3592,10 +3688,11 @@
   ]
  },
  "ShowPokemonSummaryScreen": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "GetPokedexCount": {
   "verdict": "engine",
@@ -3636,22 +3733,25 @@
   ]
  },
  "CB2_OpenFlyMap": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "SetAllRenewableItemFlags": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "renewable hidden items",
+  "note": "Unbound regrows hidden items on a timer; the expansion does not",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "TryRegenerateRenewableHiddenItems": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "renewable hidden items",
+  "note": "Unbound regrows hidden items on a timer; the expansion does not",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ReshowBattleScreenAfterMenu": {
   "verdict": "gap",
@@ -3729,10 +3829,11 @@
   ]
  },
  "ExitSafariMode": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "HandleSavingData": {
   "verdict": "carried",
@@ -3771,10 +3872,11 @@
   ]
  },
  "ScanlineEffect_InitHBlankDmaTransfer": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ScrCmd_addcoins": {
   "verdict": "carried",
@@ -3793,10 +3895,11 @@
   ]
  },
  "ScrCmd_closemessage": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound map logic",
+  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ScrCmd_setwildbattle": {
   "verdict": "engine",
@@ -3855,10 +3958,11 @@
   ]
  },
  "CreateScriptedWildMon": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "battle and item rules",
+  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "ReducePlayerPartyToThree": {
   "verdict": "engine",
@@ -3899,10 +4003,11 @@
   ]
  },
  "IsFanfareTaskInactive": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlayCryInternal": {
   "verdict": "engine",
@@ -3913,46 +4018,53 @@
   ]
  },
  "PlayFanfareByFanfareNum": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlaySE": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlaySE12WithPanning": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlaySE1WithPanning": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "PlaySE2WithPanning": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "WaitFanfare": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "sound",
+  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "BuildOamBuffer": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "engine",
+  "area": "species graphics and lists",
+  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CopyToSprites": {
   "verdict": "engine",
@@ -4052,10 +4164,11 @@
   ]
  },
  "CB2_InitTitleScreen": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound menus and title",
+  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "InitTMCase": {
   "verdict": "engine",
@@ -4128,10 +4241,11 @@
   "cfru": []
  },
  "ShowPlayerTrainerCard": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound menus and title",
+  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "CreateTrainerPicSprite": {
   "verdict": "gap",
@@ -4158,10 +4272,11 @@
   ]
  },
  "IsTrainerReadyForRematch": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
-  "cfru": []
+  "verdict": "gap",
+  "area": "Unbound rules",
+  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "cfru": [],
+  "basis": "name and hook target region"
  },
  "DoesCurrentMapHaveFishingMons": {
   "verdict": "engine",

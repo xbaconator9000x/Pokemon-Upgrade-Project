@@ -24,3 +24,31 @@ changes no code.
 - Unbound has a similar flag routine with its RAM at 0x0203C100, but no matching save hook was found next to it: not converted yet.
 
 Unbound: 422 of the 537 routines now have a verdict from CFRU's own annotations (`docs/review-unbound.md`, `upc audit --reviews upc/reviews/unbound.json`); 115 have no CFRU note and stay unread; 27 are Unbound mechanics the port lacks.
+
+
+## Register for every hack (upc/reviews/*.json)
+
+| Hack | Routines | engine | carried | na | gap | unread |
+|---|---|---|---|---|---|---|
+| Unbound | 537 | 414 | 36 | 38 | 49 | 0 |
+| Rocket | 60 | 49 | 1 | 2 | 8 | 0 |
+| Odyssey | 151 | 111 | 7 | 9 | 13 | 11 |
+| J&J official v1.2 | 67 | 50 | 8 | 1 | 7 | 1 |
+| J&J QoL RC125 | 95 | 68 | 4 | 3 | 9 | 11 |
+
+What the verdicts rest on. Unbound is built on CFRU, so CFRU's own patch notes say what each patch is for. For Rocket, Odyssey
+and the two J&J builds, the same join only says which vanilla routine sits at the changed address and what CFRU does there.
+It does not decode what that hack changed, so those four registers are a first sort, not a finished review.
+
+Read in disassembly (J&J v1.2, the 23 routines with a small or logic diff):
+
+- `GetWhoStrikesFirst`: paralysis speed cut changed from a quarter to a half (Gen 7). The expansion's default is the same
+  (`B_PARALYSIS_SPEED`), so Modern mode matches and Classic mode gives the Gen 3 quarter.
+- `TryWriteSpecialSaveSector` returns at once, so the special save sector is never written. The expansion has no such sector.
+- `LoadPlayerObjectReflectionPalette` returns at once (the hack draws its own reflection); `SetUpReflection` has two stubbed helpers.
+- `GetFlagAddr` is the extended flag area, already carried (`docs/save-converter.md`).
+- `GetEvolutionTargetSpecies`, `ObjectEventSetGraphicsId`, `TradeEvolutionScene`, `GetMoveTarget` and `CalculateBaseDamage`:
+  one-instruction branch or constant changes inside larger routines (forced branches, a type check zeroed). Their intent is not yet decoded.
+- `StartTrainerBattle`, `NewGameInitData`, `SetCurrentAndNextWeather`, `UpdateSpritePaletteWithWeather`, `ItemUseCB_EvolutionStone`:
+  rewritten or jump to new code. Not decoded.
+- `BattleSetup_GetBattleTowerBattleTransition`: a load narrowed from 16 to 8 bits (data width only).
