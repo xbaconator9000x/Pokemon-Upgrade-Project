@@ -16,9 +16,14 @@ Addresses are ROM offsets in the named build.
   has no name in the tool's class table, so its song (355) is skipped and reported. The same code is in the QoL build and in Rocket (36 sets).
 - **Player avatar override** (`InitPlayerAvatar` at 0x5CA4C, code at 0x81FEF0): when flag 0x406 is set the avatar's gender
   is taken from VAR_0x8000 (unless 0xFF). Scripts use it to play as another character. Port: not carried.
-- **Trainer pictures** (`CreateTrainerSprite` at 0x83862, 0x81 code at 0x826AE0, and `BattleSetup_GetTerrainId` at 0x7FF90,
-  `FldEff_PokeballTrail` at 0xD28C6): classes 87 and 90 take their picture from a table at 0x826D90 indexed by the
-  opponent's picture byte. Port: not carried; the expansion's own trainer pictures are used.
+- **Trainer pictures** (`CreateTrainerSprite` hook at 0x83862, code at 0x826AE0): the picture drawn is read from the trainer's
+  own table entry (byte 3, `trainerPic`) unless the picture id is 135 or 136 (the player pictures). The expansion does the same
+  from `gTrainers[].trainerPic`, which the trainer exporter fills. Verdict: engine.
+- **Trainer battle transitions** (`GetTrainerBattleTransition`, named `BattleSetup_GetTerrainId` in the map; hooks at 0x7FF90 and
+  0xD28C6, code at 0x826B14 to 0x826B90, tables at 0x826D90 and 0x83FA740): special transition lists per trainer (Elite Four
+  and the champion pick an entry from a table of 16 lists by the trainer's id) and for class 87 and 90. Port: **not carried**;
+  the expansion picks mugshot transitions by the trainer's mugshot colour. Needs the tables read and a per-trainer transition
+  override; queued.
 - **Summary screen** (`SetPokemonSummaryScreenMode` at 0x13A178, code at 0x84FF40): copies a move-type icon graphic (48 bytes
   per type, base 0x84FD00) into VRAM for the selected move. Cosmetic; the expansion has its own move type icons.
 - **Scripted initial moveset** (`SetBattleMonMoveSlot` in the map, really the level up loop of `GiveMonInitialMoveset`, hook at

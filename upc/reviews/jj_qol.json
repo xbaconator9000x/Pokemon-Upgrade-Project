@@ -450,9 +450,9 @@
   "ext_refs": 0
  },
  "BattleSetup_GetTerrainId": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "gap",
+  "area": "trainer battle transitions",
+  "note": "per-trainer transition lists (Elite Four, champion); queued",
   "cfru": [
    "BattleSetup_GetTerrainId",
    "GetTrainerBattleTransition"
@@ -473,7 +473,8 @@
   "ram": [
    "gTrainerBattleOpponent_A"
   ],
-  "ext_refs": 4
+  "ext_refs": 4,
+  "basis": "decoded in disassembly"
  },
  "PlayTrainerEncounterMusic": {
   "verdict": "engine",
@@ -786,9 +787,9 @@
   "ext_refs": 3
  },
  "CreateTrainerSprite": {
-  "verdict": "unread",
-  "area": "no CFRU annotation",
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "verdict": "engine",
+  "area": "trainer pictures",
+  "note": "the picture comes from the trainer entry, as in the expansion",
   "cfru": [],
   "target": [
    "0x826ae0"
@@ -802,7 +803,8 @@
   "ram": [
    "gTrainerBattleOpponent_A"
   ],
-  "ext_refs": 1
+  "ext_refs": 1,
+  "basis": "decoded in disassembly"
  },
  "FldEff_FlyOut": {
   "verdict": "engine",
