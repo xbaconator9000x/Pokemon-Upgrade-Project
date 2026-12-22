@@ -10,7 +10,35 @@
    "HandleEndTurn_BattleLost",
    "HandleEndTurn_BattleWon",
    "HandleEndTurn_RanFromBattle"
-  ]
+  ],
+  "target": [
+   "0x90caa0",
+   "0x909b10",
+   "0x90ca64"
+  ],
+  "calls": [
+   "AI_TypeCalc+0x60c",
+   "AI_TypeCalc+0x65c",
+   "AI_TypeCalc+0x720",
+   "AI_TypeCalc+0x81c",
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x9b0",
+   "AbilityBattleEffects+0xcc0",
+   "BattleScriptPushCursor",
+   "CheckMoveLimitations+0x1a0",
+   "CheckMoveLimitations+0x1ac"
+  ],
+  "ram": [
+   "gBattleCommunication",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleScripting",
+   "gBattleStruct",
+   "gBattleWeather",
+   "gBattlerAttacker",
+   "gBattlerTarget"
+  ],
+  "ext_refs": 55
  },
  "RunBattleScriptCommands": {
   "verdict": "engine",
@@ -20,7 +48,28 @@
    "AIXItemStringHook",
    "GetPokeBallBattleScriptHook",
    "HandleAction_UseMove"
-  ]
+  ],
+  "target": [
+   "0x90a380"
+  ],
+  "calls": [
+   "BattleScript_HitFromAtkAnimation+0x12",
+   "GetBattlerSide",
+   "GetBattlerTurnOrderNum",
+   "RunBattleScriptCommands+0x434",
+   "RunBattleScriptCommands+0x584"
+  ],
+  "ram": [
+   "gActiveBattler",
+   "gBattleMons",
+   "gBattleStruct",
+   "gBattlerAttacker",
+   "gBattlerTarget",
+   "gBattlersCount",
+   "gBattlescriptCurrInstr",
+   "gCurrentMove"
+  ],
+  "ext_refs": 0
  },
  "TryRunFromBattle": {
   "verdict": "engine",
@@ -28,7 +77,21 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "TryRunFromBattle"
-  ]
+  ],
+  "target": [
+   "0x8782d0"
+  ],
+  "calls": [
+   "TryRunFromBattle+0x140",
+   "TryRunFromBattle+0x144"
+  ],
+  "ram": [
+   "gBattleOutcome",
+   "gBattlersCount",
+   "gCurrentTurnActionNumber",
+   "gSpecialVar_0x8006"
+  ],
+  "ext_refs": 7
  },
  "BattleStringExpandPlaceholders": {
   "verdict": "engine",
@@ -39,14 +102,46 @@
    "BufferMaxMoveNameBattle",
    "DisplayStatStageMessage",
    "ExpandedAbilityNamesBattle2"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "AI_CalcDmg": {
   "verdict": "engine",
   "area": "battle and item rules",
   "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [
+   "0x908aa0",
+   "0x90bc70",
+   "0x908200"
+  ],
+  "calls": [
+   "AI_CalcDmg+0x2b4",
+   "AI_CalcDmg+0x33c",
+   "AI_CalcDmg+0x348",
+   "AI_CalcDmg+0xf0",
+   "AbilityBattleEffects+0x17be",
+   "AbilityBattleEffects+0x1ba2",
+   "BattleScriptExecute",
+   "CalculateBaseDamage+0x346",
+   "CalculateBaseDamage+0x34a",
+   "GetWhoStrikesFirst+0x194"
+  ],
+  "ram": [
+   "Start",
+   "gActiveBattler",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleTypeFlags",
+   "gBattlerAttacker",
+   "gBattlerTarget",
+   "gBattlescriptCurrInstr"
+  ],
+  "ext_refs": 15
  },
  "SetMoveEffect": {
   "verdict": "engine",
@@ -59,7 +154,29 @@
    "FrontierCheckBattleOverHook",
    "MultiMoneyCalcHook",
    "OpenPartyScreenBatonPassExplosionFix"
-  ]
+  ],
+  "target": [
+   "0x908a40"
+  ],
+  "calls": [
+   "AI_CalcDmg+0xf0",
+   "AbilityBattleEffects+0x17be",
+   "AbilityBattleEffects+0x1ba2",
+   "SetMoveEffect+0x121c",
+   "SetMoveEffect+0x1240",
+   "SetMoveEffect+0x1280",
+   "__divsi3"
+  ],
+  "ram": [
+   "gActiveBattler",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleTypeFlags",
+   "gBattlerAttacker",
+   "gBattlescriptCurrInstr",
+   "gCurrentMove"
+  ],
+  "ext_refs": 6
  },
  "UproarWakeUpCheck": {
   "verdict": "gap",
@@ -71,7 +188,35 @@
    "DoubleWildDexHook2",
    "GetCurrentPocketItemAmountHook",
    "GiveRandomFrontierMonByTier"
-  ]
+  ],
+  "target": [
+   "0x9085d0",
+   "0x908f04",
+   "0x909768"
+  ],
+  "calls": [
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x6a8",
+   "BattleScriptPushCursor",
+   "IsMonDisobedient+0x4ae",
+   "IsMonDisobedient+0x514",
+   "IsMonDisobedient+0xc70",
+   "Random",
+   "TryRunFromBattle+0x140",
+   "TryRunFromBattle+0x144",
+   "UproarWakeUpCheck+0x1560"
+  ],
+  "ram": [
+   "BattleScript_DoTurnDmgEnd",
+   "BattleScript_HitFromAtkCanceler",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleOutcome",
+   "gBattleStruct",
+   "gBattleTypeFlags",
+   "gBattleWeather"
+  ],
+  "ext_refs": 34
  },
  "BattleSetup_GetTerrainId": {
   "verdict": "engine",
@@ -80,7 +225,11 @@
   "cfru": [
    "BattleSetup_GetTerrainId",
    "GetTrainerBattleTransition"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "StartTrainerBattle": {
   "verdict": "engine",
@@ -89,14 +238,46 @@
   "cfru": [
    "BattleSetup_StartTrainerBattle",
    "No Giving TMs To Hold By Choosing Party Menu Give"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "AbilityBattleEffects": {
   "verdict": "engine",
   "area": "battle and item rules",
   "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [
+   "0x909990",
+   "0x908f60",
+   "0x90c250"
+  ],
+  "calls": [
+   "AI_TypeCalc+0x16a",
+   "AI_TypeCalc+0x60c",
+   "AI_TypeCalc+0x65c",
+   "AI_TypeCalc+0x720",
+   "AI_TypeCalc+0x81c",
+   "AbilityBattleEffects+0x1624",
+   "AbilityBattleEffects+0x17be",
+   "AbilityBattleEffects+0x1ba2",
+   "AbilityBattleEffects+0x1c42",
+   "AbilityBattleEffects+0x1c92"
+  ],
+  "ram": [
+   "BattleScript_MoveEnd",
+   "BattleScript_WeatherFormChanges",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleScripting",
+   "gBattleStruct",
+   "gBattleWeather",
+   "gBattlerAttacker"
+  ],
+  "ext_refs": 59
  },
  "CheckMoveLimitations": {
   "verdict": "engine",
@@ -104,7 +285,27 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "CheckMoveLimitations"
-  ]
+  ],
+  "target": [
+   "0x90cb30"
+  ],
+  "calls": [
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x9b0",
+   "AbilityBattleEffects+0xcc0",
+   "BattleScriptPushCursor",
+   "CheckMoveLimitations+0x1a0",
+   "CheckMoveLimitations+0x1ac",
+   "CheckMoveLimitations+0x1b4",
+   "SetMoveEffect+0x31c"
+  ],
+  "ram": [
+   "gBattleCommunication",
+   "gBattleScripting",
+   "gBattlerAttacker",
+   "gBattlescriptCurrInstr"
+  ],
+  "ext_refs": 3
  },
  "DoBattlerEndTurnEffects": {
   "verdict": "engine",
@@ -112,7 +313,35 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "TurnBasedEffects"
-  ]
+  ],
+  "target": [
+   "0x908960",
+   "0x908ec0",
+   "0x9080f0"
+  ],
+  "calls": [
+   "AI_CalcDmg+0x33c",
+   "AI_CalcDmg+0x348",
+   "AI_CalcDmg+0xf0",
+   "AbilityBattleEffects",
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x6a8",
+   "BattleScript_MonWokeUpInUproar+0x8",
+   "CalculateBaseDamage+0x26c",
+   "DoBattlerEndTurnEffects+0x23c",
+   "DoBattlerEndTurnEffects+0x256"
+  ],
+  "ram": [
+   "BattleScript_MoveEnd",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleWeather",
+   "gBattlerAttacker",
+   "gBattlerTarget",
+   "gBattlescriptCurrInstr",
+   "gChosenMoveByBattler"
+  ],
+  "ext_refs": 28
  },
  "IsMonDisobedient": {
   "verdict": "gap",
@@ -125,7 +354,35 @@
    "ChangeEventObjPal",
    "ChangeTrainerBackPal",
    "ChangeTrainerPicPal"
-  ]
+  ],
+  "target": [
+   "0x908690",
+   "0x90c960",
+   "0x908860"
+  ],
+  "calls": [
+   "AbilityBattleEffects",
+   "BattleScriptPushCursor",
+   "CalculateBaseDamage+0x328",
+   "CalculateBaseDamage+0x32c",
+   "CalculateBaseDamage+0x334",
+   "DoBattlerEndTurnEffects+0x23c",
+   "DoBattlerEndTurnEffects+0x9ac",
+   "DoBattlerEndTurnEffects+0x9ba",
+   "GetWhoStrikesFirst+0x16e",
+   "GetWhoStrikesFirst+0x194"
+  ],
+  "ram": [
+   "BattleScript_DoTurnDmgEnd",
+   "BattleScript_HitFromAtkCanceler",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleStruct",
+   "gBattleTypeFlags",
+   "gBattleWeather",
+   "gBattlerAttacker"
+  ],
+  "ext_refs": 18
  },
  "TrySetCantSelectMoveBattleScript": {
   "verdict": "engine",
@@ -133,7 +390,33 @@
   "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
   "cfru": [
    "TrySetCantSelectMoveBattleScript"
-  ]
+  ],
+  "target": [
+   "0x90c9fc"
+  ],
+  "calls": [
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x9b0",
+   "AbilityBattleEffects+0xcc0",
+   "CheckMoveLimitations+0x1a0",
+   "CheckMoveLimitations+0x1ac",
+   "CheckMoveLimitations+0x1b4",
+   "GetWhoStrikesFirst+0x16e",
+   "GetWhoStrikesFirst+0xcc",
+   "TrySetCantSelectMoveBattleScript+0x172",
+   "TrySetCantSelectMoveBattleScript+0x1a6"
+  ],
+  "ram": [
+   "gBattleMons",
+   "gBattleWeather",
+   "gBattlerAttacker",
+   "gBattlescriptCurrInstr",
+   "gCurrentMove",
+   "gItems",
+   "gLastUsedItem",
+   "gSelectionBattleScripts"
+  ],
+  "ext_refs": 6
  },
  "CreateFameCheckerObject": {
   "verdict": "gap",
@@ -141,7 +424,26 @@
   "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
   "cfru": [
    "SetPalNPC4"
-  ]
+  ],
+  "target": [
+   "0xf00300"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 3
  },
  "CreateVirtualObject": {
   "verdict": "gap",
@@ -149,28 +451,59 @@
   "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
   "cfru": [
    "SetPalNPC3"
-  ]
+  ],
+  "target": [
+   "0xf002f0"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 3
  },
  "FreeAndReserveObjectSpritePalettes": {
   "verdict": "engine",
   "area": "field effects and objects",
   "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "LoadPlayerObjectReflectionPalette": {
   "verdict": "engine",
   "area": "field effects and objects",
   "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "LoadSpecialObjectReflectionPalette": {
   "verdict": "engine",
   "area": "field effects and objects",
   "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "ObjectEventSetGraphicsId": {
   "verdict": "gap",
@@ -178,14 +511,22 @@
   "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
   "cfru": [
    "EventObjectSetGraphicsIdFix"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "PatchObjectPalette": {
   "verdict": "engine",
   "area": "field effects and objects",
   "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "PatchObjectPaletteRange": {
   "verdict": "engine",
@@ -193,7 +534,18 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "ClearAllPalettes"
-  ]
+  ],
+  "target": [
+   "0xf00124"
+  ],
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "PatchObjectPalette",
+   "ShowSandDisguiseFieldEffect+0x10"
+  ],
+  "ram": [],
+  "ext_refs": 2
  },
  "UpdatePickStateFromSpecialVar8005": {
   "verdict": "engine",
@@ -201,7 +553,27 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalFameCheckerUnknown"
-  ]
+  ],
+  "target": [
+   "0xf00942"
+  ],
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "ext_refs": 3
  },
  "UseFameChecker": {
   "verdict": "engine",
@@ -209,7 +581,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "RefreshFameCheckerNPCs"
-  ]
+  ],
+  "target": [
+   "0xf0039c"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 3
  },
  "FldEff_FlyOut": {
   "verdict": "engine",
@@ -217,7 +608,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalFly"
-  ]
+  ],
+  "target": [
+   "0xf0033e"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 3
  },
  "FldEff_NpcFlyOut": {
   "verdict": "engine",
@@ -225,7 +635,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalFly2"
-  ]
+  ],
+  "target": [
+   "0xf00360"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 3
  },
  "FldEff_Shadow": {
   "verdict": "engine",
@@ -233,7 +662,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalShadow"
-  ]
+  ],
+  "target": [
+   "0xf00382"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 3
  },
  "FldEff_SurfBlob": {
   "verdict": "engine",
@@ -241,7 +689,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalSurf"
-  ]
+  ],
+  "target": [
+   "0xf00324"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 3
  },
  "SetSpriteInvisible": {
   "verdict": "engine",
@@ -249,7 +716,19 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "DeleteWarpArrow"
-  ]
+  ],
+  "target": [
+   "0xf00a62"
+  ],
+  "calls": [
+   "DestroySprite+0x8",
+   "SetOamMatrix+0x20",
+   "SetUpReflection+0x218"
+  ],
+  "ram": [
+   "gDummySpriteTemplate"
+  ],
+  "ext_refs": 1
  },
  "SetUpReflection": {
   "verdict": "engine",
@@ -258,7 +737,28 @@
   "cfru": [
    "DeleteReflection",
    "SetPalReflection"
-  ]
+  ],
+  "target": [
+   "0xf00318",
+   "0xf00a4a"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "DestroySprite+0x8",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48"
+  ],
+  "ram": [
+   "gDummySpriteTemplate",
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 5
  },
  "ShowMountainDisguiseFieldEffect": {
   "verdict": "engine",
@@ -266,7 +766,24 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetUpRockDisguise"
-  ]
+  ],
+  "target": [
+   "0xf0028c"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [],
+  "ext_refs": 1
  },
  "ShowSandDisguiseFieldEffect": {
   "verdict": "engine",
@@ -274,7 +791,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetUpWeirdDisguise"
-  ]
+  ],
+  "target": [
+   "0xf002ac"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "ext_refs": 1
  },
  "ShowTreeDisguiseFieldEffect": {
   "verdict": "engine",
@@ -282,7 +818,24 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetUpTreeDisguise"
-  ]
+  ],
+  "target": [
+   "0xf0026c"
+  ],
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "ram": [],
+  "ext_refs": 1
  },
  "ShowWarpArrowSprite": {
   "verdict": "engine",
@@ -290,7 +843,27 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalWarpArrow"
-  ]
+  ],
+  "target": [
+   "0xf00904"
+  ],
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "ext_refs": 3
  },
  "FadeScreen": {
   "verdict": "engine",
@@ -298,7 +871,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "GetFadeType2"
-  ]
+  ],
+  "target": [
+   "0xf0071c"
+  ],
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x578",
+   "SetCurrentAndNextWeather+0x6d0",
+   "SetCurrentAndNextWeather+0x7ec",
+   "SetCurrentAndNextWeather+0x998",
+   "SetCurrentAndNextWeather+0xac"
+  ],
+  "ram": [
+   "gDefaultWeatherSpritePalette"
+  ],
+  "ext_refs": 1
  },
  "LoadCustomWeatherSpritePalette": {
   "verdict": "engine",
@@ -306,7 +898,22 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "LoadCloudOrSandstormPalette"
-  ]
+  ],
+  "target": [
+   "0xf0042c"
+  ],
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "LoadSpritePalettes+0x2c",
+   "TintPalette_GrayScale",
+   "TintPalette_SepiaTone"
+  ],
+  "ram": [
+   "gGlobalFieldTintMode",
+   "gPlttBufferFaded",
+   "gPlttBufferUnfaded"
+  ],
+  "ext_refs": 4
  },
  "SetCurrentAndNextWeather": {
   "verdict": "engine",
@@ -319,14 +926,42 @@
    "GetDarkeningType3",
    "GetFadeType1",
    "PaletteNeedsFogBrightening"
-  ]
+  ],
+  "target": [
+   "0xf006f8",
+   "0xf00684",
+   "0xf00690"
+  ],
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x398",
+   "SetCurrentAndNextWeather+0x3c0",
+   "SetCurrentAndNextWeather+0x3e4",
+   "SetCurrentAndNextWeather+0x40c",
+   "SetCurrentAndNextWeather+0x578"
+  ],
+  "ram": [
+   "gDefaultWeatherSpritePalette",
+   "gGlobalFieldTintMode",
+   "gPlttBufferFaded",
+   "gPlttBufferUnfaded"
+  ],
+  "ext_refs": 8
  },
  "StartWeather": {
   "verdict": "engine",
   "area": "field effects and objects",
   "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "UpdateSpritePaletteWithWeather": {
   "verdict": "engine",
@@ -334,7 +969,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "FogBrightenOnStep"
-  ]
+  ],
+  "target": [
+   "0xf006c2"
+  ],
+  "calls": [
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x398",
+   "SetCurrentAndNextWeather+0x3c0",
+   "SetCurrentAndNextWeather+0x3e4",
+   "SetCurrentAndNextWeather+0x40c",
+   "SetCurrentAndNextWeather+0x578",
+   "SetCurrentAndNextWeather+0x6d0"
+  ],
+  "ram": [
+   "gDefaultWeatherSpritePalette"
+  ],
+  "ext_refs": 1
  },
  "Weather_UpdateBlend": {
   "verdict": "engine",
@@ -342,7 +996,24 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "FogBrightenAll"
-  ]
+  ],
+  "target": [
+   "0xf006a4"
+  ],
+  "calls": [
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x398",
+   "SetCurrentAndNextWeather+0x3c0",
+   "SetCurrentAndNextWeather+0x3e4",
+   "SetCurrentAndNextWeather+0x40c",
+   "SetCurrentAndNextWeather+0x578",
+   "SetCurrentAndNextWeather+0x6d0"
+  ],
+  "ram": [],
+  "ext_refs": 1
  },
  "RunHelpSystemCallback": {
   "verdict": "carried",
@@ -351,7 +1022,11 @@
   "cfru": [
    "Remove Help System",
    "Save Expansion"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "ItemUseOnFieldCB_Itemfinder": {
   "verdict": "engine",
@@ -359,7 +1034,27 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalItemfinderArrow"
-  ]
+  ],
+  "target": [
+   "0xf0092a"
+  ],
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "ext_refs": 3
  },
  "CopyTrainerId": {
   "verdict": "engine",
@@ -367,14 +1062,27 @@
   "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
   "cfru": [
    "Expanded Pokedex RAM##"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "Overworld_SetWarpDestinationFromWarp": {
   "verdict": "gap",
   "area": "Unbound map logic",
   "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [
+   "0x81b100"
+  ],
+  "calls": [
+   "GetVarPointer",
+   "Overworld_GetMapHeaderByGroupAndId"
+  ],
+  "ram": [],
+  "ext_refs": 22
  },
  "CB2_GiveHoldItem": {
   "verdict": "engine",
@@ -387,20 +1095,56 @@
    "LoadMaxNumPokemonChooseBattleTowerStringHook",
    "New Field Moves",
    "gSelectedOrderFromParty 0x203C750##"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "DexScreen_RegisterMonToPokedex": {
   "verdict": "engine",
   "area": "bag, marts, TMs and dex",
   "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
-  "cfru": []
+  "cfru": [],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "CalculateBaseDamage": {
   "verdict": "engine",
   "area": "battle and item rules",
   "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [
+   "0x909dd0",
+   "0x90c4e0",
+   "0x90c850"
+  ],
+  "calls": [
+   "AI_CalcDmg+0x33c",
+   "AI_CalcDmg+0x348",
+   "AI_TypeCalc+0x16a",
+   "AbilityBattleEffects",
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0xcc0",
+   "BattleScriptPushCursor",
+   "BattleScript_MonWokeUpInUproar+0x8",
+   "CalculateBaseDamage+0x26c",
+   "CalculateBaseDamage+0x2fc"
+  ],
+  "ram": [
+   "BattleScript_MoveEnd",
+   "BattleScript_SpikesOnAttackerFainted",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleMovePower",
+   "gBattleWeather",
+   "gBattlerAttacker",
+   "gBattlerByTurnOrder"
+  ],
+  "ext_refs": 46
  },
  "ClearBattleMonForms": {
   "verdict": "engine",
@@ -408,7 +1152,21 @@
   "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
   "cfru": [
    "GetMUS_ForBattle"
-  ]
+  ],
+  "target": [
+   "0x88a3b0"
+  ],
+  "calls": [
+   "GetVarPointer",
+   "GetWhoStrikesFirst+0xa36",
+   "GetWhoStrikesFirst+0xa96",
+   "PlayBGM"
+  ],
+  "ram": [
+   "gBattleTypeFlags",
+   "gTrainerBattleOpponent_A"
+  ],
+  "ext_refs": 6
  },
  "CreateBoxMon": {
   "verdict": "gap",
@@ -419,7 +1177,19 @@
    "Max Level Updates##",
    "Remove Fixed Ability Prevention",
    "Remove Old D/N Wild Switch Code"
-  ]
+  ],
+  "target": [
+   "0x851560"
+  ],
+  "calls": [
+   "CreateBoxMon+0x50",
+   "Random"
+  ],
+  "ram": [
+   "gSpecialVar_0x8000",
+   "gSpecialVar_0x8002"
+  ],
+  "ext_refs": 1
  },
  "TryStartQuestLogPlayback": {
   "verdict": "na",
@@ -427,7 +1197,11 @@
   "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
   "cfru": [
    "Remove Old D/N Wild Switch Code"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "ScrCmd_givemon": {
   "verdict": "na",
@@ -435,7 +1209,26 @@
   "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
   "cfru": [
    "Remove Old D/N Wild Switch Code"
-  ]
+  ],
+  "target": [
+   "0x8022b0"
+  ],
+  "calls": [
+   "ScrCmd_givemon+0x2a",
+   "StringCopy",
+   "gTrainers"
+  ],
+  "ram": [
+   "gSpecialVar_0x8000",
+   "gSpecialVar_0x8002",
+   "gSpecialVar_0x8003",
+   "gSpecialVar_LastTalked",
+   "gSpecialVar_Result",
+   "gSpeciesNames",
+   "gStringVar4",
+   "gTrainerBattleOpponent_A"
+  ],
+  "ext_refs": 9
  },
  "CopyToSprites": {
   "verdict": "engine",
@@ -443,7 +1236,19 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "DeleteAllOBJs"
-  ]
+  ],
+  "target": [
+   "0xf00a3e"
+  ],
+  "calls": [
+   "DestroySprite+0x8",
+   "SetOamMatrix+0x20",
+   "SetUpReflection+0x218"
+  ],
+  "ram": [
+   "gDummySpriteTemplate"
+  ],
+  "ext_refs": 2
  },
  "CreateInvisibleSprite": {
   "verdict": "engine",
@@ -451,7 +1256,27 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalMisc"
-  ]
+  ],
+  "target": [
+   "0xf008cc"
+  ],
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "ext_refs": 3
  },
  "DestroySprite": {
   "verdict": "engine",
@@ -459,7 +1284,19 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "DeleteOBJFreeTiles"
-  ]
+  ],
+  "target": [
+   "0xf00a20"
+  ],
+  "calls": [
+   "DestroySprite+0x8",
+   "SetOamMatrix+0x20",
+   "SetUpReflection+0x218"
+  ],
+  "ram": [
+   "gDummySpriteTemplate"
+  ],
+  "ext_refs": 3
  },
  "IndexOfSpritePaletteTag": {
   "verdict": "engine",
@@ -467,7 +1304,25 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "FindPalette"
-  ]
+  ],
+  "target": [
+   "0xf00784"
+  ],
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "FuncIsActiveTask",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0xac",
+   "ShowWarpArrowSprite+0x82"
+  ],
+  "ram": [
+   "gDefaultWeatherSpritePalette"
+  ],
+  "ext_refs": 0
  },
  "LoadSpritePalette": {
   "verdict": "engine",
@@ -475,7 +1330,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "FindOrLoadPalette"
-  ]
+  ],
+  "target": [
+   "0xf007bc"
+  ],
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "FuncIsActiveTask",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0xac",
+   "ShowWarpArrowSprite+0x82",
+   "UpdatePickStateFromSpecialVar8005+0x16a"
+  ],
+  "ram": [
+   "gDefaultWeatherSpritePalette"
+  ],
+  "ext_refs": 0
  },
  "DoSSAnneDepartureCutscene": {
   "verdict": "engine",
@@ -484,7 +1358,22 @@
   "cfru": [
    "SetPalSSAnneSmoke",
    "SetPalSSAnneWake"
-  ]
+  ],
+  "target": [
+   "0xf009d8",
+   "0xf009fa"
+  ],
+  "calls": [
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "SetOamMatrix+0x20",
+   "SetUpReflection+0x218"
+  ],
+  "ram": [
+   "gDummySpriteTemplate"
+  ],
+  "ext_refs": 6
  },
  "Field_AskSaveTheGame": {
   "verdict": "engine",
@@ -492,14 +1381,22 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SaveDialogCB_PrintAskSaveText"
-  ]
+  ],
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "CB2_InitTitleScreen": {
   "verdict": "gap",
   "area": "Unbound menus and title",
   "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
   "cfru": [],
-  "basis": "name and hook target region"
+  "basis": "name and hook target region",
+  "target": [],
+  "calls": [],
+  "ram": [],
+  "ext_refs": 0
  },
  "FldEff_QuestionMarkIcon": {
   "verdict": "engine",
@@ -507,6 +1404,26 @@
   "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
   "cfru": [
    "SetPalEmotionBubble"
-  ]
+  ],
+  "target": [
+   "0xf008de"
+  ],
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "ext_refs": 3
  }
 }

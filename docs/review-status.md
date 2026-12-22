@@ -52,3 +52,5 @@ Read in disassembly (J&J v1.2, the 23 routines with a small or logic diff):
 - `StartTrainerBattle`, `NewGameInitData`, `SetCurrentAndNextWeather`, `UpdateSpritePaletteWithWeather`, `ItemUseCB_EvolutionStone`:
   rewritten or jump to new code. Not decoded.
 - `BattleSetup_GetBattleTowerBattleTransition`: a load narrowed from 16 to 8 bits (data width only).
+
+Hook targets were scanned for the vanilla functions and RAM they refer to (`tools/hook_sig.py`, results stored in each register entry as `calls`, `ram`, `target`); clusters are in `docs/review-clusters.md`. Names with +0x offsets are literal words that happen to fall inside a vanilla routine, so treat them as pointers, not calls.
