@@ -11,8 +11,9 @@ Addresses are ROM offsets in the named build.
   `{class, song}` ending 0xFEFE (class 0 to 299, 44 to 355, 3 to 372, 55 to 373, 48 to 372, 56 to 373, 47 to 373, 2 to 373,
   23 to 377); classes 0x54 and 0x57 use row 3 and 0x5A row 4 of a per-variable table at 0x81C880 chosen by VAR 0x40F6
   (10 bytes per row: five song ids). Link battles and wild battles keep their normal music.
-  Port: **not carried.** The expansion picks trainer music from the trainer class in `GetMUS_ForBattle` (pokemon.c).
-  Needs an exporter that writes the class table as an override in that function.
+  Port: **carried** by `export_battle_music` (`upc/export_rules.py`), which wraps `GetBattleBGM` in pokemon.c with the class
+  table and the music sets. Link and legendary battles keep the expansion's music, as the hack's own early exits do. Class 44
+  has no name in the tool's class table, so its song (355) is skipped and reported. The same code is in the QoL build and in Rocket (36 sets).
 - **Player avatar override** (`InitPlayerAvatar` at 0x5CA4C, code at 0x81FEF0): when flag 0x406 is set the avatar's gender
   is taken from VAR_0x8000 (unless 0xFF). Scripts use it to play as another character. Port: not carried.
 - **Trainer pictures** (`CreateTrainerSprite` at 0x83862, 0x81 code at 0x826AE0, and `BattleSetup_GetTerrainId` at 0x7FF90,

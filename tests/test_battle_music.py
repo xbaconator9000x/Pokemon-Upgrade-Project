@@ -1,0 +1,33 @@
+import os
+from pathlib import Path
+
+import pytest
+
+from upc import export_rules as r
+
+ROMS = Path("/home/claude/rom")
+
+
+def _rom(name):
+    p = ROMS / name
+    if not p.is_file():
+        pytest.skip(f"{name} not available")
+    return p.read_bytes()
+
+
+def test_vanilla_has_no_custom_battle_music():
+    assert r.read_battle_music(bytes(0x200000)) is None
+    assert r.read_battle_music(_rom("fr10.gba")) is None
+
+
+def test_jj_class_and_set_tables_are_read():
+    b = r.read_battle_music(_rom("jj_official_v12.gba"))
+    assert b["var"] == 0x40F6
+    assert (23, 377) in b["pairs"]
+    assert b["rows"][0] == [298, 320, 297, 296, 299]
+    assert len(b["rows"]) == 5
+
+
+def test_the_same_code_is_found_in_the_other_builds():
+    for n in ("jj_qol_rc125.gba", "rocket.gba"):
+        assert r.read_battle_music(_rom(n))["var"] >= 0x4000

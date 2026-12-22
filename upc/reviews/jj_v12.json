@@ -303,8 +303,8 @@
  },
  "PlayTrainerEncounterMusic": {
   "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "area": "battle music",
+  "note": "encounter music index table: the same songs as the expansion for indexes 0 to 9",
   "cfru": [
    "GetIntroSpeechOfApproachingTrainer",
    "SetUpTrainerEncounterMusic"
@@ -320,7 +320,8 @@
    "gBattleTypeFlags",
    "gTrainerBattleOpponent_A"
   ],
-  "ext_refs": 3
+  "ext_refs": 3,
+  "basis": "decoded in disassembly"
  },
  "StartTrainerBattle": {
   "verdict": "engine",
@@ -1096,9 +1097,9 @@
   "ext_refs": 0
  },
  "ClearBattleMonForms": {
-  "verdict": "engine",
-  "area": "bag, marts, TMs and dex",
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "carried",
+  "area": "battle music",
+  "note": "class and variable music tables: carried by export_battle_music (upc/export_rules.py); the encounter music index table holds the vanilla songs for indexes 0 to 9",
   "cfru": [
    "GetMUS_ForBattle"
   ],
@@ -1112,7 +1113,8 @@
    "gBattleTypeFlags",
    "gTrainerBattleOpponent_A"
   ],
-  "ext_refs": 2
+  "ext_refs": 2,
+  "basis": "decoded in disassembly"
  },
  "GetEvolutionTargetSpecies": {
   "verdict": "engine",

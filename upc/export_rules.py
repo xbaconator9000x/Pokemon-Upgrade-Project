@@ -257,3 +257,186 @@ def export_enemy_elevation(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep = {"differences": {"enemy_elevation": diff} if diff else {}, "species_wanted": len(want)}
     rep["difference_counts"] = {k: len(v) for k, v in rep["differences"].items()}
     return rep
+
+
+# ---- battle music (J&J style: music by trainer class and by a music-set variable) --------------------------------
+HOOK_BGM = 0x43FF2          # inside FireRed 1.0's GetBattleBGM: `ldr r0, [pc]; bx r0` in a hack that replaces the choice
+_BGM_CLASS_CODE = bytes.fromhex("5428" "1dd0" "5728" "1bd0" "5a28" "1bd0")   # cmp r0,#84 / beq / cmp r0,#87 / beq / cmp r0,#90 / beq
+
+
+def read_battle_music(data: bytes) -> dict | None:
+    """The hack's battle music choice, or None if its code is not the shape this reads.
+
+    The code (J&J, found by the hook in GetBattleBGM) returns a vanilla song for link and legendary battles. For a trainer it
+    looks the trainer's class up in {class, song} pairs ending 0xFEFE; classes Leader/Elite Four/Champion (FRLG) and any class
+    not in the pairs pick a column (3, 3, 4 and 2) of a row of five songs chosen by a variable. Wild battles use column 0, or 1
+    for a double battle. A song of 0 means no override."""
+    if len(data) < HOOK_BGM + 12 or data[HOOK_BGM:HOOK_BGM + 4] != bytes.fromhex("0148" "0047"):
+        return None
+    tgt = int.from_bytes(data[HOOK_BGM + 6:HOOK_BGM + 10], "little") - 0x08000001
+    if not (0 < tgt < len(data) - 0x100) or _BGM_CLASS_CODE not in data[tgt:tgt + 0x80]:
+        return None
+    pool = [(tgt + o, int.from_bytes(data[tgt + o:tgt + o + 4], "little")) for o in range(0, 0xE0, 4)]
+    words = [w for _, w in pool]
+    try:
+        i = words.index(0xFEFE)
+        cls_ptr, row_ptr = words[i + 1], words[i + 2]
+        var = next(w for w in words if 0x4000 <= w < 0x8000)
+    except (ValueError, StopIteration):
+        return None
+    if not (cls_ptr >> 24 == 8 and row_ptr >> 24 == 8):
+        return None
+    pairs, o = [], cls_ptr & 0x1FFFFFF
+    while o + 4 <= len(data):
+        c, s = int.from_bytes(data[o:o + 2], "little"), int.from_bytes(data[o + 2:o + 4], "little")
+        if c == 0xFEFE:
+            break
+        pairs.append((c, s))
+        o += 4
+    rows, o = [], row_ptr & 0x1FFFFFF
+    while o + 10 <= len(data) and int.from_bytes(data[o:o + 2], "little") != 0xFEFE:
+        rows.append([int.from_bytes(data[o + 2 * k:o + 2 * k + 2], "little") for k in range(5)])
+        o += 10
+    return {"pairs": pairs, "rows": rows, "var": var}
+
+
+def _song_expr(sid: int) -> tuple[str, list[str]]:
+    """(macro name, candidate constants) for the hack's song id; the macro is 0 if the tree has none of them."""
+    from . import export_music
+    cats = json.loads((Path(__file__).parent / "data" / "script_values.json").read_text())["categories"]["song"]
+    name = cats.get(str(sid)) or export_music.NEW_SONGS.get(sid) or f"MUS_UPC_{sid}"
+    cands = [name] if name.startswith("MUS_UPC_") else list(dict.fromkeys([name, (name if name.startswith("MUS_RG_") else name.replace("MUS_", "MUS_RG_", 1)), name.replace("MUS_RS_", "MUS_", 1), f"MUS_UPC_{sid}"]))
+    return f"UPC_SONG_{sid}", cands
+
+
+def export_battle_music(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """GetBattleBGM follows the hack's class and variable music tables (see read_battle_music)."""
+    from .export import TABLES
+    tree = Path(tree)
+    rep: dict = {"difference_counts": {}}
+    bgm = read_battle_music(rom.data)
+    if bgm is None:
+        rep["skipped"] = "no custom battle music choice in GetBattleBGM"
+        return rep
+    path = tree / "src/pokemon.c"
+    src = path.read_text()
+    if "UpcBattleBGMOverride" in src:
+        rep["skipped"] = "already carried"
+        return rep
+    consts = (tree / "include/constants/trainers.h").read_text()
+
+    def cls(cid):
+        label = TABLES["trainer_class"].get(str(cid))
+        if not label:
+            return None
+        n = "TRAINER_CLASS_" + label.upper().replace(" ", "_")
+        for c in (n, n + "_FRLG"):
+            if re.search(rf"\b{c}\b", consts):
+                return c
+        return None
+
+    songs: dict[int, list[str]] = {}
+
+    def song(sid):
+        if sid in (0, 0xFFFF):
+            return "0"
+        n, cands = _song_expr(sid)
+        songs[sid] = cands
+        return n
+
+    skipped = []
+    case_lines = []
+    seen = set()
+    for c, s in bgm["pairs"]:
+        if s in (0, 0xFFFF) or c in seen:   # padding, and the first pair for a class is the one the hack finds
+            continue
+        seen.add(c)
+        name = cls(c)
+        if name is None:
+            skipped.append(f"class {c}")
+            continue
+        case_lines.append(f"    case {name}: return {song(s)};")
+    special = {}
+    for cid, col in ((84, 3), (87, 3), (90, 4)):
+        n = cls(cid)
+        if n:
+            special[n] = col
+    col_lines = "\n".join(f"    case {n}: return {c};" for n, c in special.items())
+    rows = "\n".join("    {" + ", ".join(song(s) for s in r) + "}," for r in bgm["rows"])
+    guards = "\n".join(
+        f"#ifndef UPC_SONG_{sid}\n" + "".join(
+            f"#ifdef {c}\n#define UPC_SONG_{sid} {c}\n#else\n" for c in cands) + f"#define UPC_SONG_{sid} 0\n" + "#endif\n" * len(cands) + "#endif"
+        for sid, cands in sorted(songs.items()))
+    code = f"""
+// Battle music the way the hack chooses it (upc export_battle_music): by trainer class, then by a music set held in a variable.
+{guards}
+
+static const u16 sUpcBattleMusicSets[][5] =
+{{
+{rows}
+}};
+
+static u8 UpcBattleMusicColumn(u8 trainerClass)
+{{
+    switch (trainerClass)
+    {{
+{col_lines}
+    }}
+    return 2;
+}}
+
+static u16 UpcBattleMusicByClass(u8 trainerClass)
+{{
+    switch (trainerClass)
+    {{
+{chr(10).join(case_lines)}
+    }}
+    return 0;
+}}
+
+static u16 UpcBattleBGMOverride(void)
+{{
+    u8 column;
+    u16 set, song;
+
+    if (gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK | BATTLE_TYPE_LEGENDARY))
+        return 0;
+    if (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
+    {{
+        u8 trainerClass = GetTrainerClassFromId(TRAINER_BATTLE_PARAM.opponentA);
+
+        song = UpcBattleMusicByClass(trainerClass);
+        if (song != 0)
+            return song;
+        column = UpcBattleMusicColumn(trainerClass);
+    }}
+    else
+    {{
+        column = (gBattleTypeFlags & BATTLE_TYPE_DOUBLE) ? 1 : 0;
+    }}
+    set = VarGet({bgm['var']:#x});
+    if (set >= ARRAY_COUNT(sUpcBattleMusicSets))
+        return 0;
+    return sUpcBattleMusicSets[set][column];
+}}
+
+u16 GetBattleBGM(void)
+{{
+    u16 song = UpcBattleBGMOverride();
+
+    return song != 0 ? song : UpcVanillaGetBattleBGM();
+}}
+"""
+    rep["classes"] = len(case_lines)
+    rep["music_sets"] = len(bgm["rows"])
+    if skipped:
+        rep["unmapped_classes"] = skipped
+    rep["difference_counts"]["battle_music"] = 1
+    if not dry_run:
+        out = src.replace("u16 GetBattleBGM(void)\n{", "u16 UpcVanillaGetBattleBGM(void)\n{", 1)
+        if out == src:
+            rep["skipped"] = "GetBattleBGM not found in the tree"
+            return rep
+        out = out.replace("u16 UpcVanillaGetBattleBGM(void)\n{", "static u16 UpcVanillaGetBattleBGM(void)\n{", 1)
+        path.write_text(out + code)
+    return rep
