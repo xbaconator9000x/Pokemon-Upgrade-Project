@@ -11,7 +11,7 @@ def row(fn, cls, status, hooks=()):
 
 def test_summary_counts():
     rep = _rep([row("A", "data", "carried"), row("B", "logic", "handled"), row("C", "logic", "review")])
-    assert audit.summary(rep) == {"carried": 1, "handled": 1, "review": 1}
+    assert audit.summary(rep) == {"carried": 1, "handled": 1, "reviewed": 0, "review": 1}
 
 
 def test_render_lists_only_unhandled():

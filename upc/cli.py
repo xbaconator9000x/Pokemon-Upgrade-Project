@@ -357,7 +357,7 @@ def cmd_audit(a: argparse.Namespace) -> int:
     if wrong:
         print(f"error: {wrong}", file=sys.stderr)
         return 2
-    rep = audit.audit(base, hack, Path(a.map).read_text())
+    rep = audit.audit(base, hack, Path(a.map).read_text(), audit.load_reviews(getattr(a, 'reviews', None)))
     print(audit.render(rep))
     if a.markdown:
         Path(a.markdown).write_text(audit.markdown(rep))
@@ -640,6 +640,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--map", required=True, help="that build's pokefirered.map")
     p.add_argument("--markdown", help="write the result as a Markdown report")
     p.add_argument("--report", help="write the result as JSON")
+    p.add_argument("--reviews", help="a reviews JSON (upc/reviews/unbound.json) marking routines already read against the expansion")
     p.set_defaults(fn=cmd_audit)
     p = sub.add_parser("savecv", help="convert an old save to a ported game's save (needs the save-converter/map.json that port wrote)")
     p.add_argument("save", help="the old .sav")

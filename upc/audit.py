@@ -6,6 +6,8 @@ is only carried if a resolver re-implements it. This lists each one and marks it
 someone reads the code). Nothing is dropped silently."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from . import classify
 
 # (function, text that must appear in the hook list or "" for any, resolver, what it does)
@@ -61,7 +63,13 @@ HANDLED = [
 CARRIED = {"data", "constant"}
 
 
-def audit(base: bytes, hack: bytes, map_text: str) -> dict:
+def load_reviews(path) -> dict:
+    """A reviews file (see tools/review_cfru.py): routine -> {verdict, area, note}. 'unread' entries stay in review."""
+    import json
+    return json.loads(Path(path).read_text()) if path and Path(path).is_file() else {}
+
+
+def audit(base: bytes, hack: bytes, map_text: str, reviews: dict | None = None) -> dict:
     cls = classify.classify(base, hack, map_text)
     rows = []
     for name, v in sorted(cls.items(), key=lambda kv: (kv[1]["module"], kv[0])):
@@ -75,13 +83,16 @@ def audit(base: bytes, hack: bytes, map_text: str) -> dict:
                 if fn == name and key in hooks:
                     status, by = "handled", resolver
                     break
+        rv = (reviews or {}).get(name)
+        if status == "review" and rv and rv["verdict"] != "unread":
+            status, by = "reviewed", f'{rv["verdict"]}: {rv["area"]}'
         rows.append({"function": name, "module": v["module"], "class": c, "status": status, "by": by,
                      "changed": v["changed_instructions"], "total": v["total_instructions"], "hooks": v.get("hooks") or []})
     return {"rows": rows, "blocks": classify.clusters(base, hack, map_text, cls)}
 
 
 def summary(rep: dict) -> dict:
-    out = {"carried": 0, "handled": 0, "review": 0}
+    out = {"carried": 0, "handled": 0, "reviewed": 0, "review": 0}
     for r in rep["rows"]:
         out[r["status"]] += 1
     return out
@@ -90,7 +101,7 @@ def summary(rep: dict) -> dict:
 def render(rep: dict) -> str:
     s = summary(rep)
     lines = [f"{len(rep['rows'])} functions differ from the vanilla build: {s['carried']} carried by the data exporters, "
-             f"{s['handled']} handled by a resolver, {s['review']} not carried (need review)."]
+             f"{s["handled"]} handled by a resolver, {s["reviewed"]} read against the expansion, {s["review"]} still unread."]
     rev = sorted((r for r in rep["rows"] if r["status"] == "review"), key=lambda r: -r["changed"])
     if rev:
         lines.append("Not carried (the port runs the expansion's own version):")

@@ -22,3 +22,5 @@ changes no code.
   neither. The save converter now finds this routine by its first instructions and reads those sectors, so v1.2 flags convert; a v1.1
   save has no such sectors and its extra flags read as clear. Before this the converter assumed Ash Gray's layout for every hack.
 - Unbound has a similar flag routine with its RAM at 0x0203C100, but no matching save hook was found next to it: not converted yet.
+
+Unbound: 422 of the 537 routines now have a verdict from CFRU's own annotations (`docs/review-unbound.md`, `upc audit --reviews upc/reviews/unbound.json`); 115 have no CFRU note and stay unread; 27 are Unbound mechanics the port lacks.
