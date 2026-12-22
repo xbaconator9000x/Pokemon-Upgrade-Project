@@ -31,9 +31,10 @@ Addresses are ROM offsets in the named build.
   the four moves in VAR_0x8003 to VAR_0x8006 instead. Scripts use it to create a Pokemon with a chosen moveset. With 0 in
   VAR_0x8003 the hack gives no moves at all. Port: **carried** by `export_scripted_moveset` (that last case gives the level up
   moves, since a mon with no moves cannot battle). Same code in the QoL build; not in Rocket.
-- **Battle UI and special animations** (hooks at 0x38668, 0x38A50, 0x33224, 0x2EC10, 0x2E438, 0x326C4, 0x3495C, 0x483A4,
-  0x4BE80, 0x4BEDC, 0x154A0, 0x159DC; code 0x970460 to 0x9713CC): a special battle animation launcher (`LaunchBattleAnimation`
-  and `InitAndLaunchSpecialAnimation`), health box placement and a hit animation. Not yet decoded in detail.
+- **Battle UI block** (hooks at 0x38668, 0x38A50, 0x33224, 0x2EC10, 0x2E438, 0x326C4, 0x3495C, 0x483A4, 0x4BE80, 0x4BEDC, 0x154A0, 0x159DC;
+  code 0x970460 to 0x9713CC): CFRU-style Mega Evolution (strings "X's Y is reacting to Z's Mega Ring!", "has evolved into Mega ...!"),
+  with its trigger, healthbox indicator and turn order hook. The ROM has no Mega stones, Mega Ring or Dynamax item names, so it never
+  runs. Port: nothing to carry. (Unbound has the real items, so the same block there is live and the expansion's Mega support applies.)
 - **Overworld palettes, weather tint, sprites** (hooks 0x5F574 to 0x15D600; code 0x81D398 to 0x81DCC0): the hack's own dynamic
   palette loader and global field tint (grayscale or sepia modes), used by weather, reflections, disguises and the Fame
   Checker. Port: the expansion's dynamic palettes and weather cover the engine side; the tint modes themselves are not carried.

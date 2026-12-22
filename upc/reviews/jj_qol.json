@@ -52,9 +52,9 @@
   "ext_refs": 0
  },
  "OpponentBufferExecCompleted": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "HandleDataTransfer",
    "OpponentHandleChooseMove",
@@ -89,12 +89,13 @@
    "gBattlerPartyIndexes",
    "gBattlerSpriteIds"
   ],
-  "ext_refs": 15
+  "ext_refs": 15,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "HandleInputChooseMove": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "HandleInputChooseMove",
    "SwitchMoveDataHook"
@@ -120,12 +121,13 @@
    "gBattleBufferA",
    "gMoveSelectionCursor"
   ],
-  "ext_refs": 8
+  "ext_refs": 8,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "InitMoveSelectionsVarsAndStrings": {
-  "verdict": "engine",
-  "area": "bag, marts, TMs and dex",
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "HandleDataTransfer",
    "InitMoveSelectionsVarsAndStrings",
@@ -153,12 +155,13 @@
    "gBattleAnimTarget",
    "gDisplayedStringBattle"
   ],
-  "ext_refs": 10
+  "ext_refs": 10,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "PlayerHandleGetRawMonData": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "PlayerHandleBallThrowAnim",
    "PlayerHandleChooseAction",
@@ -179,12 +182,13 @@
   "ram": [
    "gBattleSpritesDataPtr"
   ],
-  "ext_refs": 6
+  "ext_refs": 6,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "SetControllerToPlayer": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "HandleInputChooseAction",
    "Tag Team Fixes"
@@ -207,12 +211,13 @@
   "ram": [
    "gBattleBufferA"
   ],
-  "ext_refs": 7
+  "ext_refs": 7,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "BattleLoadAllHealthBoxesGfx": {
-  "verdict": "gap",
-  "area": "raid battles",
-  "note": "Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "LoadMegaGraphicsHook",
    "RaidHealthbarSpriteSheetFix"
@@ -234,12 +239,13 @@
    "gPotentialItemEffectBattler",
    "gSprites"
   ],
-  "ext_refs": 5
+  "ext_refs": 5,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "InitBattlerHealthboxCoords": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "LoadHealthBoxesIndicatorHook",
    "MegaLevelStringHook"
@@ -261,12 +267,13 @@
    "gPotentialItemEffectBattler",
    "gSprites"
   ],
-  "ext_refs": 5
+  "ext_refs": 5,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "GetWhoStrikesFirst": {
   "verdict": "engine",
   "area": "speed",
-  "note": "badge speed boost (FLAG 0x822) removed and paralysis speed halved instead of quartered: the expansion's Modern defaults (B_BADGE_BOOST, B_PARALYSIS_SPEED) are the same; the Classic profile restores the Gen 3 values",
+  "note": "badge speed boost removed and paralysis speed halved: the expansion's Modern defaults match; its Classic profile restores the Gen 3 values. Its extra hook is the dormant Mega Evolution turn-order code.",
   "cfru": [
    "CaptureExperienceEvolutionHook",
    "EndBattleFlagClearHook",
@@ -295,7 +302,7 @@
    "gHitMarker"
   ],
   "ext_refs": 9,
-  "basis": "decoded in disassembly: four changes at 0x14E1A, 0x14E60, 0x14F02, 0x14F40"
+  "basis": "decoded in disassembly: four changes at 0x14E1A, 0x14E60, 0x14F02, 0x14F40, plus the Mega hook"
  },
  "IsRunningFromBattleImpossible": {
   "verdict": "engine",
@@ -1502,9 +1509,9 @@
   "ext_refs": 0
  },
  "DoHitAnimHealthboxEffect": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "na",
+  "area": "dormant Mega Evolution",
+  "note": "the hook leads to CFRU-style Mega Evolution battle code; the game has no Mega stones, ring or Mega forms (no item names for them in the ROM), so it never runs",
   "cfru": [
    "CreateShakerHook",
    "ObjcShakerHook"
@@ -1526,7 +1533,8 @@
    "gSprites",
    "gUnusedBattleMainVar"
   ],
-  "ext_refs": 10
+  "ext_refs": 10,
+  "basis": "decoded: strings \"reacting to ... Mega Ring\", \"has Mega Evolved\"; item names searched"
  },
  "CalculateBaseDamage": {
   "verdict": "engine",

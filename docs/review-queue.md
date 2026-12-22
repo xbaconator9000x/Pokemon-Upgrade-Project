@@ -13,7 +13,7 @@ Order: J&J v1.2, J&J QoL, Rocket, Odyssey, Unbound. Cluster lists: `docs/review-
 - [x] J&J v1.2: trainer picture table (engine equivalent)
 - [ ] J&J v1.2: trainer battle transitions per trainer (tables at 0x826D90, 0x83FA740)
 - [x] J&J v1.2: scripted movesets (VAR 0x40FF): `export_scripted_moveset`
-- [ ] J&J v1.2: battle UI and special animations (0x970460 to 0x9713CC)
+- [x] J&J v1.2: battle UI block 0x970460 to 0x9713CC is dormant Mega Evolution code (no stones or ring in the game)
 - [ ] J&J v1.2: global field tint modes
 - [ ] J&J v1.2: remaining small routines (GetEvolutionTargetSpecies, MovePlayerNotOnBike, StartTrainerBattle, NewGameInitData, ItemUseCB_EvolutionStone, UpdateRepelCounter, FieldUseFunc_Repel, SetMoveEffect, GetMoveTarget, CalculateBaseDamage)
 - [ ] J&J QoL RC125 (95 routines): diff against v1.2 first, since most are shared
