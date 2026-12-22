@@ -24,3 +24,22 @@ Read, not needed: the box skipping (boxes 2, 3 and 6). The hack keeps its extra 
 Read, no effect: the trainer front picture variables (never set for a male player), the ROM header version, jump table pointer moves in `SetMonData` and `SetBoxMonData`, the Safari step counters.
 
 Still not decoded (20): `GetInteractedLinkPlayerScript` and `CheckForTrainersWantingBattle` (trainer sight and the config set up by specials 82 to 89), `GetUnownLetterByPersonalityLoByte` (Unown region code), `InitRegionMapWithExitCB`, `StartDodrioBerryPicking`, `UpdateTilesetAnimations`, the four `FreeRestoreBattleData` hooks, `BufferStringBattle`, `SetControllerToSafari`, `CB2_EndSafariBattle`, `SetPokemonSummaryScreenMode`, `ProcessSpriteCopyRequests`, `SetSpriteMatrixAnchor`, `InitKeys`, `InitSpin`, `GetObjectEventIdByXY`, `Unref_RemoveAllObjectEventsExceptPlayer`, `FldEff_PokeballTrail`, `SpawnObjectEventsOnReturnToField`, `RemoveObjectEventByLocalIdAndMap`. Several of these are probably layout shifts or small hooks, but none has been read to the end.
+
+## Ash Gray config struct (specials 78 to 89)
+
+Specials 81 to 89 write a small config struct at EWRAM 0x0203F480. I traced
+the consumers. They are hooks inside the Pokémon data accessors, not trainer
+sight code:
+
+| Flag | Set by | Effect |
+| --- | --- | --- |
+| 0x80 | special 81 | The next personality value written is nudged so the Pokémon is shiny (used for scripted one-off encounters such as the Icefall Cave Onix). |
+| 0x40 / 0x04 | specials 82, 84 | The ability-number read returns a script-chosen value (byte 1), for a count of reads (byte 2) or until cleared. |
+| 0x20 | special 86 | Scripted wild-encounter override (species/level source, count). Consumers sit in the Unown/encounter hooks. |
+| 0x10 | special 88 | Encounter table override with a value cap. |
+
+These only change a handful of scripted story scenes (Kindle Road Snorlax,
+Viridian Forest swarm, Route 2 house). The port currently turns the specials
+into no-ops, and the scenes still play, with the normal Pokémon. They are
+reviewed, not ported. Flag 0x20 and 0x10 semantics are the least certain
+(read from disassembly only, not confirmed in play).
