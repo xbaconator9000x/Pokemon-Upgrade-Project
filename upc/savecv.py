@@ -102,6 +102,21 @@ def build_save(sb2: bytes, sb1: bytes, pc: bytes, sb3: bytes, counter: int = 2, 
     return bytes(out)
 
 
+def read_extra_sectors(raw: bytes, ef: dict) -> bytes | None:
+    """The bytes a hack saved from its extra RAM block into sectors 30, 31 (see savemap.detect_extra_flags). A save from before
+    the hack grew its flags has no such sectors: None, and those flags read as clear."""
+    out = b""
+    for sid in ef["sectors"]:
+        o = sid * SECTOR
+        if o + SECTOR > len(raw):
+            return None
+        i, chk, sig, _c = struct.unpack_from("<HHII", raw, o + 0xFF4)
+        if sig != SIG or i != sid:
+            return None
+        out += raw[o:o + ef["sector_bytes"]]
+    return out
+
+
 def read_hof(raw: bytes) -> bytes | None:
     """The two Hall of Fame sectors (28, 29) of a save, or None if they are not both there and valid."""
     parts = []
@@ -471,10 +486,20 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
         a = vr_s[0] + 2 * (vid - 0x4000)
         if a + 2 <= len(mem):
             struct.pack_into("<H", sb3, v_off + 2 * i, struct.unpack_from("<H", mem, a)[0])
+    ef = m["hack"].get("extra_flags")
+    extra = read_extra_sectors(raw, ef) if ef else None
     for i, fb in enumerate(hf):
+        if ef:     # this hack keeps flags 0x900.. in RAM that it saves in sectors 30 and 31
+            if fb >= ef["first"] >> 3 and extra is not None:
+                k = fb - (ef["first"] >> 3) - ef["saved_from"]
+                sb3[f_off + i] = extra[k] if 0 <= k < len(extra) else 0
+            elif fb < ef["first"] >> 3:
+                sb3[f_off + i] = sb1s[fl_s[0] + fb]
+            continue
         a = fl_s[0] + fb
         if a < len(mem):
             sb3[f_off + i] = mem[a]
+    report["extra_flag_sectors"] = bool(extra)
     report["hack_vars"], report["hack_flag_bytes"] = len(hv), len(hf)
 
     # --- PC boxes

@@ -229,6 +229,29 @@ def probe(tree: Path, game: str) -> dict:
     return out
 
 
+EXTRA_FLAGS_SIG = bytes.fromhex("09200002" "8442" "0edb" "19200002" "8442" "12da")   # movs r0,#9<<8; cmp; blt; movs r0,#25<<8; cmp; bge
+
+
+def detect_extra_flags(rom) -> dict | None:
+    """Hacks that grow the flag array put flags 0x900 to 0x18FF in RAM past the save blocks and write that RAM to two extra save
+    sectors (30 and 31). Jessie & James v1.2 does (its GetFlagAddr sends those ids to 0x0203C000 + (id - 0x900) / 8, and the
+    save hook copies 0xFF0 bytes from 0x0203C038 and 0xFF0 from 0x0203D028). Found by that routine's first instructions; the
+    save hook is confirmed by the literal 0x0203C038 sitting close behind it. None for a hack without it."""
+    import struct
+    data = rom.data
+    i = data.find(EXTRA_FLAGS_SIG)
+    if i < 0 or i + 0x40 > len(data):
+        return None
+    base = struct.unpack_from("<I", data, i + 0x3C)[0]
+    if not 0x02000000 <= base < 0x02040000:
+        return None
+    lit = struct.pack("<I", base + 0x38)
+    j = data.find(lit, i, i + 0x400)
+    if j < 0:
+        return None
+    return {"first": 0x900, "last": 0x1900, "ram_base": base, "saved_from": 0x38, "sectors": [30, 31], "sector_bytes": 0xFF0}
+
+
 def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game: str | None = None) -> dict:
     """Everything the save converter needs for one port. `base_tree` is the vanilla source of the game the hack was built on
     (pokefirered or pokeemerald); `tree` is the expansion it is ported into."""
@@ -254,7 +277,7 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
             "probe": {"src": probe(base_tree, src_game), "dst": probe(tree, dst_game)},
             "species": maps["species"], "items": maps["items"], "moves": maps["moves"],
             "sb3": {"size": sb3.get("size", 0)},
-            "hack": {"vars": vars_, "flag_bytes": flag_bytes,
+            "hack": {"vars": vars_, "flag_bytes": flag_bytes, "extra_flags": detect_extra_flags(rom),
                      "sb3_vars_offset": f3.get("upcHackVars", [0])[0], "sb3_flags_offset": f3.get("upcHackFlags", [0])[0]}}
 
 

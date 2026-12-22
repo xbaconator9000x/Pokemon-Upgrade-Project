@@ -1,0 +1,24 @@
+# Code review status, every test ROM (22 Dec 2026)
+
+"Review" means the hack changed a routine, nothing carries it, and nobody has read what it does yet. Such a routine runs as the
+expansion's own version in the port. Ash Gray is at 0 (all 65 read). UV 1.22 is FireRed 1.1 and needs that base to audit. Squirrels
+changes no code.
+
+| Area | J&J official v1.2 | J&J QoL RC125 | Rocket Edition | Odyssey | Unbound |
+|---|---|---|---|---|---|
+| battle | 17 | 25 | 14 | 26 | 126 |
+| overworld, sprites, palettes, weather | 32 | 35 | 32 | 50 | 159 |
+| menus, bag, storage, Pokédex | 7 | 20 | 9 | 42 | 152 |
+| saves, flags, events | 6 | 7 | 1 | 9 | 15 |
+| link, sound, system | 5 | 8 | 4 | 24 | 85 |
+| **total** | 67 | 95 | 60 | 151 | 537 |
+
+565 different routines in all; 38 are on the list for all five ROMs, 398 for one only (mostly Unbound).
+
+## Found while reading the saves, flags and events routines
+
+- **J&J v1.2 grew the save.** Its `GetFlagAddr` (0xA9CB90) sends flags 0x900 to 0x18FF to RAM at 0x0203C000, and its save hook writes
+  that RAM to two extra sectors, 30 and 31 (0xFF0 bytes from 0x0203C038 and 0xFF0 from 0x0203D028). v1.1 and the QoL build have
+  neither. The save converter now finds this routine by its first instructions and reads those sectors, so v1.2 flags convert; a v1.1
+  save has no such sectors and its extra flags read as clear. Before this the converter assumed Ash Gray's layout for every hack.
+- Unbound has a similar flag routine with its RAM at 0x0203C100, but no matching save hook was found next to it: not converted yet.
