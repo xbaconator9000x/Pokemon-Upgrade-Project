@@ -24,7 +24,7 @@ A function that is not carried runs as the expansion's own version in the port. 
 | `SpawnObjectEventsOnReturnToField` | `src/event_object_movement` | hook | review |  | 0/312 |
 | `Unref_RemoveAllObjectEventsExceptPlayer` | `src/event_object_movement` | logic | review |  | 13/332 |
 | `GetInteractedLinkPlayerScript` | `src/field_control_avatar` | logic | review |  | 285/1064 |
-| `IsDestinationBoxFull` | `src/field_specials` | logic | handled | resolve_ash_boxes | 4/66 |
+| `IsDestinationBoxFull` | `src/field_specials` | logic | handled | not needed (port keeps the cause out of the boxes) | 4/66 |
 | `SetWhiteoutRespawnWarpAndHealerNpc` | `src/heal_location` | logic | handled | resolve_whiteout_vars | 20/320 |
 | `AgbMain` | `src/main` | logic | handled | engine day/night tint | 4/208 |
 | `InitKeys` | `src/main` | hook | review |  | 0/100 |
@@ -34,11 +34,11 @@ A function that is not carried runs as the expansion's own version in the port. 
 | `StartNewGameScene` | `src/oak_speech` | logic | handled | resolve_newgame | 121/5734 |
 | `TransferPlttBuffer` | `src/palette` | logic | handled | engine day/night tint | 7/46 |
 | `CalculateBaseDamage` | `src/pokemon` | logic | handled | resolve_ash_light_ball | 375/1124 |
-| `GiveMonToPlayer` | `src/pokemon` | logic | handled | resolve_ash_boxes | 4/148 |
+| `GiveMonToPlayer` | `src/pokemon` | logic | handled | not needed (port keeps the cause out of the boxes) | 4/148 |
 | `SetBoxMonData` | `src/pokemon` | logic | handled | data pointers | 4/796 |
 | `SetMonData` | `src/pokemon` | logic | handled | data pointers | 2/170 |
-| `HandleBoxChooseSelectionInput` | `src/pokemon_storage_system_menu` | logic | handled | resolve_ash_boxes | 23/580 |
-| `CB2_ReturnToPokeStorage` | `src/pokemon_storage_system_tasks` | logic | handled | resolve_ash_boxes | 16/6088 |
+| `HandleBoxChooseSelectionInput` | `src/pokemon_storage_system_menu` | logic | handled | not needed (port keeps the cause out of the boxes) | 23/580 |
+| `CB2_ReturnToPokeStorage` | `src/pokemon_storage_system_tasks` | logic | handled | not needed (port keeps the cause out of the boxes) | 16/6088 |
 | `SetPokemonSummaryScreenMode` | `src/pokemon_summary_screen` | logic | review |  | 1/5788 |
 | `InitRegionMapWithExitCB` | `src/region_map` | logic | review |  | 953/10004 |
 | `RomHeaderSoftwareVersion` | `src/rom_header` | logic | handled | no effect | 1/4 |

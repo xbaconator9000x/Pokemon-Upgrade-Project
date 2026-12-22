@@ -15,9 +15,11 @@ Hook lists name the nearest symbol before the hook address, so a hook may be rep
 
 Read one by one, 26 are now carried or covered, 19 are data only and 20 are still not carried. Details: `docs/audit_ashgray.md`.
 
-Carried by a resolver (re-implemented): whiteout respawn point from variables 0x405A to 0x405C, Light Ball doubles Attack, boxes 2, 3 and 6 skipped when stepping through boxes or choosing one automatically, the Pikachu/Charmeleon/Primeape obedience helper, the new game scene, ghost battle (`StartMarowakBattle`, plus the variable 0x7020 hook), wild levels that follow the party, 16-bit sprite ids.
+Carried by a resolver (re-implemented): whiteout respawn point from variables 0x405A to 0x405C, Light Ball doubles Attack, the Pikachu/Charmeleon/Primeape obedience helper, the new game scene, ghost battle (`StartMarowakBattle`, plus the variable 0x7020 hook), wild levels that follow the party, 16-bit sprite ids.
 
 Covered by the expansion already: the day/night tint (the hack reads the cartridge clock and tints the palette transfer), running indoors, long and short grass behaviours, the physical/special split (the hack's per-move category byte matches the expansion's category for all 354 moves, checked).
+
+Read, not needed: the box skipping (boxes 2, 3 and 6). The hack keeps its extra variables past the end of SaveBlock1, which is where the PC boxes sit, so those boxes hold variables and a Pokemon stored there would overwrite them. That is the Bad Egg problem. The port stores the variables in SaveBlock3 instead, so the skip is opt-in (`--keep ASH_BOX_SKIP`). Importing an original Ash Gray save would need those variables moved out of the boxes; there is no importer yet.
 
 Read, no effect: the trainer front picture variables (never set for a male player), the ROM header version, jump table pointer moves in `SetMonData` and `SetBoxMonData`, the Safari step counters.
 

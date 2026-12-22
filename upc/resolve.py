@@ -679,6 +679,11 @@ def resolve_ash_light_ball(tree: Path, hack: bytes, dry_run: bool = False) -> li
 
 
 # Ash Gray keeps boxes 2, 3 and 6 out of the automatic and scrolling box order (a pair of helper routines at 0x197600).
+# Why: the hack's extra variables (ids above 0x40FF) are stored past the end of SaveBlock1, which is where the PC boxes sit
+# in memory, so they live in the slots of boxes 2, 3 and 6 (checked against a real 4.5.3 save: the three non-zero bytes
+# in those boxes are variables 0x6000, 0x6061 and 0x7000). A Pokemon put there would overwrite them, and the variables
+# show up as Bad Eggs. The port keeps those variables in SaveBlock3, so the boxes are clean and the skip is opt-in
+# (`--keep ASH_BOX_SKIP`).
 ASH_BOXES = {"offset": 0x197600, "length": 0x2C, "sha1": "75d0293b4ffe97a280b71de07af2e6081b936fe5"}
 
 
