@@ -869,11 +869,15 @@ void UpcCheckPartyMove(void)
 }
 """,
     "UpcTrainerFromVar": """
-// The next trainerbattle uses the trainer id held in VAR_0x8007 (see ConfigureTrainerBattle).
+// The next trainerbattle's trainer is in the variable VAR_0x8007 names (see ConfigureTrainerBattle), by the hack's own number:
+// its scripts or its carried code put it there. The table gives the port's number.
 u16 gUpcTrainerVar;
 void UpcTrainerFromVar(void)
 {
-    gUpcTrainerVar = gSpecialVar_0x8007;   /* the trainer id itself, not a variable number */
+    static const u16 sTrainers[] = {/*TRAINERS*/};
+    u32 id = VarGet(gSpecialVar_0x8007);
+
+    gUpcTrainerVar = id < ARRAY_COUNT(sTrainers) ? sTrainers[id] : TRAINER_NONE;
 }
 """,
     "UpcMathAdd": """
@@ -1655,6 +1659,13 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         body += sc.fill("".join(sc.HELPERS[n] for n in sc.order(more)), rom, tree)
         head += "".join(f'#include "{h}"\n' for h in sc.INCLUDES if f'"{h}"' not in HELPER_HEAD)
         used += more
+    if "UpcTrainerFromVar" in used:
+        from .export import TABLES
+        have = set(re.findall(r"#define (TRAINER_\w+)", (tree / "include/constants/opponents_frlg.h").read_text()))
+        names = [TABLES["trainers"].get(str(i)) for i in range(max(map(int, TABLES["trainers"])) + 1)]
+        body = body.replace("/*TRAINERS*/", ", ".join(c if c in have else "TRAINER_NONE" for c in names))
+        if '"constants/opponents.h"' not in head:
+            head += '#include "constants/opponents.h"\n'
     if "UpcAshCommon" in used:
         body = body.replace("/*SPECIES*/", _fr_table(tree, "species.h", "SPECIES_", "species", 412)) \
                    .replace("/*ITEMS*/", _fr_table(tree, "items.h", "ITEM_", "items", 378))

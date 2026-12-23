@@ -120,4 +120,8 @@ def test_trainer_from_variable_uses_helper():
     cmd = {"name": "trainerbattle", "args": {"type": 3, "trainer": 0x800D, "local_id": 0, "pointer1": 0}, "offset": 0x10}
     line = translate.translate_command(FakeRom(), cmd, {"trainerbattle_no_intro": []}, res)
     assert "special UpcTrainerFromVar" in line and "TRAINER_NONE" in line
+    # the helper is told which variable, and reads it: the number in it is the hack's, so it goes through a table
+    assert f"setvar VAR_0x8007, {0x800D}" in line
+    from upc.export_scripts import HELPERS
+    assert "VarGet(gSpecialVar_0x8007)" in HELPERS["UpcTrainerFromVar"] and "/*TRAINERS*/" in HELPERS["UpcTrainerFromVar"]
     assert res.issues == [] and res.stats["trainer_from_var"] == 1
