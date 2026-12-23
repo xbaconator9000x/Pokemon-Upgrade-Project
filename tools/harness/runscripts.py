@@ -65,7 +65,8 @@ def main():
     sym = symbols(o.elf)
     mark = "11" + "5a" + le(MARK, 4)
     mon = lambda s: "23" + le(sym["ScrCmd_createmon"][0] | 1, 4) + "00" + le(6, 1) + le(s, 2) + le(50, 2) + le(0, 4)
-    tests = [("SETUP", mon(25) + mon(6) + mon(143) + mark + "02", 200)]
+    names = "".join("11ff" + le(sym[v][0], 4) for v in ("gStringVar1", "gStringVar2", "gStringVar3") if v in sym)      # empty, not unterminated
+    tests = [("SETUP", names + mon(25) + mon(6) + mon(143) + mark + "02", 200)]
     if o.what == "natives":
         text = "".join(p.read_text(errors="replace") for p in [*o.tree.glob("data/maps/*/scripts.inc"), *o.tree.glob("data/scripts/*.inc"), *o.tree.glob("data/*.inc")])
         names = sorted(set(re.findall(r"\b(?:callnative|special|def_special|specialvar \w+,)\s+(Upc\w+)", text)))
