@@ -106,6 +106,23 @@ def variables(text: str, two: int) -> tuple[int, set[int], dict[int, int]] | Non
     return var, {int(m[1], 0) for m in given(var)}, partners
 
 
+VAR_GET, VAR_8000 = 0x0806E569, 0x020370B8          # FireRed 1.0
+
+
+def picked(text: str, var: int, data: bytes) -> dict[int, int]:
+    """Partners a small routine picks (the rival's team by starter): the routine is run for every value the variable it asks for may
+    have, and what it leaves in VAR_0x8000 counts. {trainer: back picture}"""
+    from .export_behaviors import run_check
+    out: dict[int, int] = {}
+    num = r"(0x[0-9A-Fa-f]+|\d+)"
+    for m in re.finditer(rf"\tcallnative UpcNative_([0-9A-F]{{8}})\w*\n\tcopyvar 0x{var + 1:x}, VAR_0x8000\n(?:\tsetvar 0x{var + 2:x}, {num}\n)?", text, re.I):
+        for v in range(8):
+            wrote: list = []
+            if run_check(data, int(m[1], 16) - 0x08000000 & ~1, 0, 400, {VAR_GET: lambda _: v}, wrote) is not None:
+                out.update({x: int(m[2], 0) if m[2] else 0 for a, x in wrote if a == VAR_8000 and 0 < x < 0x1000})
+    return out
+
+
 def install(tree: Path, rom) -> dict:
     from . import export_cfru, export_graphics, firered
     from .export import TABLES, expansion_constants, trainer_block
@@ -117,6 +134,7 @@ def install(tree: Path, rom) -> dict:
     if not got and "UpcSecondTrainerText" not in text:
         return {"skipped": "no such battles in the scripts"}
     var, seconds, partners = got or (0x5010, set(), {})         # CFRU's published number
+    partners = {**picked(text, var, rom.data), **partners}
     rep: dict = {"second_opponents": [], "partners": []}
     valid = {"species": expansion_constants(tree, "species.h", "SPECIES_"), "moves": expansion_constants(tree, "moves.h", "MOVE_"),
              "items": expansion_constants(tree, "items.h", "ITEM_")}

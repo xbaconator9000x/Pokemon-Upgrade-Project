@@ -35,3 +35,8 @@ def test_the_variables_come_from_the_scripts():
     text = "\tsetflag 0x9F4\n\tsetvar 0x50BE, 0xCD\n\tsetvar 0x50BF, 0x27\n\tsetvar 0x50C0, 9\n"
     assert partners.variables(text, 0x9F4) == (0x50BE, {0xCD}, {0x27: 9})
     assert partners.variables(text, 0x123) is None
+
+
+def test_a_partner_picked_by_code():
+    text = "\tcallnative UpcNative_09ECA490__s8005\n\tcopyvar 0x50BF, VAR_0x8000\n\tsetvar 0x50C0, 8\n"
+    assert partners.picked(text, 0x50BE, _rom("unbound")) == {326: 8, 327: 8, 328: 8}

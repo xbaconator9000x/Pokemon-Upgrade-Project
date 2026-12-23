@@ -36,13 +36,20 @@ STAIRS = {0xB0: ("DIR_NORTHWEST", "DIR_SOUTHEAST"), 0xB1: ("DIR_NORTHWEST", None
           0xB3: ("DIR_SOUTHWEST", "DIR_NORTHEAST"), 0xB4: (None, "DIR_NORTHEAST"), 0xB5: ("DIR_SOUTHWEST", None)}
 
 
-def run_check(rom: bytes, pc: int, value: int, steps: int = 400) -> int | None:
-    """Run a small Thumb function with r0 = value; its r0 on return, or None for code outside the subset."""
+def run_check(rom: bytes, pc: int, value: int, steps: int = 400, known: dict | None = None, stores: list | None = None) -> int | None:
+    """Run a small Thumb function with r0 = value; its r0 on return, or None for code outside the subset. `known`: {address of a
+    function: what it returns, given its r0}, run in place of the game's. `stores` collects (address, value) of what it writes."""
     r = [0] * 16
     r[0], r[14] = value, 0xDEAD
     z = c = n = False
     stack: list[int] = []
     for _ in range(steps):
+        if known and (pc + 0x08000001) in known:
+            r[0] = known[pc + 0x08000001](r[0])
+            if r[14] == 0xDEAD:
+                return r[0]
+            pc = (r[14] & ~1) - 0x08000000
+            continue
         if not 0 <= pc < len(rom) - 4:
             return None
         w = rom[pc] | rom[pc + 1] << 8
@@ -104,6 +111,8 @@ def run_check(rom: bytes, pc: int, value: int, steps: int = 400) -> int | None:
             t = ((w & 0x7FF) << 11 | w2 & 0x7FF) << 1
             r[14] = 0x08000000 + pc + 5
             nxt = pc + 4 + t - (1 << 23 if t & 1 << 22 else 0)
+        elif top5 in (0x8000, 0x6000) and stores is not None:
+            stores.append((r[mid3] + (w >> 6 & 31) * (2 if top5 == 0x8000 else 4), r[lo3] & (0xFFFF if top5 == 0x8000 else 0xFFFFFFFF)))
         elif top5 == 0x7800:
             a = r[mid3] + (w >> 6 & 31) - 0x08000000
             if not 0 <= a < len(rom):
