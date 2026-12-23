@@ -302,3 +302,13 @@ def test_a_song_moved_to_another_channel_keeps_it(tmp_path):
     e._register(tmp_path, [(262, None, 0, 0, "edited"), (261, None, None, 2, "edited")], {"skipped": []})
     t = (tmp_path / "sound/song_table.inc").read_text()
     assert "upc_song_262, MUSIC_PLAYER_BGM, 0" in t and "upc_song_261, MUSIC_PLAYER_SE2, 2" in t
+
+
+def test_a_menu_in_another_order_keeps_its_words():
+    from upc import resolve_strings as r
+    enc = lambda s: bytes(0 if c == " " else 0xBB + ord(c) - 65 for c in s) + b"\xff"
+    base = enc("WITHDRAW ITEM") + enc("DEPOSIT ITEM") + enc("CANCEL")
+    a, b = 0, 14
+    refs = {a: [0x100], b: [0x108]}
+    assert r._swapped(base, {a: enc("DEPOSIT ITEM"), b: enc("WITHDRAW ITEM")}, refs) == {a, b}
+    assert r._swapped(base, {a: enc("TAKE OUT"), b: enc("PUT AWAY")}, refs) == set()

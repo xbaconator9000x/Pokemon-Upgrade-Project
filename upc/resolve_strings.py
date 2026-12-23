@@ -70,6 +70,14 @@ def _is_code(v: int) -> bool:
     return bool(v & 1) and 0x08000000 < v < 0x0A000000
 
 
+def _is_text(rom: bytes, v: int) -> bool:
+    b = _bytes_at(rom, v - 0x08000000) if 0x08000000 < v < 0x08000000 + len(rom) else None
+    if not b or not 1 < len(b) < 200:
+        return False
+    s, bad = text.to_source(b)
+    return not bad and sum(c.isascii() or c in "éÉ’…" for c in s) >= 0.9 * len(s)        # code read as text is mostly kana and accents
+
+
 def _followed(base: bytes, hack: bytes, off: int, refs: list[int], name: str = "") -> bytes | None:
     """The text a hack shows in a string's place when nothing in the hack points at the old spot any more. What is still
     written there is a leftover. None when it cannot be told for sure, and when the entry now does something else."""
@@ -82,9 +90,9 @@ def _followed(base: bytes, hack: bytes, off: int, refs: list[int], name: str = "
         v = w(hack, i)
         if not 0x08000000 <= v < 0x08000000 + len(hack):
             continue
-        if hack[i - 4:i] != base[i - 4:i] and hack[i + 4:i + 8] != base[i + 4:i + 8]:
-            continue  # the code around it was replaced too, so the word may be anything
-        if _is_code(w(base, i + 4)) and w(hack, i + 4) != w(base, i + 4):
+        if not any(w(hack, k) == w(base, k) or _is_text(base, w(base, k)) and _is_text(hack, w(hack, k)) for k in (i - 4, i + 4)):
+            continue  # the code around it was replaced too, so the word may be anything (a list of texts that all moved is still a list)
+        if _is_code(w(base, i + 4)) and w(hack, i + 4) != w(base, i + 4) and not _is_text(base, w(base, i + 4)):
             return None  # a menu entry (text, routine) whose routine is another one now
         h = _bytes_at(hack, v - 0x08000000)
         if h and len(h) > 1:
@@ -99,19 +107,35 @@ def _followed(base: bytes, hack: bytes, off: int, refs: list[int], name: str = "
     return h
 
 
+def _swapped(base: bytes, follow: dict[int, bytes], refs: dict[int, list[int]]) -> set[int]:
+    """A menu whose lines the hack put in another order: each text went to where another one's was. The port keeps its own order, so
+    the words must stay with their lines (and with the descriptions next to them)."""
+    plain = lambda b: _loose(text.to_source(b)[0])
+    was = {off: plain(_bytes_at(base, off) or b"\xff") for off in follow}
+    owner = {t: off for off, t in was.items() if len(t) > 5}
+    goes = {off: owner[t] for off, h in follow.items() if (t := plain(h)) in owner and t != was[off]}
+    out = {off for off in goes if goes[off] in goes}
+    out |= {goes[off] for off in out}
+    at = {i: off for off in follow for i in refs.get(off, [])}
+    return out | {at[k] for off in out for i in refs.get(off, []) for k in (i - 4, i + 4) if k in at}
+
+
 def changed_strings(hack: bytes, base: bytes, map_text: str) -> list[dict]:
     """Strings the hack words differently, in place or at the new address its pointers lead to. A string that is empty or erased
     and cannot be followed is not reported."""
     out = []
     syms = string_symbols(map_text)
     refs = _references(base, {o for o, _ in syms})
+    follow = {off: h for off, name in syms if (h := _followed(base, hack, off, refs.get(off, []), name))}
+    for off in _swapped(base, follow, refs):
+        del follow[off]
     for off, name in syms:
         if off + 2 > min(len(base), len(hack)):
             continue
         b, h = _bytes_at(base, off), _bytes_at(hack, off)
         if not b:
             continue
-        h = _followed(base, hack, off, refs.get(off, []), name) or h
+        h = follow.get(off) or h
         if b == h:
             continue
         if not h or len(h) < 2 or h[0] == 0xFF:
