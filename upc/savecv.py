@@ -65,9 +65,11 @@ def sector_sizes(sb2: int, sb1: int, pc: int) -> dict:
     return out
 
 
-def load_blocks(raw: bytes, layout: dict) -> tuple[bytes, bytes, bytes]:
+def load_blocks(raw: bytes, layout: dict, tail: dict | None = None) -> tuple[bytes, bytes, bytes] | tuple[bytes, bytes, bytes, bytes]:
     sz = {k: layout[k]["size"] for k in ("SaveBlock2", "SaveBlock1", "PokemonStorage")}
     sizes = sector_sizes(sz["SaveBlock2"], sz["SaveBlock1"], sz["PokemonStorage"])
+    if tail:        # a hack that saves more of one sector: its checksum covers all of it
+        sizes[tail["sector"]] = tail["size"]
     slots = [s for s in (read_slot(raw, 0, sizes), read_slot(raw, 1, sizes)) if s]
     if not slots:
         raise SaveError("no complete, valid save slot found (is this a 128 KB .sav from the right game?)")
@@ -75,6 +77,8 @@ def load_blocks(raw: bytes, layout: dict) -> tuple[bytes, bytes, bytes]:
     sb2 = secs[0][:sz["SaveBlock2"]]
     sb1 = b"".join(secs[i] for i in SB1_IDS)[:sz["SaveBlock1"]]
     pc = b"".join(secs[i] for i in PC_IDS)[:sz["PokemonStorage"]]
+    if tail:
+        return sb2, sb1, pc, secs[tail["sector"]][tail["at"]:tail["at"] + 4 * tail["slots"]]
     return sb2, sb1, pc
 
 
@@ -340,7 +344,8 @@ def _remap_ids(sb1: bytearray, ls: dict, ld: dict, m: dict, report: dict):
 
 def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     ls, ld = m["layout"]["src"], m["layout"]["dst"]
-    sb2s, sb1s, pcs = load_blocks(raw, ls)
+    tail = m["hack"].get("bag_tail")
+    sb2s, sb1s, pcs, more_items = load_blocks(raw, ls, tail) if tail else (*load_blocks(raw, ls), b"")
     report: dict = {"dropped": {}}
     sb2 = bytearray(ld["SaveBlock2"]["size"])
     sb1 = bytearray(ld["SaveBlock1"]["size"])
@@ -407,11 +412,13 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
                                           ("berries", sizes_dst["bag_berries"], "bagPocket_Berries", m["counts"]["src"]["bag_berries"])):
         so = _field(ls, "SaveBlock1", src_name)[0]
         out, k = [], 0
-        for it, q in _slots(sb1s[so:so + n_src * 4], n_src):
+        extra = more_items if sname == "items" else b""
+        for it, q in _slots(sb1s[so:so + n_src * 4] + extra, n_src + len(extra) // 4):
             if it:
                 nit = m["items"].get(str(it), it)
                 if nit:
                     out.append((nit, q))
+        lost += max(0, len(out) - n_dst)
         out = out[:n_dst]
         for i, (it, q) in enumerate(out):
             struct.pack_into("<HH", sb1, off + i * 4, it, q)
@@ -510,6 +517,16 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     report["extra_flag_sectors"] = bool(extra)
     report["hack_vars"], report["hack_flag_bytes"] = len(hv), len(hf)
 
+    modes = m["hack"].get("modes")
+    if modes:           # the answers given at New Game
+        classic = struct.unpack_from("<H", sb1s, modes["modern_at"])[0] != modes["modern_mark"]
+        hard = bool(sb1s[modes["hard_at"]] & modes["hard_bit"])
+        a = fl_d[0] + (modes["classic_flag"] >> 3)
+        bit = 1 << (modes["classic_flag"] & 7)
+        sb1[a] = sb1[a] | bit if classic else sb1[a] & ~bit & 0xFF
+        struct.pack_into("<H", sb1, vr_d[0] + 2 * (modes["difficulty_var"] - 0x4000), modes["hard"] if hard else 1)
+        report["modes"] = ("Classic" if classic else "Modern") + (", Hard" if hard else "")
+
     # --- PC boxes
     bs, bd = _field(ls, "PokemonStorage", "boxes")[0], _field(ld, "PokemonStorage", "boxes")[0]
     pc[0:4] = pcs[0:4]
@@ -546,6 +563,8 @@ def main(argv: list[str]) -> int:
         print("  warning: the map the save was made on is not in the port; the player will start at the game's default place")
     print(f"  hack variables carried: {rep['hack_vars']}, flag bytes: {rep['hack_flag_bytes']}, bag items that did not fit: {rep['items_lost']}")
     print(f"  Hall of Fame carried: {rep['hall_of_fame']}, other ids renumbered: {rep['ids_renumbered_elsewhere']}")
+    if rep.get("modes"):
+        print(f"  battle mode carried: {rep['modes']}")
     names = [n for v in rep["dropped"].values() for n in v]
     unused = [n for n in names if n.startswith(("unused", "filler", "padding", "unk"))]
     real = [n for n in names if n not in unused]

@@ -261,6 +261,39 @@ def detect_extra_flags(rom) -> dict | None:
     return {"first": 0x900, "last": 0x1900, "ram_base": base, "saved_from": 0x38, "sectors": [30, 31], "sector_bytes": 0xFF0}
 
 
+BAG_TAIL_CODE = bytes.fromhex("3120010117480268521800231649cc5cd4545b1ca82bfad1")
+
+
+def detect_bag_tail(rom) -> dict | None:
+    """The J&J item pack's 250 slot Items pocket: 42 slots where FireRed has them, the other 208 behind the PC's last piece, in a
+    sector saved longer than usual (0xF7C bytes)."""
+    return {"sector": 13, "size": 0xF7C, "at": 0x7D0, "slots": 208} if BAG_TAIL_CODE in rom.data else None
+
+
+def detect_modes(rom, tree: Path, game: str) -> dict | None:
+    """The J&J QoL pack's New Game answers: Modern is a mark at SaveBlock1 + 0x11FA, Hard a bit at + 0xF7E. In the port they are a flag
+    (set for Classic) and the difficulty variable."""
+    menu, mark = Path(tree) / "src/upc_battle_mode_menu.c", (0x4A31).to_bytes(4, "little")
+    if not menu.exists() or not any(rom.data.startswith(mark, i) for i in _aligned(rom.data, mark)):
+        return None
+    m = re.search(r"#define UPC_FLAG_CLASSIC_MODE (\w+)", menu.read_text())
+    if not m:
+        return None
+    src = PRELUDE + '#include "constants/flags.h"\n#include "constants/vars.h"\n#include "constants/difficulty.h"\n#include "config/battle.h"\n'
+    src += "".join(f"const unsigned c_{n} = ({v}) + 1;\n" for n, v in (("flag", m[1]), ("var", "B_VAR_DIFFICULTY"), ("hard", "DIFFICULTY_HARD")))
+    asm = _run(["-S"], tree, src, game)
+    got = {x[1]: int(x[2]) - 1 for x in re.finditer(r"^c_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
+    return {"modern_at": 0x11FA, "modern_mark": 0x4A31, "hard_at": 0xF7E, "hard_bit": 1, "classic_flag": got["flag"], "difficulty_var": got["var"], "hard": got["hard"]}
+
+
+def _aligned(data: bytes, word: bytes):
+    i = data.find(word)
+    while i >= 0:
+        if i % 4 == 0:
+            yield i
+        i = data.find(word, i + 1)
+
+
 def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game: str | None = None) -> dict:
     """Everything the save converter needs for one port. `base_tree` is the vanilla source of the game the hack was built on
     (pokefirered or pokeemerald); `tree` is the expansion it is ported into."""
@@ -288,6 +321,7 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
             "trainers": trainer_ids(tree) if src_game == dst_game == "FIRERED" else {},
             "sb3": {"size": sb3.get("size", 0)},
             "hack": {"vars": vars_, "flag_bytes": flag_bytes, "extra_flags": detect_extra_flags(rom),
+                     "bag_tail": detect_bag_tail(rom), "modes": detect_modes(rom, tree, dst_game),
                      "sb3_vars_offset": f3.get("upcHackVars", [0])[0], "sb3_flags_offset": f3.get("upcHackFlags", [0])[0]}}
 
 

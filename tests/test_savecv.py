@@ -189,3 +189,22 @@ def test_extra_flag_sectors_are_read():
     # flag 0x1234: byte 0x1234 >> 3 = 0x246, past the first 0x120, so RAM offset 0x126 from the block, saved offset 0x126 - 0x38
     fb = 0x1234 >> 3
     assert blob[fb - (0x900 >> 3) - 0x38] == ((fb - 0x120 - 0x38) * 7) & 0xFF
+
+
+def test_a_longer_sector_and_the_items_behind_it():
+    """The J&J item pack: 208 more item slots saved behind the PC's last piece."""
+    lay = {"SaveBlock2": {"size": 0xF24}, "SaveBlock1": {"size": 0x3D68}, "PokemonStorage": {"size": 0x83D0}}
+    raw = bytearray(0x20000)
+    for sid in range(14):
+        data = bytearray(savecv.DATA)
+        size = savecv.sector_sizes(0xF24, 0x3D68, 0x83D0)[sid]
+        if sid == 13:
+            size = 0xF7C
+            struct.pack_into("<HH", data, 0x7D0 + 4 * 207, 44, 9)
+        o = sid * savecv.SECTOR
+        raw[o:o + len(data)] = data
+        struct.pack_into("<HHII", raw, o + 0xFF4, sid, savecv.checksum(bytes(data[:size])), savecv.SIG, 5)
+    with pytest.raises(savecv.SaveError):
+        savecv.load_blocks(bytes(raw), lay)
+    *_, tail = savecv.load_blocks(bytes(raw), lay, {"sector": 13, "size": 0xF7C, "at": 0x7D0, "slots": 208})
+    assert savecv._slots(tail, 208)[207] == (44, 9)

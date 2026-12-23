@@ -26,6 +26,12 @@ all show correctly. A synthetic save with a Charizard, a Mewtwo and a Treecko (w
 moves, ability, nickname and trainer memo on the summary screen. `tests/test_savecv.py` covers the Pokémon conversion, stray
 box bytes and the save file checksums.
 
+## The J&J QoL pack
+
+Its saves did not load at all before (24 December 2026): the item pack saves the PC's last sector longer than FireRed does, with 208 more
+item slots behind the PC data, so the sector's checksum covers more bytes. The converter now knows the longer sector, reads all 250 item
+slots, and carries the New Game answers: Classic or Modern (the mark `0x4A31` at SaveBlock1 + 0x11FA) and Hard (bit 0 at + 0xF7E).
+
 ## Not carried
 
 The quest log, people's positions on the current map (they reload), the Battle Tower and link records, and mystery gift data. Save somewhere ordinary,
