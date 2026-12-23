@@ -123,6 +123,9 @@ VALID: dict[str, set[str]] = {}  # constants the target tree defines, set by exp
 def _flag(v: int, rep: dict) -> str:
     if v == 0:
         return "0"
+    from .export_scripts import trainer_flag
+    if t := trainer_flag(v):
+        return t
     n = _name("flags", v, rep, hex(v))
     valid = VALID.get("flags")
     if valid and n not in valid:  # an alias FireRed defines but the expansion does not

@@ -109,9 +109,32 @@ def _const(kind: str, i: int, valid: dict, report: dict) -> str | None:
     return name
 
 
+def add_trainer_slots(trainers: list[dict], tree: Path) -> list[str]:
+    """FireRed has 119 trainers no script of its own uses (the Ruby and Sapphire leftovers, ids 1 to 88 among them), and the
+    expansion leaves them out. They are the first ones a hack fills in, so each with a party gets a constant and a number here;
+    without one, the battle would be against nobody."""
+    p = Path(tree) / "include/constants/opponents_frlg.h"
+    text = p.read_text()
+    m = re.search(r"(#define TRAINERS_COUNT_FRLG\s+)(\d+)", text)
+    most = re.search(r"#define MAX_TRAINERS_COUNT_FRLG\s+(\d+)", text)
+    if not m or not most:
+        return []
+    have, n, new = set(trainer_order(tree)), int(m[2]), []
+    for t in trainers:
+        c = TABLES["trainers"].get(str(t["id"]))
+        if c and c not in have and t["party"] and n + len(new) < int(most[1]):
+            new.append(c)
+    if new:
+        at = text.rindex("\n", 0, text.index("// NOTE: Because each Trainer")) if "// NOTE: Because each Trainer" in text else m.start()
+        text = text[:at] + "".join(f"#define {c:<42} {n + k}\n" for k, c in enumerate(new)) + text[at:]
+        p.write_text(re.sub(r"(#define TRAINERS_COUNT_FRLG\s+)\d+", rf"\g<1>{n + len(new)}", text))
+    return new
+
+
 def export_trainers(trainers: list[dict], tree: Path) -> dict:
     """Write src/data/trainers_frlg.party in `tree`. Returns a report dict."""
     tree = Path(tree)
+    added = add_trainer_slots(trainers, tree)
     valid = {"species": expansion_constants(tree, "species.h", "SPECIES_"),
              "moves": expansion_constants(tree, "moves.h", "MOVE_"),
              "items": expansion_constants(tree, "items.h", "ITEM_")}
@@ -139,5 +162,5 @@ def export_trainers(trainers: list[dict], tree: Path) -> dict:
     out.write_text("\n".join(blocks))
     rep = {k: sorted(map(str, v)) for k, v in report.items()}
     rep.update({"trainers_written": len(blocks) - len(missing), "kept_from_expansion": missing,
-                "skipped_not_in_expansion": len(skipped)})
+                "skipped_not_in_expansion": len(skipped), "slots_added": len(added)})
     return rep

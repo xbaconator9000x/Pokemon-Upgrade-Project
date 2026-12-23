@@ -478,6 +478,14 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     fl_d, vr_d = _field(ld, "SaveBlock1", "flags"), _field(ld, "SaveBlock1", "vars")
     n_flag_bytes = min(fl_s[1], fl_d[1])
     sb1[fl_d[0]:fl_d[0] + n_flag_bytes] = sb1s[fl_s[0]:fl_s[0] + n_flag_bytes]
+    if m.get("trainers"):      # flags 0x500 on: who is beaten, by trainer number, which the port has in another order
+        first, last = 0x500, min(0x800, 8 * n_flag_bytes)
+        for i in range(first, last):
+            sb1[fl_d[0] + (i >> 3)] &= ~(1 << (i & 7)) & 0xFF
+        for old, new in m["trainers"].items():
+            i, j = first + int(old), first + new
+            if i < last and j < last and sb1s[fl_s[0] + (i >> 3)] >> (i & 7) & 1:
+                sb1[fl_d[0] + (j >> 3)] |= 1 << (j & 7)
     n_vars = min(vr_s[1], vr_d[1])
     sb1[vr_d[0]:vr_d[0] + n_vars] = sb1s[vr_s[0]:vr_s[0] + n_vars]
     hv, hf = m["hack"]["vars"], m["hack"]["flag_bytes"]

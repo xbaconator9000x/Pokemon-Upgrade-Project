@@ -209,3 +209,22 @@ def test_a_group_of_new_maps_stays_within_a_signed_byte(tmp_path):
     mine = [k for k in g["group_order"] if "UpcHack" in k]
     assert rep["new_maps"] > 256 and len(mine) == 3 and all(len(g[k]) <= 127 for k in g["group_order"]) and len(g["group_order"]) < 127
     assert sum(len(g[k]) for k in mine) == rep["new_maps"]
+
+
+def test_the_trainers_a_hack_put_in_unused_slots_are_carried(tmp_path):
+    from upc import export, firered
+    for f in ("include/constants", "src/data"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(CACHE / f, tmp_path / f)
+    r = rom("ashgray")
+    rep = export.export_trainers(firered.read_trainers(r), tmp_path)
+    assert rep["slots_added"] > 100
+    order = export.trainer_order(tmp_path)
+    party = (tmp_path / "src/data/trainers_frlg.party").read_text()
+    assert len(order) == len(set(order)) <= 768 and all(f"=== {c} ===" in party for c in order)
+    assert "#define TRAINERS_COUNT_FRLG" in (tmp_path / "include/constants/opponents_frlg.h").read_text()
+    from upc import savemap
+    ids = savemap.trainer_ids(tmp_path)
+    assert len(set(ids.values())) == len(ids) > 730
+    from upc.export_scripts import trainer_flag
+    assert trainer_flag(0x567) == "TRAINER_FLAGS_START + " + export.TABLES["trainers"][str(0x67)]

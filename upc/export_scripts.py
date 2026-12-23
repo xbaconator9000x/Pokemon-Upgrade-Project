@@ -45,6 +45,12 @@ LABEL_RE = re.compile(r"^([A-Za-z_]\w*)::?\s*(?:@.*)?$")
 TOKEN_RE = re.compile(r"[A-Za-z_]\w*")
 
 
+def trainer_flag(v: int) -> str | None:
+    """Flags 0x500 on say which trainers are beaten, by number, and the expansion numbers the trainers differently."""
+    n = FRTABLES["trainers"].get(str(v - 0x500)) if 0x500 < v < 0x800 else None
+    return f"TRAINER_FLAGS_START + {n}" if n else None
+
+
 def camel_to_upper(s: str) -> str:
     s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
     return re.sub(r"[^A-Za-z0-9]+", "_", s).upper().strip("_")
@@ -397,6 +403,8 @@ class Plan:
             n = self.T["vars"].get(str(v))
             return n if n in self.valid["vars"] else None
         if arg in FLAG_ARGS and cmd in FLAG_COMMANDS:
+            if t := trainer_flag(v):
+                return t
             n = self.T["flags"].get(str(v))
             if n is None:
                 return None

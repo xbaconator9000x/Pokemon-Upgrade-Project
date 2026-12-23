@@ -150,6 +150,15 @@ def id_maps(rom, tree: Path, game: str = "FIRERED") -> dict:
     return out
 
 
+def trainer_ids(tree: Path) -> dict:
+    """{FireRed's trainer number: the port's}: the flags that say who is beaten go by these."""
+    from .export import TABLES
+
+    text = (Path(tree) / "include/constants/opponents_frlg.h").read_text(errors="ignore")
+    new = {m[1]: int(m[2]) for m in re.finditer(r"#define (TRAINER_\w+)\s+(\d+)\s*$", text, re.M)}
+    return {i: new[c] for i, c in TABLES["trainers"].items() if c in new and i != "0"}
+
+
 def map_ids(tree: Path, game: str = "FIRERED") -> dict:
     """{"g.n": [group, num]}: where each of the hack's maps (by its group and number there) is in the port. A FireRed map keeps
     FireRed's constant (the expansion may rename it); a hack's own map is MAP_UPC_MAP_<group>_<num>. In an Emerald port the
@@ -276,6 +285,7 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
             "daycare": {"src": daycare_layout(base_tree, src_game), "dst": daycare_layout(tree, dst_game)},
             "probe": {"src": probe(base_tree, src_game), "dst": probe(tree, dst_game)},
             "species": maps["species"], "items": maps["items"], "moves": maps["moves"],
+            "trainers": trainer_ids(tree) if src_game == dst_game == "FIRERED" else {},
             "sb3": {"size": sb3.get("size", 0)},
             "hack": {"vars": vars_, "flag_bytes": flag_bytes, "extra_flags": detect_extra_flags(rom),
                      "sb3_vars_offset": f3.get("upcHackVars", [0])[0], "sb3_flags_offset": f3.get("upcHackFlags", [0])[0]}}
