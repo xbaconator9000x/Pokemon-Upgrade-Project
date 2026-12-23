@@ -720,6 +720,7 @@ class Linker:
         self.wrappers: set[str] = set()
         self.calls: set[str] = set()              # port functions named
         self.refused: dict[int, str] = {}
+        self.reach: dict[int, int] = {}           # data a routine works from -> how far it goes from there
         self.known_scripts: set[int] = set()      # where the maps' scripts begin
         self.scripts: set[int] = set()            # the hack's scripts the routines start
         self.own: dict[str, str] = {}             # routines written out in C: label -> text
@@ -817,7 +818,8 @@ class Linker:
                 if o < 0x760000 and self.d[o:o + 16] == self.base[o:o + 16] and not self.text_size(o):
                     raise Refused(f"uses FireRed's data at {v:#x}")
                 need.append(("data", o))
-                return f"UpcData_{v:08X}", ("dat", v)
+                self._reaches(v, v)
+                return f"UpcData_{v:08X}", ("dat", v, v)
             if top in (2, 3):
                 name, kind_ = self.ram_symbol(v)
                 return name, kind_ or (("own", v) if name.startswith("gUpcHackRam_") else None)
@@ -857,7 +859,7 @@ class Linker:
                             raise Refused("passes the save data on")
                     if callee in ("memset", "memcpy") and regs[0] and regs[0][0] == "own" and not (regs[2] and regs[2][0] == "#" and regs[2][1] <= 64):
                         raise Refused("fills a block of the hack's own memory")      # only the variables it names have room in the port
-                    if callee == "ScriptContext_SetupScript" and regs[0] and regs[0][0] == "dat":      # starts one of the hack's scripts
+                    if callee == "ScriptContext_SetupScript" and regs[0] and regs[0][0] == "dat" and regs[0][1] == regs[0][2]:      # starts one of the hack's scripts
                         v = regs[0][1]
                         lit_syms[came[0]] = f"UpcScript_{v:08X}"
                         while ("data", v - ROM) in need:
@@ -932,7 +934,9 @@ class Linker:
                 elif op == 5:                                        # cmp
                     pass
                 elif op == 6:
-                    regs[h >> 8 & 7] = self._sum(regs[h >> 8 & 7], ("#", h & 255))
+                    regs[h >> 8 & 7] = r_ = self._sum(regs[h >> 8 & 7], ("#", h & 255))
+                    if r_ and r_[0] == "dat":
+                        self._reaches(r_[2], r_[1])
                 elif op == 7:
                     regs[h >> 8 & 7] = self._sum(regs[h >> 8 & 7], ("#", -(h & 255)))
                 elif op == 0:
@@ -969,8 +973,20 @@ class Linker:
         uses = {i[1] for i in ins.values() if i[0] == "bl"} | set(lit_syms.values())
         return {"ins": ins, "lits": lits, "syms": lit_syms, "tables": tables, "uses": uses}
 
+    def _reaches(self, base: int, at: int) -> None:
+        """A routine works from the address `base` and uses what is at `at`. Compilers put many tables behind one address, so all
+        in between, and the table there, has to stay where it is."""
+        t, o = self.targets(), at - ROM
+        i = bisect.bisect_right(t, o)
+        end = t[i] if i < len(t) else len(self.d)
+        if 0 <= at - base < 0x1000:
+            self.reach[base - ROM] = max(self.reach.get(base - ROM, 0), min(end, o + 0x800) - (base - ROM))
+
     @staticmethod
     def _sum(a, b, minus: bool = False):
+        for x, y in ((a, b), (b, a)):
+            if x and x[0] == "dat":
+                return ("dat", x[1] + y[1], x[2]) if y and y[0] == "#" and y[1] < 0x1000 else x       # an index: still in that table
         for x, y in ((a, b), (b, a)):
             if x and x[0] in LAYOUT:
                 if y and y[0] in LAYOUT:
@@ -1007,6 +1023,8 @@ class Linker:
                     raise Refused("changes the save pointer")
                 regs[rd] = (POINTER[b[0]], 0)
                 return
+            if b and b[0] == "dat":
+                self._reaches(b[2], b[1] + imm)
             addr = (b[0], b[1] + imm if b[1] is not None else None) if b and b[0] in LAYOUT else None
         if addr:
             kind_, off = addr
@@ -1057,7 +1075,7 @@ class Linker:
             t = self.targets()
             i = bisect.bisect_right(t, o)
             size = (t[i] if i < len(t) else len(self.d)) - o
-            size = self.known.get(o, lz_size(self.d, o) or size)
+            size = max(self.known.get(o, lz_size(self.d, o) or size), self.reach.get(o, 0))
             if size > MAX_DATA and o not in self.known:
                 raise Refused(f"uses a table of unknown size at {ROM + o:#x}")
         syms: dict[int, str] = {}
@@ -1133,7 +1151,8 @@ class Linker:
                     if count > MAX_CODE:
                         raise Refused("too long")
                 else:
-                    if x in objs or x in self.objects:
+                    have = objs.get(x) or self.objects.get(x)
+                    if have and have["size"] >= self.reach.get(x, 0) or have and self.text_size(x):
                         continue
                     objs[x] = self.data(x, need)
                     total += 0 if x in self.known else objs[x]["size"]
