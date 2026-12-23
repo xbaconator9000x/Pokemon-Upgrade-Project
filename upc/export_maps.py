@@ -12,6 +12,7 @@ import json
 import re
 from pathlib import Path
 
+from . import firered
 from .export import TABLES as FRTABLES
 from .rom import Rom
 
