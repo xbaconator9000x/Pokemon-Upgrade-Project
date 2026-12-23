@@ -419,9 +419,11 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if nm == "NullFieldSpecial" and native.special_helper(rom, v) == "UPC_DYN_MULTI" and name == "special":
                     res.count("dyn_multichoice_option")
                     return "\t@upc-dynmulti"   # joined with its setvar/loadword by _dynamic_multichoice
-                if nm == "NullFieldSpecial" and (helper := native.special_helper(rom, v)):
+                if nm in ("NullFieldSpecial", "UnnamedSpecial") and (helper := native.special_helper(rom, v)):
                     # a slot FireRed leaves empty, filled by the hack: installed by export_scripts.install_helpers
                     res.count("special_hack_helper")
+                    if helper == "UpcRaidIntro":
+                        return "\tcall UpcEventScript_RaidIntro"   # data/scripts/upc_raids.inc, asks and waits by itself
                     out_args.append(helper)
                     i += 1
                     continue
@@ -817,6 +819,8 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         if line and "\tnop @ UNMAPPED special" in line and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
             out += _screen_done(cmds, i + 2)       # nothing would ever end the wait
             i += 1
+        if line == "\tcall UpcEventScript_RaidIntro" and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+            i += 1
         # these two FireRed specials were followed by `waitstate`; the expansion's replacements wait by themselves
         if c["name"] == "special" and "special_id" in c["args"] and specials.fr_name(c["args"]["special_id"]) in WAITS_ITSELF \
                 and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
@@ -856,6 +860,8 @@ def unread_code(rom: Rom, c: dict) -> bool:
                     or native_constant_result(rom, addr) is not None or relink.entry(addr))
     if c["name"] in ("special", "specialvar") and "special_id" in c["args"]:
         v = c["args"]["special_id"]
+        if native.special_helper(rom, v) in ("UpcRaidReward", "UpcRaidIntro"):
+            return True                                                                     # leaves its own item in VAR_0x8000
         addr = relink.special_address(rom, v)
         nm = specials.fr_name(v)
         return addr is not None and not (nm and specials.to_expansion(nm)) and not native.special_helper(rom, v) and not relink.special(rom, v)

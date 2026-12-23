@@ -8,6 +8,8 @@ import re
 import struct
 from pathlib import Path
 
+from . import raids
+
 # ---- memory the scripts name by address ---------------------------------------------------------------------------------------
 # FireRed 1.0 address -> the port's symbol, for data both games lay out the same way
 _SPECIAL = {0x020370B8 + 2 * i: "gSpecialVar_" + n for i, n in enumerate(
@@ -139,7 +141,7 @@ SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_
 # CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
 CFRU_SPECIALS = {0x0F: "UpcCfruAddEv", 0x10: "UpcCfruSetIv", 0x13: "UpcCfruFriendship", 0x16: "UpcCfruSetSpecies", 0x17: "UpcCfruSetMove", 0x64: "UpcCfruSetStatus", 0xAF: "UpcCfruDismount",
                  0xB2: "UpcCfruTypeInParty", 0xCC: "UpcCfruDracoMeteor", 0x101: "UpcCfruCanFly", 0x10A: "UpcCfruCanCut", 0x10B: "UpcCfruCanSmash", 0x10C: "UpcCfruCanPush",
-                 0x115: "UpcCfruNoRaid", 0x12C: "UpcCfruPhrase", 0x14: "UpcCfruSetBall", 0x46: "UpcTimerStart", 0x47: "UpcTimerHalt", 0x48: "UpcTimerResume",
+                 **raids.SPECIALS, 0x12C: "UpcCfruPhrase", 0x14: "UpcCfruSetBall", 0x46: "UpcTimerStart", 0x47: "UpcTimerHalt", 0x48: "UpcTimerResume",
                  0x49: "UpcTimerStop", 0x4A: "UpcTimerValue", 0x4B: "UpcTimerStop", 0x4D: "UpcTimerReached", 0x4E: "UpcTimerHalt", 0x4F: "UpcTimerResume",
                  0x50: "UpcTimerToVar", 0x61: "UpcTimerFromVar", 0x52: "UpcFacilityPickTrainer", 0x53: "UpcFacilityIntroText", 0xD1: "UpcSetFollower"}
 # helpers that end by continuing the script themselves keep the script's waitstate
@@ -704,7 +706,6 @@ void UpcCfruPhrase(void)
     DoNamingScreen(NAMING_SCREEN_CODE, gStringVar1, 0, 0, 0, CB2_ReturnToFieldContinueScript);
 }
 """,
-    "UpcCfruNoRaid": "\n// special 0x115: raid dens are not carried, so none is ever open\nvoid UpcCfruNoRaid(void)\n{\n    gSpecialVar_Result = FALSE;\n}\n",
     "UpcShinyCount": """
 // the public shiny counter: the next VAR_0x8003 & 0xFF Pokemon made are shiny; a high byte says which of them (bit 0: the last one)
 EWRAM_DATA u16 gUpcShinyCount = 0;

@@ -55,6 +55,10 @@ def collect(tree: Path) -> tuple[list[int], list[int]]:
                             flag_bytes.add(n >> 3)
                         elif k == "var" and VAR_LO <= n <= VAR_HI:
                             vars_.add(n)
+    raids = tree / "src/upc_raids.c"         # one flag for each raid den (upc.raids)
+    m = re.search(r"UPCFLAGS|^// flags kept with the hack's own: (0x\w+) to (0x\w+)", raids.read_text(), re.M) if raids.exists() else None
+    if m and m[1]:
+        flag_bytes.update(range(int(m[1], 16) >> 3, (int(m[2], 16) >> 3) + 1))
     cfg = tree / "include/config/item.h"     # a variable the port itself needs a place for (export_rules.set_repel_prompt)
     m = re.search(r"^#define VAR_LAST_REPEL_LURE_USED\s+(0x7E\w+)", cfg.read_text(), re.M) if cfg.exists() else None
     if m:

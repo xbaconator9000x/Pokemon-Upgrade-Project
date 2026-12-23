@@ -17,7 +17,8 @@ def test_numbers():
     rr = c.read_battle_flags((ROMS / "radicalred.gba").read_bytes())
     assert rr["NO_RUNNING"] == 0x903 and rr["DISABLE_BAG"] == 0x915             # the published numbers
     un = c.read_battle_flags((ROMS / "unbound.gba").read_bytes())
-    assert len(un) == 47 and un["NO_CATCHING"] == 0x8E2 and un["NO_CATCHING_AND_RUNNING"] == 0x26B
+    assert un["NO_CATCHING"] == 0x9F8 and un["NO_CATCHING_AND_RUNNING"] == 0x8E2 and un["WILD_CUSTOM_MOVES"] == 0x26B and un["RAID_BATTLE"] == 0x2FE
+    assert "DYNAMAX_BATTLE" not in un and un["TWO_OPPONENTS"] == 0x9F4
     assert c.read_battle_flags((ROMS / "odyssey.gba").read_bytes()) == {}
 
 
@@ -26,7 +27,7 @@ def test_apply(tmp_path, name):
     p = ROMS / f"{name}.gba"
     if not p.exists() or not CACHE.exists():
         pytest.skip("no ROM or expansion cache")
-    for f in ("src/event_data.c", "src/battle_script_commands.c", "src/battle_util.c", "src/pokemon.c", "src/wild_encounter.c", "src/battle_main.c",
+    for f in ("src/event_data.c", "src/battle_script_commands.c", "src/battle_util.c", "src/pokemon.c", "src/wild_encounter.c", "src/battle_main.c", "src/battle_message.c",
               "src/script_pokemon_util.c", "include/config/battle.h", "include/config/wild_encounter.h", "include/config/pokemon.h", "include/constants/flags_frlg.h",
               "include/constants/flags.h"):
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)

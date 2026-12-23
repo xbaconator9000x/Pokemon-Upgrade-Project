@@ -6,7 +6,8 @@ engine clears them when the battle ends. The expansion has nearly all of these r
 
 Every game numbers the flags its own way. The numbers are read from the table CFRU's end of battle code clears them with
 (gEndBattleFlagClearTable), whose order is fixed by the source; Radical Red's table holds the numbers of CFRU's published config,
-which confirms the order."""
+which confirms the order. A game built without some of the features has a shorter table (Unbound), so there the names are pinned by
+the flags CFRU's own raid routines use, and checked against the catching and running code."""
 from __future__ import annotations
 
 import re
@@ -32,16 +33,67 @@ CONFIG = {"INVERSE": ("battle.h", "B_FLAG_INVERSE_BATTLE"), "SKY_BATTLE": ("batt
           "NO_CATCHING": ("wild_encounter.h", "WE_FLAG_NO_CATCHING"), "NO_RUNNING": ("wild_encounter.h", "WE_FLAG_NO_RUNNING"),
           "DOUBLE_WILD_BATTLE": ("wild_encounter.h", "WE_FLAG_FORCE_DOUBLE_WILD"), "SMART_WILD": ("wild_encounter.h", "WE_SMART_WILD_AI_FLAG"),
           "SHINY_CREATION": ("pokemon.h", "P_FLAG_FORCE_SHINY")}
-PATCHED = ("NO_CATCHING_AND_RUNNING", "ALWAYS_CATCHABLE", "WILD_CUSTOM_MOVES", "HIDDEN_ABILITY", "DISABLE_BAG")
+PATCHED = ("NO_CATCHING_AND_RUNNING", "ALWAYS_CATCHABLE", "WILD_CUSTOM_MOVES", "HIDDEN_ABILITY", "DISABLE_BAG", "SCALE_WILD_BOSS_LEVEL", "LEGENDARY_APPEARED_STRING",
+           "RAID_BATTLE", "RAID_BATTLE_NO_FORCE_END", "START_WITH_RAID_SHIELDS")
 
 
 def _is_flag(v: int) -> bool:
     return 0x20 < v < 0x1900
 
 
+def _constants(data: bytes, at: int, size: int) -> list[int]:
+    """The flag numbers a routine loads from its literal pools, in the order it uses them."""
+    out = []
+    for o in range(at, at + size, 2):
+        h = struct.unpack_from("<H", data, o)[0]
+        if h >> 11 == 9:                                    # ldr rN, [pc, #n]
+            v = struct.unpack_from("<I", data, ((o + 4) & ~3) + (h & 0xFF) * 4)[0]
+            if _is_flag(v) and v not in out:
+                out.append(v)
+    return out
+
+
+def _anchors(data: bytes) -> dict[str, int]:
+    """Flags named by what CFRU's raid specials do with them: 0x118 (start the battle) sets RAID_BATTLE and asks for DOUBLE_WILD_BATTLE
+    and TAG_BATTLE, 0x117 (make the Pokemon) sets HIDDEN_ABILITY and clears WILD_CUSTOM_MOVES."""
+    from . import native
+    table = native._u32(data, native.SPECIAL_TABLE_LITERAL) - 0x08000000
+    if not 0 < table < len(data) - 0x118 * 4 - 4:
+        return {}
+    out = {}
+    for n, names, size in ((0x118, ("RAID_BATTLE", "DOUBLE_WILD_BATTLE", "TAG_BATTLE"), 0x70), (0x117, ("HIDDEN_ABILITY", "WILD_CUSTOM_MOVES"), 0x60)):
+        p = native._u32(data, table + 4 * n) - 0x08000001
+        if not 0x700000 < p < len(data) - 0x200:
+            return {}
+        got = _constants(data, p, size)
+        if len(got) < len(names):
+            return {}
+        out.update(zip(names, got))
+    return out
+
+
+def name_flags(run: tuple[int, ...], anchors: dict[str, int]) -> dict[str, int]:
+    """Name the numbers of a clear table that lacks some of the source's features, from the ones the code gives away. The order is
+    fixed, so a number sits between the same neighbours; where features are missing between two anchors the first one's count is
+    kept, and a name that would land on or past the next anchor is not given out."""
+    pos = {FULL.index(n): run.index(f) for n, f in anchors.items() if f in run}
+    if len(pos) != len(anchors) or [pos[k] for k in sorted(pos)] != sorted(pos.values()):
+        return {}
+    marks = sorted((i, k) for k, i in pos.items())
+    out = {}
+    for i, f in enumerate(run[:marks[-1][0] + 2]):          # TWO_OPPONENTS closes the table, right after TAG_BATTLE
+        left = [m for m in marks if m[0] <= i]
+        right = next((m for m in marks if m[0] > i), None)
+        k = left[-1][1] + i - left[-1][0] if left else marks[0][1] - (marks[0][0] - i)
+        if 0 <= k < (right[1] if right else len(FULL)) and not (FULL[k] == "DYNAMAX_BATTLE"):
+            out[FULL[k]] = f
+    return out
+
+
 def read_battle_flags(data: bytes) -> dict[str, int]:
     """{CFRU flag name (without FLAG_): number} for a CFRU ROM, {} otherwise."""
     lit = struct.pack("<I", FLAG_CLEAR)
+    anchors = _anchors(data)
     at = data.find(lit, 0x760000)
     while at >= 0:
         for k in (-8, -4, 4, 8):
@@ -51,9 +103,15 @@ def read_battle_flags(data: bytes) -> dict[str, int]:
             v = struct.unpack_from(f"<{len(FULL) + 1}H", data, t - 0x08000000)
             if v[:7] == (0x905, 0x90A, 0x900, 0x901, 0x902, 0x903, 0x904):
                 return {n: f for n, f in PUBLIC.items() if f in v[:28]}
-            full = v[:len(FULL)]
-            if all(map(_is_flag, full)) and len(set(full)) == len(full) and _next_to(data, full[4], full[6]):
-                return dict(zip(FULL, full))
+            run = []
+            for f in v:
+                if not _is_flag(f) or f in run:
+                    break
+                run.append(f)
+            if anchors and len(run) > 20 and (got := name_flags(tuple(run), anchors)) \
+                    and _next_to(data, got.get("NO_CATCHING", 0), got.get("NO_CATCHING_AND_RUNNING", 0)) \
+                    and _next_to(data, got.get("NO_RUNNING", 0), got.get("NO_CATCHING_AND_RUNNING", 0)):
+                return got
         at = data.find(lit, at + 1)
     return {}
 
@@ -65,6 +123,31 @@ def _next_to(data: bytes, a: int, b: int) -> bool:
         if at % 4 == 0 and any(struct.unpack_from("<I", data, at + k)[0] == b for k in (4, 8, 12) if at + k + 4 <= len(data)):
             return True
     return False
+
+
+def _scripted_mon(rom: Rom, tree: Path, c: dict[str, str]) -> str:
+    from . import firered
+    from .export_text import _maps
+    out = ""
+    if "WILD_CUSTOM_MOVES" in c:
+        mv = _maps(rom, tree)[1]
+        names = [mv(i) or "0" for i in range(firered.move_count(rom))]
+        out += ("// UPC: the script chose its moves: VAR_0x8000 on, in the hack's numbers; 0xFFFF leaves a slot alone\n"
+                f"static const u16 sUpcMoveNumbers[] = {{{', '.join(names)}}};\n\nstatic void UpcGiveCustomMoves(struct Pokemon *mon)\n{{\n"
+                "    const u16 *moves = &gSpecialVar_0x8000;\n    u32 i;\n\n"
+                f"    if (!FlagGet({c['WILD_CUSTOM_MOVES']}))\n        return;\n"
+                "    for (i = 0; i < MAX_MON_MOVES; i++)\n        if (moves[i] != 0xFFFF)\n"
+                "            SetMonMoveSlot(mon, moves[i] < ARRAY_COUNT(sUpcMoveNumbers) ? sUpcMoveNumbers[moves[i]] : MOVE_NONE, i);\n}\n\n")
+    if "SCALE_WILD_BOSS_LEVEL" in c:
+        out += ("// UPC: a boss that keeps up with the team: one level above the average of the Pokemon within five levels of the strongest\n"
+                "static u32 UpcScaledBossLevel(u32 level)\n{\n    u32 i, best = 0, sum = 0, n = 0;\n\n"
+                f"    if (!FlagGet({c['SCALE_WILD_BOSS_LEVEL']}))\n        return level;\n"
+                "    for (i = 0; i < PARTY_SIZE; i++)\n        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE && GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG)\n"
+                "            best = max(best, GetMonData(&gPlayerParty[i], MON_DATA_LEVEL));\n"
+                "    for (i = 0; i < PARTY_SIZE; i++)\n    {\n        u32 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG), l = GetMonData(&gPlayerParty[i], MON_DATA_LEVEL);\n\n"
+                "        if (species == SPECIES_NONE || species == SPECIES_EGG || best - l > 5)\n            continue;\n        sum += l;\n        n++;\n    }\n"
+                "    if (n != 0 && level < sum / n + 1)\n        level = sum / n + 1;\n    return min(level, MAX_LEVEL);\n}\n\n")
+    return out
 
 
 def export_battle_flags(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
@@ -117,14 +200,17 @@ def export_battle_flags(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
              "    if (GetSpeciesAbility(species, 1))\n        SetBoxMonData(boxMon, MON_DATA_ABILITY_NUM, &value);\n"
              f"    if (trainerId.method == OT_ID_PLAYER_ID && FlagGet({c['HIDDEN_ABILITY']}) && GetSpeciesAbility(species, 2)) // UPC: gifts and wild Pokemon\n"
              "    {\n        value = 2;\n        SetBoxMonData(boxMon, MON_DATA_ABILITY_NUM, &value);\n    }\n}\n")])
-    if "WILD_CUSTOM_MOVES" in c:
-        edit("WILD_CUSTOM_MOVES", "src/wild_encounter.c", [
-            ("    GiveMonInitialMoveset(&gParties[B_TRAINER_OPPONENT_A][0]);\n}\n",
-             "    GiveMonInitialMoveset(&gParties[B_TRAINER_OPPONENT_A][0]);\n"
-             f"    if (FlagGet({c['WILD_CUSTOM_MOVES']})) // UPC: the script chose its moves (VAR_0x8000 on, 0xFFFF leaves a slot alone)\n    {{\n"
-             "        const u16 *moves = &gSpecialVar_0x8000;\n        u32 i;\n\n"
-             "        for (i = 0; i < MAX_MON_MOVES; i++)\n            if (moves[i] != 0xFFFF)\n"
-             "                SetMonMoveSlot(&gParties[B_TRAINER_OPPONENT_A][0], moves[i], i);\n    }\n}\n")])
+    if "WILD_CUSTOM_MOVES" in c or "SCALE_WILD_BOSS_LEVEL" in c:
+        edit("WILD_CUSTOM_MOVES", "src/script_pokemon_util.c", [      # `setwildbattle` makes its Pokemon here
+            ("void CreateScriptedWildMon(enum Species species, u8 level, enum Item item)\n{\n    u8 heldItem[2];\n",
+             _scripted_mon(rom, tree, c) + "void CreateScriptedWildMon(enum Species species, u8 level, enum Item item)\n{\n    u8 heldItem[2];\n\n"
+             + ("    if (level != 0)\n        level = UpcScaledBossLevel(level);\n" if "SCALE_WILD_BOSS_LEVEL" in c else "")),
+            ("    GiveMonInitialMoveset(&gParties[B_TRAINER_OPPONENT_A][0]);\n",
+             "    GiveMonInitialMoveset(&gParties[B_TRAINER_OPPONENT_A][0]);\n" + ("    UpcGiveCustomMoves(&gParties[B_TRAINER_OPPONENT_A][0]);\n" if "WILD_CUSTOM_MOVES" in c else ""))])
+    if "LEGENDARY_APPEARED_STRING" in c:
+        edit("LEGENDARY_APPEARED_STRING", "src/battle_message.c", [
+            ("            else if (gBattleTypeFlags & BATTLE_TYPE_LEGENDARY)\n",
+             f"            else if (gBattleTypeFlags & BATTLE_TYPE_LEGENDARY || FlagGet({c['LEGENDARY_APPEARED_STRING']}))\n")])
     clears = "".join(f"    FlagClear({c[n]}); // {n}\n" for n in c)
     edit("cleared after a battle", "src/battle_main.c", [
         ("static void ReturnFromBattleToOverworld(void)\n{\n", "// UPC: the battle rules a script set last for one battle\nstatic void UpcClearBattleFlags(void)\n{\n" + clears

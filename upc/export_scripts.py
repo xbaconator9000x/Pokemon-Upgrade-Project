@@ -1645,6 +1645,18 @@ def _fr_table(tree: Path, header: str, prefix: str, kind: str, count: int) -> st
     return ", ".join(res(i) or "0" for i in range(count))
 
 
+RAIDS: dict = {}            # what raids.install found, for the report
+
+
+def _define_specials(tree: Path, names: list[str]) -> None:
+    sp = tree / "data/specials.inc"
+    text = sp.read_text()
+    for n in names:
+        if not re.search(rf"\b{n}\b", text):
+            text = text.rstrip("\n") + f"\n\tdef_special {n}\n"
+    sp.write_text(text)
+
+
 def install_helpers(tree: Path, rom=None) -> list[str]:
     """Add the small C helpers the translated scripts call (only the ones some script does)."""
     tree = Path(tree)
@@ -1659,8 +1671,17 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         used.insert(0, "UpcFacilityPickTrainer")   # holds the code the other facility helpers share
     if any(n.startswith("UpcAsh") and n != "UpcAshCommon" for n in used):
         used.insert(0, "UpcAshCommon")   # the scratch Pokemon and the number conversions the Ash Gray helpers share
+    raid = []
+    if rom is not None and "UpcRaid" in text_all:
+        from . import raids
+        rep = raids.install(tree, rom)
+        if "skipped" not in rep:
+            raid = sorted({*raids.SPECIALS.values(), "UpcRaidShowMon", "UpcRaidPartners", "UpcRaidTakePartner"})
+            _define_specials(tree, raid)
+        RAIDS.clear()
+        RAIDS.update(rep)
     if not used and not more:
-        return []
+        return raid
     body = "".join(HELPERS[n] for n in used)
     head = HELPER_HEAD
     if "UpcFacilityPickTrainer" in used and rom is not None:
@@ -1684,17 +1705,12 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
     heap = tree / "include/malloc.h"
     if heap.exists():         # the helpers' and the relinked code's own variables: Emerald's heap size instead of the expansion's slightly larger one
         heap.write_text(heap.read_text().replace("#define HEAP_SIZE 0x1C500", "#define HEAP_SIZE 0x1C000"))
-    sp = tree / "data/specials.inc"
-    text = sp.read_text()
-    for n in used:
-        if n not in text and n != "UpcAshCommon":
-            text = text.rstrip("\n") + f"\n\tdef_special {n}\n"
-    sp.write_text(text)
+    _define_specials(tree, [n for n in used if n != "UpcAshCommon"])
     if "UpcTrainerFromVar" in used:
         _hook_trainer_var(tree)
     if "UpcSetFollower" in used:
         _enable_npc_followers(tree)
-    return used
+    return used + raid
 
 
 def _facility_objects(tree: Path) -> None:
