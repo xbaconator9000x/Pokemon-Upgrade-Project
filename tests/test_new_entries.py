@@ -1,4 +1,5 @@
 """Names shortened to fit the ROM, forms told apart, and the moves, items and species that are the hack's own."""
+import json
 import shutil
 from pathlib import Path
 
