@@ -1,7 +1,7 @@
 {
  "AbilityBattleEffects": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "difficulty mode",
+  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "calls": [
    "AI_TypeCalc+0x6c4",
    "AI_TypeCalc+0x6c6",
@@ -14,7 +14,7 @@
   ],
   "cfru": [],
   "ext_refs": 14,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "ram": [
    "gActiveBattler",
    "gBattleControllerExecFlags",
@@ -25,10 +25,11 @@
   "target": [
    "0xf52044"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "AddTextPrinterParameterized3": {
-  "area": "no CFRU annotation",
+  "area": "difficulty mode",
+  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "calls": [
    "AddTextPrinterParameterized3+0xc",
    "AddTextPrinterParameterized4+0xc",
@@ -36,7 +37,7 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -45,17 +46,18 @@
   "target": [
    "0xf5245c"
   ],
-  "verdict": "unread"
+  "verdict": "gap"
  },
  "AddTextPrinterParameterized4": {
-  "area": "no CFRU annotation",
+  "area": "difficulty mode",
+  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "calls": [
    "AddTextPrinterParameterized4+0xc",
    "Random"
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -64,7 +66,7 @@
   "target": [
    "0xf524a0"
   ],
-  "verdict": "unread"
+  "verdict": "gap"
  },
  "AnimTask_DragonDanceWaver": {
   "area": "no CFRU annotation",
@@ -945,7 +947,8 @@
   "verdict": "gap"
  },
  "IsRunningFromBattleImpossible": {
-  "area": "battle, monsters and field",
+  "area": "difficulty mode",
+  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "calls": [
    "AI_TypeCalc+0x144",
    "AI_TypeCalc+0x2f4",
@@ -960,7 +963,7 @@
    "IsRunningFromBattleImpossible"
   ],
   "ext_refs": 14,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "ram": [
    "gActiveBattler",
    "gBattleControllerExecFlags",
@@ -970,11 +973,11 @@
   "target": [
    "0xf521b0"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "ItemBattleEffects": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "difficulty mode",
+  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "calls": [
    "AddTextPrinterParameterized3+0xc",
    "AddTextPrinterParameterized4+0xc",
@@ -984,7 +987,7 @@
   ],
   "cfru": [],
   "ext_refs": 9,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -993,7 +996,7 @@
   "target": [
    "0xf523d4"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "ItemId_GetPrice": {
   "area": "difficulty mode",
@@ -1866,7 +1869,8 @@
   "verdict": "engine"
  },
  "UproarWakeUpCheck": {
-  "area": "tiers and Camomons",
+  "area": "difficulty mode",
+  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "calls": [
    "AI_TypeCalc+0x144",
    "AI_TypeCalc+0x2f4",
@@ -1885,7 +1889,7 @@
    "GiveRandomFrontierMonByTier"
   ],
   "ext_refs": 28,
-  "note": "Unbound's Battle Tower tier bans and Camomons rule set",
+  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
   "ram": [
    "gActiveBattler",
    "gBattleMons",
