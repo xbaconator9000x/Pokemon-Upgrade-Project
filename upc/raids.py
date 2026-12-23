@@ -350,12 +350,15 @@ u16 UpcRaidPartners(void)
         StringCopy(names[n], sRaidPartners[i].name);
         sRaidOffer[n++] = i;
     }
+    if (n == 0)
+        StringCopy(gStringVar1, GetSpeciesName(sRaidSpecies));
     return n;
 }
 
 void UpcRaidTakePartner(void)
 {
     sRaidPartner = gSpecialVar_Result < 3 ? sRaidPartners[sRaidOffer[gSpecialVar_Result]].ids[sRaidStars] : 0;
+    StringCopy(gStringVar1, GetSpeciesName(sRaidSpecies)); // the scripts name it from here on
 }
 
 static void GiveHiddenAbility(struct Pokemon *mon, u32 ability)
