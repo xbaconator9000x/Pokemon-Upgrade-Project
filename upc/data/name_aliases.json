@@ -105,5 +105,13 @@
 "kangaskanite": "ITEM_KANGASKHANITE",
 "bugmem": "ITEM_BUG_MEMORY",
 "icemem": "ITEM_ICE_MEMORY"
+},
+"abilities": {
+"neutralizegas": "ABILITY_NEUTRALIZING_GAS",
+"electromrphosis": "ABILITY_ELECTROMORPHOSIS",
+"wanderingsoul": "ABILITY_WANDERING_SPIRIT",
+"valiantshield": "ABILITY_DAUNTLESS_SHIELD",
+"alchemicpower": "ABILITY_POWER_OF_ALCHEMY",
+"oddmedicine": "ABILITY_CURIOUS_MEDICINE"
 }
 }

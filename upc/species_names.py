@@ -239,6 +239,8 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
             continue
         known = _tree_names([f for f in files if f.exists()], head, name, kind)
         r = rep[kind] = {"hack": len(names), "matched": 0, "renumbered": [], "unmatched": [], "shortened": []}
+        if kind == "abilities":
+            names = {i: nm for i, nm in names.items() if i < 256}           # an ability number is a byte
         if kind != "abilities":
             setattr(rom, "_move_count" if kind == "moves" else "_item_count", max(names, default=0) + 1)
         shown = _display_names([f for f in files if f.exists()], head, name)

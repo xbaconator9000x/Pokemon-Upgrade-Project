@@ -183,7 +183,7 @@ def test_pic_coords_export_replaces_both_branches(tmp_path, monkeypatch):
         .backPicYOffset = 0,
     },
 """)
-    monkeypatch.setattr(fg, "read_pic_coords", lambda rom: {1: {"front": (0x55, 16), "back": (0x64, 3)}})
+    monkeypatch.setattr(fg, "read_pic_coords", lambda rom, *a: {1: {"front": (0x55, 16), "back": (0x64, 3)}})
     monkeypatch.setitem(export_species.TABLES["species"], "1", "SPECIES_BULBASAUR")
     rep = eg.export_pic_coords(Rom(bytes(0x100), "x"), tmp_path)
     text = (d / "gen_1_families.h").read_text()

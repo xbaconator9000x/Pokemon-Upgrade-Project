@@ -18,6 +18,8 @@ def tables():
     from upc.export_species import ST
     keep = {k: dict(v) for k, v in TABLES.items()}, {k: dict(v) if isinstance(v, dict) else v for k, v in ST.items()}
     yield
+    for d in (sn.RENUMBERED, sn.LOST, sn.UNMATCHED, sn.SHORTENED):
+        d.clear()
     for t, k in ((TABLES, keep[0]), (ST, keep[1])):
         for n, v in k.items():
             if isinstance(v, dict):

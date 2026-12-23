@@ -21,7 +21,7 @@ import struct
 import zlib
 from pathlib import Path
 
-from . import firered, firered_gfx, literals
+from . import firered, firered_gfx, literals, species_names
 from .export_rules import SLOTS
 from .export_species import TABLES, _blocks, _set, _summarise, aliases, config_values
 from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_palette, png_to_tiles, read_png, tiles_to_png
@@ -101,7 +101,7 @@ def _pal_of(tree: Path, rel: str) -> bytes | None:
 def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     tree = Path(tree)
     env = config_values(tree)
-    gfx = firered_gfx.read_species_graphics(rom)
+    gfx = firered_gfx.read_species_graphics(rom, firered.species_count(rom))
     icon_pals = firered_gfx.read_icon_palettes(rom)
     al = aliases(tree, "species.h", "SPECIES_")
     paths = _paths(tree)
@@ -110,8 +110,8 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     by_name = {}
     for sid, g in gfx.items():
         n = TABLES["species"].get(str(sid))
-        if n and n != "SPECIES_NONE" and not 252 <= sid <= 276:  # the old Unown placeholder slots have no species of their own
-            by_name[al.get(n, n)] = g
+        if n and n != "SPECIES_NONE" and (sid in species_names.RENUMBERED or not 252 <= sid <= 276):  # the old Unown placeholder slots have no species of their own
+            by_name.setdefault(al.get(n, n), g)          # a female that only looks different has the number of a species of its own in some hacks
     seen = set()
     for name, g in by_name.items():
         if name not in paths:
@@ -481,13 +481,13 @@ def export_pic_coords(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     coordinate tables. The whole expression is replaced (the expansion picks a value by `P_GBA_STYLE_SPECIES_GFX`; the ROM's
     value is written for both), so the result does not depend on the setting."""
     tree = Path(tree)
-    co = firered_gfx.read_pic_coords(rom)
+    co = firered_gfx.read_pic_coords(rom, firered.species_count(rom) - 1)
     al = aliases(tree, "species.h", "SPECIES_")
     by_name = {}
     for sid, c in co.items():
         n = TABLES["species"].get(str(sid))
-        if n and n != "SPECIES_NONE" and not 252 <= sid <= 276:
-            by_name[al.get(n, n)] = c
+        if n and n != "SPECIES_NONE" and (sid in species_names.RENUMBERED or not 252 <= sid <= 276):
+            by_name.setdefault(al.get(n, n), c)
     diff: dict[str, list[str]] = {}
     seen = set()
     for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):

@@ -297,7 +297,7 @@ def _arrays_are_headers(rom: Rom, arrays: list[int]) -> bool:
 def species_count(rom: Rom) -> int:
     """How many species entries (id 0 included) the hack's data tables hold; never below the retail 412."""
     from . import species_names
-    return species_names.species_count(rom)
+    return species_names.species_count(rom) if rom is not None else NUM_SPECIES
 
 
 def read_species(rom: Rom, count: int | None = None) -> list[dict]:

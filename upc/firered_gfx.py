@@ -530,7 +530,7 @@ def changed_vanilla_objects(rom: Rom, base: Rom, count: int = 152) -> set[int]:
         x, y = a.get(i), b.get(i)
         if not x or not y or not x["pics"] or not y["pics"]:
             continue
-        if (x["w"], x["h"], x["size"], len(x["pics"])) != (y["w"], y["h"], y["size"], len(y["pics"])) or x["pal"] != y["pal"] \
+        if (x["w"], x["h"], x["size"], len(x["pics"])) != (y["w"], y["h"], y["size"], len(y["pics"])) or x.get("pal") != y.get("pal") \
                 or any(rom.raw(p, x["size"]) != base.raw(q, y["size"]) for p, q in zip(x["pics"], y["pics"])):
             out.add(i)
     return out

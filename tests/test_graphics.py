@@ -56,7 +56,7 @@ def pal(n):
 def rom_art(monkeypatch, front, icon_pal=1):
     art = {1: {"front": front, "back": bytes(0x800), "pal": pal(3), "shiny": pal(5), "icon": bytes([0x21]) * 0x400,
                "footprint": bytes(range(32)), "icon_pal": icon_pal}}
-    monkeypatch.setattr(fg, "read_species_graphics", lambda rom: art)
+    monkeypatch.setattr(fg, "read_species_graphics", lambda rom, *a: art)
     monkeypatch.setattr(fg, "read_icon_palettes", lambda rom: [pal(0), pal(1), pal(2)])
 
 
