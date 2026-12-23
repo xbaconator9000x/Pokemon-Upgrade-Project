@@ -137,13 +137,16 @@ def cmd_export(a: argparse.Namespace) -> int:
                 import traceback; traceback.print_exc()
 
     dry = a.data_dry_run
-    from . import species_names
+    from . import export_new, species_names
     step("species_names", lambda: species_names.apply(rom, tree))
     step("move_ability_names", lambda: species_names.apply_moves(rom, tree))  # first: every exporter reads the id -> constant table it updates
+    step("new_entries", lambda: export_new.add(rom, tree, dry))
     step("trainers", lambda: export.export_trainers(firered.read_trainers(rom), tree))
     if a.music:
         from . import export_music
         base = Path(a.base).read_bytes() if a.base else None
+        from . import relink
+        relink.BASE = base
         step("music", lambda: export_music.export_music(rom.data, tree, base=base, dry_run=dry))
     if a.maps:
         from . import export_maps

@@ -355,7 +355,8 @@ def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     sp, mv, _ = _maps(rom, tree)
     rep: dict = {"unmapped": []}
     lu = fd.read_level_up(rom)
-    if max(lu, default=0) >= firered.NUM_SPECIES:
+    wide = fd.machines(rom)
+    if max(lu, default=0) >= firered.NUM_SPECIES and not wide:
         rep["skipped"] = ("this hack has more species than retail, and its TM, HM and tutor compatibility tables are not in "
                           "a format upc reads: the expansion's lists are kept")
         return _finish(rep)
@@ -363,15 +364,14 @@ def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     same = set()
     if BASE is not None:
         blu, btm, (_, btut) = fd.read_level_up(BASE), fd.read_tmhm_learnsets(BASE), fd.read_tutors(BASE)
-        same = {sid for sid in range(1, firered.NUM_SPECIES) if (lu.get(sid), tm[sid], tut[sid]) == (blu.get(sid), btm[sid], btut[sid])}
+        same = {sid for sid in range(1, firered.NUM_SPECIES) if not wide and (lu.get(sid), tm[sid], tut[sid]) == (blu.get(sid), btm[sid], btut[sid])}
     path = tree / "src/data/pokemon/all_learnables.json"
     data = json.loads(path.read_text())
     changed = False
-    for sid in range(1, firered.NUM_SPECIES):
-        n = sp(sid)
-        if not n or sid in same:
+    for sid, n in sorted(species_names.data_ids(rom, tree, sp, tm).items()):
+        if not n or sid in same or sid not in tm:
             continue
-        ids = {m for _, m in lu[sid]} | set(tm[sid]) | set(tut[sid])
+        ids = {m for _, m in lu.get(sid, [])} | set(tm[sid]) | set(tut.get(sid, []))
         names = set()
         for i in ids:
             x = mv(i)
@@ -429,11 +429,12 @@ def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         names.append(n[len("MOVE_"):])
     path = tree / "include/constants/tms_hms.h"
     text = path.read_text()
+    n_tm = fd.num_tm(rom)
     names = _unique_tmhm(names, [x for mac in ("FOREACH_TM", "FOREACH_HM")
                                  for mm in [re.search(r"(#define " + mac + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", text)] if mm
                                  for x in re.findall(r"F\((\w+)\)", mm[2])], rep)
     out = text
-    for macro, want in (("FOREACH_TM", names[:fd.NUM_TM]), ("FOREACH_HM", names[fd.NUM_TM:])):
+    for macro, want in (("FOREACH_TM", names[:n_tm]), ("FOREACH_HM", names[n_tm:])):
         m = re.search(r"(#define " + macro + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", out)
         if not m:
             rep["unmapped"].append(f"{macro} not found")
@@ -447,7 +448,9 @@ def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         path.write_text(out)
     old_all = re.findall(r"F\((\w+)\)", "".join(m[2] for m in (re.search(r"(#define " + mac + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", text) for mac in ("FOREACH_TM", "FOREACH_HM")) if m))
     if old_all and old_all != names:
-        rep["items"] = sync_tm_items(tree, old_all, names, dry_run)
+        rep["items"] = sync_tm_items(tree, old_all, names[:fd.NUM_TM] + names[n_tm:], dry_run)
+        if n_tm > fd.NUM_TM and not dry_run:
+            rep["items"]["described"] = describe_tms(tree, names[fd.NUM_TM:n_tm])
     return _finish(rep)
 
 
@@ -478,6 +481,20 @@ def _move_description(moves_info: str, move: str) -> str | None:
         return None
     m = _DESC.search(moves_info[span[0]:span[1]])
     return m.group(0) if m else None
+
+
+def describe_tms(tree: Path, moves: list[str]) -> int:
+    """TM51 and up have an entry each in items.h; it gets the text of the move the hack's TM teaches."""
+    path = tree / "src/data/items.h"
+    text, info, n = path.read_text(), (tree / "src/data/moves_info.h").read_text(), 0
+    for k, move in enumerate(moves):
+        span = _block_span(text, f"ITEM_TM{fd.NUM_TM + 1 + k:02d}")
+        desc = _move_description(info, move)
+        if span and desc:
+            text = text[:span[0]] + _DESC.sub(lambda _: desc, text[span[0]:span[1]], count=1) + text[span[1]:]
+            n += 1
+    path.write_text(text)
+    return n
 
 
 def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = False) -> dict:

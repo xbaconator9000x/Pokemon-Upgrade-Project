@@ -162,7 +162,7 @@ def test_trainer_and_item_exports(tmp_path, monkeypatch):
     red = next(int(k) for k, v in TABLES["trainer_pic"].items() if v == "Hiker Frlg")
     potion = next(int(k) for k, v in TABLES["items"].items() if v == "ITEM_POTION")
     monkeypatch.setattr(fg, "read_trainer_graphics", lambda rom: {red: {"pic": bytes([0x34]) * 0x800, "pal": pal(9)}})
-    monkeypatch.setattr(fg, "read_item_icons", lambda rom: {potion: {"icon": bytes([0x56]) * 0x120, "pal": pal(11)}})
+    monkeypatch.setattr(fg, "read_item_icons", lambda rom, *a: {potion: {"icon": bytes([0x56]) * 0x120, "pal": pal(11)}})
     r = Rom(bytes(0x100), "x")
     assert eg.export_trainer_graphics(r, tmp_path, dry_run=True)["difference_counts"] != {}
     for fn in (eg.export_trainer_graphics, eg.export_item_graphics):

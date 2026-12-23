@@ -21,7 +21,7 @@ import struct
 import zlib
 from pathlib import Path
 
-from . import firered_gfx, literals
+from . import firered, firered_gfx, literals
 from .export_rules import SLOTS
 from .export_species import TABLES, _blocks, _set, _summarise, aliases, config_values
 from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_palette, png_to_tiles, read_png, tiles_to_png
@@ -326,7 +326,7 @@ def export_trainer_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict
 def export_item_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     """Item icons (24x24) and their palettes into the files `src/data/graphics/items.h` names."""
     tree = Path(tree)
-    gfx = firered_gfx.read_item_icons(rom)
+    gfx = firered_gfx.read_item_icons(rom, max(firered_gfx.ITEM_ICON_ENTRIES, firered.item_count(rom)))
     sym = _symbol_paths(tree / "src/data/graphics/items.h")
     items = (tree / "src/data/items.h").read_text()
     al = aliases(tree, "items.h", "ITEM_")

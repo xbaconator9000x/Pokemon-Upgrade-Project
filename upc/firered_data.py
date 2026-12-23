@@ -135,7 +135,45 @@ def anchor_tmhm_moves(rom: Rom) -> int:
                              (struct.pack("<4H", 218, 76, 231, 85), 40)], "TM/HM move list")
 
 
+def machines(rom: Rom) -> dict | None:
+    """More than FireRed's 50 TMs (CFRU: 120): the engine reads the four tables through the words at fixed places, each species' TM row
+    is 16 bytes, and the tutor rows are as many words as the tutors need. None for a hack with FireRed's tables."""
+    if getattr(rom, "game_code", "") != "BPRE" or rom.revision != 0:
+        return None
+    if not hasattr(rom, "_machines"):
+        rom._machines = None
+        try:
+            names = [i["name"].strip() for i in firered.read_items(rom, max(firered.item_count(rom), firered.NUM_ITEMS)) if i["pocket"] == 4]
+        except RomError:
+            names = []
+        num = lambda k: max([int(n[2:]) for n in names if n[:2] == k and n[2:].isdigit()], default=0)
+        tm, hm = num("TM"), num("HM")
+        at = [rom.ptr_at(o) for o in (0x125A8C, 0x43C68, 0x120BE4, 0x120C30)]
+        if NUM_TM < tm <= 120 and 0 < hm <= 8 and None not in at:
+            tutors = (at[0] - at[2]) // 2 if 0 < at[0] - at[2] <= 2 * 192 else NUM_TUTORS
+            rom._machines = {"tm": tm, "hm": hm, "moves": at[0], "learn": at[1], "tutors": tutors, "tutor_moves": at[2], "tutor_learn": at[3], "tutor_row": 4 * max(2, (tutors + 31) // 32)}
+    return rom._machines
+
+
+def num_tm(rom: Rom) -> int:
+    w = machines(rom)
+    return w["tm"] if w else NUM_TM
+
+
+def _rows(rom: Rom, at: int, size: int, moves: list[int]) -> dict[int, list[int]]:
+    out = {}
+    for sp in range(1, firered.species_count(rom)):
+        o = at + size * sp
+        if o + size > rom.size:
+            break
+        m = int.from_bytes(rom.raw(o, size), "little")
+        out[sp] = [x for i, x in enumerate(moves) if m >> i & 1 and x]
+    return out
+
+
 def read_tmhm_moves(rom: Rom) -> list[int]:
+    if w := machines(rom):
+        return [rom.u16(w["moves"] + 2 * i) for i in range(w["tm"] + w["hm"])]
     o = anchor_tmhm_moves(rom)
     rom.ledger.claim(o, 2 * NUM_TMHM, "tmhm_moves")
     return [rom.u16(o + 2 * i) for i in range(NUM_TMHM)]
@@ -144,6 +182,8 @@ def read_tmhm_moves(rom: Rom) -> list[int]:
 def read_tmhm_learnsets(rom: Rom) -> dict[int, list[int]]:
     """species id -> move ids it can learn from TMs and HMs."""
     moves = read_tmhm_moves(rom)
+    if w := machines(rom):
+        return _rows(rom, w["learn"], 16, moves)
     # Bulbasaur and Ivysaur, Ivysaur and Venusaur, Charmander and Charmeleon: one edited starter does not hide the table
     o = anchor_vote(rom, [(struct.pack("<2Q", TMHM_MASK, TMHM_MASK), 8), (struct.pack("<2Q", TMHM_MASK, 0x00E41E0886354730), 16),
                           (struct.pack("<2Q", 0x00A61EA4CC510623, 0x00A61EA4CC510623), 32)], "TM/HM compatibility")
@@ -156,6 +196,9 @@ def read_tmhm_learnsets(rom: Rom) -> dict[int, list[int]]:
 
 
 def read_tutors(rom: Rom) -> tuple[list[int], dict[int, list[int]]]:
+    if w := machines(rom):
+        moves = [rom.u16(w["tutor_moves"] + 2 * i) for i in range(w["tutors"])]
+        return moves, _rows(rom, w["tutor_learn"], w["tutor_row"], moves)
     mo = anchor_vote(rom, [(struct.pack("<5H", *TUTOR_SIG), 0), (struct.pack("<5H", 68, 69, 102, 118, 135), 10)], "tutor move list")
     moves = [rom.u16(mo + 2 * i) for i in range(NUM_TUTORS)]
     lo = anchor_vote(rom, [(struct.pack("<4H", 0, TUTOR_MASK, TUTOR_MASK, TUTOR_MASK), 0),
@@ -260,12 +303,18 @@ def _ptr_table_by_text(rom: Rom, firsts: list[tuple[str, int]], what: str) -> in
     return literals.track(rom, "text:" + what, lambda: _ptr_table_by_text_sig(rom, firsts, what))
 
 
-def read_move_descriptions(rom: Rom) -> dict[int, str]:
+def read_move_descriptions(rom: Rom, count: int = NUM_MOVES) -> dict[int, str]:
     """move id -> description text in expansion source form (`\\n` line breaks). Moves 1..354 (index 0 is move 1)."""
     j = _ptr_table_by_text(rom, [("A physical attack", 0), ("The foe is attacked", 1), ("The foe is slapped", 2),
                                  ("The foe is hit with", 3)], "move descriptions")
     rom.ledger.claim(j, 4 * (NUM_MOVES - 1), "move_descriptions")
-    return {k + 1: _text_at(rom, rom.ptr_at(j + 4 * k), "move_description_text") for k in range(NUM_MOVES - 1)}
+    out = {k + 1: _text_at(rom, rom.ptr_at(j + 4 * k), "move_description_text") for k in range(NUM_MOVES - 1)}
+    for k in range(NUM_MOVES - 1, count - 1):         # the hack's own: only what reads as a text
+        p = rom.ptr_at(j + 4 * k) if j + 4 * k + 4 <= rom.size else None
+        e = rom.data.find(b"\xff", p) if p is not None else -1
+        if p is not None and 0 < e - p < 200:
+            out[k + 1] = _text_at(rom, p, "move_description_text")
+    return out
 
 
 def _text_at(rom: Rom, p: int | None, kind: str) -> str:
@@ -280,7 +329,7 @@ def read_item_descriptions(rom: Rom) -> dict[int, str]:
     """Item descriptions by id. A pointer that does not lead to text (J&J QoL points Rare Candy's at 300+ bytes of sample data) is left out,
     so the expansion keeps its own description."""
     out = {}
-    for it in firered.read_items(rom):
+    for it in firered.read_items(rom, firered.item_count(rom)):
         p = it["description_offset"]
         if p is not None:
             e = rom.data.find(b"\xff", p)
@@ -420,11 +469,18 @@ NUM_ABILITIES = 78
 ABILITY_NAME_LEN = 13
 
 
+def ability_name_size(rom: Rom, base: int) -> int:
+    """13 bytes a name, or 17 where the engine was built for longer ones (CFRU)."""
+    fits = lambda n: sum(text.decode(rom.raw(base + i * n, n)).strip().lower().startswith(w) for i, w in ((1, "stench"), (2, "drizzle"), (3, "speed boost")))
+    return 17 if fits(17) > fits(ABILITY_NAME_LEN) else ABILITY_NAME_LEN
+
+
 def read_abilities(rom: Rom) -> dict[int, dict]:
     """ability id -> {name, description}; names are 13 bytes each, descriptions a pointer table."""
     base = firered.anchor_names(rom, ["stench", "drizzle", "speed boost"], ABILITY_NAME_LEN, "ability names")
     j = _ptr_table_by_text(rom, [("Helps repel wild", 1), ("Summons rain in battle", 2), ("Gradually boosts", 3)], "ability descriptions")
     rom.ledger.claim(base, ABILITY_NAME_LEN * NUM_ABILITIES, "ability_names")
     rom.ledger.claim(j, 4 * NUM_ABILITIES, "ability_descriptions")
-    return {i: {"name": text.decode(rom.raw(base + i * ABILITY_NAME_LEN, ABILITY_NAME_LEN)),
+    size = ability_name_size(rom, base)
+    return {i: {"name": text.decode(rom.raw(base + i * size, size)),
                 "description": _text_at(rom, rom.ptr_at(j + 4 * i), "ability_description_text")} for i in range(NUM_ABILITIES)}

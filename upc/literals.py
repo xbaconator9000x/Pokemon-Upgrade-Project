@@ -112,6 +112,9 @@ def lookup(rom: Rom, key: str) -> int | None:
     return addr
 
 
+RETAIL_END = 0x71A000        # FireRed and LeafGreen use the ROM up to about here
+
+
 def track(rom: Rom, key: str, finder):
     """Run `finder()`; if its signature search fails, use the code words recorded for `key`. While building, note the result."""
     try:
@@ -120,16 +123,29 @@ def track(rom: Rom, key: str, finder):
         v = lookup(rom, key)
         if v is None:
             raise
+    else:
+        # the old copy of a moved table still matches the signature: when the code reads a place past the retail game, that is the live one
+        if RECORD is None and isinstance(v, int) and v < RETAIL_END and (w := lookup(rom, key)) is not None and w >= RETAIL_END and w != v:
+            v = w
     if RECORD is not None:
         RECORD[key] = v
     return v
+
+
+def _live(rom: Rom, key: str, v):
+    """The same preference as in `track` for an anchor's result (an address or a pair of them)."""
+    def one(k, x):
+        w = lookup(rom, k) if isinstance(x, int) and x < RETAIL_END else None
+        return w if w is not None and w >= RETAIL_END else x
+    return tuple(one(f"{key}#{i}", x) for i, x in enumerate(v)) if isinstance(v, tuple) else one(key, v)
 
 
 def _wrap(fn, name):
     @wraps(fn)
     def inner(rom, *args):
         try:
-            return fn(rom, *args)
+            v = fn(rom, *args)
+            return v if RECORD is not None else _live(rom, name + "".join(":" + str(a) for a in args), v)
         except RomError as e:
             key = name + "".join(":" + str(a) for a in args)
             vals = [lookup(rom, key)] if f"{key}#0" not in _data().get(version_key(rom), {}) else \

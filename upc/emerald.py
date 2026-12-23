@@ -183,7 +183,7 @@ def cmd_export(a, rom: Rom) -> int:
     import os
     import sys
     from pathlib import Path
-    from . import export_species
+    from . import export_new, export_species
     tree = Path(a.tree)
     if rom.game_code != "BPEE":
         print(f"error: only Emerald (BPEE) is exported so far; {rom.game_code} is read by the doctor only", file=sys.stderr)
@@ -215,6 +215,7 @@ def cmd_export(a, rom: Rom) -> int:
     TABLES["items"] = {}  # the FireRed item numbering is not Emerald's: items are numbered by name only
     step("species_names", lambda: species_names.apply(rom, tree))
     step("move_ability_names", lambda: species_names.apply_moves(rom, tree))
+    step("new_entries", lambda: export_new.add(rom, tree, dry))
     for k in ("species", "moves", "items"):
         if getattr(a, k):
             step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))

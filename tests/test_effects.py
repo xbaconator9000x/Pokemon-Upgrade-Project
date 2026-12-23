@@ -81,7 +81,7 @@ def make_tree(tmp_path):
 
 def rom_moves(monkeypatch, spec):
     mv = [{"id": MOVE[n], "effect": ID[e], "secondary_chance": c} for n, e, c in spec]
-    monkeypatch.setattr(firered, "read_moves", lambda rom: mv)
+    monkeypatch.setattr(firered, "read_moves", lambda rom, *a: mv)
 
 
 def test_resolve_and_canon():
@@ -150,7 +150,7 @@ def test_effect_change_rewrites_argument_and_effect(tmp_path, monkeypatch):
 def test_zero_chance_drops_the_effect_and_unmapped_is_listed(tmp_path, monkeypatch):
     tree = make_tree(tmp_path)
     rom_moves(monkeypatch, [("MOVE_FIRE_PUNCH", "EFFECT_BURN_HIT", 0)])
-    monkeypatch.setattr(firered, "read_moves", lambda rom: [{"id": MOVE["MOVE_FIRE_PUNCH"], "effect": 0x60, "secondary_chance": 0},
+    monkeypatch.setattr(firered, "read_moves", lambda rom, *a: [{"id": MOVE["MOVE_FIRE_PUNCH"], "effect": 0x60, "secondary_chance": 0},
                                                             {"id": MOVE["MOVE_POUND"], "effect": ID["EFFECT_HIT"], "secondary_chance": 0}])
     rep = ee.export_move_effects(Rom(bytes(0x100), "x"), tree)
     assert rep["unmapped_effects"] == {"96": ["MOVE_FIRE_PUNCH"]}

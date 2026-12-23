@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import firered, firered_data as fd
+from . import firered, firered_data as fd, species_names
 from .export import TABLES
 from .export_learnsets import _diff, _finish, _maps, _species_blocks
 from .export_species import _blocks, _set, aliases, config_values
@@ -150,7 +150,8 @@ def _table_text(rom, tree, header, prefix, path, rom_rows, rep, dry, name_wrap, 
             continue
         seen.add(name)
         body = text[a:b]
-        body = text_field(body, "name", name_wrap, title(row[0]), rep, name, dry, False)
+        if row[0] is not None:
+            body = text_field(body, "name", name_wrap, title(row[0]), rep, name, dry, False)
         if row[1] is not None:
             body = text_field(body, "description", "COMPOUND_STRING", row[1], rep, name, dry, True)
         out.append(text[pos:a] + body)
@@ -165,12 +166,13 @@ def export_moves_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     tree = Path(tree)
     sp, mv, it = _maps(rom, tree)
     rep: dict = {}
-    desc = fd.read_move_descriptions(rom)
+    count = firered.move_count(rom)
+    desc = fd.read_move_descriptions(rom, count)
     rows = {}
-    for m in firered.read_moves(rom):
+    for m in firered.read_moves(rom, count):
         n = mv(m["id"])
-        if n:
-            rows[n] = (m["name"], desc.get(m["id"]))
+        if n and (m["id"] < firered.NUM_MOVES or n.startswith("MOVE_UPC_")):
+            rows[n] = (None if m["id"] in species_names.SHORTENED.get("moves", ()) else m["name"], desc.get(m["id"]))
     seen = _table_text(rom, tree, "moves.h", "MOVE_", tree / "src/data/moves_info.h", rows, rep, dry_run, "COMPOUND_STRING")
     rep["moves_matched"] = len(seen)
     rep["not_in_tree"] = sorted(set(rows) - seen)
@@ -183,10 +185,12 @@ def export_items_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {}
     desc = fd.read_item_descriptions(rom)
     rows = {}
-    for i in firered.read_items(rom):
+    for i in firered.read_items(rom, firered.item_count(rom)):
         n = it(i["id"])
+        if i["id"] >= firered.NUM_ITEMS and not (n or "").startswith("ITEM_UPC_"):
+            continue
         if n and i["name"] and not i["name"].startswith("?"):
-            rows[n] = (i["name"], desc.get(i["id"]))
+            rows[n] = (None if i["id"] in species_names.SHORTENED.get("items", ()) else i["name"], desc.get(i["id"]))
     seen = _table_text(rom, tree, "items.h", "ITEM_", tree / "src/data/items.h", rows, rep, dry_run, "ITEM_NAME")
     rep["items_matched"] = len(seen)
     rep["not_in_tree"] = sorted(set(rows) - seen)
@@ -304,7 +308,8 @@ def _table_text(rom, tree, header, prefix, path, rom_rows, rep, dry, name_wrap, 
             continue
         seen.add(name)
         body = text[a:b]
-        body = text_field(body, "name", name_wrap, title(row[0]), rep, name, dry, False)
+        if row[0] is not None:
+            body = text_field(body, "name", name_wrap, title(row[0]), rep, name, dry, False)
         if row[1] is not None:
             body = text_field(body, "description", "COMPOUND_STRING", row[1], rep, name, dry, True)
         out.append(text[pos:a] + body)
@@ -319,12 +324,13 @@ def export_moves_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     tree = Path(tree)
     sp, mv, it = _maps(rom, tree)
     rep: dict = {}
-    desc = fd.read_move_descriptions(rom)
+    count = firered.move_count(rom)
+    desc = fd.read_move_descriptions(rom, count)
     rows = {}
-    for m in firered.read_moves(rom):
+    for m in firered.read_moves(rom, count):
         n = mv(m["id"])
-        if n:
-            rows[n] = (m["name"], desc.get(m["id"]))
+        if n and (m["id"] < firered.NUM_MOVES or n.startswith("MOVE_UPC_")):
+            rows[n] = (None if m["id"] in species_names.SHORTENED.get("moves", ()) else m["name"], desc.get(m["id"]))
     seen = _table_text(rom, tree, "moves.h", "MOVE_", tree / "src/data/moves_info.h", rows, rep, dry_run, "COMPOUND_STRING")
     rep["moves_matched"] = len(seen)
     rep["not_in_tree"] = sorted(set(rows) - seen)
@@ -337,10 +343,12 @@ def export_items_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {}
     desc = fd.read_item_descriptions(rom)
     rows = {}
-    for i in firered.read_items(rom):
+    for i in firered.read_items(rom, firered.item_count(rom)):
         n = it(i["id"])
+        if i["id"] >= firered.NUM_ITEMS and not (n or "").startswith("ITEM_UPC_"):
+            continue
         if n and i["name"] and not i["name"].startswith("?"):
-            rows[n] = (i["name"], desc.get(i["id"]))
+            rows[n] = (None if i["id"] in species_names.SHORTENED.get("items", ()) else i["name"], desc.get(i["id"]))
     seen = _table_text(rom, tree, "items.h", "ITEM_", tree / "src/data/items.h", rows, rep, dry_run, "ITEM_NAME")
     rep["items_matched"] = len(seen)
     rep["not_in_tree"] = sorted(set(rows) - seen)

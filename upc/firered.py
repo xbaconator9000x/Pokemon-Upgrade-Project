@@ -68,6 +68,12 @@ def anchor_base_stats(rom: Rom) -> int:
 
 
 def anchor_moves(rom: Rom) -> int:
+    # the ROM's own header names the live table (Unbound's is at an odd address, with an old copy left behind where hacks usually put it)
+    if rom.game_code in ("BPRE", "BPGE"):
+        o = rom.u32(0x1CC) - 0x08000000
+        if 0x200 < o < rom.size - 400 * MOVE_STRUCT and sum(
+                (r := rom.raw(o + i * MOVE_STRUCT, 5))[2] < 24 and r[3] <= 100 and 0 < r[4] <= 64 for i in range(1, 101)) >= 95:
+            return o
     # Pound, Karate Chop, Double Slap (effect, power, type, accuracy, pp)
     return anchor_vote(rom, [(bytes([0, 40, 0, 100, 35]), MOVE_STRUCT), (bytes([43, 50, 1, 100, 25]), 2 * MOVE_STRUCT),
                              (bytes([0, 15, 0, 85, 10]), 3 * MOVE_STRUCT)], "moves")
@@ -318,19 +324,24 @@ def read_species(rom: Rom, count: int | None = None) -> list[dict]:
                 "gender_ratio": r[16], "egg_cycles": r[17], "friendship": r[18],
                 "growth_rate": r[19], "egg_group1": r[20], "egg_group2": r[21],
                 "ability1": r[22], "ability2": r[23], "safari_flee": r[24],
-                "color_flip": r[25],
+                "color_flip": r[25], "hidden_ability": r[26],
             }
         )
     return out
 
 
-def read_moves(rom: Rom) -> list[dict]:
+def move_count(rom: Rom) -> int:
+    """How many move ids (0 included) hold a move of the hack's: its names table, found when names were matched; else the retail 355."""
+    return max(NUM_MOVES, getattr(rom, "_move_count", 0))
+
+
+def read_moves(rom: Rom, count: int = NUM_MOVES) -> list[dict]:
     mv = anchor_moves(rom)
     names = anchor_move_names(rom)
     rom.ledger.claim(mv, NUM_MOVES * MOVE_STRUCT, "moves")
     rom.ledger.claim(names, NUM_MOVES * MOVE_NAME_LEN, "move_names")
     out = []
-    for i in range(NUM_MOVES):
+    for i in range(count):
         o = mv + i * MOVE_STRUCT
         r = rom.raw(o, MOVE_STRUCT)
         out.append(
@@ -346,11 +357,16 @@ def read_moves(rom: Rom) -> list[dict]:
     return out
 
 
-def read_items(rom: Rom) -> list[dict]:
+def item_count(rom: Rom) -> int:
+    """Like move_count, for items."""
+    return max(NUM_ITEMS, getattr(rom, "_item_count", 0))
+
+
+def read_items(rom: Rom, count: int = NUM_ITEMS) -> list[dict]:
     base = anchor_items(rom)
     rom.ledger.claim(base, NUM_ITEMS * ITEM_STRUCT, "items")
     out = []
-    for i in range(NUM_ITEMS):
+    for i in range(count):
         o = base + i * ITEM_STRUCT
         desc = rom.ptr_at(o + 20)
         out.append(

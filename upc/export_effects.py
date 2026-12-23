@@ -13,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-from . import firered
+from . import battle_scripts, firered
 from .export_species import TABLES, _cond, _summarise, _top_split, _strip_parens, aliases, config_values, evaluate
 from .rom import Rom
 
@@ -202,8 +202,10 @@ def export_move_effects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     from .export_species import _blocks
     have = {n for n, _, _ in _blocks(text, "MOVE_")}
     loose = {k.replace("_", ""): v for k, v in al.items()}  # MOVE_SMELLING_SALT -> MOVE_SMELLING_SALTS through MOVE_SMELLINGSALT
-    for m in firered.read_moves(rom):
+    for m in firered.read_moves(rom, firered.move_count(rom)):
         n = TABLES["moves"].get(str(m["id"]))
+        if m["id"] >= firered.NUM_MOVES and not (n or "").startswith("MOVE_UPC_"):
+            continue        # a later generation's move the expansion has: its own effect is the full one
         if n and n != "MOVE_NONE":
             n = al.get(n, n)
             if n not in have:
@@ -215,7 +217,9 @@ def export_move_effects(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if m is None or name in SKIP_MOVES:
             continue
         seen.add(name)
-        spec = EFFECTS["effects"].get(str(m["effect"]))
+        spec, left = battle_scripts.choose(rom, m, EFFECTS["effects"].get(str(m["effect"])), lambda e: EFFECTS["effects"].get(str(e)))
+        if left:
+            rep.setdefault("own_scripts_partly_carried", {}).setdefault(left, []).append(name)
         if spec is None:
             rep["unmapped_effects"].setdefault(str(m["effect"]), []).append(name)
             continue

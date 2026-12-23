@@ -107,11 +107,12 @@ def install(rom: Rom, tree: Path, plan, items: dict[int, int]) -> dict:
     rep["not_in_tree"] += [n for n in rows if n not in rep["items"]]
     mark = "// UPC: items that run a script of the hack\n"
     c = use.read_text().split(mark)[0]
-    c += mark + "".join(f"extern const u8 {x}[];\n" for x in sorted({rows[n] for n in got})) + (
+    if got:
+        c += mark + "".join(f"extern const u8 {x}[];\n" for x in sorted({rows[n] for n in got})) + (
         "\nstatic const struct { u16 item; const u8 *script; } sUpcItemScripts[] =\n{\n" + "".join(f"    {{{n}, {rows[n]}}},\n" for n in got) + "};\n\n"
         "static void ItemUseOnFieldCB_UpcScript(u8 taskId)\n{\n    u32 i;\n\n    for (i = 0; i < ARRAY_COUNT(sUpcItemScripts); i++)\n    {\n"
         "        if (sUpcItemScripts[i].item == gSpecialVar_ItemId)\n            ScriptContext_SetupScript(sUpcItemScripts[i].script);\n    }\n    DestroyTask(taskId);\n}\n\n"
-        "void FieldUseFunc_UpcScript(u8 taskId)\n{\n    sItemUseOnFieldCB = ItemUseOnFieldCB_UpcScript;\n    SetUpItemUseOnFieldCallback(taskId);\n}\n") if got else c
+        "void FieldUseFunc_UpcScript(u8 taskId)\n{\n    sItemUseOnFieldCB = ItemUseOnFieldCB_UpcScript;\n    SetUpItemUseOnFieldCallback(taskId);\n}\n")
     use.write_text(c)
     h = hdr.read_text()
     if got and "FieldUseFunc_UpcScript" not in h:

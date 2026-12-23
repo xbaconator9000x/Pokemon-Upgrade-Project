@@ -17,7 +17,8 @@
   "14": "TYPE_PSYCHIC",
   "15": "TYPE_ICE",
   "16": "TYPE_DRAGON",
-  "17": "TYPE_DARK"
+  "17": "TYPE_DARK",
+  "23": "TYPE_FAIRY"
  },
  "abilities": {
   "0": "ABILITY_NONE",

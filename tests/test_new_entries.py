@@ -1,0 +1,105 @@
+"""Names shortened to fit the ROM, forms told apart, and the moves, items and species that are the hack's own."""
+import shutil
+from pathlib import Path
+
+import pytest
+
+from upc import battle_scripts as bs, export_new, firered, firered_data as fd, relink, species_names as sn
+from upc.export import TABLES
+from upc.export_effects import EFFECTS
+from upc.rom import Rom
+
+ROMS = Path("/home/claude/rom")
+CACHE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+
+
+@pytest.fixture(autouse=True)
+def tables():
+    from upc.export_species import ST
+    keep = {k: dict(v) for k, v in TABLES.items()}, {k: dict(v) if isinstance(v, dict) else v for k, v in ST.items()}
+    yield
+    for t, k in ((TABLES, keep[0]), (ST, keep[1])):
+        for n, v in k.items():
+            if isinstance(v, dict):
+                t[n].clear()
+                t[n].update(v)
+
+
+def rom(name):
+    p = ROMS / f"{name}.gba"
+    if not p.exists() or not CACHE.exists():
+        pytest.skip("no ROM or no expansion")
+    return Rom(p.read_bytes())
+
+
+def test_shortened():
+    full = {"High Horsepower": "A", "Kowtow Cleave": "B", "Grassy Terrain": "C", "Grassy Glide": "D", "Toxic": "E", "Toxic Thread": "F"}
+    assert sn.shortened("HiHorsepower", full) == "A"
+    assert sn.shortened("Kow. Cleave", full) == "B"
+    assert sn.shortened("Gras Terrain", full) == "C"
+    assert sn.shortened("Solar Flame", full) is None
+
+
+def test_names_of_a_cfru_hack():
+    r = rom("radicalred")
+    sn.apply(r, CACHE)
+    sn.apply_moves(r, CACHE)
+    assert set(sn.UNMATCHED["moves"].values()) == {"Leech Fang", "Metal Bash", "Aqua Fang", "Astral Bomb", "Banned Spell", "Sonic Slash", "DracoBarrage"}
+    assert firered.species_count(r) == 1376
+    sp = TABLES["species"]
+    assert sp["1208"] == "SPECIES_MEOWTH_GALAR" and sp["1271"] == "SPECIES_GROWLITHE_HISUI" and sp["546"].startswith("SPECIES_ARCEUS")
+    assert 1276 in sn.LOST and 1375 in sn.LOST          # Doduo's other form and Chillet
+    m = fd.machines(r)
+    assert (m["tm"], m["hm"], m["tutors"], m["tutor_row"]) == (120, 8, 128, 16)
+    assert len(fd.read_tmhm_learnsets(r)) == 1375
+
+
+def test_no_two_species_share_a_slot():
+    r = rom("ghostgrey")
+    sn.apply(r, CACHE)
+    used = [TABLES["species"][str(i)] for i in sn.hack_names(r) if str(i) in TABLES["species"]]
+    assert len(used) == len(set(used)) and TABLES["species"]["287"] == "SPECIES_BLASTOISE" != TABLES["species"]["9"]
+
+
+def test_vanilla_changes_nothing():
+    r = rom("fr10")
+    before = {k: dict(TABLES[k]) for k in ("species", "moves", "items")}
+    sn.apply(r, CACHE)
+    sn.apply_moves(r, CACHE)
+    assert not sn.LOST and not sn.UNMATCHED["moves"] and not sn.UNMATCHED["items"]
+    assert TABLES["species"] == before["species"]
+
+
+def test_effects_of_the_hacks_own_scripts():
+    r = rom("odyssey")
+    mv = {m["name"]: m for m in firered.read_moves(r, 477)}
+    of = lambda n: bs.choose(r, mv[n], EFFECTS["effects"].get(str(mv[n]["effect"])), lambda e: EFFECTS["effects"].get(str(e)))[0]
+    assert of("Cell Shield")["additional"] == [{"attack": "1", "defense": "1", "spDef": "1", "moveEffect": "STAT_CHANGE_EFFECT_PLUS"}]
+    assert of("Fukubari")["additional"][0]["moveEffect"] == "MOVE_EFFECT_SLEEP"
+    assert of("Azure Flood")["effect"] == "EFFECT_HIT"            # FireRed's effect 55 raises accuracy
+    assert of("Thunderbolt") == EFFECTS["effects"]["6"]
+
+
+def test_entries_are_written(tmp_path):
+    r = rom("odyssey")
+    for f in ("include/constants", "src/data", "include/graphics.h", "data/battle_anim_scripts.s"):
+        s, d = CACHE / f, tmp_path / f
+        d.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(s, d) if s.is_dir() else shutil.copyfile(s, d)
+    sn.apply(r, tmp_path)
+    sn.apply_moves(r, tmp_path)
+    rep = export_new.add(r, tmp_path)
+    assert rep["moves"]["Water Bomb"] == "MOVE_UPC_WATER_BOMB" and rep["items"]["Tent"] == "ITEM_UPC_TENT"
+    h = (tmp_path / "include/constants/moves.h").read_text()
+    assert h.index("MOVE_UPC_WATER_BOMB") < h.index("MOVES_COUNT_GEN9,")
+    assert "[ITEM_UPC_TENT] =" in (tmp_path / "src/data/items.h").read_text()
+    assert TABLES["moves"]["409"] == "MOVE_UPC_WATER_BOMB"
+
+
+def test_relinked_routines():
+    r, base = rom("unbound"), rom("fr10")
+    import json
+    link = relink.Linker(r.data, base.data)
+    assert link.targets()
+    assert all(isinstance(v, tuple) and len(v) == 2 for v in relink.WRAPPERS.values())
+    assert json.loads(json.dumps(sorted(relink.SAFE)))

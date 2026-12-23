@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import re
-from . import native, script_code
+from . import native, relink, script_code
 from .rom import Rom
 import json as _json
 from pathlib import Path as _Path
@@ -435,6 +435,11 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if em_name is None and nm and name == "special" and (nm.startswith("HelpSystem_") or nm in IGNORED_SPECIALS):
                     res.count("special_ignored")   # the expansion has no help system or quest log: nothing to call, nothing lost
                     return f"\tnop @ {nm}: FRLG help system / quest log, not in the expansion"
+                if em_name is None and name in ("special", "specialvar") and (own := relink.special(rom, v)):
+                    res.count("special_relinked")
+                    out_args.append(own)
+                    i += 1
+                    continue
                 if em_name is None:
                     issue("special", f"FireRed special #{v} ({nm}) has no expansion counterpart")
                     res.count("special_unmapped")
@@ -729,6 +734,11 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
                 if kind in script_code.KEEPS_WAITSTATE:
                     out.append("\twaitstate")
                 i += 1
+            i += 1
+            continue
+        if c["name"] == "callnative" and (own := relink.entry(c["args"].get("func", 0))):
+            res.count("callnative_relinked")   # the routine itself comes along (upc/relink.py)
+            out.append(f"\tcallnative {own}")
             i += 1
             continue
         if c["name"] == "callnative":

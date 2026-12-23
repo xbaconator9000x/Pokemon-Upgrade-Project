@@ -568,13 +568,13 @@ def order(used: list[str]) -> list[str]:
 
 def _fr_maps(rom, tree: Path) -> str:
     from .export_maps import T
-    names = set(re.findall(r"\b(MAP_\w+)\s*=", (tree / "include/constants/map_groups.h").read_text())) if (tree / "include/constants/map_groups.h").exists() else None
+    names = {m[1] for f in (tree / "data/maps").glob("*/map.json") for m in [re.search(r'"id":\s*"(MAP_\w+)"', f.read_text(errors="ignore")[:400])] if m}
     out = []
     for key, e in T["maps"].items():
         if e.get("exp"):
             g, n = map(int, key.split("."))
             c = e.get("exp_const") or e["const"]
-            if names is None or c in names or not names:
+            if c in names or not names:
                 out.append(f"    {{{c}, {g | n << 8:#06x}}},\n")
     return "".join(out)
 

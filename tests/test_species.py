@@ -131,7 +131,7 @@ def test_moves(tmp_path, monkeypatch):
     (tree / "include/config/battle.h").write_text("#define B_UPDATED_MOVE_DATA GEN_9\n")
     tackle = int(next(k for k, v in TABLES["moves"].items() if v == "MOVE_TACKLE"))
     mv = {"id": tackle, "power": 35, "type": 0, "accuracy": 95, "pp": 35, "priority": 0}
-    monkeypatch.setattr(firered, "read_moves", lambda rom: [mv])
+    monkeypatch.setattr(firered, "read_moves", lambda rom, *a: [mv])
     rep = es.export_moves(None, tree)
     assert rep["difference_counts"] == {"accuracy": 1, "power": 1}
     t = (tree / "src/data/moves_info.h").read_text()
@@ -144,7 +144,7 @@ def test_items(tmp_path, monkeypatch):
     (tree / "src/data/items.h").write_text("    [ITEM_POTION] =\n    {\n        .name = ITEM_NAME(\"Potion\"),\n        .price = (I_PRICE >= GEN_7) ? 200 : 300,\n    },\n")
     (tree / "include/config/item.h").write_text("#define I_PRICE GEN_9\n")
     potion = int(next(k for k, v in TABLES["items"].items() if v == "ITEM_POTION"))
-    monkeypatch.setattr(firered, "read_items", lambda rom: [{"id": potion, "price": 300}])
+    monkeypatch.setattr(firered, "read_items", lambda rom, *a: [{"id": potion, "price": 300}])
     rep = es.export_items(None, tree)
     assert rep["difference_counts"] == {"price": 1}
     assert ".price = 300," in (tree / "src/data/items.h").read_text()
@@ -156,7 +156,7 @@ def test_nested_fields_are_not_touched(tmp_path, monkeypatch):
     (tree / "src/data/moves_info.h").write_text(STOCK_MOVES.replace("    },\n", nested))
     (tree / "include/config/battle.h").write_text("#define B_UPDATED_MOVE_DATA GEN_9\n")
     tackle = int(next(k for k, v in TABLES["moves"].items() if v == "MOVE_TACKLE"))
-    monkeypatch.setattr(firered, "read_moves", lambda rom: [{"id": tackle, "power": 35, "type": 0, "accuracy": 95, "pp": 35, "priority": 0}])
+    monkeypatch.setattr(firered, "read_moves", lambda rom, *a: [{"id": tackle, "power": 35, "type": 0, "accuracy": 95, "pp": 35, "priority": 0}])
     es.export_moves(None, tree)
     t = (tree / "src/data/moves_info.h").read_text()
     assert "            .accuracy = 100," in t and "        .accuracy = 95," in t
@@ -192,7 +192,7 @@ def test_move_target_and_flags(tmp_path):
     pound = {"id": 1, "power": 40, "type": 0, "accuracy": 100, "pp": 35, "priority": 0, "target": 8, "flags": 2 | 4}
     import upc.firered as fr
     orig = fr.read_moves
-    fr.read_moves = lambda rom: [pound]
+    fr.read_moves = lambda rom, *a: [pound]
     try:
         rep = es.export_moves(None, tree, dry_run=True)
         assert rep["difference_counts"] == {"target": 1, "makesContact": 1, "magicCoatAffected": 1, "mirrorMoveBanned": 1} or \

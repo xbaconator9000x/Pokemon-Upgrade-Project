@@ -291,6 +291,8 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     translate.specials.load_tree(tree)
     translate.specials.correct_from_rom(rom)
     translate.UNMAPPED_MAP_REFS.clear()
+    from . import relink
+    relink.begin(rom)
     plan = xs.Plan(rom, maps, decoded, T, tree, only)
     files, srep = plan.render()
     # only the maps whose script file is written are replaced: a map the hack's table lacks keeps its stock scripts
@@ -304,6 +306,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
     xs.install_helpers(tree, rom)
+    srep["relinked_code"] = relink.install(rom, tree, lambda i: plan.song_name(i) and plan._defined("song", plan.song_name(i), i))
     srep["item_scripts"] = xi.install(rom, tree, plan, items)
     srep["ghost_battle_hook"] = xs.hook_ghost_battle(rom, tree)
     srep["wild_level_hook"] = xs.hook_wild_level(rom, tree)

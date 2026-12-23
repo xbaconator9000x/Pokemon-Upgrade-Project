@@ -197,6 +197,7 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None
         n = TABLES["species"].get(str(i))
         return al.get(n, n) if n and n != "SPECIES_NONE" else None
     species = firered.read_species(rom)
+    hidden = sum(bool(s.get("hidden_ability")) for s in species) > 300        # CFRU keeps the third ability in a byte FireRed leaves empty
     bsp = {s["id"]: s for s in firered.read_species(base, len(species))} if base else {}  # delta mode: only what the hack changed
     ids = species_names.data_ids(rom, tree, resolve, [s["id"] for s in species])
     for s in species:
@@ -250,10 +251,11 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None
                         body = body.replace(m[0], f".eggGroups = MON_EGG_GROUPS({e1}, {e2})")
             m = re.search(r"\.abilities\s*=\s*\{\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}", body)
             a1, a2 = ST["abilities"].get(str(s["ability1"])), ST["abilities"].get(str(s["ability2"]))
-            if m and a1 and a2 and not same("ability1", "ability2") and [m[1], m[2]] != [a1, a2]:
+            a3 = ST["abilities"].get(str(s.get("hidden_ability") or "")) if hidden else None
+            if m and a1 and a2 and (not same("ability1", "ability2") or a3) and [m[1], m[2], m[3]] != [a1, a2, a3 or m[3]]:
                 rep.setdefault("differences", {}).setdefault("abilities", []).append(name)
                 if not dry_run:
-                    body = body.replace(m[0], f".abilities = {{ {a1}, {a2}, {m[3]} }}")
+                    body = body.replace(m[0], f".abilities = {{ {a1}, {a2}, {a3 or m[3]} }}")
             ev = s["ev_yield"]
             for fld, sh in EV_FIELDS:
                 if same("ev_yield"):
@@ -323,8 +325,10 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
     by_name = {}
     al = aliases(tree, "moves.h", "MOVE_")
     bmv = {m["id"]: m for m in firered.read_moves(base)} if base else {}
-    for m in firered.read_moves(rom):
+    for m in firered.read_moves(rom, firered.move_count(rom)):
         n = TABLES["moves"].get(str(m["id"]))
+        if m.get("type") == 255:      # a place in the table without data
+            continue
         if n and n != "MOVE_NONE":
             by_name[al.get(n, n)] = m
     path = tree / "src/data/moves_info.h"
@@ -337,6 +341,9 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
         seen.add(name)
         body = text[a:b]
         mb = bmv.get(m["id"])
+        later = m["id"] >= firered.NUM_MOVES and not name.startswith("MOVE_UPC_")   # a later generation's: numbers only, and 1 stands for "worked out"
+        if later:
+            mb = {**m, **{k: None for k in ("power", "accuracy", "pp", "priority", "type") if k != "power" or m["power"] > 1}}
         def same(*keys):
             return bool(mb) and all(mb.get(k) == m.get(k) for k in keys)
         for field, key in (("power", "power"), ("accuracy", "accuracy"), ("pp", "pp"), ("priority", "priority")):
@@ -377,7 +384,7 @@ def export_items(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
     by_name = {}
     al = aliases(tree, "items.h", "ITEM_")
     bit = {i["id"]: i for i in firered.read_items(base)} if base else {}
-    for it in firered.read_items(rom):
+    for it in firered.read_items(rom, firered.item_count(rom)):
         n = TABLES["items"].get(str(it["id"]))
         if n and n != "ITEM_NONE":
             by_name[al.get(n, n)] = it
