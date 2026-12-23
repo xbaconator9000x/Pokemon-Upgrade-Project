@@ -609,25 +609,44 @@ def read_pocket_table(data: bytes) -> list[int] | None:
     return None
 
 
+BAG_SLOT_BUDGET = 280   # pocket slots SaveBlock1 can hold in a port: the expansion's SaveBlock1 assert fails at about 296 (measured on a QoL port)
+
+
 def export_bag_capacity(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
-    """Each pocket holds as many items as the hack's does, and never fewer than FireRed's (the expansion's Items pocket is 30, FireRed's 42)."""
+    """Each pocket holds at least what FireRed's and the expansion's do, and as many as the hack's, as far as SaveBlock1 has room.
+
+    SaveBlock1 has a fixed number of sectors and a static assert (SaveBlock1FreeSpace) fails past about 296 pocket slots in total,
+    so a hack with a bigger bag than that (QoL 250 Items, Odyssey 400, Unbound 778 slots) is clamped, Items first."""
     tree = Path(tree)
     rep: dict = {"difference_counts": {}}
     table = read_pocket_table(rom.data)
-    if table:
-        want = dict(zip(POCKET_MACROS, table))
-    else:
-        want = {"BAG_ITEMS_COUNT": read_items_capacity(rom.data) or 0}
+    wish = dict(zip(POCKET_MACROS, table)) if table else {"BAG_ITEMS_COUNT": read_items_capacity(rom.data) or 0}
     path = tree / "include/constants/global.h"
     src = path.read_text()
-    changed = {}
-    for name, hack_cap in want.items():
+    have = {}
+    for name in POCKET_MACROS:
         m = re.search(rf"#define {name} (\d+)", src)
-        cap = max(hack_cap, FR_POCKETS[name])
-        if m and int(m.group(1)) < cap:
-            src = src.replace(m.group(0), f"#define {name} {cap}", 1)
-            changed[name] = cap
+        if not m:
+            rep["skipped"] = f"{name} not found"
+            return rep
+        have[name] = int(m.group(1))
+    floor = {n: max(have[n], FR_POCKETS[n]) for n in POCKET_MACROS}
+    want = {n: max(floor[n], wish.get(n, 0)) for n in POCKET_MACROS}
+    spare = max(0, BAG_SLOT_BUDGET - sum(floor.values()))
+    out = dict(floor)
+    for n in ["BAG_ITEMS_COUNT", "BAG_TMHM_COUNT", "BAG_BERRIES_COUNT", "BAG_POKEBALLS_COUNT", "BAG_KEYITEMS_COUNT"]:
+        add = min(spare, want[n] - floor[n])
+        out[n] += add
+        spare -= add
+    clamped = {n: (want[n], out[n]) for n in POCKET_MACROS if want[n] != out[n]}
+    changed = {}
+    for n in POCKET_MACROS:
+        if out[n] != have[n]:
+            src = re.sub(rf"#define {n} \d+", f"#define {n} {out[n]}", src, count=1)
+            changed[n] = out[n]
     rep["pockets"] = changed or "unchanged"
+    if clamped:
+        rep["clamped_to_fit_saveblock1"] = {n: {"hack": w, "port": g} for n, (w, g) in clamped.items()}
     if changed:
         rep["difference_counts"]["bag_capacity"] = len(changed)
         if not dry_run:
