@@ -66,5 +66,5 @@ def test_bag_capacity_clamps_to_saveblock1(tmp_path):
         "#define BAG_ITEMS_COUNT 30\n#define BAG_KEYITEMS_COUNT 30\n#define BAG_POKEBALLS_COUNT 16\n"
         "#define BAG_TMHM_COUNT 64\n#define BAG_BERRIES_COUNT 46\n")
     rep = r.export_bag_capacity(Rom(p.read_bytes()), tmp_path)
-    assert rep["pockets"] == {"BAG_ITEMS_COUNT": 124}
-    assert rep["clamped_to_fit_saveblock1"]["BAG_ITEMS_COUNT"] == {"hack": 250, "port": 124}
+    assert rep["pockets"] == {"BAG_ITEMS_COUNT": 84}
+    assert rep["clamped_to_fit_saveblock1"]["BAG_ITEMS_COUNT"] == {"hack": 250, "port": 84}

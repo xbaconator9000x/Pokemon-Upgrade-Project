@@ -609,13 +609,13 @@ def read_pocket_table(data: bytes) -> list[int] | None:
     return None
 
 
-BAG_SLOT_BUDGET = 280   # pocket slots SaveBlock1 can hold in a port: the expansion's SaveBlock1 assert fails at about 296 (measured on a QoL port)
+BAG_SLOT_BUDGET = 240   # pocket slots SaveBlock1 can hold in a port: the expansion assert fails past 246 (measured with the real compiler flags on a QoL port)
 
 
 def export_bag_capacity(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     """Each pocket holds at least what FireRed's and the expansion's do, and as many as the hack's, as far as SaveBlock1 has room.
 
-    SaveBlock1 has a fixed number of sectors and a static assert (SaveBlock1FreeSpace) fails past about 296 pocket slots in total,
+    SaveBlock1 has a fixed number of sectors and a static assert (SaveBlock1FreeSpace) fails past 246 pocket slots in total,
     so a hack with a bigger bag than that (QoL 250 Items, Odyssey 400, Unbound 778 slots) is clamped, Items first."""
     tree = Path(tree)
     rep: dict = {"difference_counts": {}}
