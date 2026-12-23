@@ -545,3 +545,91 @@ def export_scripted_moveset(rom: Rom, tree: Path, dry_run: bool = False) -> dict
         j = i + len(head)
         path.write_text(src[:j] + patch + src[j:])
     return rep
+
+
+# ---- bag capacity (the Items pocket size the hack's SetBagPocketsPointers sets) ------------------------------------
+SET_BAG_POCKETS = 0x99E44   # FireRed 1.0 SetBagPocketsPointers
+POCKET_MACROS = ["BAG_ITEMS_COUNT", "BAG_KEYITEMS_COUNT", "BAG_POKEBALLS_COUNT", "BAG_TMHM_COUNT", "BAG_BERRIES_COUNT"]
+FR_POCKETS = {"BAG_ITEMS_COUNT": 42, "BAG_KEYITEMS_COUNT": 30, "BAG_POKEBALLS_COUNT": 13, "BAG_TMHM_COUNT": 58, "BAG_BERRIES_COUNT": 43}   # vanilla FireRed
+
+
+def read_items_capacity(data: bytes) -> int | None:
+    """The Items pocket size the hack stores in gBagPockets[0].capacity, or None if the code is not a plain immediate.
+
+    Follows a `ldr rN,[pc]; bx rN` or `ldr r3,[pc]; bx r3` hook, then tracks `movs rN,#imm` and `lsls rN,#n` until the first
+    `strb/strh rN,[rM,#4]`, the capacity field of the first pocket."""
+    pos = _follow_hook(data, SET_BAG_POCKETS)
+    hw = lambda o: int.from_bytes(data[o:o + 2], "little")
+    regs: dict[int, int] = {}
+    for o in range(pos, pos + 0x40, 2):
+        w = hw(o)
+        if (w & 0xF800) == 0x2000:                       # movs rd,#imm
+            regs[(w >> 8) & 7] = w & 0xFF
+        elif (w & 0xF800) == 0x0000 and (w >> 6) & 0x1F and ((w >> 3) & 7) in regs:   # lsls rd,rm,#n
+            regs[w & 7] = regs[(w >> 3) & 7] << ((w >> 6) & 0x1F)
+        elif (w & 0xF800) in (0x7000, 0x8000) and ((w >> 6) & 0x1F) == (4 if (w & 0xF800) == 0x7000 else 2):   # strb/strh [rn,#4]
+            v = regs.get(w & 7)
+            return v if v and 8 <= v <= 1000 else None
+    return None
+
+
+def _follow_hook(data: bytes, pos: int) -> int:
+    hw = lambda o: int.from_bytes(data[o:o + 2], "little")
+    for _ in range(2):
+        w = hw(pos)
+        if (w & 0xF800) == 0x4800 and hw(pos + 2) & 0xFF80 == 0x4700:   # ldr rN,[pc,#]; bx rM
+            lit = ((pos + 4) & ~3) + (w & 0xFF) * 4
+            pos = (int.from_bytes(data[lit:lit + 4], "little") & ~1) - 0x08000000
+        elif w == 0x4B00 and hw(pos + 2) == 0x4718:                       # ldr r3,[pc]; bx r3
+            pos = (int.from_bytes(data[pos + 4:pos + 8], "little") & ~1) - 0x08000000
+        else:
+            break
+    return pos
+
+
+def read_pocket_table(data: bytes) -> list[int] | None:
+    """The five pocket sizes (Items, Key Items, Balls, TM/HM, Berries) from a hack whose SetBagPocketsPointers copies a table of
+    {pointer, capacity} entries (Unbound), or None."""
+    pos = _follow_hook(data, SET_BAG_POCKETS)
+    for o in range(pos, pos + 0x20, 2):
+        w = int.from_bytes(data[o:o + 2], "little")
+        if (w & 0xFF00) == 0x4B00:                      # ldr r3,[pc,#]
+            lit = ((o + 4) & ~3) + (w & 0xFF) * 4
+            tbl = int.from_bytes(data[lit:lit + 4], "little") - 0x08000000
+            if not 0 < tbl < len(data) - 0x30:
+                continue
+            caps = []
+            for k in range(5):
+                ptr, cap = (int.from_bytes(data[tbl + 8 + 8 * k + a:tbl + 12 + 8 * k + a], "little") for a in (0, 4))
+                if ptr >> 24 != 2 or not 8 <= cap <= 2000:
+                    break
+                caps.append(cap)
+            if len(caps) == 5:
+                return caps
+    return None
+
+
+def export_bag_capacity(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """Each pocket holds as many items as the hack's does, and never fewer than FireRed's (the expansion's Items pocket is 30, FireRed's 42)."""
+    tree = Path(tree)
+    rep: dict = {"difference_counts": {}}
+    table = read_pocket_table(rom.data)
+    if table:
+        want = dict(zip(POCKET_MACROS, table))
+    else:
+        want = {"BAG_ITEMS_COUNT": read_items_capacity(rom.data) or 0}
+    path = tree / "include/constants/global.h"
+    src = path.read_text()
+    changed = {}
+    for name, hack_cap in want.items():
+        m = re.search(rf"#define {name} (\d+)", src)
+        cap = max(hack_cap, FR_POCKETS[name])
+        if m and int(m.group(1)) < cap:
+            src = src.replace(m.group(0), f"#define {name} {cap}", 1)
+            changed[name] = cap
+    rep["pockets"] = changed or "unchanged"
+    if changed:
+        rep["difference_counts"]["bag_capacity"] = len(changed)
+        if not dry_run:
+            path.write_text(src)
+    return rep

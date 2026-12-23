@@ -41,3 +41,15 @@ def test_avatar_override_flag_is_read():
 def test_scripted_moveset_variable_is_read():
     assert r.read_scripted_moveset(_rom("jj_official_v12.gba")) == 0x40FF
     assert r.read_scripted_moveset(_rom("fr10.gba")) is None
+
+
+def test_bag_capacity_detection():
+    from upc import export_rules as r
+    want = {"fr10": (42, None), "jj_qol_rc125": (250, None), "odyssey": (400, None), "unbound": (None, [450, 75, 50, 128, 75])}
+    for name, (items, table) in want.items():
+        p = Path(f"/home/claude/rom/{name}.gba")
+        if not p.exists():
+            continue
+        d = p.read_bytes()
+        assert r.read_items_capacity(d) == items
+        assert r.read_pocket_table(d) == table

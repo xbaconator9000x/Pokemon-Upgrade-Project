@@ -190,7 +190,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_rules as rules
         run(rules, [("type_chart", "export_type_chart"), ("type_names", "export_type_names"), ("shiny_odds", "export_shiny_odds"),
                          ("enemy_elevation", "export_enemy_elevation"), ("battle_music", "export_battle_music"),
-                    ("avatar_override", "export_avatar_override"), ("scripted_moveset", "export_scripted_moveset")])
+                    ("avatar_override", "export_avatar_override"), ("scripted_moveset", "export_scripted_moveset"), ("bag_capacity", "export_bag_capacity")])
     if a.region_map:
         from . import export_region_map as er
         run(er, [("region_map", "export_region_map")])

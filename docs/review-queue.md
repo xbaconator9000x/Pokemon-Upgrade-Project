@@ -20,3 +20,5 @@ Order: J&J v1.2, J&J QoL, Rocket, Odyssey, Unbound. Cluster lists: `docs/review-
 - [ ] Rocket (60)
 - [ ] Odyssey (151)
 - [ ] Unbound (537): start with the 49 gaps, then the 115 that were sorted by name only
+
+- [x] Bag capacity: exporter `bag_capacity` raises the pockets to at least FireRed's 42/30/13/58/43 and to the hack's own (QoL 250 via SetBagPocketsPointers immediates, Odyssey 400, Unbound table at its pocket copy 450/75/50/128/75). Open: check SaveBlock1 size and the save converter for the larger pockets.
