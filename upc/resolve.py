@@ -716,6 +716,8 @@ def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, d
             if not dry_run:
                 o = ow.read_text().replace(sig, sig + "\n    if (healLocationId == HEAL_LOCATION_PALLET_TOWN && VarGet(0x405A) != 0) // UPC\n    {\n"
                                            "        UpcWhiteoutVars(&gSaveBlock1Ptr->lastHealLocation);\n        return;\n    }\n", 1)
+                if '"constants/heal_locations.h"' not in o:
+                    o = o.replace('#include "constants/event_objects.h"\n', '#include "constants/event_objects.h"\n#include "constants/heal_locations.h"\n', 1)
                 ow.write_text(o)
                 h = hh.read_text()
                 hh.write_text(h.replace("#endif", "void UpcWhiteoutVars(struct WarpData *warp);\n\n#endif", 1))

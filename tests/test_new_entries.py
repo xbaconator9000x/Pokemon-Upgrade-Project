@@ -184,3 +184,12 @@ def test_more_than_255_object_palettes_can_be_searched():
     assert "u8 i = FindObjectEventPaletteIndexByTag" not in t and "u16 i = FindObjectEventPaletteIndexByTag" not in t
     f = t[t.index("static u32 FindObjectEventPaletteIndexByTag(u16 tag)\n{"):]
     assert "u32 i;" in f[:200] and "return 0xFFFF;" in f[:400]
+
+
+def test_no_entry_swallows_the_next():
+    from upc.export_species import _blocks
+    from upc.export_learnsets import _move_description
+    t = (CACHE / "src/data/moves_info.h").read_text()
+    b = list(_blocks(t, "MOVE_"))
+    assert len(b) > 900 and all(x[2] <= y[1] for x, y in zip(b, b[1:]))
+    assert "BINDING_TURNS" not in _move_description(t, "INFESTATION")

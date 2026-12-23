@@ -142,9 +142,10 @@ def aliases(tree: Path, header: str, prefix: str) -> dict[str, str]:
 def _blocks(text: str, prefix: str):
     """Yield (name, start, end) of every `    [PREFIX_X] =\\n    { ... \\n    },` block (top-level table entries)."""
     for m in re.finditer(r"^    \[(" + prefix + r"\w+)\]\s*=\s*\n    \{\n", text, re.M):
-        end = text.find("\n    },", m.end())
-        if end < 0:
+        e = re.compile(r"\n(?:    )?\},").search(text, m.end())      # one entry of the expansion closes at the margin
+        if not e:
             continue
+        end = e.start()
         yield m[1], m.end(), end
 
 

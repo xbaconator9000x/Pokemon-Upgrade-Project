@@ -18,7 +18,7 @@ MARK = 0x0203FD30
 
 
 def le(v, n):
-    return int(v).to_bytes(n, "little").hex()
+    return (int(v) & (1 << 8 * n) - 1).to_bytes(n, "little").hex()
 
 
 def build() -> Path:

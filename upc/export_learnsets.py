@@ -489,7 +489,11 @@ def _move_description(moves_info: str, move: str) -> str | None:
     text = m.group(0)
     while len(re.findall(r"^\s*#if", text, re.M)) > len(re.findall(r"^\s*#endif", text, re.M)):       # an #if that belongs to the next field
         text = re.sub(r"^\s*#if[^\n]*\n(?![\s\S]*^\s*#if)", "", text, count=1, flags=re.M)
-    return text
+
+    def words(m):                                 # `"for "BINDING_TURNS" turns."`: a text macro only moves_info.h has
+        d = re.search(rf"#define\s+{m[1]}\s+\"([^\"]*)\"", moves_info)
+        return d[1] if d else m[0]
+    return re.sub(r'"[ \t]*\b([A-Z][A-Z_0-9]+)\b[ \t]*"', words, text)
 
 
 def describe_tms(tree: Path, moves: list[str]) -> int:
