@@ -128,6 +128,9 @@ def _bad_tree(operand: str) -> bool:
         return False
 
 
+ITEM_OWNER = "255.255"   # scripts run by items, not by a map (export_item_scripts)
+
+
 class Plan:
     """Partition and name everything reachable from the maps' script roots."""
 
@@ -220,7 +223,7 @@ class Plan:
         if exp:
             base = exp["name"][:-5] if exp["name"].endswith("_Frlg") else exp["name"]
         else:
-            base = (ent or {}).get("dir") or key.replace(".", "_")
+            base = "Item" if key == ITEM_OWNER else (ent or {}).get("dir") or key.replace(".", "_")
         info = {"key": key, "m": m, "ent": ent, "exp": exp, "base": base, "roots": [],
                 "const": (ent or {}).get("const", key), "root_label": {}}
         self.maps[key] = info
@@ -333,7 +336,7 @@ class Plan:
             if n in self.node_label:
                 continue
             own = self.owners.get(n, set())
-            owner = next(iter(own)) if len(own) == 1 else SHARED
+            owner = next(iter(own)) if len(own) == 1 and own != {ITEM_OWNER} else SHARED
             self.node_owner[n] = owner
             self.node_order.append(n)
             if owner == SHARED:
@@ -1586,23 +1589,32 @@ def _fr_table(tree: Path, header: str, prefix: str, kind: str, count: int) -> st
     return ", ".join(res(i) or "0" for i in range(count))
 
 
-def install_helpers(tree: Path) -> list[str]:
+def install_helpers(tree: Path, rom=None) -> list[str]:
     """Add the small C helpers the translated scripts call (only the ones some script does)."""
     tree = Path(tree)
     text_all = "".join(f.read_text(errors="ignore")
                        for f in list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("*.inc")))
+    from . import script_code as sc
     used = [n for n in HELPERS if n in text_all]
+    more = [n for n in sc.HELPERS if n not in sc.NOT_SPECIALS and re.search(rf"\b{n}\b", text_all)] if rom is not None else []
+    if rom is not None and "gUpcFrRam" in text_all and "UpcRefreshRam" not in more:
+        more.insert(0, "UpcRefreshRam")
     if any(n.startswith("UpcFacility") and n != "UpcFacilitySetStyle" for n in used) and "UpcFacilityPickTrainer" not in used:
         used.insert(0, "UpcFacilityPickTrainer")   # holds the code the other facility helpers share
     if any(n.startswith("UpcAsh") and n != "UpcAshCommon" for n in used):
         used.insert(0, "UpcAshCommon")   # the scratch Pokemon and the number conversions the Ash Gray helpers share
-    if not used:
+    if not used and not more:
         return []
     body = "".join(HELPERS[n] for n in used)
+    head = HELPER_HEAD
+    if more:
+        body += sc.fill("".join(sc.HELPERS[n] for n in sc.order(more)), rom, tree)
+        head += "".join(f'#include "{h}"\n' for h in sc.INCLUDES if f'"{h}"' not in HELPER_HEAD)
+        used += more
     if "UpcAshCommon" in used:
         body = body.replace("/*SPECIES*/", _fr_table(tree, "species.h", "SPECIES_", "species", 412)) \
                    .replace("/*ITEMS*/", _fr_table(tree, "items.h", "ITEM_", "items", 378))
-    (tree / "src/upc_script_helpers.c").write_text(HELPER_HEAD + body)
+    (tree / "src/upc_script_helpers.c").write_text(head + body)
     sp = tree / "data/specials.inc"
     text = sp.read_text()
     for n in used:

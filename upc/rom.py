@@ -75,6 +75,15 @@ class Rom:
         p = Path(path)
         return cls(p.read_bytes(), p.name)
 
+    @property
+    def source_built(self) -> str | None:
+        """'emerald' or 'fire red' when a game with a code of its own was compiled from that decompilation: the build stamps the
+        original's version name in the header, but nothing sits where the original has it, so there is no original to compare with."""
+        if self.game_code in ("BPRE", "BPGE", "BPEE", "AXVE", "AXPE"):
+            return None
+        name = self.data[0x108:0x128].rstrip(b"\0")
+        return {b"pokemon emerald version": "Emerald", b"pokemon red version": "FireRed"}.get(name)
+
     # identification -------------------------------------------------------
     @property
     def known_name(self) -> str | None:

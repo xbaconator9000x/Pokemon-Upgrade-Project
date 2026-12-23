@@ -200,6 +200,8 @@ def cmd_export(a: argparse.Namespace) -> int:
                     ("avatar_override", "export_avatar_override"), ("scripted_moveset", "export_scripted_moveset"), ("bag_capacity", "export_bag_capacity"), ("map_music", "export_map_music"), ("field_rules", "export_field_rules")])
     if a.maps:
         from . import export_cfru
+        from . import export_rematch
+        step("rematches", lambda: export_rematch.export_rematches(rom, tree, dry))
         step("cfru_battle_flags", lambda: export_cfru.export_battle_flags(rom, tree, dry))
     if a.region_map:
         from . import export_region_map as er

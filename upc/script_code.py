@@ -1,0 +1,646 @@
+"""More of the hacks' own script routines, read from their Thumb code, and the raw memory addresses scripts read and write.
+
+SIGNATURES and HELPERS extend the tables of native.py and export_scripts.py: a routine is matched on its own instructions, so the
+same public routine is recognised in every hack that uses it. `tables()` fills in what a helper needs from the ROM."""
+from __future__ import annotations
+
+import re
+import struct
+from pathlib import Path
+
+# ---- memory the scripts name by address ---------------------------------------------------------------------------------------
+# FireRed 1.0 address -> the port's symbol, for data both games lay out the same way
+_SPECIAL = {0x020370B8 + 2 * i: "gSpecialVar_" + n for i, n in enumerate(
+    ["0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009", "0x800A", "0x800B", "Result", "LastTalked", "Facing"])}
+# address, size, symbol: byte for byte the same structure
+_SAME = ((0x020204B4, 32 * 12, "gWindows"), (0x02036E28, 1, "gGlobalFieldTintMode"), (0x02021CD0, 0x100, "gStringVar1"), (0x02021DD0, 0x100, "gStringVar2"),
+         (0x02021ED0, 0x100, "gStringVar3"))
+_PARTY, _MON = 0x02024284, 100
+# address, size, offset in gUpcFrRam, which UpcRefreshRam fills with what FireRed keeps there
+_VIEW = ((0x0203F3A8, 6, 0), (0x02031DBC, 2, 6), (0x02036E50, 1, 8), (0x02036E58, 1, 9), (0x0203F4D8, 4, 12))
+ZERO = "gUpcFrRam+10"
+
+
+def symbol(addr: int) -> tuple[str, bool] | None:
+    """(the port's name for a FireRed address, whether it must be refreshed first), or None for memory the port has no match for."""
+    if 0x04000000 <= addr < 0x04000060:
+        return f"0x{addr:X}", False               # a hardware register
+    for a in (addr, addr - 1):
+        if a in _SPECIAL:
+            return _SPECIAL[a] + ("+1" if a != addr else ""), False
+    for base, size, name in _SAME:
+        if base <= addr < base + size:
+            return name + (f"+{addr - base}" if addr > base else ""), False
+    if _PARTY <= addr < _PARTY + 6 * _MON and (addr - _PARTY) % _MON >= 0x50:   # past the encrypted part both games agree
+        return f"gParties+{addr - _PARTY}", False
+    for base, size, off in _VIEW:
+        if base <= addr < base + size:
+            return f"gUpcFrRam+{off + addr - base}", True
+    return None
+
+
+def ram_command(c: dict, res) -> list[str] | None:
+    """The lines for a script command that names memory by address, or None when it is not one."""
+    n, a = c["name"], c["args"]
+    ram = lambda v: isinstance(v, int) and 0x02000000 <= v < 0x08000000
+    if n == "setptr" and ram(a["ptr"]) or n == "setptrbyte" and ram(a["destination"]):
+        dst, src = (a["ptr"], a["value"]) if n == "setptr" else (a["destination"], a["srcIndex"])
+        s = symbol(dst)
+        if s is None:
+            res.count("ram_write_dropped")
+            return [f"\tnop @ UPC: writes 0x{dst:08X}, memory only the hack's own code uses"]
+        res.count("ram_named")
+        return [f"\t{n} {src}, {s[0]}"]
+    if n == "loadword" and ram(a["value"]) and (s := symbol(a["value"])):   # a text the hack builds in memory
+        return [f"\tloadword {a['destIndex']}, {s[0]}"]
+    if n in ("compare_ptr_to_value", "compare_ptr_to_local", "loadbytefromptr", "compare_local_to_ptr"):
+        key = "ptr" if "ptr" in a else "source"
+        if not ram(a[key]):
+            return None
+        s = symbol(a[key])
+        res.count("ram_named" if s else "ram_read_unknown")
+        name, fresh = s or (ZERO, False)
+        first = ["\tspecial UpcRefreshRam"] if fresh else []
+        if s is None:
+            first = [f"\t@ UPC: 0x{a[key]:08X} is memory only the hack's own code uses, read as 0"]
+        args = {"compare_ptr_to_value": (name, a.get("value")), "compare_ptr_to_local": (name, a.get("local")), "loadbytefromptr": (a.get("destIndex"), name),
+                "compare_local_to_ptr": (a.get("local"), name)}[n]
+        return first + [f"\t{n} {args[0]}, {args[1]}"]
+    if n == "copybyte" and (ram(a["source"]) or ram(a["destination"])):
+        d, s = symbol(a["destination"]), symbol(a["source"])
+        if d is None:
+            res.count("ram_write_dropped")
+            return [f"\tnop @ UPC: writes 0x{a['destination']:08X}, memory only the hack's own code uses"]
+        res.count("ram_named" if s else "ram_read_unknown")
+        name, fresh = s or (ZERO, False)
+        return (["\tspecial UpcRefreshRam"] if fresh else []) + [f"\tcopybyte {d[0]}, {name}"]
+    return None
+
+
+# ---- routines ------------------------------------------------------------------------------------------------------------------
+NATIVES: dict[str, tuple] = {   # callnative; the helper of the same name in NATIVE_HELPERS does the same
+    # the public character portrait routines: variable 0x4500 picture, 0x4501 side, 0x4502 slot
+    "portrait_show": (0xB5FF, (0, 0x4500), (4, 0x0806E455), ("bl", 0x4720), 0x7805, 0x220C, 0x4355),
+    "portrait_hide": (0xB53F, (1, 0x0203C000), 0x7808, 0x2800, 0xD011, 0x2244, 0x4350, (5, 0x0202063C), 0x1940, (4, 0x08007281)),
+    # drop party member VAR_0x8004 (never the last one); VAR_RESULT = 1 when done
+    "party_remove": (0xB5FF, 0x2500, (6, 0x020370C0), (7, 0x02024029), 0x783C, 0x2C02, 0xDB18, 0x8833, 0x42A3, 0xD215),
+    "party_level": (0xB503, (0, 0x020370C0), 0x8800, 0x2164, 0x4348, (1, 0x020242D8), 0x1809, 0x7809, (0, 0x020370B8), 0x8001, 0xBD03),
+    # VAR_RESULT = VAR_0x8000 divided by VAR_RESULT, rounded up
+    "divide_up": (0xB50F, (0, 0x020370B8), (1, 0x020370D0), 0x8800, 0x8809, 0x2200, 0x2300, 0x3301, 0x1852, 0x4282, 0xDBFB),
+    "party_set_level": (0xB5FF, 0x2700, (6, 0x02024029), 0x7836, 0x42B7, 0xD02D, (0, 0x02024284), 0x2164, 0x4379, 0xB480, 0x1840),
+    "dex_flag": (0xB510, (0, 0x4001), (3, 0x0806E569), ("bl", 0x4718), 0x1C04, (0, 0x4000), (3, 0x0806E569), ("bl", 0x4718), 0x1C21, 0x2400),
+    "set_gender": (0xB507, (0, 0x0300500C), 0x6800, 0x3008, 0x7801, (2, 0x0203C231), 0x7011, (1, 0x020370B8), 0x7809, 0x7001, 0xBD07),
+    "recalc_stats": (0xB50F, (0, 0x02024284), (1, 0x020370C0), 0x7809, 0x2264, 0x4351, 0x1840, (3, 0x0803E47D)),
+    "set_mon_data": (0xB53F, (0, 0x020370C0), 0x8800, (1, 0x020370C2), 0x8809, (2, 0x020370C4), 0x8812, (3, 0x02024284), 0x2464, 0x4344),
+    "find_species": (0xB510, 0x2400, (0, 0x02024284), 0x2164, 0x4361, 0x1840, 0x210B, (2, 0x0803FBE9), ("bl", 0x4710), (1, 0x020370C0), 0x880A, 0x4290),
+    "evolve": (0xB510, (0, 0x0300537C), (1, 0x080568E1), 0x6001, (0, 0x020370C0), 0x8841, 0x2201, 0x8A03, (4, 0x080CDDA9)),
+    "change_species": (0xB5FF, (0, 0x020370BA), 0x8800, 0x2164, 0x4348, (1, 0x02024284), 0x1840, 0x1C07, 0x210B, (3, 0x0803FBE9)),
+    "trainer_pic_show": (0xB570, 0xB082, (0, 0x4001), (4, 0x0806E569), ("bl", 0x4720), 0x1C05, (0, 0x4002), ("bl", 0x4720), 0x1C06),
+    "trainer_pic_hide": (0xB500, (1, 0x0203B7A8), 0x2200, 0x7808, 0x700A, (3, 0x0810C2E9), ("bl", 0x4718), 0xBD00),
+    "save_game": (0xB500, (3, 0x080590D9), ("bl", 0x4718), 0x2000, (3, 0x080DA365), ("bl", 0x4718), 0xBD00),
+    "object_xy": (0xB530, (0, 0x4000), (4, 0x0806E569), ("bl", 0x4720), (4, 0x0805E045), ("bl", 0x4720), (1, 0x02036E38), 0x2224),
+    # a see-through text box for a scene, and back
+    "glass_text_on": (0xB51F, 0x2380, (4, 0x02037AC0), 0x7023, 0x2210, (1, 0x050001E0)),
+    "custom_mon": (0xB5F0, 0xB088, 0x2064, (1, 0x08002BB1), ("bl", 0x4708), 0x4680, (1, 0x0803D995), ("bl", 0x4708), 0x4640, (1, 0x0803D97D)),
+    "soft_reset": (0xDF00,),
+    # "<name>'s IVs:" (or EVs) of party member VAR_0x8004, written behind gStringVar1 for the message that follows
+    "iv_text": (0xB580, 0xAF00, 0x2000, ("bl", 0xB5F0), 0x2001, 0xBC80, 0xBC02, 0x4708),
+    "ev_text": (0xB5D0, 0xAF02, 0x2401, 0x0020, ("bl", 0xB5F0), 0x0020, 0xBCD0, 0xBC02, 0x4708),
+}
+SPECIALS: dict[str, tuple] = {
+    # the public "special 0x3F": the variable named at 0x0203F4D8 -= the one named at 0x0203F4DA; TRUE if nothing is left
+    "var_subtract": (0xB51E, (3, 0x0203F4D8), 0x8818, 0x885C, ("bl", 0x4900), 0x1C03, 0x1C20, 0x1C1C),
+    # the public "special 0x62": drop party member VAR_0x8004, or the whole party for 15
+    "party_drop": (0xB5FE, 0x2000, (7, 0x020370C0), (6, 0x02024284), (5, 0x02024029), 0x883F, 0x2F0F, 0xD028),
+}
+NATIVE_HELPERS = {"portrait_show": "UpcPortraitShow", "portrait_hide": "UpcPortraitHide", "party_remove": "UpcPartyRemove", "party_level": "UpcPartyLevel",
+                  "divide_up": "UpcDivideUp", "party_set_level": "UpcPartySetLevel", "dex_flag": "UpcDexFlag", "set_gender": "UpcSetPlayerGender",
+                  "recalc_stats": "UpcRecalcStats", "set_mon_data": "UpcSetMonDataFr", "find_species": "UpcFindSpecies", "evolve": "UpcEvolvePartyMon",
+                  "change_species": "UpcChangeSpecies", "trainer_pic_show": "UpcTrainerPicShow", "trainer_pic_hide": "UpcTrainerPicHide", "save_game": "UpcSaveGame",
+                  "object_xy": "UpcGetObjectXY", "glass_text_on": "UpcGlassTextOn", "glass_text_off": "UpcGlassTextOff", "custom_mon": "UpcGiveCustomMon",
+                  "soft_reset": "UpcSoftReset", "iv_text": "UpcIvText", "ev_text": "UpcEvText"}
+SPECIAL_HELPERS = {"var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop"}
+# helpers that end by continuing the script themselves keep the script's waitstate
+KEEPS_WAITSTATE = {"evolve"}
+
+
+def is_glass_text_off(data: bytes, o: int) -> bool:
+    """Its partner has no unusual first instructions: a run of byte writes to the same blend registers."""
+    if data[o:o + 2] != b"\x1f\xb5" and data[o:o + 2] != b"\x03\xb5" and data[o:o + 2] != b"\x07\xb5" and data[o:o + 2] != b"\x0f\xb5":
+        return False
+    return data.find(struct.pack("<4I", 0x04000048, 0x04000049, 0x04000050, 0x04000051), o, o + 0x140) > 0 and \
+        data.find(struct.pack("<I", 0x050001E0), o, o + 0x108) < 0
+
+
+def is_no_code(data: bytes, o: int, addr: int) -> bool:
+    """A callnative into something that is not a routine: the game hangs or restarts there. Hacks end a scene that way."""
+    if not addr & 1:
+        return True
+    code = struct.unpack_from("<60H", data, o) if o + 120 <= len(data) else ()
+    if not code or code[0] >> 8 in (0xB4, 0xB5) or code[0] >> 11 == 9:
+        return False
+    ends = any(h in (0x4700, 0x4708, 0x4710, 0x4718, 0x4720, 0x4770, 0x46F7) or h >> 8 == 0xBD for h in code[:40])
+    return not ends
+
+
+HELPERS = {
+    "UpcRefreshRam": """
+// What FireRed keeps at some addresses the hack's scripts read directly, with FireRed's own map numbers:
+// 0 to 5 the current map and the two before it, 6 and 7 the last warp's destination, 8 and 9 the player's directions
+EWRAM_DATA u8 gUpcFrRam[16] = {0};
+static const u16 sUpcFrMaps[][2] = { // the port's map, FireRed's group | number << 8
+/*FRMAPS*/};
+
+static u16 UpcFrMap(u32 group, u32 num)
+{
+    u32 i, map = num | (group << 8);
+
+    for (i = 0; i < ARRAY_COUNT(sUpcFrMaps); i++)
+    {
+        if (sUpcFrMaps[i][0] == map)
+            return sUpcFrMaps[i][1];
+    }
+    return 0xFFFF;
+}
+
+void UpcRefreshRam(void)
+{
+    struct ObjectEvent *player = &gObjectEvents[gPlayerAvatar.objectEventId];
+    u16 here = UpcFrMap(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum);
+    u16 last = UpcFrMap(gLastUsedWarp.mapGroup, gLastUsedWarp.mapNum);
+
+    gUpcFrRam[0] = gUpcFrRam[6] = here;
+    gUpcFrRam[1] = gUpcFrRam[7] = here >> 8;
+    gUpcFrRam[2] = gUpcFrRam[4] = last;
+    gUpcFrRam[3] = gUpcFrRam[5] = last >> 8;
+    gUpcFrRam[8] = player->facingDirection | (player->movementDirection << 4);
+    gUpcFrRam[9] = player->previousMovementDirection;
+    gUpcFrRam[10] = 0;
+}
+""",
+    "UpcVarSubtract": """
+u16 UpcVarSubtract(void)
+{
+    u16 a = gUpcFrRam[12] | (gUpcFrRam[13] << 8), b = gUpcFrRam[14] | (gUpcFrRam[15] << 8);
+    s32 left = VarGet(a) - VarGet(b);
+
+    VarSet(a, left);
+    return left <= 0;
+}
+""",
+    "UpcPartyRemove": """
+void UpcPartyRemove(void)
+{
+    if (CalculatePlayerPartyCount() < 2 || gSpecialVar_0x8004 >= gPartiesCount[B_TRAINER_PLAYER])
+        return;
+    ZeroMonData(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004]);
+    CompactPartySlots();
+    CalculatePlayerPartyCount();
+    gSpecialVar_Result = TRUE;
+}
+""",
+    "UpcPartyDrop": """
+void UpcPartyDrop(void)
+{
+    if (gSpecialVar_0x8004 == 15)
+        ZeroPlayerPartyMons();
+    else if (gSpecialVar_0x8004 < CalculatePlayerPartyCount())
+        ZeroMonData(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004]);
+    CompactPartySlots();
+    CalculatePlayerPartyCount();
+}
+""",
+    "UpcPartyLevel": """
+void UpcPartyLevel(void)
+{
+    gSpecialVar_0x8000 = GetMonData(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004], MON_DATA_LEVEL);
+}
+""",
+    "UpcDivideUp": """
+void UpcDivideUp(void)
+{
+    u32 by = gSpecialVar_Result;
+
+    if (by != 0)
+        gSpecialVar_Result = gSpecialVar_0x8000 == 0 ? 1 : (gSpecialVar_0x8000 + by - 1) / by;
+}
+""",
+    "UpcPartySetLevel": """
+void UpcPartySetLevel(void)
+{
+    u32 i, exp, level = gSpecialVar_0x8000 > MAX_LEVEL ? MAX_LEVEL : gSpecialVar_0x8000;
+
+    for (i = 0; i < CalculatePlayerPartyCount(); i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][i];
+
+        exp = gExperienceTables[gSpeciesInfo[GetMonData(mon, MON_DATA_SPECIES)].growthRate][level];
+        SetMonData(mon, MON_DATA_EXP, &exp);
+        CalculateMonStats(mon);
+    }
+}
+""",
+    "UpcHackNumbers": """
+// the hack's species and item numbers, as its scripts hold them
+static const u16 sUpcHackSpecies[] = {/*HACKSPECIES*/};
+static const u16 sUpcHackItems[] = {/*HACKITEMS*/};
+
+static u16 UNUSED UpcSpecies(u32 id)
+{
+    return id < ARRAY_COUNT(sUpcHackSpecies) && sUpcHackSpecies[id] ? sUpcHackSpecies[id] : id;
+}
+
+static u16 UNUSED UpcItem(u32 id)
+{
+    return id < ARRAY_COUNT(sUpcHackItems) && sUpcHackItems[id] ? sUpcHackItems[id] : id;
+}
+""",
+    "UpcDexFlag": """
+// species VAR_TEMP_0: case VAR_TEMP_1 0 seen? 1 caught? 2 mark seen, 3 mark caught
+void UpcDexFlag(void)
+{
+    u32 what = VarGet(VAR_TEMP_1), result = GetSetPokedexFlag(SpeciesToNationalPokedexNum(UpcSpecies(VarGet(VAR_TEMP_0))), what);
+
+    if (what <= 1)
+        gSpecialVar_Result = result;
+}
+""",
+    "UpcSetPlayerGender": """
+void UpcSetPlayerGender(void)
+{
+    gSaveBlock2Ptr->playerGender = gSpecialVar_0x8000;
+}
+""",
+    "UpcRecalcStats": """
+void UpcRecalcStats(void)
+{
+    if (gSpecialVar_0x8004 < PARTY_SIZE)
+        CalculateMonStats(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004]);
+}
+""",
+    "UpcSetMonDataFr": """
+// party member VAR_0x8004: FireRed's data field VAR_0x8005 = VAR_0x8006
+void UpcSetMonDataFr(void)
+{
+    static const u8 sFields[][2] =
+    {
+        {12, MON_DATA_HELD_ITEM}, {26, MON_DATA_HP_EV}, {27, MON_DATA_ATK_EV}, {28, MON_DATA_DEF_EV}, {29, MON_DATA_SPEED_EV}, {30, MON_DATA_SPATK_EV},
+        {31, MON_DATA_SPDEF_EV}, {32, MON_DATA_FRIENDSHIP}, {39, MON_DATA_HP_IV}, {40, MON_DATA_ATK_IV}, {41, MON_DATA_DEF_IV}, {42, MON_DATA_SPEED_IV},
+        {43, MON_DATA_SPATK_IV}, {44, MON_DATA_SPDEF_IV}, {55, MON_DATA_STATUS}, {57, MON_DATA_HP},
+    };
+    u32 i, value = gSpecialVar_0x8005 == 12 ? UpcItem(gSpecialVar_0x8006) : gSpecialVar_0x8006;
+
+    for (i = 0; i < ARRAY_COUNT(sFields); i++)
+    {
+        if (sFields[i][0] == gSpecialVar_0x8005 && gSpecialVar_0x8004 < PARTY_SIZE)
+            SetMonData(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004], sFields[i][1], &value);
+    }
+}
+""",
+    "UpcFindSpecies": """
+// VAR_RESULT = the first party member of species VAR_0x8004 that is not an Egg, or 255
+void UpcFindSpecies(void)
+{
+    u32 i, species = UpcSpecies(gSpecialVar_0x8004);
+
+    gSpecialVar_Result = 255;
+    for (i = 0; i < CalculatePlayerPartyCount(); i++)
+    {
+        if (GetMonData(&gParties[B_TRAINER_PLAYER][i], MON_DATA_SPECIES_OR_EGG) == species)
+        {
+            gSpecialVar_Result = i;
+            return;
+        }
+    }
+}
+""",
+    "UpcEvolvePartyMon": """
+// party member VAR_RESULT evolves into species VAR_0x8005
+void UpcEvolvePartyMon(void)
+{
+    if (gSpecialVar_Result < PARTY_SIZE)
+    {
+        gCB2_AfterEvolution = CB2_ReturnToFieldContinueScriptPlayMapMusic;
+        BeginEvolutionScene(&gParties[B_TRAINER_PLAYER][gSpecialVar_Result], UpcSpecies(gSpecialVar_0x8005), TRUE, gSpecialVar_Result);
+    }
+    else
+    {
+        ScriptContext_Enable();
+    }
+}
+""",
+    "UpcChangeSpecies": """
+// party member VAR_0x8001 becomes species VAR_0x8002 at the same level, with a new name unless it was nicknamed
+void UpcChangeSpecies(void)
+{
+    struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][gSpecialVar_0x8001 < PARTY_SIZE ? gSpecialVar_0x8001 : 0];
+    u16 old = GetMonData(mon, MON_DATA_SPECIES), species = UpcSpecies(gSpecialVar_0x8002);
+    u32 level = GetMonData(mon, MON_DATA_LEVEL), exp = gExperienceTables[gSpeciesInfo[species].growthRate][level];
+
+    GetMonData(mon, MON_DATA_NICKNAME, gStringVar1);
+    SetMonData(mon, MON_DATA_SPECIES, &species);
+    SetMonData(mon, MON_DATA_EXP, &exp);
+    CalculateMonStats(mon);
+    if (!StringCompare(gStringVar1, GetSpeciesName(old)))
+        SetMonData(mon, MON_DATA_NICKNAME, GetSpeciesName(species));
+    GetSetPokedexFlag(SpeciesToNationalPokedexNum(species), FLAG_SET_SEEN);
+    GetSetPokedexFlag(SpeciesToNationalPokedexNum(species), FLAG_SET_CAUGHT);
+    gSpecialVar_0x8000 = gSpecialVar_0x8002;
+}
+""",
+    "UpcGiveCustomMon": """
+// VAR_0x8000 species, 0x8001 level, 0x8002 item, 0x8007 to 0x800B and VAR_RESULT + 0 the IVs; VAR_RESULT not 0 makes it shiny
+void UpcGiveCustomMon(void)
+{
+    struct Pokemon *mon = Alloc(sizeof(struct Pokemon));
+    u16 species = UpcSpecies(gSpecialVar_0x8000), item = UpcItem(gSpecialVar_0x8002);
+    const u16 ivs[NUM_STATS] = {gSpecialVar_0x8007, gSpecialVar_0x8008, gSpecialVar_0x8009, gSpecialVar_0x800A, gSpecialVar_0x800B, gSpecialVar_Result};
+    bool32 shiny = gSpecialVar_Result != 0;
+    u32 i;
+
+    if (mon == NULL)
+        return;
+    CreateRandomMon(mon, species, gSpecialVar_0x8001);
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        u8 iv = min(ivs[i], MAX_PER_STAT_IVS);
+        SetMonData(mon, MON_DATA_HP_IV + i, &iv);
+    }
+    SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
+    SetMonData(mon, MON_DATA_HELD_ITEM, &item);
+    CalculateMonStats(mon);
+    GiveScriptedMonToPlayer(mon, PARTY_SIZE);
+    Free(mon);
+}
+""",
+    "UpcPicCommon": """
+static EWRAM_DATA u8 sUpcTrainerPic = 0; // sprite + 1
+""",
+    "UpcTrainerPicShow": """
+// trainer picture VAR_TEMP_0 - 1 at (VAR_TEMP_1, VAR_TEMP_2)
+void UpcTrainerPicShow(void)
+{
+    static const u16 sPics[][2] = {/*TRAINERPICS*/};
+    u32 i, pic = VarGet(VAR_TEMP_0) - 1;
+
+    for (i = 0; i < ARRAY_COUNT(sPics); i++)
+    {
+        if (sPics[i][0] == pic)
+            sUpcTrainerPic = CreateTrainerPicSprite(sPics[i][1], TRUE, VarGet(VAR_TEMP_1), VarGet(VAR_TEMP_2), 6, TAG_NONE) + 1;
+    }
+}
+""",
+    "UpcTrainerPicHide": """
+void UpcTrainerPicHide(void)
+{
+    if (sUpcTrainerPic != 0)
+        FreeAndDestroyTrainerPicSprite(sUpcTrainerPic - 1);
+    sUpcTrainerPic = 0;
+}
+""",
+    "UpcSaveGame": """
+void UpcSaveGame(void)
+{
+    SaveMapView();
+    TrySavingData(SAVE_NORMAL);
+}
+""",
+    "UpcGetObjectXY": """
+// VAR_TEMP_1, VAR_TEMP_2 = where the object with local id VAR_TEMP_0 stands
+void UpcGetObjectXY(void)
+{
+    u8 id;
+
+    if (!TryGetObjectEventIdByLocalIdAndMap(VarGet(VAR_TEMP_0), gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup, &id))
+    {
+        VarSet(VAR_TEMP_1, gObjectEvents[id].currentCoords.x - MAP_OFFSET);
+        VarSet(VAR_TEMP_2, gObjectEvents[id].currentCoords.y - MAP_OFFSET);
+    }
+}
+""",
+    "UpcGlassCommon": """
+static EWRAM_DATA u16 sUpcGlassPal[16] = {0};
+""",
+    "UpcGlassTextOn": """
+// white text on a dark see-through box
+void UpcGlassTextOn(void)
+{
+    u32 i, base = BG_PLTT_ID(15);
+
+    CpuCopy16(&gPlttBufferUnfaded[base], sUpcGlassPal, sizeof(sUpcGlassPal));
+    for (i = 1; i < 16; i++)
+    {
+        if (i <= 3 || i >= 10)
+            gPlttBufferUnfaded[base + i] = gPlttBufferFaded[base + i] = i == 2 ? RGB_WHITE : RGB_BLACK;
+    }
+    SetGpuReg(REG_OFFSET_WININ, 0x1F3F);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0x3F41);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(15, 10));
+}
+""",
+    "UpcGlassTextOff": """
+void UpcGlassTextOff(void)
+{
+    CpuCopy16(sUpcGlassPal, &gPlttBufferUnfaded[BG_PLTT_ID(15)], sizeof(sUpcGlassPal));
+    CpuCopy16(sUpcGlassPal, &gPlttBufferFaded[BG_PLTT_ID(15)], sizeof(sUpcGlassPal));
+    SetGpuReg(REG_OFFSET_WININ, 0x1F1F);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0x1E40);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 0));
+}
+""",
+    "UpcStatTextCommon": """
+static void UpcStatText(u32 field, const u8 *title)
+{
+    static const u8 sNames[NUM_STATS][6] = {_("HP "), _("Atk "), _("Def "), _("Spe "), _("SpA "), _("SpD ")};
+    static const u8 sBreaks[NUM_STATS][3] = {_(" "), _(" "), _("\\l"), _(" "), _(" "), _("")};
+    struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004 < PARTY_SIZE ? gSpecialVar_0x8004 : 0];
+    u8 *end = gStringVar1 + 72;
+    u32 i;
+
+    GetMonNickname(mon, gStringVar1);
+    end = StringCopy(StringCopy(end, gStringVar1), title);
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        end = StringCopy(end, sNames[i]);
+        end = ConvertIntToDecimalStringN(end, GetMonData(mon, field + i), STR_CONV_MODE_LEFT_ALIGN, 3);
+        end = StringCopy(end, sBreaks[i]);
+    }
+}
+""",
+    "UpcIvText": """
+void UpcIvText(void)
+{
+    UpcStatText(MON_DATA_HP_IV, COMPOUND_STRING("'s IVs:\\n"));
+}
+""",
+    "UpcEvText": """
+void UpcEvText(void)
+{
+    UpcStatText(MON_DATA_HP_EV, COMPOUND_STRING("'s EVs:\\n"));
+}
+""",
+    "UpcSoftReset": """
+void UpcSoftReset(void)
+{
+    DoSoftReset();
+}
+""",
+    "UpcPortraitCommon": """
+// Character portraits beside the text box: picture VAR 0x4500, side VAR 0x4501, slot VAR 0x4502
+/*PORTRAITS*/
+#define TAG_UPC_PORTRAIT (0x7E50 | BLEND_IMMUNE_FLAG)
+
+static EWRAM_DATA u8 sUpcPortraits[2] = {0}; // sprite + 1
+
+static const struct OamData sUpcPortraitOam = {.shape = SPRITE_SHAPE(64x64), .size = SPRITE_SIZE(64x64), .priority = 0};
+static const struct SpriteTemplate sUpcPortraitTemplates[2] =
+{
+    {.tileTag = TAG_UPC_PORTRAIT, .paletteTag = TAG_UPC_PORTRAIT, .oam = &sUpcPortraitOam, .anims = gDummySpriteAnimTable, .affineAnims = gDummySpriteAffineAnimTable, .callback = SpriteCallbackDummy},
+    {.tileTag = TAG_UPC_PORTRAIT + 1, .paletteTag = TAG_UPC_PORTRAIT + 1, .oam = &sUpcPortraitOam, .anims = gDummySpriteAnimTable, .affineAnims = gDummySpriteAffineAnimTable, .callback = SpriteCallbackDummy},
+};
+
+static void UpcPortraitClear(u32 slot)
+{
+    struct Sprite *sprite = &gSprites[sUpcPortraits[slot] - 1];
+
+    // a map change clears every sprite, so make sure this one is still ours
+    if (sUpcPortraits[slot] != 0 && sprite->inUse && sprite->template == &sUpcPortraitTemplates[slot])
+    {
+        FreeSpriteTilesByTag(TAG_UPC_PORTRAIT + slot);
+        FreeSpritePaletteByTag(TAG_UPC_PORTRAIT + slot);
+        DestroySprite(sprite);
+    }
+    sUpcPortraits[slot] = 0;
+}
+""",
+    "UpcPortraitShow": """
+void UpcPortraitShow(void)
+{
+    u32 id = VarGet(0x4500) & 0xFF, slot = VarGet(0x4502) & 1, i;
+
+    UpcPortraitClear(slot);
+    for (i = 0; i < ARRAY_COUNT(sUpcPortraitPics); i++)
+    {
+        if (sUpcPortraitPics[i].id == id)
+        {
+            struct CompressedSpriteSheet sheet = {sUpcPortraitPics[i].gfx, 64 * 64 / 2, TAG_UPC_PORTRAIT + slot};
+            struct SpritePalette pal = {sUpcPortraitPics[i].pal, TAG_UPC_PORTRAIT + slot};
+            u32 sprite;
+
+            LoadCompressedSpriteSheet(&sheet);
+            LoadSpritePalette(&pal);
+            sprite = CreateSprite(&sUpcPortraitTemplates[slot], 48 + 136 * VarGet(0x4501), 83, 0);
+            if (sprite != MAX_SPRITES)
+                sUpcPortraits[slot] = sprite + 1;
+            return;
+        }
+    }
+}
+""",
+    "UpcPortraitHide": """
+void UpcPortraitHide(void)
+{
+    UpcPortraitClear(0);
+    UpcPortraitClear(1);
+}
+""",
+}
+# helpers that need shared code first
+NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "UpcVarSubtract": "UpcRefreshRam", "UpcDexFlag": "UpcHackNumbers", "UpcSetMonDataFr": "UpcHackNumbers", "UpcFindSpecies": "UpcHackNumbers",
+         "UpcEvolvePartyMon": "UpcHackNumbers", "UpcChangeSpecies": "UpcHackNumbers", "UpcGiveCustomMon": "UpcHackNumbers", "UpcTrainerPicShow": "UpcPicCommon",
+         "UpcTrainerPicHide": "UpcPicCommon", "UpcGlassTextOn": "UpcGlassCommon", "UpcGlassTextOff": "UpcGlassCommon", "UpcPortraitShow": "UpcPortraitCommon",
+         "UpcPortraitHide": "UpcPortraitCommon"}
+NOT_SPECIALS = {"UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon"}
+INCLUDES = ("event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
+            "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h")
+PORTRAIT_DIR = "graphics/upc_portraits"
+
+
+def order(used: list[str]) -> list[str]:
+    """The shared code each helper needs goes in front of it."""
+    out: list[str] = []
+    for n in used:
+        for x in (NEEDS.get(n), n):
+            if x and x not in out:
+                out.append(x)
+    return out
+
+
+def _fr_maps(rom, tree: Path) -> str:
+    from .export_maps import T
+    names = set(re.findall(r"\b(MAP_\w+)\s*=", (tree / "include/constants/map_groups.h").read_text())) if (tree / "include/constants/map_groups.h").exists() else None
+    out = []
+    for key, e in T["maps"].items():
+        if e.get("exp"):
+            g, n = map(int, key.split("."))
+            c = e.get("exp_const") or e["const"]
+            if names is None or c in names or not names:
+                out.append(f"    {{{c}, {g | n << 8:#06x}}},\n")
+    return "".join(out)
+
+
+def _portraits(rom, tree: Path) -> str:
+    """Write each portrait the scripts use as a PNG and return its C table."""
+    from . import export_item_scripts, firered, native, scripts
+    from .export_tilesets import lz77_decompress
+    from .resolve import _indexed_png
+    d = rom.data
+    maps = firered.read_maps(rom)
+    maps["maps"].append(export_item_scripts.pseudo_map(export_item_scripts.read_item_scripts(rom)))
+    ids, table = set(), None
+    for cmds in scripts.decode_all(rom, maps)["scripts"].values():
+        for c in cmds:
+            if c["name"] == "setvar" and c["args"]["destination"] == 0x4500:
+                ids.add(c["args"]["value"] & 0xFF)
+            elif c["name"] == "callnative" and table is None and native.callnative_kind(rom, c["args"].get("func", 0)) == "portrait_show":
+                o = (c["args"]["func"] & 0x1FFFFFF) - 1
+                table = next(v for i in range(o, o + 0x30, 2) if d[i + 1] == 0x49
+                             for v in [struct.unpack_from("<I", d, ((i + 4) & ~3) + 4 * d[i])[0]] if v >> 24 in (8, 9)) - 0x08000000
+    decl, rows = [], []
+    (tree / PORTRAIT_DIR).mkdir(parents=True, exist_ok=True)
+    seen: dict[tuple, int] = {}
+    for i in sorted(ids) if table is not None else []:
+        g, p = struct.unpack_from("<2I", d, table + 12 * i)
+        if (g, p) not in seen:
+            try:
+                tiles = lz77_decompress(d, g - 0x08000000)
+                pal = struct.unpack_from("<16H", d, p - 0x08000000)
+            except (ValueError, struct.error, IndexError):
+                continue
+            if len(tiles) != 2048:
+                continue
+            seen[g, p] = i
+            (tree / PORTRAIT_DIR / f"{i:03d}.png").write_bytes(_indexed_png(tiles, 4, 8, [((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31) for v in pal]))
+            f = f"{PORTRAIT_DIR}/{i:03d}.png"
+            decl.append(f'static const u32 sUpcPortraitGfx{i}[] = INCGFX_U32("{f}", ".4bpp.smol");\nstatic const u16 sUpcPortraitPal{i}[] = INCGFX_U16("{f}", ".gbapal");\n')
+        rows.append(f"    {{sUpcPortraitGfx{seen[g, p]}, sUpcPortraitPal{seen[g, p]}, {i}}},\n")
+    return "".join(decl) + "static const struct { const u32 *gfx; const u16 *pal; u16 id; } sUpcPortraitPics[] =\n{\n" + ("".join(rows) or "    {NULL, NULL, 0xFFFF},\n") + "};\n"
+
+
+def _trainer_pics(rom) -> str:
+    from . import firered_gfx
+    from .export import TABLES
+    from .export_graphics import FRLG_TRAINER_PICS, new_pic_constant
+    out = []
+    for pid, g in firered_gfx.read_trainer_graphics(rom).items():
+        title = TABLES["trainer_pic"].get(str(pid))
+        if title and pid < FRLG_TRAINER_PICS:
+            out.append(f"{{{pid}, TRAINER_PIC_{re.sub(r'[^A-Z0-9]+', '_', title.upper()).strip('_')}}}")
+        elif pid > 0 and "pic" in g and "pal" in g:
+            out.append(f"{{{pid}, {new_pic_constant(pid)}}}")
+    return ", ".join(out)
+
+
+def fill(body: str, rom, tree: Path) -> str:
+    """Put the ROM's own tables where the helpers in `body` need them."""
+    if "/*FRMAPS*/" in body:
+        body = body.replace("/*FRMAPS*/", _fr_maps(rom, tree))
+    if "/*HACKSPECIES*/" in body:
+        from .export_text import _maps
+        sp, _, it = _maps(rom, tree)
+        body = body.replace("/*HACKSPECIES*/", ", ".join(sp(i) or "0" for i in range(412))).replace("/*HACKITEMS*/", ", ".join(it(i) or "0" for i in range(375)))
+    if "/*PORTRAITS*/" in body:
+        body = body.replace("/*PORTRAITS*/", _portraits(rom, tree))
+    if "/*TRAINERPICS*/" in body:
+        body = body.replace("/*TRAINERPICS*/", _trainer_pics(rom))
+    return body

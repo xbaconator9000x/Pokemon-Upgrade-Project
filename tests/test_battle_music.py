@@ -111,8 +111,8 @@ def test_map_music_table():
 def test_field_rules_and_flag_moveset():
     from upc import export_rules as r
     want = {"fr10": {}, "jj_official_v12": {"run": "always"}, "rocket": {"no_escape": 105, "force_shiny": 255},
-            "odyssey": {"run": "auto", "national_dex": True, "wait_keys": True},
-            "unbound": {"run": "auto_b_walks", "text_speed": 1, "wait_keys": True, "force_shiny": 255}}
+            "odyssey": {"run": "auto", "national_dex": True, "wait_keys": True, "reusable_tms": True},
+            "unbound": {"run": "auto_b_walks", "text_speed": 1, "wait_keys": True, "force_shiny": 255, "reusable_tms": True}}
     for n, w in want.items():
         p = Path(f"/home/claude/rom/{n}.gba")
         if p.exists():

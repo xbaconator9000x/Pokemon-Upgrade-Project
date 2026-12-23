@@ -55,6 +55,10 @@ def collect(tree: Path) -> tuple[list[int], list[int]]:
                             flag_bytes.add(n >> 3)
                         elif k == "var" and VAR_LO <= n <= VAR_HI:
                             vars_.add(n)
+    cfg = tree / "include/config/item.h"     # a variable the port itself needs a place for (export_rules.set_repel_prompt)
+    m = re.search(r"^#define VAR_LAST_REPEL_LURE_USED\s+(0x7E\w+)", cfg.read_text(), re.M) if cfg.exists() else None
+    if m:
+        vars_.add(int(m[1], 16))
     return sorted(vars_), sorted(flag_bytes)
 
 

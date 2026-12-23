@@ -283,6 +283,10 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     from . import export_scripts as xs
     from . import scripts as scr
     from . import translate
+    from . import export_item_scripts as xi
+    items = xi.read_item_scripts(rom)
+    if items:
+        maps = {**maps, "maps": maps["maps"] + [xi.pseudo_map(items)]}
     decoded = scr.decode_all(rom, maps)
     translate.specials.load_tree(tree)
     translate.specials.correct_from_rom(rom)
@@ -299,10 +303,12 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     new_labels = {m for t in files.values() for m in xs.scan_labels_text(t)}
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
-    xs.install_helpers(tree)
+    xs.install_helpers(tree, rom)
+    srep["item_scripts"] = xi.install(rom, tree, plan, items)
     srep["ghost_battle_hook"] = xs.hook_ghost_battle(rom, tree)
     srep["wild_level_hook"] = xs.hook_wild_level(rom, tree)
-    from . import hack_save_ids
+    from . import export_rules, hack_save_ids
+    srep["repel_prompt"] = export_rules.set_repel_prompt(rom, tree)
     srep["bad_egg_risk"] = hack_save_ids.bad_egg_report(tree)   # where they were stored in the original game
     srep["hack_save_ids"] = hack_save_ids.install(tree)  # the hack's own vars/flags get real storage
     # a map group can hold more than 255 maps (a hack that adds hundreds): the generated count table must not be bytes
@@ -424,7 +430,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     from . import export_scripts as _xs
     _xs._facility_objects(tree)
     if _xs._facility_salon(tree):
-        _xs.install_helpers(tree)   # the Salon scripts use two more helpers
+        _xs.install_helpers(tree, rom)   # the Salon scripts use two more helpers
     # after map.json: facility opponents take the picked trainer's look
     from . import translate as _tr
     unmapped = _write_unmapped_maps(tree, _tr.UNMAPPED_MAP_REFS)

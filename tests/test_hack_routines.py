@@ -1,7 +1,7 @@
 import struct
 from types import SimpleNamespace
 
-from upc import export_scripts, native, translate
+from upc import export_scripts, native, script_code, translate
 
 
 def _put(data, o, sig, lit, targets):
@@ -40,7 +40,7 @@ def test_hack_special_becomes_a_helper():
         cmd = {"name": "specialvar", "args": {"output": 0x800D, "special_id": 62}, "offset": 0}
         out = translate.translate_body(_rom(data), [cmd], {"specialvar": ["output", "function"]}, res)
         assert out[0].endswith(native.SPECIAL_HELPERS[name]) and not res.issues
-        assert native.SPECIAL_HELPERS[name] in export_scripts.HELPERS
+        assert native.SPECIAL_HELPERS[name] in {**export_scripts.HELPERS, **script_code.HELPERS}
     assert native.special_helper(_rom(bytes(0x70000)), 62) is None
 
 

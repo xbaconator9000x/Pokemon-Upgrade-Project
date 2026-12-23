@@ -315,6 +315,9 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     if r.is_rse_family:
         return _fail(f"{rom} is a Ruby, Sapphire or Emerald ROM (game code {r.game_code}). `upc port` only does FireRed and LeafGreen. "
                      "Emerald hacks go through `upc export`: see docs/USING.md.", 2)
+    if r.source_built:
+        return _fail(f"{rom} was compiled from the {r.source_built} source code (game code {r.game_code}), not made by editing the original ROM. "
+                     "Its engine can only be upgraded in its own source: there is nothing here to convert.", 2)
     if not r.is_firered_family:
         return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE) or LeafGreen (BPGE). That is the only thing the tool supports.", 2)
     game = r.game_code.encode() if isinstance(r.game_code, str) else r.game_code

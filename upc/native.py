@@ -7,6 +7,8 @@ for the form of a signature), so a hack with different code at the same address 
 
 from __future__ import annotations
 
+from . import script_code
+
 # specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
 SPECIAL_SIGNATURES: dict[str, tuple] = {
     # Unbound's Battle Tower (CFRU frontier). Matched on their first instructions; replaced by helpers built on the
@@ -159,7 +161,12 @@ CALLNATIVE_HELPERS = {"facility_bp": "UpcFacilityBpAmount", "facility_style": "U
 def callnative_kind(rom, addr: int) -> str | None:
     o = _code_offset(addr)
     data = getattr(rom, "data", b"")
-    return None if o is None else next((n for n, s in CALLNATIVE_SIGNATURES.items() if matches_signature(data, o, s)), None)
+    if addr >> 24 in (8, 9) and data and script_code.is_no_code(data, addr & 0x1FFFFFE, addr):
+        return "soft_reset"
+    if o is None:
+        return None
+    kind = next((n for n, s in CALLNATIVE_SIGNATURES.items() if matches_signature(data, o, s)), None)
+    return kind or ("glass_text_off" if script_code.is_glass_text_off(data, o) else None)
 
 
 def is_charselect(rom, addr: int) -> bool:
@@ -307,3 +314,9 @@ def pick_result(rom, addr: int, var8000: int | None = None) -> dict[int, int] | 
             return None
         pc = nxt
     return None
+
+
+SPECIAL_SIGNATURES.update(script_code.SPECIALS)
+SPECIAL_HELPERS.update(script_code.SPECIAL_HELPERS)
+CALLNATIVE_SIGNATURES.update(script_code.NATIVES)
+CALLNATIVE_HELPERS.update(script_code.NATIVE_HELPERS)

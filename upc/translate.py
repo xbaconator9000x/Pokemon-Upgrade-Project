@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import re
-from . import native
+from . import native, script_code
 from .rom import Rom
 import json as _json
 from pathlib import Path as _Path
@@ -662,6 +662,10 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             res.count("msgbox")
             i += 2
             continue
+        if (lines := script_code.ram_command(c, res)) is not None:
+            out.extend(lines)
+            i += 1
+            continue
         if c["name"] == "callnative" and (t := _picked_trainer(rom, cmds, i)) is not None:
             # a trainer picker followed by a battle with the variable it filled: battle that trainer directly
             res.count("trainer_picker")
@@ -721,6 +725,10 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         if c["name"] == "callnative" and (kind := native.callnative_kind(rom, c["args"].get("func", 0))) in native.CALLNATIVE_HELPERS:
             res.count("callnative_helper")
             out.append(f"\tspecial {native.CALLNATIVE_HELPERS[kind]}")
+            if kind in script_code.NATIVE_HELPERS and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+                if kind in script_code.KEEPS_WAITSTATE:
+                    out.append("\twaitstate")
+                i += 1
             i += 1
             continue
         if c["name"] == "callnative":

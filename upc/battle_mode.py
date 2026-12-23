@@ -62,7 +62,7 @@ FLAGS = {"I_REUSABLE_TMS": ("include/config/item.h", "TRUE", "FALSE")}
 
 def flag_names(tree: Path) -> list[str]:
     return [n for n, (rel, _, _) in FLAGS.items()
-            if (tree / rel).exists() and re.search(r"^#define\s+" + n + r"\b", (tree / rel).read_text(), re.M)]
+            if (tree / rel).exists() and re.search(r"^#define\s+" + n + r"\b(?!.*UPC: as in the hack)", (tree / rel).read_text(), re.M)]
 
 
 def set_modern_flags(tree: Path) -> None:

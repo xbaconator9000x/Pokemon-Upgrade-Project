@@ -251,6 +251,12 @@ def _register(tree: Path, todo, rep: dict) -> None:
         marker = "#define FIRST_PHONEME_SONG"
         htext = htext.replace(marker, "\n".join(defs) + "\n\n" + marker, 1) if marker in htext else htext.replace("#endif", "\n".join(defs) + "\n\n#endif", 1)
         hdr.write_text(htext)
+        cm = tree / "charmap.txt"          # a text can start a song by name: {PLAY_BGM MUS_UPC_400}
+        ctext = cm.read_text(encoding="utf-8") if cm.exists() else ""
+        rows = [f"{d.split()[1]} = {int(d.split()[2]) & 0xFF:02X} {int(d.split()[2]) >> 8:02X}\n" for d in defs if f"{d.split()[1]} =" not in ctext]
+        m = list(re.finditer(r"^MUS_\w+ = .*\n", ctext, re.M))
+        if m and rows:
+            cm.write_text(ctext[:m[-1].end()] + "".join(rows) + ctext[m[-1].end():], encoding="utf-8")
 
 
 # ---- Pokemon cries -------------------------------------------------------------------------------------------

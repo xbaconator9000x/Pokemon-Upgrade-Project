@@ -877,6 +877,11 @@ def _branch(data: bytes, o: int) -> int | None:
     return o + 4 + (d - (1 << 23) if d & 1 << 22 else d)
 
 
+TM_KEPT = 0x124F78                 # bl RemoveBagItem after a TM was taught
+REPEL_VAR = 0x7E51
+REPEL_BASE = bytes.fromhex("30b598f009f8012820d00d48007802281cd00c4d281cebf74bfa0004000c002814d0441e2404240c281c211cebf74efa002c0bd10448e6f7f9fc012007e0")   # FireRed's UpdateRepelCounter
+
+
 def read_field_rules(data: bytes) -> dict:
     """The small rules above, by what the code does. Only for FireRed 1.0, where the addresses hold."""
     out: dict = {}
@@ -896,7 +901,21 @@ def read_field_rules(data: bytes) -> dict:
     for t in _hook_near(data, CREATE_BOX_MON, 0x60):
         if data[t + 2:t + 6] == b"\x00\x78\xff\x28" and 0x020370BC in _words(data, t, 0x80):
             out["force_shiny"] = 255                                         # low byte of VAR_0x8002, once
+    if data[TM_KEPT + 3] & 0xF8 != 0xF8 or data[TM_KEPT - 6:TM_KEPT - 4] != b"\x03\xd8":   # the call that uses the TM up is gone, or the test before it
+        out["reusable_tms"] = True
     return out
+
+
+def set_repel_prompt(rom: Rom, tree: Path) -> bool:
+    """A hack whose repel counter was rewritten asks whether to use another one. The expansion does too, once it has a variable to
+    remember which repel was last used (kept with the hack's own variables, see hack_save_ids)."""
+    p = Path(tree) / "include/config/item.h"
+    if rom.game_code != "BPRE" or rom.revision != 0 or rom.data[0x830B8:0x830F6] == REPEL_BASE or not p.exists():
+        return False
+    t, n = re.subn(r"^(#define VAR_LAST_REPEL_LURE_USED\s+)0\b", rf"\g<1>{REPEL_VAR:#x}", p.read_text(), count=1, flags=re.M)
+    t = re.sub(r"^(#define I_REPEL_LURE_MENU\s+)TRUE", r"\1FALSE", t, count=1, flags=re.M)
+    p.write_text(t)
+    return bool(n)
 
 
 def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
@@ -934,6 +953,8 @@ def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                       "bool32 ComputePlayerShinyOdds(u32 personality, u32 value)\n{\n"
                       f"    if ((u8)gSpecialVar_0x8002 == {rules['force_shiny']}) // UPC: a script asked for a shiny\n    {{\n"
                       "        gSpecialVar_0x8002 &= 0xFF00;\n        return TRUE;\n    }\n\n"))
+    if "reusable_tms" in rules:
+        edits.append(("reusable_tms", "include/config/item.h", "#define I_REUSABLE_TMS          FALSE ", "#define I_REUSABLE_TMS          TRUE  /* UPC: as in the hack */ "))
     done, failed = {}, []
     for name, rel, old, new in edits:
         p = tree / rel
