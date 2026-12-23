@@ -827,3 +827,36 @@ u32 {N}(void)
     return 0;
 }
 """)
+_add(0x9EB9524, "171fff94a729", """
+// keeps the party as it is before the Battle Tower changes its levels
+u32 {N}(void)
+{
+    SavePlayerParty();
+    return 0;
+}
+""")
+_add(0x9EB955C, "fabbaf27ac71", """
+u32 {N}(void)
+{
+    LoadPlayerParty();
+    return 0;
+}
+""")
+
+
+def _choice(*rows: tuple[int, int]):
+    """The list for the menu that comes next: those of these whose flag is not set, then Cancel."""
+    n = "".join(f"    if (!UpcFr_FlagGet({f:#x}))\n        gUpcMenuList[gUpcMenuCount++].text = {{D:{t:X}}};\n" for f, t in rows)
+    return """
+u32 {N}(void)
+{
+    gUpcMenuCount = 0;
+""" + n + """    gUpcMenuList[gUpcMenuCount++].text = gText_Cancel2;
+    return 0;
+}
+"""
+
+
+_add(0x9EC9440, "27a0312e7b5d", _choice((0x1553, 0x9F63D68), (0x1554, 0x9F63D71), (0x1555, 0x9F63D7A)))
+_add(0x9EC9568, "0d64d34295f8", _choice((0x1524, 0x9F6B88F), (0x1525, 0x9F6B899), (0x1526, 0x9F6B8A3)))
+_add(0x9EC94E4, "c7712c96ab8a", _choice((0x1538, 0x9EFB946), (0x1539, 0x9EFB951), (0x153A, 0x9EFB95D)))

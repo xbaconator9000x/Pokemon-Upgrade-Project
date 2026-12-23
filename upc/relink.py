@@ -564,6 +564,7 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "gpu_regs.h"
 #include "menu_helpers.h"
 #include "field_camera.h"
+#include "load_save.h"
 #include "field_effect_helpers.h"
 #include "constants/battle.h"
 #include "constants/quest_log.h"
@@ -857,6 +858,8 @@ class Linker:
                     for r in range(4):
                         if regs[r] and regs[r][0] in ("SB1", "SB1P") and not (r == 0 and callee in MONEY and regs[r] == ("SB1", 0x290)):
                             raise Refused("passes the save data on")
+                    if regs[0] and regs[0][0] == "own" and regs[0][-1] == "indexed":
+                        raise Refused("fills an array of the hack's own memory")
                     if callee in ("memset", "memcpy") and regs[0] and regs[0][0] == "own" and not (regs[2] and regs[2][0] == "#" and regs[2][1] <= 64):
                         raise Refused("fills a block of the hack's own memory")      # only the variables it names have room in the port
                     if callee == "ScriptContext_SetupScript" and regs[0] and regs[0][0] == "dat" and regs[0][1] == regs[0][2]:      # starts one of the hack's scripts
@@ -985,6 +988,8 @@ class Linker:
     @staticmethod
     def _sum(a, b, minus: bool = False):
         for x, y in ((a, b), (b, a)):
+            if x and x[0] == "own":
+                return ("own", x[1] + y[1], *x[2:]) if y and y[0] == "#" and y[1] < 0x1000 else ("own", x[1], "indexed")
             if x and x[0] == "dat":
                 return ("dat", x[1] + y[1], x[2]) if y and y[0] == "#" and y[1] < 0x1000 else x       # an index: still in that table
         for x, y in ((a, b), (b, a)):
@@ -1008,6 +1013,8 @@ class Linker:
             if any(r and r[0] in POINTER for r in (regs[rb], regs[ro])):
                 raise Refused("an odd use of the save pointer")
             addr = self._sum(regs[rb], regs[ro])
+            if addr and addr[0] == "own" and addr[-1] == "indexed" and not load:
+                raise Refused("fills an array of the hack's own memory")
             addr = addr if addr and addr[0] in LAYOUT else None
         elif op in (0x12, 0x13):                                     # sp relative
             if op == 0x13:
@@ -1023,6 +1030,8 @@ class Linker:
                     raise Refused("changes the save pointer")
                 regs[rd] = (POINTER[b[0]], 0)
                 return
+            if b and b[0] == "own" and b[-1] == "indexed" and not load:
+                raise Refused("fills an array of the hack's own memory")
             if b and b[0] == "dat":
                 self._reaches(b[2], b[1] + imm)
             addr = (b[0], b[1] + imm if b[1] is not None else None) if b and b[0] in LAYOUT else None
@@ -1663,6 +1672,15 @@ def install(rom, tree: Path, song=None, scripts: dict[int, str] | None = None, t
         code = code.replace("/*MAPSECS*/", "".join(f"{{{n}, {k}}}, " for k, n in T["mapsec"].items() if not known or n in known))
     if "gBitTable" in LINKER.assembly() and not re.search(r"\bgBitTable\[", (tree / "src/battle_main.c").read_text(errors="ignore") if (tree / "src/battle_main.c").exists() else ""):
         code += "\nconst u32 gBitTable[32] =\n{\n" + "".join(f"    1u << {i},\n" for i in range(32)) + "};\n"
+    if "gUpcMenuList" in code:
+        # a routine that makes the next menu's list
+        code = "\nEWRAM_DATA struct MenuAction gUpcMenuList[8] = {0};\nEWRAM_DATA u8 gUpcMenuCount = 0;\n" + code
+        sm = tree / "src/script_menu.c"
+        t = sm.read_text()
+        head_ = "static void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, u8 cursorPos)\n{\n"
+        if head_ in t and "gUpcMenuCount" not in t:
+            sm.write_text(t.replace(head_, "extern struct MenuAction gUpcMenuList[];\nextern u8 gUpcMenuCount;\n" + head_ + "    if (gUpcMenuCount != 0)      // UPC: the hack made the list itself\n    {\n"
+                                    "        DrawMultichoiceMenuInternal(left, top, multichoiceId, ignoreBPress, cursorPos, gUpcMenuList, gUpcMenuCount);\n        gUpcMenuCount = 0;\n        return;\n    }\n", 1))
     if "gUpcFrWeather" in LINKER.assembly():
         code += "\nconst u8 gUpcFrWeather[0x80] = {[6] = 3};\n"
     if "gUpcFrScratch" in LINKER.assembly() + code:
