@@ -23,3 +23,29 @@ Test ROMs live in the private repo xbaconator9000x/TESTING-ENVIRONMENT (patches 
 Starting from a save: build the shim once (`gcc -shared -fPIC -O2 -o keepsave.so keepsave.c -ldl`), copy the save to
 `/tmp/boot.sav`, and run with `LD_PRELOAD=tools/harness/keepsave.so`. The shim stops boot16 from deleting and
 truncating `/tmp/boot.sav`, so the game loads it (press A through the title to CONTINUE).
+
+## Running a built port's scripts, routines and battles
+
+`runscripts.py` plays a finished port by itself and reports what crashes, freezes or never ends:
+
+```
+python3 tools/harness/runscripts.py PORT_TREE build.elf build.gba keys.txt scripts out.tsv
+```
+
+`keys.txt` is a boot16 key file that takes a new game to where the player can walk. Three kinds of run:
+
+- `scripts` goes to each of the hack's maps, stands beside each person, sign and trigger, and runs its script, pressing A and B.
+- `natives` calls every C routine the exported scripts call, one at a time, with three Pokemon in the party.
+- `battles` fights a wild battle with every move and species the hack added.
+
+Each line of the output is `ok`, `SCREEN` (it opened a battle or a menu, which most trainers do), `WAITS` (still in the field when
+the time ran out: a long scene, or someone who was not there), `CRASH` or `FROZEN`, with a picture for everything but `ok`.
+`TRACE=1` in the environment steps instruction by instruction and prints the last jumps before a crash.
+
+What it has found so far, all of them converter faults that affected more than one hack:
+
+- a layout only a script puts in place (Seafoam's stopped current) was written with FireRed's number, and crashed the map load;
+- the expansion's object palette search counts in 8 bits and never ended once a hack had more than 255 palettes;
+- new maps all went in one group, and a map's number in its group is a signed byte;
+- warps to the maps the expansion renames (`_FRLG`) went nowhere;
+- the families of Pumpkaboo and Wishiwashi were switched off as unused, because their constants have other names.

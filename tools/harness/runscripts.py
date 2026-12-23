@@ -94,15 +94,23 @@ def main():
         for g, k in enumerate(groups["group_order"]):
             maps.update({m: (g, i) for i, m in enumerate(groups[k])})
         where = {m: p.parent.name for p in o.tree.glob("data/maps/*/scripts.inc") for m in re.findall(r"^(\w+_EventScript_\w+)::?", p.read_text(errors="replace"), re.M)}
+        spots: dict[str, dict] = {}           # map -> script -> (x, y, local id): beside the person, or on the sign or the trigger
         for n in sorted(names, key=lambda n: where[n]):
             m = where[n]
-            if m != at and m in maps:
-                at = m
-                j = json.loads((o.tree / "data/maps" / m / "map.json").read_text())
-                w = (j.get("warp_events") or [None])[0]
-                x, y = (0, 0) if w else next(((e["x"], e["y"] + 1) for e in j.get("object_events") or []), (5, 5))
-                tests.append(("WARP:" + m, "39" + bytes(maps[m]).hex() + ("00" if w else "ff") + le(x, 2) + le(y, 2) + "2702", 0))
-            tests.append((n, "69" + "04" + le(sym[n][0], 4) + mark + "6b02", o.frames))
+            if m not in maps:
+                continue
+            j = json.loads((o.tree / "data/maps" / m / "map.json").read_text())
+            if m not in spots:
+                spots[m] = sp = {}
+                for kind, dy in (("object_events", 1), ("coord_events", 0), ("bg_events", 1)):
+                    for k, e in enumerate(j.get(kind) or []):
+                        sp.setdefault(e.get("script"), (e["x"], e["y"] + dy, k + 1 if dy and kind == "object_events" else 0))
+            w = (j.get("warp_events") or [None])[0]
+            spot = spots[m].get(n) or ((w["x"], w["y"], 0) if w else (5, 5, 0))
+            if (m, spot[:2]) != at:
+                at = (m, spot[:2])
+                tests.append((f"WARP:{m}@{spot[0]},{spot[1]}", "39" + bytes(maps[m]).hex() + "ff" + le(spot[0], 2) + le(spot[1], 2) + "2702", 0))
+            tests.append((n, "69" + ("16" + le(0x800F, 2) + le(spot[2], 2) if spot[2] else "") + "04" + le(sym[n][0], 4) + mark + "6b02", o.frames))
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         (t / "syms").write_text("".join(f"{k} {sym[k][0]:x}\n" for k in ("sGlobalScriptContext", "sGlobalScriptContextStatus", "sLockFieldControls", "gMain", "CB2_Overworld")))
