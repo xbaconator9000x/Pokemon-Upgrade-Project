@@ -304,6 +304,11 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     def issue(kind: str, msg: str) -> None:
         res.issues.append({"offset": off, "command": name, "kind": kind, "message": msg})
 
+    if name in ("pokemartdecoration", "pokemartdecoration2") and getattr(rom, "game_code", "").startswith("BPR"):
+        # FireRed has no decorations: its command opens an ordinary shop, and the list holds items. The expansion's reads
+        # decoration numbers, and crashed.
+        res.count("shop")
+        return f"\tpokemart {fmt(*next(iter(a.items())))}"
     if name == "checkpartymove":
         mv = fmt(*next(iter(a.items()))) if a else ""
         if mv.startswith("MOVE_"):
