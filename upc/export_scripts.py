@@ -176,7 +176,8 @@ class Plan:
         self.values = json.loads((Path(__file__).parent / "data" / "script_values.json").read_text())
         self.value_fn = self._value
         self.ctx_hint = type("Hint", (), {"item": False, "setvar": None, "id": None, "families": {}, "crossing": {}})()
-        self.ctx_hint.families = idflow.families(rom, self.scripts, lambda c: translate.own_code_vars(rom, c), self.ctx_hint.crossing)
+        self.ctx_hint.families = idflow.families(rom, self.scripts, lambda c: translate.own_code_vars(rom, c), self.ctx_hint.crossing,
+                                                  lambda c: translate.unread_code(rom, c))
         from .export import expansion_constants
         self.valid = {"vars": expansion_constants(self.tree, "vars.h", "VAR_") | expansion_constants(self.tree, "vars_frlg.h", "VAR_"),
                       "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_"),

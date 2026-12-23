@@ -101,8 +101,9 @@ class Flow:
             out.append((after, stack))
         return out
 
-    def reach(self, start: int, var: int):
-        """Every (command, variable) that sees the value `var` holds after the command at `start`, copies included."""
+    def reach(self, start: int, var: int, stop=None):
+        """Every (command, variable) that sees the value `var` holds after the command at `start`, copies included.
+        `stop(command, variable)`: the value may be another one after this command."""
         todo = [(s, k, var) for s, k in self.successors(start)]
         seen = set()
         while todo and len(seen) < self.limit:
@@ -115,7 +116,7 @@ class Flow:
             n, a = c["name"], c["args"]
             if n in ("copyvar", "setorcopyvar") and a["source"] == v:
                 todo += [(s, k, a["destination"]) for s, k in self.successors(o, stack)]
-            if not self.kills(c, v):
+            if not self.kills(c, v) and not (stop and stop(c, v)):
                 todo += [(s, k, v) for s, k in self.successors(o, stack)]
 
     @staticmethod
@@ -151,9 +152,10 @@ def _compares_equal(flow: Flow, o: int) -> bool:
     return asked
 
 
-def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict | None = None) -> dict[int, str]:
+def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict | None = None, unread=None) -> dict[int, str]:
     """`touched(command)` gives the variables that one of the hack's own routines, run by this command, may read or write. With it,
-    `crossing` is filled in: {offset of such a command: ((variable, family), ...)} for the variables that hold one of the numbers there."""
+    `crossing` is filled in: {offset of such a command: ((variable, family), ...)} for the variables that hold one of the numbers there.
+    `unread(command)`: the command runs a routine of the hack's that nothing is known about."""
     flow = Flow(rom, scripts)
     found: dict[int, set[str]] = {}
     saved: dict[int, set[str]] = {}         # a saved variable -> what any script uses it for
@@ -172,8 +174,16 @@ def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict |
             sets[o] = (a["destination"], a.get("value", a.get("source")))
         elif n == "compare_var_to_value" and _compares_equal(flow, o):
             compares[o] = (a.get("var", a.get("var1")), a["value"])
+    # A comparison only borrows its kind from a later use of the very same value. "Which menu line?" (VAR_0x8000 is 1) followed by a
+    # routine that leaves an item in VAR_0x8000 says nothing about the 1.
+    writes = {o: (touched(c) if touched else set(), bool(unread and unread(c))) for o, c in flow.cmd.items()
+              if c["name"] in ("callnative", "special", "specialvar")}
+
+    def stop(c, v):
+        t, u = writes.get(c["offset"], ((), False))
+        return v in t or u and v >= 0x8000
     for o, (var, _) in {**sets, **compares}.items():
-        got = {f for c, v in flow.reach(o, var) for f in uses(c, v)}
+        got = {f for c, v in flow.reach(o, var, stop if o in compares else None) for f in uses(c, v)}
         if got:
             found[o] = got
             if o in sets:

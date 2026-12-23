@@ -848,6 +848,20 @@ def own_code_vars(rom: Rom, c: dict) -> set[int]:
     return set()
 
 
+def unread_code(rom: Rom, c: dict) -> bool:
+    """Does this command run a routine of the hack's own that the port does not carry? What it leaves in the variables is not known."""
+    if c["name"] == "callnative":
+        addr = c["args"].get("func", 0)
+        return not (addr in NATIVE_RESULTS or native.is_charselect(rom, addr) or native_equivalent(rom, addr) or native.callnative_kind(rom, addr)
+                    or native_constant_result(rom, addr) is not None or relink.entry(addr))
+    if c["name"] in ("special", "specialvar") and "special_id" in c["args"]:
+        v = c["args"]["special_id"]
+        addr = relink.special_address(rom, v)
+        nm = specials.fr_name(v)
+        return addr is not None and not (nm and specials.to_expansion(nm)) and not native.special_helper(rom, v) and not relink.special(rom, v)
+    return False
+
+
 def _screen_done(cmds: list[dict], i: int) -> list[str]:
     """A screen of the hack's own that is not carried (a puzzle, a raid) and a script that asks right after it whether it went well
     (VAR_RESULT is 1): it did, so the story does not stop there."""
