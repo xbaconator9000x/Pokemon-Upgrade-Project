@@ -117,6 +117,14 @@ SPECIALS: dict[str, tuple] = {
     # the public "special 0x3F": the variable named at 0x0203F4D8 -= the one named at 0x0203F4DA; TRUE if nothing is left
     "var_subtract": (0xB51E, (3, 0x0203F4D8), 0x8818, 0x885C, ("bl", 0x4900), 0x1C03, 0x1C20, 0x1C1C),
     # the public "special 0x62": drop party member VAR_0x8004, or the whole party for 15
+    # Ash Gray's walking scripts ask what is underfoot, roll for an encounter as if in grass or water, and read the Safari counters
+    "tile_id": (0xB51E, (1, 0x020370C0), 0x8808, 0x8849, 0x3107, 0x3007, 0x2200, ("bl", 0x4B00)),
+    "tile_terrain": (0xB51E, (4, 0x020370C0), 0x8820, 0x8861, 0x3107, 0x3007, 0x22FF, ("bl", 0x4B01)),
+    "roll_grass": (0xB5F0, 0x4647, 0xB480, 0xB082, (0, 0x01000202), 0x0604, 0x0E24),
+    "roll_water": (0xB5F0, 0x4647, 0xB480, 0xB082, (0, 0x22000410), 0x0604, 0x0E24),
+    "safari_balls": (0xB500, (2, 0x020370C0), (1, 0x02039994), 0x7808, 0x7010, 0x7849, 0x7091),
+    "safari_steps": (0xB500, (0, 0x02039996), 0x8800, 0xBD00),
+    "safari_steps_set": (0xB500, (0, 0x020370C0), 0x8800, (1, 0x02039996), 0x8008, 0xBD00),
     "party_drop": (0xB5FE, 0x2000, (7, 0x020370C0), (6, 0x02024284), (5, 0x02024029), 0x883F, 0x2F0F, 0xD028),
 }
 NATIVE_HELPERS = {"portrait_show": "UpcPortraitShow", "portrait_hide": "UpcPortraitHide", "party_remove": "UpcPartyRemove", "party_level": "UpcPartyLevel",
@@ -125,7 +133,9 @@ NATIVE_HELPERS = {"portrait_show": "UpcPortraitShow", "portrait_hide": "UpcPortr
                   "change_species": "UpcChangeSpecies", "trainer_pic_show": "UpcTrainerPicShow", "trainer_pic_hide": "UpcTrainerPicHide", "save_game": "UpcSaveGame",
                   "object_xy": "UpcGetObjectXY", "glass_text_on": "UpcGlassTextOn", "glass_text_off": "UpcGlassTextOff", "custom_mon": "UpcGiveCustomMon",
                   "soft_reset": "UpcSoftReset", "iv_text": "UpcIvText", "ev_text": "UpcEvText"}
-SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_off_late": "UpcSwarmOff", "next_shiny": "UpcNextWildShinySet", "var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop"}
+SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_off_late": "UpcSwarmOff", "next_shiny": "UpcNextWildShinySet", "var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop",
+                   "tile_id": "UpcTileId", "tile_terrain": "UpcTileTerrain", "roll_grass": "UpcRollGrass", "roll_water": "UpcRollWater",
+                   "safari_balls": "UpcSafariBalls", "safari_steps": "UpcSafariSteps", "safari_steps_set": "UpcSafariStepsSet"}
 # CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
 CFRU_SPECIALS = {0x0F: "UpcCfruAddEv", 0x10: "UpcCfruSetIv", 0x13: "UpcCfruFriendship", 0x16: "UpcCfruSetSpecies", 0x17: "UpcCfruSetMove", 0x64: "UpcCfruSetStatus", 0xAF: "UpcCfruDismount",
                  0xB2: "UpcCfruTypeInParty", 0xCC: "UpcCfruDracoMeteor", 0x101: "UpcCfruCanFly", 0x10A: "UpcCfruCanCut", 0x10B: "UpcCfruCanSmash", 0x10C: "UpcCfruCanPush",
@@ -188,6 +198,55 @@ void UpcRefreshRam(void)
     gUpcFrRam[8] = player->facingDirection | (player->movementDirection << 4);
     gUpcFrRam[9] = player->previousMovementDirection;
     gUpcFrRam[10] = 0;
+}
+""",
+    "UpcTileId": """
+u16 UpcTileId(void)
+{
+    return MapGridGetMetatileIdAt(gSpecialVar_0x8004 + MAP_OFFSET, gSpecialVar_0x8005 + MAP_OFFSET);
+}
+""",
+    "UpcTileTerrain": """
+// 1 where grass or cave floor has encounters, 2 where water has, 0 elsewhere (FireRed keeps this in the tile's attributes)
+u16 UpcTileTerrain(void)
+{
+    u32 behavior = MapGridGetMetatileBehaviorAt(gSpecialVar_0x8004 + MAP_OFFSET, gSpecialVar_0x8005 + MAP_OFFSET);
+    u32 terrain = MetatileBehavior_IsLandWildEncounter(behavior) ? 1 : MetatileBehavior_IsWaterWildEncounter(behavior) ? 2 : 0;
+
+    gSpecialVar_0x8004 = terrain;
+    gSpecialVar_0x8005 = behavior;
+    return terrain;
+}
+""",
+    "UpcRollGrass": """
+void UpcRollGrass(void)
+{
+    StandardWildEncounter(MB_TALL_GRASS, MB_TALL_GRASS);
+}
+""",
+    "UpcRollWater": """
+void UpcRollWater(void)
+{
+    StandardWildEncounter(MB_POND_WATER, MB_POND_WATER);
+}
+""",
+    "UpcSafariBalls": """
+u16 UpcSafariBalls(void)
+{
+    gSpecialVar_0x8004 = gNumSafariBalls;
+    return gNumSafariBalls;
+}
+""",
+    "UpcSafariSteps": """
+u16 UpcSafariSteps(void)
+{
+    return gSafariZoneStepCounter;
+}
+""",
+    "UpcSafariStepsSet": """
+void UpcSafariStepsSet(void)
+{
+    gSafariZoneStepCounter = gSpecialVar_0x8004;
 }
 """,
     "UpcVarSubtract": """
@@ -916,7 +975,8 @@ NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "Up
          "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
 NOT_SPECIALS = {"UpcTimerCommon", "UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcSwarmCommon", "UpcCfruMon", "UpcCfruFieldMove"}
 INCLUDES = ("battle.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
-            "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h")
+            "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h",
+            "wild_encounter.h", "metatile_behavior.h", "constants/metatile_behaviors.h", "safari_zone.h")
 PORTRAIT_DIR = "graphics/upc_portraits"
 
 

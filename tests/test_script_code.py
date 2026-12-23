@@ -103,3 +103,13 @@ def test_cfru_facility_and_timers_by_number():
         assert sc.facility_vars(r) == base
         assert native.special_helper(r, 0x52) == "UpcFacilityPickTrainer" and native.special_helper(r, 0x49) == "UpcTimerStop"
     assert all(set(v.split()) <= set(sc.HELPERS) for v in sc.NEEDS.values())
+
+
+def test_ash_gray_step_specials_are_known():
+    from pathlib import Path
+    from upc import native
+    from upc.rom import Rom
+    p = Path("/home/claude/rom/ashgray.gba")
+    if p.exists():
+        r = Rom(p.read_bytes())
+        assert [native.special_helper(r, i) for i in (126, 127, 136, 151, 152)] == ["UpcTileId", "UpcTileTerrain", "UpcSafariSteps", "UpcRollGrass", "UpcRollWater"]

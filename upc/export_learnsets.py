@@ -548,7 +548,9 @@ def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = Fa
             rep["added"].append(n)
     if not dry_run and (rep["removed"] or rep["added"]):
         path.write_text(text)
-        _alias_removed_tms(tree, [(o, slot) for slot, (o, n) in enumerate(zip(old, new)) if o != n and o not in new and o not in (everything or ())])
+        hms = set(new[fd.NUM_TM:])
+        tms = (set(new) | set(everything or ())) - hms       # Flash as a TM leaves no ITEM_HM_FLASH: the kind has to match too
+        _alias_removed_tms(tree, [(o, slot) for slot, (o, n) in enumerate(zip(old, new)) if o != n and o not in (tms if slot < fd.NUM_TM else hms)])
     return rep
 
 

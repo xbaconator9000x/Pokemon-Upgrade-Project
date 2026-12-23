@@ -19,7 +19,7 @@
 #include <mgba/internal/arm/arm.h>
 
 static struct mCore *core; static mColor *buf; static unsigned w, h; static char *shots;
-static uint32_t ctx, status_, lock_, gmain, overworld, SCRIPT = 0x0203FD40, MARK = 0x0203FD30;
+static uint32_t ctx, status_, lock_, gmain, overworld, SCRIPT = 0x0203FE40, MARK = 0x0203FE30;
 static int fatal; static char why[256];
 
 static void onlog(struct mLogger *l, int cat, enum mLogLevel lev, const char *fmt, va_list a)

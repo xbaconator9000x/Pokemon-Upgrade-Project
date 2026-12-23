@@ -1127,6 +1127,8 @@ def install(rom, tree: Path, song=None) -> dict:
         for f in [*(tree / "include/constants").glob("region_map_section*.h"), *(tree / "src/data/region_map").glob("region_map_sections.json")]:
             known |= set(re.findall(r"\b(MAPSEC_\w+)", f.read_text()))
         code = code.replace("/*MAPSECS*/", "".join(f"{{{n}, {k}}}, " for k, n in T["mapsec"].items() if not known or n in known))
+    if "gBitTable" in LINKER.assembly() and not re.search(r"\bgBitTable\[", (tree / "src/battle_main.c").read_text(errors="ignore") if (tree / "src/battle_main.c").exists() else ""):
+        code += "\nconst u32 gBitTable[32] =\n{\n" + "".join(f"    1u << {i},\n" for i in range(32)) + "};\n"
     if "gUpcFrScratch" in LINKER.assembly():
         code += "\nEWRAM_DATA u32 gUpcFrScratch[0x80] = {0};\n"
     text = head + code + "\n" + LINKER.private_c()

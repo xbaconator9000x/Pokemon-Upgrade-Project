@@ -1651,6 +1651,9 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         body = body.replace("/*SPECIES*/", _fr_table(tree, "species.h", "SPECIES_", "species", 412)) \
                    .replace("/*ITEMS*/", _fr_table(tree, "items.h", "ITEM_", "items", 378))
     (tree / "src/upc_script_helpers.c").write_text(head + body)
+    heap = tree / "include/malloc.h"
+    if heap.exists():         # the helpers' and the relinked code's own variables: Emerald's heap size instead of the expansion's slightly larger one
+        heap.write_text(heap.read_text().replace("#define HEAP_SIZE 0x1C500", "#define HEAP_SIZE 0x1C000"))
     sp = tree / "data/specials.inc"
     text = sp.read_text()
     for n in used:
