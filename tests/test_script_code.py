@@ -39,7 +39,7 @@ def test_routines_are_recognised(name, addr, kind):
 
 def test_every_helper_is_written():
     assert set(sc.NATIVE_HELPERS.values()) | set(sc.SPECIAL_HELPERS.values()) <= set(sc.HELPERS)
-    assert {x for v in sc.NEEDS.values() for x in v.split()} | set(sc.CFRU_SPECIALS.values()) <= set(sc.HELPERS)
+    assert {x for v in sc.NEEDS.values() for x in v.split()} | set(sc.CFRU_SPECIALS.values()) <= set(sc.HELPERS) | set(__import__("upc.export_scripts", fromlist=["HELPERS"]).HELPERS)
     assert sc.order(["UpcDexFlag", "UpcFindSpecies"]) == ["UpcHackNumbers", "UpcDexFlag", "UpcFindSpecies"]
     assert sc.order(["UpcCfruSetSpecies"]) == ["UpcHackNumbers", "UpcCfruMon", "UpcCfruSetSpecies"]
 
@@ -89,3 +89,17 @@ def test_walking_scripts_and_swarms():
 def test_shiny_counter():
     assert sc.has_shiny_counter(rom("ghostgrey")) and sc.has_shiny_counter(rom("jj_official_v12"))
     assert not sc.has_shiny_counter(rom("odyssey")) and not sc.has_shiny_counter(rom("fr10"))
+
+
+def test_cfru_facility_and_timers_by_number():
+    from pathlib import Path
+    from upc import native, script_code as sc
+    from upc.rom import Rom
+    for n, base in (("unbound", 0x50C1), ("radicalred", 0x5015)):
+        p = Path(f"/home/claude/rom/{n}.gba")
+        if not p.exists():
+            continue
+        r = Rom(p.read_bytes())
+        assert sc.facility_vars(r) == base
+        assert native.special_helper(r, 0x52) == "UpcFacilityPickTrainer" and native.special_helper(r, 0x49) == "UpcTimerStop"
+    assert all(set(v.split()) <= set(sc.HELPERS) for v in sc.NEEDS.values())

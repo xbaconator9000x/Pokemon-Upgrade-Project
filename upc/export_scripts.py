@@ -1640,6 +1640,9 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         return []
     body = "".join(HELPERS[n] for n in used)
     head = HELPER_HEAD
+    if "UpcFacilityPickTrainer" in used and rom is not None:
+        base = sc.facility_vars(rom)
+        body = re.sub(r"\b0x50C([1-4])\b", lambda m: f"{base + int(m[1]) - 1:#x}", body)
     if more:
         body += sc.fill("".join(sc.HELPERS[n] for n in sc.order(more)), rom, tree)
         head += "".join(f'#include "{h}"\n' for h in sc.INCLUDES if f'"{h}"' not in HELPER_HEAD)

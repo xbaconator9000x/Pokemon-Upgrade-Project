@@ -129,7 +129,9 @@ SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_
 # CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
 CFRU_SPECIALS = {0x0F: "UpcCfruAddEv", 0x10: "UpcCfruSetIv", 0x13: "UpcCfruFriendship", 0x16: "UpcCfruSetSpecies", 0x17: "UpcCfruSetMove", 0x64: "UpcCfruSetStatus", 0xAF: "UpcCfruDismount",
                  0xB2: "UpcCfruTypeInParty", 0xCC: "UpcCfruDracoMeteor", 0x101: "UpcCfruCanFly", 0x10A: "UpcCfruCanCut", 0x10B: "UpcCfruCanSmash", 0x10C: "UpcCfruCanPush",
-                 0x115: "UpcCfruNoRaid", 0x12C: "UpcCfruPhrase"}
+                 0x115: "UpcCfruNoRaid", 0x12C: "UpcCfruPhrase", 0x14: "UpcCfruSetBall", 0x46: "UpcTimerStart", 0x47: "UpcTimerHalt", 0x48: "UpcTimerResume",
+                 0x49: "UpcTimerStop", 0x4A: "UpcTimerValue", 0x4B: "UpcTimerStop", 0x4D: "UpcTimerReached", 0x4E: "UpcTimerHalt", 0x4F: "UpcTimerResume",
+                 0x50: "UpcTimerToVar", 0x61: "UpcTimerFromVar", 0x52: "UpcFacilityPickTrainer", 0x53: "UpcFacilityIntroText", 0xD1: "UpcSetFollower"}
 # helpers that end by continuing the script themselves keep the script's waitstate
 KEEPS_WAITSTATE = {"evolve"}
 
@@ -411,6 +413,86 @@ void UpcCfruAddEv(void)
     value = min(max(value, 0), MAX_PER_STAT_EVS);
     UpcCfruSet(MON_DATA_HP_EV + gSpecialVar_0x8005, value);
     gSpecialVar_0x8005 = value;
+}
+""",
+    "UpcCfruSetBall": """
+// special 0x14: the ball it was caught in becomes number VAR_0x8005 of CFRU's list
+void UpcCfruSetBall(void)
+{
+    static const u8 sBalls[] = {BALL_MASTER, BALL_ULTRA, BALL_GREAT, BALL_POKE, BALL_SAFARI, BALL_NET, BALL_DIVE, BALL_NEST, BALL_REPEAT, BALL_TIMER,
+        BALL_LUXURY, BALL_PREMIER, BALL_DUSK, BALL_HEAL, BALL_QUICK, BALL_CHERISH, BALL_PARK, BALL_FAST, BALL_LEVEL, BALL_LURE, BALL_HEAVY, BALL_LOVE,
+        BALL_FRIEND, BALL_MOON, BALL_SPORT, BALL_BEAST, BALL_DREAM};
+
+    if (gSpecialVar_0x8005 < ARRAY_COUNT(sBalls))
+        UpcCfruSet(MON_DATA_POKEBALL, sBalls[gSpecialVar_0x8005]);
+}
+""",
+    "UpcTimerCommon": """
+// CFRU's timer specials count seconds with two chained hardware timers; the frame counter does the same job
+static EWRAM_DATA u32 sUpcTimerFrom = 0;
+static EWRAM_DATA u32 sUpcTimerHeld = 0;
+static EWRAM_DATA bool8 sUpcTimerRuns = FALSE;
+
+static u32 UpcTimerFrames(void)
+{
+    return sUpcTimerHeld + (sUpcTimerRuns ? gMain.vblankCounter1 - sUpcTimerFrom : 0);
+}
+""",
+    "UpcTimerStart": """
+void UpcTimerStart(void)
+{
+    sUpcTimerHeld = 0;
+    sUpcTimerFrom = gMain.vblankCounter1;
+    sUpcTimerRuns = TRUE;
+}
+""",
+    "UpcTimerHalt": """
+void UpcTimerHalt(void)
+{
+    sUpcTimerHeld = UpcTimerFrames();
+    sUpcTimerRuns = FALSE;
+}
+""",
+    "UpcTimerResume": """
+void UpcTimerResume(void)
+{
+    if (!sUpcTimerRuns)
+        sUpcTimerFrom = gMain.vblankCounter1;
+    sUpcTimerRuns = TRUE;
+}
+""",
+    "UpcTimerValue": """
+u16 UpcTimerValue(void)
+{
+    return min(UpcTimerFrames() * 100 / 5973, 0xFFFF);
+}
+""",
+    "UpcTimerStop": """
+u16 UpcTimerStop(void)
+{
+    sUpcTimerHeld = UpcTimerFrames();
+    sUpcTimerRuns = FALSE;
+    return UpcTimerValue();
+}
+""",
+    "UpcTimerReached": """
+// special 0x4D: TRUE once the seconds reach VAR 0x8010
+u16 UpcTimerReached(void)
+{
+    return UpcTimerValue() >= gSpecialVar_MonBoxId;
+}
+""",
+    "UpcTimerToVar": """
+void UpcTimerToVar(void)
+{
+    VarSet(gSpecialVar_0x8006, UpcTimerValue());
+}
+""",
+    "UpcTimerFromVar": """
+void UpcTimerFromVar(void)
+{
+    sUpcTimerHeld = VarGet(gSpecialVar_0x8006) * 5973 / 100;
+    sUpcTimerFrom = gMain.vblankCounter1;
 }
 """,
     "UpcCfruFriendship": """
@@ -829,9 +911,10 @@ void UpcPortraitHide(void)
 NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "UpcVarSubtract": "UpcRefreshRam", "UpcDexFlag": "UpcHackNumbers", "UpcSetMonDataFr": "UpcHackNumbers", "UpcFindSpecies": "UpcHackNumbers",
          "UpcEvolvePartyMon": "UpcHackNumbers", "UpcChangeSpecies": "UpcHackNumbers", "UpcGiveCustomMon": "UpcHackNumbers", "UpcTrainerPicShow": "UpcPicCommon",
          "UpcTrainerPicHide": "UpcPicCommon", "UpcGlassTextOn": "UpcGlassCommon", "UpcGlassTextOff": "UpcGlassCommon", "UpcPortraitShow": "UpcPortraitCommon",
-         "UpcPortraitHide": "UpcPortraitCommon", "UpcSwarmOn": "UpcHackNumbers UpcSwarmCommon", "UpcSwarmOff": "UpcSwarmCommon", "UpcNextWildShinySet": "UpcSwarmCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship")},
+         "UpcPortraitHide": "UpcPortraitCommon", "UpcSwarmOn": "UpcHackNumbers UpcSwarmCommon", "UpcSwarmOff": "UpcSwarmCommon", "UpcNextWildShinySet": "UpcSwarmCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship", "UpcCfruSetBall")}, **{n: "UpcTimerCommon" for n in ("UpcTimerStart", "UpcTimerHalt", "UpcTimerResume", "UpcTimerValue", "UpcTimerToVar", "UpcTimerFromVar")},
+         "UpcTimerStop": "UpcTimerCommon UpcTimerValue", "UpcTimerReached": "UpcTimerCommon UpcTimerValue",
          "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
-NOT_SPECIALS = {"UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcSwarmCommon", "UpcCfruMon", "UpcCfruFieldMove"}
+NOT_SPECIALS = {"UpcTimerCommon", "UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcSwarmCommon", "UpcCfruMon", "UpcCfruFieldMove"}
 INCLUDES = ("battle.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
             "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h")
 PORTRAIT_DIR = "graphics/upc_portraits"
@@ -974,3 +1057,17 @@ def fill(body: str, rom, tree: Path) -> str:
     if "/*TRAINERPICS*/" in body:
         body = body.replace("/*TRAINERPICS*/", _trainer_pics(rom))
     return body
+
+
+def facility_vars(rom) -> int:
+    """The first of CFRU's battle facility variables (how many Pokemon, level, battle type, tier, then names and ids). The hack sets
+    them in its build: Unbound has them at 0x50C1, CFRU as published and Radical Red at 0x5015. Read from the routine of special 0x52,
+    whose lowest variable is the tier."""
+    from .native import SPECIAL_TABLE_LITERAL, _code_offset, _u32
+    d = getattr(rom, "data", b"")
+    t = _u32(d, SPECIAL_TABLE_LITERAL)
+    o = _code_offset(_u32(d, (t & 0x1FFFFFF) + 4 * 0x52)) if t >> 24 in (8, 9) else None
+    if o is None:
+        return 0x50C1
+    got = [v for k in range(o & ~3, o + 0x200, 4) if 0x5000 <= (v := _u32(d, k)) < 0x5200]
+    return min(got) - 3 if got else 0x50C1
