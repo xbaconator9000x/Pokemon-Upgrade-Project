@@ -259,3 +259,15 @@ def test_every_ai_flag_a_trainer_can_have_is_one_the_expansion_knows():
     t = json.loads((Path(__file__).parent.parent / "upc/data/frlg_tables.json").read_text())
     flags = next(v for k, v in t.items() if isinstance(v, dict) and "Check Bad Move" in v.values())
     assert not [n for n in flags.values() if n and "AI_FLAG_" + n.upper().replace(" ", "_") not in have]
+
+
+def test_a_neighbour_past_the_edge_is_left_out():
+    from upc import export_maps as x
+    x.SIZES.clear()
+    x.SIZES.update({(45, 0): (11, 9), (3, 70): (38, 40)})
+    m = {"group": 45, "num": 0}
+    try:
+        assert x._never_meets(m, {"group": 3, "map": 70, "direction": 2, "offset": 63})
+        assert not x._never_meets(m, {"group": 3, "map": 70, "direction": 2, "offset": -10})
+    finally:
+        x.SIZES.clear()

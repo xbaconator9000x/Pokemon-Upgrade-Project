@@ -154,6 +154,19 @@ class _queues(dict):
         return q.pop(0) if q else None
 
 
+SIZES: dict[tuple[int, int], tuple[int, int]] = {}      # (group, number) -> width and height, set by export_maps
+
+
+def _never_meets(m: dict, c: dict) -> bool:
+    """A neighbour that starts past the end of this map's edge. Nobody can walk into it, and filling in the part that would show
+    writes outside the map's memory."""
+    here, there = SIZES.get((m["group"], m["num"])), SIZES.get((c["group"], c["map"]))
+    if not here or not there or c["direction"] not in (1, 2, 3, 4):
+        return False
+    k = 0 if c["direction"] in (1, 2) else 1
+    return c["offset"] >= here[k] + 8 or c["offset"] + there[k] <= -7
+
+
 def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
     exp = ent["exp"]
     mkey = f"{m['group']}.{m['num']}"
@@ -183,6 +196,9 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
         for c in m["connections"]:
             if c["direction"] not in DIRS:  # not a real connection (a hack's table that runs on into other data)
                 rep.setdefault("dropped_connections", []).append(f"{m.get('name', '?')} direction {c['direction']}")
+                continue
+            if _never_meets(m, c):
+                rep.setdefault("dropped_connections", []).append(f"{m['group']}.{m['num']} direction {c['direction']}: the maps do not touch")
                 continue
             tgt = T["maps"].get(f"{c['group']}.{c['map']}")
             out["connections"].append({"map": _cname(tgt, c["group"], c["map"]), "offset": c["offset"],
@@ -410,6 +426,8 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     layouts = json.loads(layouts_path.read_text())
     by_id = {l["id"]: l for l in layouts["layouts"]}
     lay_by_off = {l["offset"]: l for l in maps["layouts"]}
+    SIZES.clear()
+    SIZES.update({(x["group"], x["num"]): (l["width"], l["height"]) for x in maps["maps"] if (l := lay_by_off.get(x.get("layout_offset")))})
     done = skipped = 0
     written: list[str] = []
     tile_pairs: list = []

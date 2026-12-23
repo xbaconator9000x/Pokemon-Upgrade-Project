@@ -38,7 +38,7 @@ static void frame(void)
     while (core->frameCounter(core) == f && !fatal) {
         uint32_t pc = cpu->gprs[15], sp = cpu->gprs[13];
         if (cpu->privilegeMode == MODE_SYSTEM && sp < low) { low = sp; lowpc = pc; }
-        if (pc - last > 8) ring[rp++ & 63] = pc;
+        if (pc - last > 8 && pc > 0x4000) ring[rp++ & 63] = pc;
         last = pc; core->step(core);
     }
     if (fatal) { printf("  deepest stack %08x at pc %08x, jumps:", low, lowpc); for (int i = 0; i < 64; i++) printf(" %x", ring[(rp + i) & 63]); puts(""); }
@@ -106,6 +106,7 @@ int main(int argc, char **argv)
             core->loadState(core, base); inject(hex);
             for (int i = 0; i < 700; i++) { core->setKeys(core, i > 200 && i % 24 < 3 ? 1 : i > 200 && i % 24 >= 12 && i % 24 < 15 ? 2 : 0); frame(); if (fatal) break; }
             core->setKeys(core, 0); for (int i = 0; i < 40 && !fatal; i++) core->runFrame(core);
+            if (getenv("PEEK")) { uint32_t a = strtoul(getenv("PEEK"), NULL, 16); printf("  %08x:", a); for (int i = 0; i < 8; i++) printf(" %08x", rd(a + 4 * i)); puts(""); }   /* PEEK=address: eight words of memory after a map */
             if (trace) printf("  deepest stack %08x at pc %08x\n", low, lowpc);
             printf("%s\t%s\tcb2=%08x\tpc=%08x\t%s\n", fatal ? "CRASH" : rd(gmain + 4) == overworld ? "map" : "MAPSCREEN", name, rd(gmain + 4), ((struct ARMCore *)core->cpu)->gprs[15], why);
             if (fatal || rd(gmain + 4) != overworld) { shot(name + 5); core->loadState(core, base); }
