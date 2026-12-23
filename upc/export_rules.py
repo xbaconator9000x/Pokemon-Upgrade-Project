@@ -794,6 +794,45 @@ def read_map_music(data: bytes) -> list[tuple[int, int, int, int, int]] | None:
     return None
 
 
+def read_seconds_counter(rom: Rom) -> tuple[int, int] | None:
+    """(flag, variable) of the public hook in PlayTimeCounter_Update that counts seconds in a variable while the flag is set and
+    the player is free to move, for scenes that wait on the player's time (Ghost Grey: 0x4C8, 0x40D5)."""
+    import struct
+    d = rom.data
+    if rom.game_code != "BPRE" or rom.revision != 0:
+        return None
+    for o in range(0x5486C, 0x548B0, 4):
+        f = struct.unpack_from("<I", d, o)[0]
+        if not f & 1 or f >> 24 not in (8, 9) or (f & 0x1FFFFFF) < 0x700000 or (f & 0x1FFFFFF) + 0x80 > len(d):
+            continue
+        a = (f & 0x1FFFFFF) - 1
+        lits = [struct.unpack_from("<I", d, x)[0] for x in range((a + 3) & ~3, a + 0x70, 4)]
+        if {0x0806E6D1, 0x08069959, 0x0806E569, 0x0806E585} <= set(lits):       # FlagGet, ArePlayerFieldControlsLocked, VarGet, VarSet
+            var = next((v for v in lits if 0x4000 <= v < 0x8000), None)
+            flag = next((v for v in lits if 0 < v < 0x4000), None)
+            if var and flag:
+                return flag, var
+    return None
+
+
+def export_seconds_counter(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    p = Path(tree) / "src/play_time.c"
+    got = read_seconds_counter(rom)
+    at = "    gSaveBlock2Ptr->playTimeSeconds++;\n"
+    if not got or not p.exists():
+        return {}
+    c = p.read_text()
+    if at not in c or "UPC: the hack counts" in c:
+        return {"skipped": "already carried" if "UPC: the hack counts" in c else "PlayTimeCounter_Update not in the expected form"}
+    flag, var = got
+    c = c.replace(at, at + f"    // UPC: the hack counts the player's free seconds in a variable while a flag is set\n    if (FlagGet({flag:#x}) && !ArePlayerFieldControlsLocked() && VarGet({var:#x}) != 0xFFFF)\n"
+                  f"        VarSet({var:#x}, VarGet({var:#x}) + 1);\n", 1)
+    c = c.replace('#include "play_time.h"\n', '#include "play_time.h"\n#include "event_data.h"\n#include "script.h"\n', 1)
+    if not dry_run:
+        p.write_text(c)
+    return {"flag": hex(flag), "variable": hex(var)}
+
+
 def export_map_music(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     """Maps whose music follows a story variable (see read_map_music)."""
     tree = Path(tree)

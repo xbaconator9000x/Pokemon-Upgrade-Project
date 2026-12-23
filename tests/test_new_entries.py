@@ -228,3 +228,11 @@ def test_the_trainers_a_hack_put_in_unused_slots_are_carried(tmp_path):
     assert len(set(ids.values())) == len(ids) > 730
     from upc.export_scripts import trainer_flag
     assert trainer_flag(0x567) == "TRAINER_FLAGS_START + " + export.TABLES["trainers"][str(0x67)]
+
+
+def test_ghost_greys_second_counter(tmp_path):
+    from upc import export_rules
+    (tmp_path / "src").mkdir()
+    shutil.copyfile(CACHE / "src/play_time.c", tmp_path / "src/play_time.c")
+    assert export_rules.export_seconds_counter(rom("ghostgrey"), tmp_path) == {"flag": "0x4c8", "variable": "0x40d5"}
+    assert export_rules.read_seconds_counter(rom("ashgray")) is None
