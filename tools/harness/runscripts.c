@@ -1,0 +1,118 @@
+/* Runs field scripts inside a built port, one at a time, each from the same moment of the game, and says how each ended.
+   runscripts ROM KEYS SYMS TESTS SHOTDIR
+     KEYS   as boot16: takes a new game to where the player can walk
+     SYMS   "name address" lines: sGlobalScriptContext, sGlobalScriptContextStatus, sLockFieldControls, gMain, CB2_Overworld
+     TESTS  "name hexbytes [frames]" lines. A first test called SETUP runs once, and the others start from what it leaves.
+   The bytes are placed in unused IWRAM. A test's script should end by writing 0x5A to 0x03007EC0 - see runscripts.py. */
+#include <mgba/core/core.h>
+#include <mgba/core/config.h>
+#include <mgba/core/log.h>
+#include <mgba/core/serialize.h>
+#include <mgba/gba/core.h>
+#include <mgba-util/image.h>
+#include <mgba-util/vfs.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <mgba/internal/arm/arm.h>
+
+static struct mCore *core; static mColor *buf; static unsigned w, h; static char *shots;
+static uint32_t ctx, status_, lock_, gmain, overworld, SCRIPT = 0x03007100, MARK = 0x03007000;
+static int fatal; static char why[256];
+
+static void onlog(struct mLogger *l, int cat, enum mLogLevel lev, const char *fmt, va_list a)
+{
+    (void)l; (void)cat;
+    if (lev & (mLOG_FATAL | mLOG_ERROR)) { if (!fatal) vsnprintf(why, sizeof why, fmt, a); fatal++; }
+}
+static struct mLogger logger = { .log = onlog };
+
+static void shot(const char *n)
+{
+    char p[512]; snprintf(p, sizeof p, "%s/%s.ppm", shots, n);
+    FILE *f = fopen(p, "wb"); if (!f) return;
+    fprintf(f, "P6\n%u %u\n255\n", w, h);
+    for (unsigned i = 0; i < w * h; i++) { fputc(buf[i] & 0xFF, f); fputc((buf[i] >> 8) & 0xFF, f); fputc((buf[i] >> 16) & 0xFF, f); }
+    fclose(f);
+}
+static void inject(const char *hex)
+{
+    uint32_t a = SCRIPT;
+    for (; hex[0] && hex[1]; hex += 2) { unsigned v; sscanf(hex, "%2x", &v); core->busWrite8(core, a++, v); }
+    core->busWrite8(core, MARK, 0);
+    core->busWrite8(core, ctx, 0); core->busWrite8(core, ctx + 1, 1); core->busWrite8(core, ctx + 2, 0);
+    core->busWrite32(core, ctx + 4, 0); core->busWrite32(core, ctx + 8, SCRIPT);
+    core->busWrite8(core, status_, 0); core->busWrite8(core, lock_, 1);
+}
+static uint32_t rd(uint32_t a) { return core->busRead32(core, a); }
+
+int main(int argc, char **argv)
+{
+    if (argc < 6) return 2;
+    setvbuf(stdout, NULL, _IONBF, 0);
+    mLogSetDefaultLogger(&logger);
+    core = GBACoreCreate(); core->init(core); mCoreInitConfig(core, NULL);
+    core->baseVideoSize(core, &w, &h); buf = calloc(w * h, sizeof *buf); core->setVideoBuffer(core, buf, w); shots = argv[5];
+    struct VFile *rom = VFileOpen(argv[1], O_RDONLY);
+    if (!rom || !core->loadROM(core, rom)) return 2;
+    core->loadSave(core, VFileMemChunk(NULL, 0)); core->reset(core);
+    FILE *f = fopen(argv[3], "r"); char n[128]; unsigned v;
+    while (fscanf(f, "%127s %x", n, &v) == 2) {
+        if (!strcmp(n, "sGlobalScriptContext")) ctx = v; else if (!strcmp(n, "sGlobalScriptContextStatus")) status_ = v;
+        else if (!strcmp(n, "sLockFieldControls")) lock_ = v; else if (!strcmp(n, "gMain")) gmain = v; else if (!strcmp(n, "CB2_Overworld")) overworld = v | 1;
+    }
+    fclose(f);
+    static int kf[4096], km[4096]; int nk = 0, endf = 1000, fr, mk; char t[8];
+    f = fopen(argv[2], "r");
+    while (fscanf(f, "%7s", t) == 1) {
+        if (t[0] == 'K' && fscanf(f, "%d %d", &fr, &mk) == 2) { kf[nk] = fr; km[nk++] = mk; }
+        else if (t[0] == 'S') { if (fscanf(f, "%d %127s", &fr, n) != 2) break; }
+        else if (t[0] == 'E' && fscanf(f, "%d", &endf) != 1) break;
+    }
+    fclose(f);
+    for (int i = 0; i < endf; i++) {
+        int k = 0;
+        for (int j = 0; j < nk; j++) if (i >= kf[j] && i < kf[j] + 4) k |= km[j];
+        core->setKeys(core, k); core->runFrame(core);
+    }
+    core->setKeys(core, 0); for (int i = 0; i < 60; i++) core->runFrame(core);
+    if (rd(gmain + 4) != overworld) { printf("not in the field: callback %08x\n", rd(gmain + 4)); shot("start"); return 1; }
+    size_t sz = core->stateSize(core); void *st = malloc(sz); core->saveState(core, st);
+    static char line[1 << 16], name[256], hex[1 << 15];
+    void *base = malloc(sz); memcpy(base, st, sz);
+    f = fopen(argv[4], "r");
+    while (fgets(line, sizeof line, f)) {
+        int frames = 300; char only = 0;                                      /* a last column A: press nothing but A */
+        if (sscanf(line, "%255s %32767s %d %c", name, hex, &frames, &only) < 2) continue;
+        fatal = 0; why[0] = 0;
+        if (!strncmp(name, "WARP:", 5)) {   /* the tests after this one start on that map */
+            core->loadState(core, base); inject(hex);
+            for (int i = 0; i < 700; i++) { core->setKeys(core, i > 200 && i % 24 < 3 ? 1 : i > 200 && i % 24 >= 12 && i % 24 < 15 ? 2 : 0); core->runFrame(core); if (fatal) break; }
+            core->setKeys(core, 0); for (int i = 0; i < 40 && !fatal; i++) core->runFrame(core);
+            printf("%s\t%s\tcb2=%08x\tpc=%08x\t%s\n", fatal ? "CRASH" : rd(gmain + 4) == overworld ? "map" : "MAPSCREEN", name, rd(gmain + 4), ((struct ARMCore *)core->cpu)->gprs[15], why);
+            if (fatal || rd(gmain + 4) != overworld) { shot(name + 5); core->loadState(core, base); }
+            core->saveState(core, st); continue;
+        }
+        core->loadState(core, st);
+        inject(hex);
+        int done = -1, i, screen = 0; uint32_t vb = 0; int still = 0;
+        for (i = 0; i < frames; i++) {
+            /* A now and then, and B now and then: texts, menus, and out of any screen */
+            int k = i % 24 < 3 ? 1 : only != 'A' && i % 24 >= 12 && i % 24 < 15 ? 2 : 0;
+            core->setKeys(core, k); core->runFrame(core);
+            if (rd(gmain + 4) != overworld) screen = 1;
+            uint32_t c = rd(gmain + 0x24); still = c == vb ? still + 1 : 0; vb = c;
+            if (done < 0 && (core->busRead8(core, MARK) == 0x5A || (i > 2 && core->busRead8(core, status_) == 2))) done = i;
+            if (done >= 0 && i > done + 60 && rd(gmain + 4) == overworld) break;
+            if (fatal || still > 1200) break;
+        }
+        uint32_t cb = rd(gmain + 4);
+        struct ARMCore *cpu = core->cpu;
+        const char *r = fatal ? "CRASH" : still > 600 ? "FROZEN" : cb != overworld ? "SCREEN" : done < 0 ? "WAITS" : "ok";
+        printf("%s\t%s\tdone=%d\tscreen=%d\tcb2=%08x\tpc=%08x\tnext=%08x\t%s\n", r, name, done, screen, cb, cpu->gprs[15], rd(ctx + 8), why);
+        if (strcmp(r, "ok") || !strcmp(name, "SETUP")) shot(name);
+        if (!strcmp(name, "SETUP")) { core->saveState(core, st); core->saveState(core, base); }
+    }
+    return 0;
+}

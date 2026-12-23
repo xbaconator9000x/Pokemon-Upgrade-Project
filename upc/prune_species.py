@@ -10,9 +10,22 @@ import re
 from pathlib import Path
 
 from . import species_names
+from .export_species import TABLES
 from .rom import Rom
 
 CONFIG = "include/config/species_enabled.h"
+
+
+def _family_blocks(text: str):
+    """(flag, what stands between its #if and the #endif that closes it)"""
+    for m in re.finditer(r"^#if (P_FAMILY_\w+)\s*$", text, re.M):
+        depth, end = 1, len(text)
+        for d in re.finditer(r"^\s*#\s*(if|endif)", text[m.end():], re.M):
+            depth += 1 if d[1] == "if" else -1
+            if not depth:
+                end = m.end() + d.start()
+                break
+        yield m[1], text[m.end():end]
 
 
 def families(tree: Path) -> dict[str, set[str]]:
@@ -20,15 +33,24 @@ def families(tree: Path) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     d = Path(tree) / "src/data/pokemon/species_info"
     for f in sorted(d.glob("gen_*_families.h")) if d.exists() else []:
-        t = f.read_text(errors="ignore")
-        for m in re.finditer(r"^#if (P_FAMILY_\w+)\s*$(.*?)^#endif\b", t, re.M | re.S):
-            out.setdefault(m[1], set()).update(re.findall(r"^    \[(SPECIES_\w+)\]\s*=", m[2], re.M))
+        for flag, body in _family_blocks(f.read_text(errors="ignore")):
+            out.setdefault(flag, set()).update(re.findall(r"^    \[(SPECIES_\w+)\]\s*=", body, re.M))
     return out
 
 
 def in_use(rom: Rom, tree: Path) -> set[str]:
+    """The constants of the hack's species, by name and by what the exporter made of each id. SPECIES_PUMPKABOO is another
+    name of SPECIES_PUMPKABOO_AVERAGE, which is the one the family's block has."""
+    from .export_species import aliases
     by_name = species_names.tree_species(Path(tree))
-    return {by_name[species_names.norm(n)] for n in species_names.hack_names(rom).values() if species_names.norm(n) in by_name}
+    names = species_names.hack_names(rom)
+    out = {by_name[species_names.norm(n)] for n in names.values() if species_names.norm(n) in by_name}
+    out |= {c for i in names if (c := TABLES["species"].get(str(i)))}
+    try:
+        al = aliases(Path(tree), "species.h", "SPECIES_")
+    except OSError:
+        al = {}
+    return out | {al[c] for c in out if c in al}
 
 
 FORMS = {  # option -> species-name pattern of that kind of form (they sit inside their base species' family block)

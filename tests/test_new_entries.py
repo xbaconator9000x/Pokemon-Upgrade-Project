@@ -122,3 +122,25 @@ def test_an_added_species_is_an_entry_of_its_own(tmp_path):
     from upc.export_species import _blocks
     got = {n: t[a:b] for n, a, b in _blocks(t, "SPECIES_")}
     assert got[c].count(".baseHP") == 1 == got["SPECIES_ONIX"].count(".baseHP") and ".evolutions" not in got[c] and ".formSpeciesIdTable" not in got[c]
+
+
+def test_species_written_by_a_macro_get_an_entry_with_fields(tmp_path):
+    from upc import unroll
+    from upc.export_species import _blocks
+    d = CACHE / "src/data/pokemon/species_info"
+    for f, want in (("gen_2_families.h", "SPECIES_UNOWN_B"), ("gen_6_families.h", "SPECIES_FLOETTE_RED"), ("gen_8_families.h", "SPECIES_ALCREMIE_STRAWBERRY_RUBY_CREAM")):
+        t, done = unroll.unroll((d / f).read_text())
+        got = {n: t[a:b] for n, a, b in _blocks(t, "SPECIES_")}
+        assert want in done and got[want].count("        .baseHP ") == 1 == got[want].count(".speciesName") and "##" not in got[want] and "\\\n" not in got[want]
+        assert unroll.unroll(t) == (t, [])
+
+
+def test_a_family_known_by_another_name_is_kept(tmp_path):
+    from upc import prune_species
+    r = rom("radicalred")
+    (tmp_path / "include").mkdir()
+    shutil.copytree(CACHE / "include/constants", tmp_path / "include/constants")
+    shutil.copytree(CACHE / "src/data/pokemon", tmp_path / "src/data/pokemon")
+    used, fam = prune_species.in_use(r, tmp_path), prune_species.families(tmp_path)
+    for f in ("P_FAMILY_PUMPKABOO", "P_FAMILY_WISHIWASHI", "P_FAMILY_DEOXYS"):
+        assert fam[f] & used, f

@@ -138,6 +138,8 @@ def cmd_export(a: argparse.Namespace) -> int:
 
     dry = a.data_dry_run
     from . import export_new, species_names
+    from . import unroll
+    step("species_written_out", lambda: unroll.apply(tree, dry))
     step("species_names", lambda: species_names.apply(rom, tree))
     step("move_ability_names", lambda: species_names.apply_moves(rom, tree))  # first: every exporter reads the id -> constant table it updates
     step("new_entries", lambda: export_new.add(rom, tree, dry))

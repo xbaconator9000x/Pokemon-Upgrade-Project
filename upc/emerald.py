@@ -213,6 +213,8 @@ def cmd_export(a, rom: Rom) -> int:
     dry = a.data_dry_run
     from .export import TABLES
     TABLES["items"] = {}  # the FireRed item numbering is not Emerald's: items are numbered by name only
+    from . import unroll
+    step("species_written_out", lambda: unroll.apply(tree, dry))
     step("species_names", lambda: species_names.apply(rom, tree))
     step("move_ability_names", lambda: species_names.apply_moves(rom, tree))
     step("new_entries", lambda: export_new.add(rom, tree, dry))
