@@ -221,6 +221,8 @@ void CB2_UpcBattleModeMenu(void)
 def find_flag(tree: Path) -> str | None:
     """An unused, permanent flag: defined as FLAG_UNUSED_* and named nowhere else in the tree."""
     headers = sorted((tree / "include/constants").glob("flags*.h"), key=lambda p: ("frlg" not in p.name, p.name))
+    # flags.h takes FireRed's names from its own file: the others there are Emerald's, and a FireRed build does not see them
+    headers = [h for h in headers if "frlg" in h.name] or headers
     candidates = []
     for f in headers:
         for m in re.finditer(r"^#define\s+(FLAG_UNUSED_\w+)\s+([^\n]*)", f.read_text(), re.M):
@@ -229,13 +231,17 @@ def find_flag(tree: Path) -> str | None:
             if "DAILY" in value or "TEMP" in value or (literal and int(literal.group(1), 0) < 0x20):
                 continue
             candidates.append(m.group(1))
+    # a hack can use every one of those (Jessie & James does); FireRed's last system flags have no use either
+    spare = [m for f in headers for m in re.findall(r"^#define\s+(FLAG_0x8[A-F][0-9A-F])\s", f.read_text(), re.M)][::-1]
+    candidates += spare
     if not candidates:
         return None
     words: dict[str, int] = {}
     for d in ("src", "include", "data"):
         for f in (tree / d).rglob("*") if (tree / d).exists() else []:
             if f.suffix in (".c", ".h", ".inc", ".s", ".json", ".pory") and f.name != "upc_battle_mode_menu.c":
-                for w in re.findall(r"\bFLAG_UNUSED_\w+", f.read_text(errors="ignore")):
+                for w in re.findall(r"\bFLAG_(?:UNUSED_\w+|0x8[A-F][0-9A-F]\b)|(?<=flag )0x8[A-Fa-f][0-9A-Fa-f]\b", f.read_text(errors="ignore"), re.M):
+                    w = w if w.startswith("FLAG_") else "FLAG_0x" + w[2:].upper()
                     words[w] = words.get(w, 0) + 1
     return next((c for c in candidates if words.get(c, 0) == candidates.count(c)), None)
 
