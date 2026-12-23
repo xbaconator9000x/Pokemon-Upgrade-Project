@@ -317,6 +317,10 @@ def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             spans = list(_evo_span(body))
             exp = ",".join(ents)
             nb, last = [], 0
+            macro = re.match(r"\s*([A-Z][A-Z0-9_]+)\(", body)
+            if not spans and macro and re.search(rf"#define {macro[1]}\(.*?[^\\]\n", text, re.S) and ".evolutions" in re.search(rf"#define {macro[1]}\((?:.*\\\n)*.*\n", text)[0]:
+                rep.setdefault("in_a_macro", []).append(name)       # a family's shared text holds them: they stay the expansion's
+                continue
             if not spans and ents:
                 _diff(rep, "evolutions", name)
                 if not dry_run:  # no evolutions line yet: add one at the end of the block

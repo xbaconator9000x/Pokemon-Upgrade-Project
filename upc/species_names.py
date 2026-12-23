@@ -404,7 +404,8 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
         if len(named) < 2:
             continue
         root = next((c[:j] for j in range(len("SPECIES_"), len(c)) if c[j] == "_" and c[:j] in consts), c)
-        forms = {al.get(x, x) for x in consts if x.startswith(root + "_")} & set(stats) | {c}
+        ours = root.replace("SPECIES_", "SPECIES_UPC_", 1)             # in a tree that is already ported (the save converter reads one)
+        forms = {al.get(x, x) for x in consts if x.startswith(root + "_") or x == ours or x.startswith(ours + "_")} & set(stats) | {c}
         free = forms - {k for k in held if k != c}
         for i in named[1:]:                            # the first holds the species itself
             best = min(sorted(free - {c}), key=lambda x: (far(i, x), not x.endswith("_GMAX")), default=None)

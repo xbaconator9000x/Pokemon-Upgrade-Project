@@ -187,7 +187,8 @@ def add_species(rom: Rom, tree: Path, lost: dict[int, str], names: dict[int, str
     if not lost or at < 0:
         return {}
     files = {f: f.read_text() for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h"))}
-    where = {n: (f, a, b) for f, t in files.items() for n, a, b in _blocks(t, "SPECIES_")}
+    # the whole entry, from its `[SPECIES_X] =` to its closing brace
+    where = {n: (f, t.rfind(f"    [{n}]", 0, a), b + len("\n    },\n")) for f, t in files.items() for n, a, b in _blocks(t, "SPECIES_")}
     from .export_species import aliases
     al = aliases(tree, "species.h", "SPECIES_")
     own = {i: n for i, n in names.items() if i in lost}

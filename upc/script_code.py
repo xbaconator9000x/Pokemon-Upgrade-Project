@@ -559,7 +559,7 @@ void UpcCfruDracoMeteor(void)
 // special 0x12C: type a phrase into gStringVar1 (special 0x12D compares it)
 void UpcCfruPhrase(void)
 {
-    gStringVar1[0] = EOS;
+    gStringVar1[0] = 0xFF;
     DoNamingScreen(NAMING_SCREEN_CODE, gStringVar1, 0, 0, 0, CB2_ReturnToFieldContinueScript);
 }
 """,

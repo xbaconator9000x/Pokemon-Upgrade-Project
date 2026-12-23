@@ -105,3 +105,20 @@ def test_relinked_routines():
     assert link.targets()
     assert all(isinstance(v, tuple) and len(v) == 2 for v in relink.WRAPPERS.values())
     assert json.loads(json.dumps(sorted(relink.SAFE)))
+
+
+def test_an_added_species_is_an_entry_of_its_own(tmp_path):
+    r = rom("ashgray")
+    for f in ("include/constants", "src/data", "graphics/pokemon/tentacruel", "graphics/pokemon/onix", "data/battle_anim_scripts.s", "include/graphics.h"):
+        s, d = CACHE / f, tmp_path / f
+        d.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(s, d) if s.is_dir() else shutil.copyfile(s, d)
+    sn.apply(r, tmp_path)
+    sn.apply_moves(r, tmp_path)
+    rep = export_new.add(r, tmp_path)
+    assert len(rep["species"]) == 3
+    c = TABLES["species"]["253"]
+    t = (tmp_path / "src/data/pokemon/species_info/gen_1_families.h").read_text()
+    from upc.export_species import _blocks
+    got = {n: t[a:b] for n, a, b in _blocks(t, "SPECIES_")}
+    assert got[c].count(".baseHP") == 1 == got["SPECIES_ONIX"].count(".baseHP") and ".evolutions" not in got[c] and ".formSpeciesIdTable" not in got[c]

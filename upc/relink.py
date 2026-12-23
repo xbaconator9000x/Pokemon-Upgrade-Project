@@ -328,7 +328,7 @@ IsSEPlaying PrintCoinsString HideCoinsWindow ShowCoinsWindow StopMapMusic HideMa
 ProcessSpriteCopyRequests TransferPlttBuffer ClearWindowTilemap CopyWindowToVram RemoveWindow HideBg ShowBg SetBgTilemapBuffer
 """.split())
 
-HEAD = """// Written by upc.relink: what the hack's own routines (data/upc_relinked.inc) call in the port.
+HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relinked.s) call in the port.
 #include "global.h"
 #include "bg.h"
 #include "decompress.h"
@@ -877,13 +877,15 @@ class Linker:
             out += ["\t.align 2", "\t.thumb_func", f"\t.global UpcCode_{ROM + x:08X}", f"UpcCode_{ROM + x:08X}:"]
             at = None
             pending: list[int] = []
+            npool = since = 0
 
             def pool():
-                nonlocal pending
+                nonlocal pending, npool
                 if pending:
                     out.append("\t.align 2, 0")
-                    out.extend(f"{L(p)}: .4byte {f['syms'].get(p) or hex(pools[p])}" for p in pending)
+                    out.extend(f"{L(p)}p{npool}: .4byte {f['syms'].get(p) or hex(pools[p])}" for p in pending)
                     pending = []
+                    npool += 1                                       # a value used again further on gets a copy there
             order = sorted(f["ins"])
             for k, o in enumerate(order):
                 i = f["ins"][o]
@@ -895,7 +897,9 @@ class Linker:
                 if i[0] == "raw":
                     out.append(f"\t.2byte {i[1]:#06x}")
                 elif i[0] == "ldr":
-                    out.append(f"\tldr r{i[1]}, {L(i[2])}")
+                    out.append(f"\tldr r{i[1]}, {L(i[2])}p{npool}")
+                    if not pending:
+                        since = len(out)
                     if i[2] not in pending:
                         pending.append(i[2])
                 elif i[0] == "moved":
@@ -919,7 +923,7 @@ class Linker:
                     size, dests = f["tables"][o + 4]
                     out += [f"\tbl {i[1]}", f"{L(o)}t:"] + [f"\t.{'2byte' if size == 2 else 'byte'} ({L(t)} - {L(o)}t) / 2" for t in dests] + ["\t.align 1, 0"]
                     at = None
-                if len(out) % 200 == 0 and pending and i[0] == "raw" and k + 1 < len(order):   # keep pools within reach in long routines
+                if pending and len(out) - since > 200 and i[0] == "raw" and k + 1 < len(order):   # keep pools within reach in long routines
                     out.append(f"\tb {L(o)}n")
                     pool()
                     out.append(f"{L(o)}n:")
@@ -968,20 +972,25 @@ class Linker:
             flush()
             k = j + 1
         out += ["\t.align 2", ""]
-        return "\n".join(out)
+        # the variables are C's (private_c), and are named here as a place in their group
+        at = {f"gUpcHackRam_{x:08X}": f"gUpcHackRam_{a:08X}_ + {x - a}" for a, _, g in self.private_groups() for x in g}
+        return re.sub(r"\bgUpcHackRam_[0-9A-F]{8}\b", lambda m: at.get(m[0], m[0]), "\n".join(out))
 
-    def private_c(self) -> str:
-        """Storage for the hack's own variables: neighbours stay neighbours."""
+    def private_groups(self) -> list[tuple[int, int, list[int]]]:
+        """The hack's own variables as (start, size, members): neighbours stay neighbours."""
         out, group = [], []
         vs = sorted(self.private)
         for i, v in enumerate(vs):
             group.append(v)
             if i + 1 == len(vs) or vs[i + 1] - v > 32:
                 a, size = group[0] & ~3, (group[-1] + 4 - (group[0] & ~3) + 3) & ~3
-                out.append(f"EWRAM_DATA u32 gUpcHackRam_{a:08X}_[{size // 4}] = {{0}};\n")
-                out += [f'asm(".global gUpcHackRam_{x:08X}\\n.set gUpcHackRam_{x:08X}, gUpcHackRam_{a:08X}_ + {x - a}");\n' for x in group]
+                out.append((a, size, group))
                 group = []
-        return "".join(out)
+        return out
+
+    def private_c(self) -> str:
+        """Storage for them."""
+        return "".join(f"EWRAM_DATA u32 gUpcHackRam_{a:08X}_[{size // 4}] = {{0}};\n" for a, size, _ in self.private_groups())
 
 
 # ---- joining it to the port ----------------------------------------------------------------------------------------------------
@@ -1116,9 +1125,9 @@ def install(rom, tree: Path, song=None) -> dict:
     if "gUpcFrScratch" in LINKER.assembly():
         code += "\nEWRAM_DATA u32 gUpcFrScratch[0x80] = {0};\n"
     text = head + code + "\n" + LINKER.private_c()
-    text += 'asm(".include \\"data/upc_relinked.inc\\"");\n'
     text += "".join(f"\nu32 {x}(void);\nu32 {n}(void)\n{{\n    UpcRelinkSync();\n    return {x}();\n}}\n" for n, x in sorted(ENTRIES.items()))
-    (tree / "data/upc_relinked.inc").write_text(LINKER.assembly() + "\n\t.text\n")
+    (tree / "asm").mkdir(exist_ok=True)
+    (tree / "asm/upc_relinked.s").write_text(LINKER.assembly() + "\n\t.text\n")
     (tree / "src/upc_relinked.c").write_text(text)
     if SPECIALS:
         sp = tree / "data/specials.inc"
