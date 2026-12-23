@@ -22,9 +22,9 @@ check is mGBA pressing buttons automatically for about four minutes of game time
 
 ## Code
 
-- What real hacks change that is not carried, ranked, is in [docs/gaps.md](docs/gaps.md). Carried: type chart, type names, shiny odds (only when the hack changes just the comparison constant) and enemy sprite elevation. Not carried: experience tables, Pokedex order tables, item effects, the screens the expansion draws with its own art (summary screen, bag, shop).
+- What real hacks change that is not carried, ranked, is in [docs/gaps.md](docs/gaps.md). Carried: type chart, type names, shiny odds (only when the hack changes just the comparison constant) and enemy sprite elevation. Checked and not needed: experience tables (Unbound and Radical Red only make them longer; levels 1 to 100 are FireRed's) and item effects (hacks change X items, which match the expansion's, and make items evolve Pokemon, which is carried). Not carried: Pokedex order tables, the screens the expansion draws with its own art (summary screen, bag, shop).
 
-- Custom code in the engine is carried only where an exporter knows it. Routines that scripts call are carried when every call and address in
+- Custom code in the engine is carried only where an exporter knows it. What is carried of CFRU (Unbound, Radical Red) is in [cfru-features.md](cfru-features.md). Routines that scripts call are carried when every call and address in
   them is understood ([relinker.md](relinker.md)); the rest do nothing at that point and are listed in the report.
 
 ## Species, moves, items and abilities
@@ -33,7 +33,7 @@ check is mGBA pressing buttons automatically for about four minutes of game time
 - A hack that renames something to a different thing's name will be matched to that other thing.
 - A new ability has no effect, a new move has a borrowed animation, and a new move's special conditions are not carried.
 - A species with an evolution that cannot be translated keeps all of the expansion's evolutions (expanded hacks).
-- Item effects (healing amounts, boosts), hold effects, field and battle use and pockets, and the expansion's newer move fields (category, contest data,
+- Hold effects, field and battle use and pockets, and the expansion's newer move fields (category, contest data,
   animations) are not carried.
 - Trainers added past FireRed's 743 slots are not carried.
 
@@ -224,7 +224,8 @@ slot in SaveBlock3 (Unbound: 233 variables and 128 flag bytes), looked up from a
 `GetFlagPointer`. The build passes the save size check, and a test script that sets and reads back hack variables and flags gets the
 right values. Saved to flash with the in-game save, soft reset, Continue: the values come back (1234 and 77).
 
-**Trainers 919 to 921 (37 issues).** These are generated facility trainers, not fixed ones. Unbound's own party builder (`CreateNPCTrainerParty`, moved to `0x08BFC98`) still indexes the vanilla 743-entry table, so ids 919 to 921 have no row anywhere in the ROM. The scripts around them set Unbound variables `0x50D2` and `0x50D3` and call its specials `0x113` and `0x114` before the battle, and the ROM has a separate trainer picture table keyed by ids `0x391` to `0x39C` (at `0x19E00B8`). Together that is a battle facility: the team is built at run time from a pool. The expansion has no such facility, so these battles cannot be carried as plain trainer battles. Porting them means writing a facility for the expansion, which is a feature, not a translation. The battles whose trainer id is a variable (`0x8000` to `0x800F`) are carried: the script sets `VAR_0x8007` to the variable's number and calls the special `UpcTrainerFromVar`, and a two-line hook the export adds to `ConfigureTrainerBattle` in `battle_setup.c` reads that variable for the next battle. Unbound has 18 of these. Tested in a battle (December 2026): the right trainer's party loads.
+**Trainers 919 to 921.** These are generated facility trainers with no row in the trainer table. They run on the expansion's Battle Tower
+(see the section on Unbound's Battle Tower above). The battles whose trainer id is a variable (`0x8000` to `0x800F`) are carried: the script sets `VAR_0x8007` to the variable's number and calls the special `UpcTrainerFromVar`, and a two-line hook the export adds to `ConfigureTrainerBattle` in `battle_setup.c` reads that variable for the next battle. Unbound has 18 of these. Tested in a battle (December 2026): the right trainer's party loads.
 
 ## 16-bit object graphics ids (December 2026)
 

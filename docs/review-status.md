@@ -76,3 +76,8 @@ Ghost Grey's in-place edits were read one by one; its battle hooks are the publi
 Radical Red is a build of CFRU: 428 of its 442 routines are hooked by Unbound as well, and those verdicts come from CFRU's source and
 Unbound's review, not from reading Radical Red's own copy again. What backs them up is running the result: every carried routine, every
 added move and species and every map script was run in the built port (`tools/harness/README.md`).
+
+## 24 December 2026
+
+Every script and routine of the ports is also run in an emulator (`tools/harness/runscripts.py`). See [cfru-features.md](cfru-features.md) for the
+Unbound and Radical Red features read and carried since the counts above.

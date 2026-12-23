@@ -14,3 +14,11 @@ are among the 95 routines still to review). The English QoL ROM itself shows "SI
 the ROM at 0x41623D, so the port carries it faithfully); that is a leftover in the patch, not a port fault.
 
 The save converter is written for both (`save-converter/` in each tree).
+
+## Since then (24 December 2026)
+
+- Leftover Spanish lines: 54 texts the port had from the wrong place now follow the hack's own pointers.
+- Onix, Scyther, Seadra, Porygon, Clamperl, Poliwhirl and Slowpoke evolve by using their item from the bag in both builds. The ports had the
+  evolution but the item could only be held, so they could not evolve. The item now works from the bag.
+- Saves from the QoL build convert, with its larger bag, Classic or Modern and Hard mode.
+- In v1.2 as released, Rare Candy's description pointer (0x8C76EB7) leads to sample data without an end. The port is not affected.

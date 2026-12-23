@@ -34,16 +34,16 @@ Score is hacks that change it times visibility. Only things that were not fully 
 |---|---|---|---|---|---|
 | 1 | Custom code: new battle rules, engine features, inserted routines | 4 of 4 | 5 | 20 | Not carried. Needs hand porting; `codediff --classify` finds it. Unbound changes 221 overworld, 219 battle and 184 menu functions, over half of them hooks or logic. |
 | 2 | Trainer back pictures (the player's battle sprite, Pokedude, Old Man) | 4 of 4 | 5 | 20 | **Carried this run** (`--graphics`). |
-| 3 | Screens the expansion draws with its own art: summary screen, bag, shop, TM case, berry pouch, battle terrain | 3 of 4 | 5 | 15 | Not carried. `resolve` finds the hack's art but the expansion has no file of the same shape (Odyssey 81 and Unbound 73 assets skipped as "no counterpart", Ash Gray 8). |
+| 3 | Screens the expansion draws with its own art: summary screen, bag, shop, TM case, berry pouch, battle terrain | 3 of 4 | 5 | 15 | PC box wallpapers are carried since 24 December 2026, the rest is not, and a screen is left whole when its tilemap is another drawing. Not carried. `resolve` finds the hack's art but the expansion has no file of the same shape (Odyssey 81 and Unbound 73 assets skipped as "no counterpart", Ash Gray 8). |
 | 4 | Type chart and type names | 4 of 4 | 4 | 16 | **Carried this run** (`--rules`). |
 | 5 | Menu and engine text with no matching string: quest log, union room, dex categories, PC and start menu text, battle messages | 4 of 4 | 4 | 16 | Partly. Rewritten strings the expansion words the same way are carried (Rocket 219, Unbound 170, Odyssey 98, Ash Gray 11); 227, 154, 90 and 3 have no match, because the expansion has no such string or no such screen. |
 | 6 | Move animations, battle scripts and sprite templates | 4 of 4 | 4 | 16 | Not carried. Mostly Unbound (48 symbols); the others change a few. |
-| 7 | Item effects: healing amounts, stat boosts, status cures (`gItemEffectTable`) | 3 of 4 | 4 | 12 | Not carried. The expansion keeps the same byte arrays (`gItemEffect_*`) but also reads `.holdEffectParam`, so it is not a straight copy. Best next target. |
+| 7 | Item effects: healing amounts, stat boosts, status cures (`gItemEffectTable`) | 3 of 4 | 4 | 12 | Resolved 24 December 2026: no hack tested changes a healing amount. They change X items to the expansion's values and make items evolve Pokemon; those items now work from the bag. |
 | 8 | Enemy sprite elevation (flying and floating species) | 2 of 4 | 3 | 6 | **Carried this run** (`--rules`). |
 | 9 | Shiny odds | 2 of 4 | 3 | 6 | **Carried this run** (`--rules`), for hacks that only change the constant. |
 | 10 | Species added past FireRed's 412: pictures, names, Pokedex text | 2 of 4 | 5 | 10 | Not carried (known). |
 | 11 | Pokedex order tables | 2 of 4 | 3 | 6 | Not carried. |
-| 12 | Experience tables | 1 of 4 | 3 | 3 | Not carried. The expansion has `experience_tables.h`; a straight table copy would do it. |
+| 12 | Experience tables | 1 of 4 | 3 | 3 | Not needed: Unbound and Radical Red only make them longer, levels 1 to 100 are the same. |
 | 13 | Species animations, trainer back animations | 2 of 4 | 3 | 6 | Not carried. |
 
 What the scan found already carried, for completeness: maps, tilesets and scripts, trainers (parties, classes, front pictures),
@@ -131,6 +131,6 @@ are shifted structure offsets.
 
 ## Next
 
-1. Item effects (row 7), then experience tables (row 12) and the Pokedex order tables (row 11).
+1. The Pokedex order tables (row 11).
 2. A way to carry hack art for the screens in row 3: map the hack's tiles into the expansion's own summary and bag layouts.
 3. Run the whole matrix again on this commit, with Unbound and Rocket Edition built and booted as well.

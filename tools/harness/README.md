@@ -42,6 +42,10 @@ Each line of the output is `ok`, `SCREEN` (it opened a battle or a menu, which m
 the time ran out: a long scene, or someone who was not there), `CRASH` or `FROZEN`, with a picture for everything but `ok`.
 `TRACE=1` in the environment steps instruction by instruction and prints the last jumps before a crash.
 
+`FILM=n` saves a picture every n frames, which is the way to watch a whole battle. In a list of your own tests the mode `P` fills a team
+selection screen before pressing A, and `PEEK` prints memory. A walking trainer who never arrives, or a long scene, shows as `WAITS`; that is
+the harness's time limit, not a fault.
+
 What it has found so far, all of them converter faults that affected more than one hack:
 
 - a layout only a script puts in place (Seafoam's stopped current) was written with FireRed's number, and crashed the map load;
