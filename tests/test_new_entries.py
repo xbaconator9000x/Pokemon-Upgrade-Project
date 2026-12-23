@@ -291,3 +291,14 @@ def test_text_is_read_where_the_hack_points_not_where_it_used_to_be():
     hack[0x20:0x24] = hack[0x28:0x2C] = b"\0\0\0\0"        # everything around the pointer replaced: it may be anything
     hack[0x24:0x28] = ptr(0x200)
     assert r._followed(bytes(base), bytes(hack), 0x100, [0x24]) is None
+
+
+def test_a_song_moved_to_another_channel_keeps_it(tmp_path):
+    from upc import export_music as e
+    (tmp_path / "sound").mkdir()
+    (tmp_path / "include/constants").mkdir(parents=True)
+    (tmp_path / "sound/song_table.inc").write_text("\tsong mus_dummy, MUSIC_PLAYER_BGM, 0\n\tsong mus_rg_obtain_berry, MUSIC_PLAYER_SE2, 2\n\tsong mus_rg_obtain_tmhm, MUSIC_PLAYER_SE2, 2\n")
+    (tmp_path / "include/constants/songs.h").write_text("#endif\n")
+    e._register(tmp_path, [(262, None, 0, 0, "edited"), (261, None, None, 2, "edited")], {"skipped": []})
+    t = (tmp_path / "sound/song_table.inc").read_text()
+    assert "upc_song_262, MUSIC_PLAYER_BGM, 0" in t and "upc_song_261, MUSIC_PLAYER_SE2, 2" in t

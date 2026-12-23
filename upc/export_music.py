@@ -175,11 +175,13 @@ def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: boo
         p, ms, me = struct.unpack_from("<IHH", rom, off + 8 * i)
         return p - 0x08000000, ms, me
 
-    van = {}
+    van, channel = {}, {}
     if base is not None:
         boff, bcount = find_song_table(base)
         for i in range(min(bcount, VANILLA_IDS)):
-            p = struct.unpack_from("<I", base, boff + 8 * i)[0] - 0x08000000
+            p, was, _ = struct.unpack_from("<IHH", base, boff + 8 * i)
+            p -= 0x08000000
+            channel[i] = was
             s = m4a.read_song(base, p)
             if not s.problems:
                 van[i] = song_signature(base, s)
@@ -192,8 +194,10 @@ def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: boo
             continue
         if i >= VANILLA_IDS:
             todo.append((i, s, ms, me, "new"))
-        elif i in van and van[i] != song_signature(rom, s):
-            todo.append((i, s, ms, me, "edited"))
+        elif i in van and (van[i] != song_signature(rom, s) or ms != channel[i] and ms < 4):
+            # the channel only where the hack changed it: a jingle's slot used for looping music plays as music, or it never
+            # ends as a sound and scripts that wait for sounds wait for good
+            todo.append((i, s, ms if ms != channel[i] and ms < 4 else None, me, "edited"))
     rep["new"] = [i for i, *_ , k in todo if k == "new"]
     rep["edited"] = [i for i, *_, k in todo if k == "edited"]
     if not todo:
@@ -230,7 +234,7 @@ def _register(tree: Path, todo, rep: dict) -> None:
         if kind == "new":
             const = f"MUS_UPC_{i}"
             defs.append(f"#define {const:<27} {next_id}")
-            adds.append(f"\tsong {label}, {players[ms]}, {me}")
+            adds.append(f"\tsong {label}, {players[ms & 3]}, {me}")
             NEW_SONGS[i] = const
             next_id += 1
             continue
@@ -243,6 +247,8 @@ def _register(tree: Path, todo, rep: dict) -> None:
             rep["skipped"].append(f"song {i}: no table entry for {target or '?'}")
             continue
         lines[hit] = re.sub(r"song\s+\S+,", f"song {label},", lines[hit])
+        if ms is not None:
+            lines[hit] = re.sub(r"MUSIC_PLAYER_\w+,\s*\w+", f"{players[ms]}, {ms}", lines[hit])
     if adds:
         last = max(idx)
         lines[last + 1:last + 1] = adds
