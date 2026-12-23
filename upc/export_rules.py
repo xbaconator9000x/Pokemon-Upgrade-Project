@@ -808,8 +808,9 @@ def read_seconds_counter(rom: Rom) -> tuple[int, int] | None:
         a = (f & 0x1FFFFFF) - 1
         lits = [struct.unpack_from("<I", d, x)[0] for x in range((a + 3) & ~3, a + 0x70, 4)]
         if {0x0806E6D1, 0x08069959, 0x0806E569, 0x0806E585} <= set(lits):       # FlagGet, ArePlayerFieldControlsLocked, VarGet, VarSet
-            var = next((v for v in lits if 0x4000 <= v < 0x8000), None)
-            flag = next((v for v in lits if 0 < v < 0x4000), None)
+            tail = lits[lits.index(0x0806E6D1):]                                 # the pool, past the code
+            var = next((v for v in tail if 0x4000 <= v < 0x4700), None)
+            flag = next((v for v in tail if 0 < v < 0x4000), None)
             if var and flag:
                 return flag, var
     return None
