@@ -787,3 +787,17 @@ u32 {N}(void)
     return 0;
 }
 """)
+_add(0x9ED0FE8, "f57a527512de", """
+// keeps the map's music from starting: flag 0x905 for no music at all, else when the follow-up in var 0x506E has its own
+u32 {N}(void)
+{
+    if (UpcFr_FlagGet(0x905))
+    {
+        gDisableMusic = TRUE;
+        FlagSet(FLAG_DONT_TRANSITION_MUSIC);
+    }
+    if ({C:9EBD3C4}())
+        FlagSet(FLAG_DONT_TRANSITION_MUSIC);
+    return 0;
+}
+""")

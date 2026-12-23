@@ -28,6 +28,14 @@ def analyse(hack: bytes, base: bytes, map_text: str) -> dict:
         for c in codediff.literal_changes(base, hack, syms, lo, min(hi, lo + 0x40)):
             if c["new"] == "CB2_NewGame":
                 out["skips_oak_intro"] = True
+        # or it goes to a step of the hack's own (Unbound: what New Game Plus keeps), which goes on to CB2_NewGame
+        new_game = next((a for a, n in syms if n == "CB2_NewGame"), None)
+        for p in range((lo + 3) & ~3, min(hi, lo + 0x40) - 3, 4):
+            b, h = int.from_bytes(base[p:p + 4], "little"), int.from_bytes(hack[p:p + 4], "little")
+            o = (h & 0x1FFFFFE)
+            if b != h and h & 1 and h >> 24 in (8, 9) and new_game is not None and o + 0x400 < len(hack) \
+                    and any(int.from_bytes(hack[q:q + 4], "little") & 0x1FFFFFE == new_game & 0x1FFFFFE for q in range((o + 3) & ~3, o + 0x400, 4)):
+                out["skips_oak_intro"] = True
     if out.get("skips_oak_intro") and _rival_name(hack):
         out["rival_name"] = _rival_name(hack)
     if "NewGameInitData" in rng:
