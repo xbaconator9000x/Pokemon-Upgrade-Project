@@ -82,6 +82,12 @@ def _mapsec_ids(tree: Path) -> set[str]:
         return set()
 
 
+# FireRed movement types under the expansion's name, or the nearest it has
+_MOVEMENT_ALTS = {0x44: ("MOVEMENT_TYPE_JOG_IN_PLACE_DOWN",), 0x45: ("MOVEMENT_TYPE_JOG_IN_PLACE_UP",), 0x46: ("MOVEMENT_TYPE_JOG_IN_PLACE_LEFT",),
+                  0x47: ("MOVEMENT_TYPE_JOG_IN_PLACE_RIGHT",), 0x4D: ("MOVEMENT_TYPE_FACE_DOWN",), 0x4E: ("MOVEMENT_TYPE_FACE_DOWN",),
+                  0x4F: ("MOVEMENT_TYPE_FACE_DOWN",)}
+
+
 def _checked(name: str, valid_key: str, rep: dict, fallback: str, alts=()) -> str:
     """A constant the target tree defines: the name itself, an alternative spelling (the expansion's MUS_RG_ songs), or the
     fallback, reported. No check when the tree's constants are unknown."""
@@ -194,7 +200,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
         d.update({
             "type": "object", "graphics_id": _object_gfx(o, rep),
             "x": o["x"], "y": o["y"], "elevation": o["elevation"],
-            "movement_type": _checked(_name("movement", o["movement_type"], rep), "movement", rep, "MOVEMENT_TYPE_NONE"),
+            "movement_type": _checked(_name("movement", o["movement_type"], rep), "movement", rep, "MOVEMENT_TYPE_NONE", _MOVEMENT_ALTS.get(o["movement_type"], ())),
             "movement_range_x": o["movement_range"] & 0xF, "movement_range_y": o["movement_range"] >> 4,
             "trainer_type": _name("trainer_type", o["trainer_type"], rep),
             "trainer_sight_or_berry_tree_id": str(o["trainer_range_or_berry"]),
@@ -234,7 +240,7 @@ def map_json(m: dict, ent: dict, rom: Rom, rep: dict, plan=None) -> dict:
     out["bg_events"] = []
     for bk, b in enumerate(ev["bgs"]):
         base = {"x": b["x"], "y": b["y"], "elevation": b["elevation"]}
-        if b["kind"] == 7:
+        if b["kind"] in (5, 6, 7):          # FireRed takes all three for a hidden item
             raw = bytes.fromhex(b["data"])
             item, flag_idx, qu = int.from_bytes(raw[:2], "little"), raw[2], raw[3]
             iname = FRTABLES["items"].get(str(item), f"ITEM_{item}")

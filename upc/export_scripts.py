@@ -132,6 +132,18 @@ STEP_OWNER = "255.254"   # walking scripts (export_step_scripts)
 ITEM_OWNER = "255.255"   # scripts run by items, not by a map (export_item_scripts)
 
 
+# FireRed's movements the expansion has under another name or not at all. A dropped step leaves the character a tile short for
+# the rest of the scene, so each becomes the same distance in about the same time. The speeds are named one step apart: FireRed's
+# walk_slower (32 frames a tile) is the expansion's walk_slow, and its walk_slow (24) is the expansion's walk_slow_stairs.
+MOVE_STAND_INS: dict[str, list[str]] = {"emote_smile": ["emote_heart"], "ride_water_current_lefft": ["ride_water_current_left"],
+                                        "shake_head_or_walk_in_place": ["walk_in_place_down"]}
+for _d in ("down", "up", "left", "right"):
+    MOVE_STAND_INS |= {f"walk_slower_{_d}": [f"walk_slow_{_d}"], f"walk_slowest_{_d}": [f"walk_slow_{_d}"] + ["delay_16"] * 8,
+                       f"face_{_d}_fast": [f"face_{_d}"], f"player_run_{_d}_slow": [f"walk_{_d}"], f"glide_{_d}": [f"walk_fast_{_d}"],
+                       f"spin_{_d}": [f"walk_fast_{_d}"], f"jump_special_with_effect_{_d}": [f"jump_special_{_d}"]}
+for _n in ("raise_hand_and_stop", "raise_hand_and_jump", "raise_hand_and_swim"):
+    MOVE_STAND_INS[_n] = ["face_down"]
+
 SCRIPT_LAYOUTS: set[int] = set()     # the layouts scripts put in place, for the map exporter
 STEP_CALLBACKS = {0: "STEP_CB_DUMMY", 2: "STEP_CB_DUMMY", 3: "STEP_CB_DUMMY", 5: "STEP_CB_DUMMY", 6: "STEP_CB_DUMMY", 1: "STEP_CB_ASH", 4: "STEP_CB_ICEFALL_CAVE", 7: "STEP_CB_CRACKED_FLOOR"}    # FireRed's ice is 4, which is Sootopolis's in the expansion; 2, 3, 5 and 6 do nothing in FireRed
 
@@ -656,7 +668,14 @@ class Plan:
         for i, b in enumerate(raw):
             name = MOVE["macro"].get(str(b))
             const = MOVE["const"].get(str(b))
-            if name and name in self.exp_move_macros:
+            stand_in = MOVE_STAND_INS.get(name or "")
+            if name and name.startswith("walk_slow_") and name.replace("slow_", "slow_stairs_") in self.exp_move_macros:
+                out.append(f"\t{name.replace('slow_', 'slow_stairs_')}")     # the same step under the expansion's name for it
+            elif stand_in and name not in self.exp_move_macros and set(stand_in) <= set(self.exp_move_macros):
+                out += [f"\t{x}" for x in stand_in]
+                if name.startswith("emote_"):
+                    out.append("\tdelay_1")
+            elif name and name in self.exp_move_macros:
                 out.append(f"\t{name}")
                 # The expansion drops the next command when an emote is followed straight away by another
                 # (Ash's "!" then face left left him facing down). One frame of delay in between keeps it.

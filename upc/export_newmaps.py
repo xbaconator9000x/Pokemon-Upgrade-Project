@@ -99,6 +99,13 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
     for x in maps["maps"]:
         key = f"{x['group']}.{x['num']}"
         known_map = key in T["maps"]
+        if known_map and T["maps"][key].get("exp") is None:
+            # one of FireRed's leftovers the expansion left out (the prototype Sevii maps, two unused houses): a new map
+            # where the hack made something of it
+            ev = x.get("events") or {}
+            if not (any(ev.get(k) for k in ("objects", "warps", "coords", "bgs")) or x.get("scripts_offset") and len(x.get("connections") or [])):
+                continue
+            known_map = False
         if known_map and str(x["layout_id"]) in T["layouts"]:
             continue
         name = new_map_name(x["group"], x["num"]) + "_Frlg"

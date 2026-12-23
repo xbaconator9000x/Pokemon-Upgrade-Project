@@ -157,3 +157,17 @@ def test_a_layout_only_a_script_uses_is_named_and_written(tmp_path):
     assert p._value("setmaplayoutindex", "index", 279) == "LAYOUT_SEAFOAM_ISLANDS_B4F_CURRENT_STOPPED" and 279 in xs.SCRIPT_LAYOUTS
     assert p._value("setmaplayoutindex", "index", 2399) == "LAYOUT_NONE"
     assert p._value("setstepcallback", "stepCbId", 4) == "STEP_CB_ICEFALL_CAVE"
+
+
+def test_every_firered_movement_becomes_a_step():
+    """A movement the expansion has no word for used to vanish, and the character ended a tile short."""
+    import re
+    from upc import export_scripts as xs
+    have = set(re.findall(r"create_movement_action (\w+)", (CACHE / "asm/macros/movement.inc").read_text()))
+    for m in set(xs.MOVE["macro"].values()):
+        assert m in have or set(xs.MOVE_STAND_INS[m]) <= have, m
+
+
+def test_maps_the_expansion_names_differently_are_still_reached():
+    from upc import translate
+    assert translate._MAP_NAMES["2.59"] == "MAP_NAVEL_ROCK_HARBOR_FRLG" and translate._MAP_NAMES["1.39"] == "MAP_VICTORY_ROAD_1F_FRLG"

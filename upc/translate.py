@@ -17,7 +17,7 @@ import json as _json
 from pathlib import Path as _Path
 
 _TRAINER_NAMES = _json.loads((_Path(__file__).parent / "data" / "frlg_tables.json").read_text())["trainers"]
-_MAP_NAMES = {k: v["const"] for k, v in _json.loads((_Path(__file__).parent / "data" / "frlg_maps.json").read_text())["maps"].items()}
+_MAP_NAMES = {k: v.get("exp_const") or v["const"] for k, v in _json.loads((_Path(__file__).parent / "data" / "frlg_maps.json").read_text())["maps"].items()}
 
 
 UNMAPPED_MAP_REFS: set[tuple[int, int]] = set()
