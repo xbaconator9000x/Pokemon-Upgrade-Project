@@ -96,3 +96,13 @@ def test_item_description_pointer_that_is_not_text():
         pytest.skip("no ROM")
     desc = fd.read_item_descriptions(Rom(p.read_bytes()))
     assert 68 not in desc and 69 in desc          # Rare Candy points at sample data in the QoL v1.2 ROM; the rest read
+
+
+def test_map_music_table():
+    from upc import export_rules as r
+    p = Path("/home/claude/rom/rocket.gba")
+    if not p.exists():
+        pytest.skip("no ROM")
+    rows = r.read_map_music(p.read_bytes())
+    assert len(rows) == 8 and rows[0] == (3, 46, 274, 0x4054, 0)
+    assert r.read_map_music(Path("/home/claude/rom/fr10.gba").read_bytes()) is None

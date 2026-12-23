@@ -1,0 +1,58 @@
+"""Tile behaviours a hack adds: found by running its own checks, and written into the tree."""
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+
+from upc import export_behaviors as b
+from upc.rom import Rom
+
+ROMS = Path("/home/claude/rom")
+CACHE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+
+
+def _rom(name):
+    p = ROMS / f"{name}.gba"
+    if not p.exists():
+        pytest.skip("no ROM")
+    return Rom(p.read_bytes())
+
+
+def test_vanilla_checks_run():
+    d = _rom("fr10").data
+    assert b.accepted(d, "MetatileBehavior_IsJumpEast") == {0x38}
+    assert b.accepted(d, "MetatileBehavior_IsLongGrass") == set()
+
+
+def test_two_way_ledges_and_stairs_in_odyssey():
+    f = b.analyse(_rom("odyssey"), {0x7D, 0x7E, 0xB0, 0xB5, 0x02})
+    assert f["map"] == {0x7D: "MB_UPC_JUMP_EAST_WEST", 0x7E: "MB_UPC_JUMP_NORTH_SOUTH", 0xB0: "MB_UPC_STAIRS_B0", 0xB5: "MB_UPC_STAIRS_B5"}
+
+
+def test_unbound_tiles():
+    f = b.analyse(_rom("unbound"), {0x7F, 0xA4, 0xA5, 0xA6, 0xA8, 0xAA})
+    assert f["map"][0xA5] == "MB_ROCK_CLIMB" and f["map"][0xA8] == "MB_UPC_LADDER" and f["map"][0x7F] == "MB_UPC_JUMP_ANY"
+    assert 0xA4 in f["messages"] and f["unknown"] == [0xAA]
+
+
+def test_undefined_ids_are_plain_floor():
+    f = b.analyse(_rom("ashgray"), {0xED, 0xB0, 0x02})   # 0xED would be a stair warp in the expansion, 0xB0 a secret base PC
+    assert f["map"] == {0xED: "MB_NORMAL", 0xB0: "MB_NORMAL"}
+
+
+def test_install(tmp_path):
+    if not CACHE.exists():
+        pytest.skip("no expansion cache")
+    for f in ("include/constants/metatile_behaviors.h", "include/config/overworld.h", "src/metatile_behavior.c",
+              "src/event_object_movement.c", "src/field_control_avatar.c", "data/event_scripts.s"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(CACHE / f, tmp_path / f)
+    (tmp_path / "data/scripts").mkdir(exist_ok=True)
+    names = {0x7D: "MB_UPC_JUMP_EAST_WEST", 0x7F: "MB_UPC_JUMP_ANY", 0xA5: "MB_ROCK_CLIMB", 0xA6: "MB_UPC_LAVA", 0xA8: "MB_UPC_LADDER",
+             0xED: "MB_NORMAL", **{k: f"MB_UPC_STAIRS_{k:02X}" for k in b.STAIRS}}
+    table, rep = b.install(tmp_path, {"map": names, "messages": {}, "unknown": []})
+    assert "failed" not in rep and table[0xED] == 0 and table[0xA5] == 239 and 239 < table[0xB0] < 255
+    assert "UpcStairsDirection" in (tmp_path / "src/event_object_movement.c").read_text()
+    h = (tmp_path / "include/constants/metatile_behaviors.h").read_text()
+    assert len(re.findall("MB_UPC_", h)) == 10

@@ -195,7 +195,7 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_rules as rules
         run(rules, [("type_chart", "export_type_chart"), ("type_names", "export_type_names"), ("shiny_odds", "export_shiny_odds"),
                          ("enemy_elevation", "export_enemy_elevation"), ("battle_music", "export_battle_music"),
-                    ("avatar_override", "export_avatar_override"), ("scripted_moveset", "export_scripted_moveset"), ("bag_capacity", "export_bag_capacity"), ("modern_tm_prices", "export_modern_tm_prices")])
+                    ("avatar_override", "export_avatar_override"), ("scripted_moveset", "export_scripted_moveset"), ("bag_capacity", "export_bag_capacity"), ("map_music", "export_map_music")])
     if a.region_map:
         from . import export_region_map as er
         run(er, [("region_map", "export_region_map")])
@@ -301,6 +301,13 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"difficulty: {d}")
     for d in dres["failed"]:
         print(f"difficulty: failed: {d}")
+    from .rom import Rom
+    from . import export_rules   # after the Battle Mode menu exists: the prices follow its flag
+    prices = export_rules.export_modern_tm_prices(Rom(hack), Path(a.tree), a.dry_run)
+    if prices.get("tm_prices"):
+        print(f"new game: {prices['tm_prices']} TM prices follow the Battle Mode (Modern uses the hack's table)")
+    elif prices.get("skipped") and prices["skipped"] != "already applied":
+        print(f"new game: failed: TM prices: {prices['skipped']}")
     if "rival_name" in found:
         print(f"new game: rival named {found['rival_name']} (from the rival's trainer entries; the hack leaves the name empty at the start)")
     if "start_warp" in found:

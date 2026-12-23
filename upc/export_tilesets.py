@@ -334,6 +334,10 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
             if plan.setdefault(name, off) != off:
                 conflicts.append({"tileset": name, "offsets": [hex(plan[name]), hex(off)]})
     written, errors, hints = [], [], 0
+    table, behave = None, {}
+    if remap_behaviors:
+        from . import export_behaviors
+        table, behave = export_behaviors.apply(rom, tree, pairs, BEHAVIORS["map"])
     for name, off in sorted(plan.items()):
         t = read_tileset(rom, off)
         files = known[name]
@@ -367,11 +371,11 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
         (tree / files["metatiles"]).parent.mkdir(parents=True, exist_ok=True)
         (tree / files["metatiles"]).write_bytes(rom.raw(t["metatiles"], 16 * n))
         attrs = rom.raw(t["attributes"], 4 * n)
-        (tree / files["attributes"]).write_bytes(remap_attributes(attrs) if remap_behaviors else attrs)
+        (tree / files["attributes"]).write_bytes(remap_attributes(attrs, table) if remap_behaviors else attrs)
         written.append({"tileset": name, "tiles": len(tiles) // 32, "metatiles": n, "rom_offset": hex(off)})
     return {"tilesets_written": len(written), "tilesets": written, "conflicts": conflicts,
             "layout_tilesets_unknown_to_tree": sorted(unnamed), "errors": errors,
-            "metatile_count_from_tree": hints,
+            "metatile_count_from_tree": hints, "tile_behaviours": behave,
             "animations": "not exported: the expansion's own animation callbacks and frames are kept"}
 
 

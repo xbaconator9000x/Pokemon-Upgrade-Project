@@ -726,3 +726,71 @@ def export_modern_tm_prices(rom: Rom, tree: Path, dry_run: bool = False) -> dict
     if not dry_run:
         item_c.write_text(new)
     return rep
+
+
+# ---- map music by story variable (Rocket Edition: a table checked before the map header's own music) ----------------
+LOCATION_MUSIC = 0x55D70     # FireRed 1.0 GetLocationMusic area: where the hack keeps the pointer to its replacement
+
+
+def read_map_music(data: bytes) -> list[tuple[int, int, int, int, int]] | None:
+    """[(map group, map num, song, var, value)] from a routine that looks a map up in an 0xFFFF ended table, compares a variable
+    (GetVarPointer) and otherwise returns the map header's music."""
+    for v in {int.from_bytes(data[o:o + 4], "little") for o in range(LOCATION_MUSIC - 0x40, LOCATION_MUSIC + 0x40, 4)}:
+        t = (v & ~1) - 0x08000000
+        if not v & 1 or not 0x760000 <= t < len(data) - 0x60:
+            continue
+        code = data[t:t + 0x60]
+        lits = {int.from_bytes(code[k:k + 4], "little") for k in range(0, 0x60, 4)}
+        if not {0x0806E455, 0x08055239, 0xFFFF} <= lits or b"\x00\x8a" not in code:   # GetVarPointer, the map header, ldrh r0,[r0,#16]
+            continue
+        lit = ((t + 2 + 4) & ~3) + (data[t + 2]) * 4
+        table = int.from_bytes(data[lit:lit + 4], "little") - 0x08000000
+        rows = []
+        while 0 < table < len(data) - 8 and len(rows) < 256:
+            g, n = data[table], data[table + 1]
+            if (g, n) == (0xFF, 0xFF):
+                return rows
+            rows.append((g, n, *(int.from_bytes(data[table + k:table + k + 2], "little") for k in (2, 4, 6))))
+            table += 8
+    return None
+
+
+def export_map_music(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """Maps whose music follows a story variable (see read_map_music)."""
+    tree = Path(tree)
+    rep: dict = {"difference_counts": {}}
+    rows = read_map_music(rom.data)
+    if not rows:
+        return rep
+    from .export_maps import T
+    path = tree / "src/overworld.c"
+    src = path.read_text()
+    sig = "u16 GetLocationMusic(struct WarpData *warp)\n{\n"
+    if "sUpcMapMusic" in src or sig not in src:
+        rep["skipped"] = "already carried" if "sUpcMapMusic" in src else "GetLocationMusic not in the expected form"
+        return rep
+    songs, lines, missing = {}, [], []
+    for g, n, song, var, value in rows:
+        ent = T["maps"].get(f"{g}.{n}") or {}
+        name = ent.get("exp_const") or ent.get("const")
+        if not name:
+            missing.append(f"{g}.{n}")
+            continue
+        expr = "MUS_NONE"
+        if song:
+            expr, songs[song] = _song_expr(song)
+        lines.append(f"    {{ {name}, {expr}, {var:#x}, {value} }},")
+    guards = "\n".join(f"#ifndef UPC_SONG_{s}\n" + "".join(f"#ifdef {c}\n#define UPC_SONG_{s} {c}\n#else\n" for c in cands)
+                       + f"#define UPC_SONG_{s} 0\n" + "#endif\n" * len(cands) + "#endif" for s, cands in sorted(songs.items()))
+    code = ("// UPC: maps whose music depends on the story, from the hack's own table\n" + guards
+            + "\nstatic const struct { u16 map; u16 song; u16 var; u16 value; } sUpcMapMusic[] =\n{\n" + "\n".join(lines) + "\n};\n\n")
+    use = ("    u32 i;\n\n    for (i = 0; i < ARRAY_COUNT(sUpcMapMusic); i++)\n    {\n"
+           "        if (sUpcMapMusic[i].map == ((warp->mapGroup << 8) | (u8)warp->mapNum) && VarGet(sUpcMapMusic[i].var) == sUpcMapMusic[i].value)\n"
+           "            return sUpcMapMusic[i].song;\n    }\n")
+    rep["maps"] = len(lines)
+    if missing:
+        rep["maps_not_in_tree"] = missing
+    rep["difference_counts"]["map_music"] = len(lines)
+    if not dry_run:
+        path.write_text(src.replace(sig, code + sig + use, 1))
+    return rep
