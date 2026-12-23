@@ -209,6 +209,16 @@ def _scripts(tree: Path) -> list[Path]:
     return sorted((tree / "data/maps").glob("*/scripts.inc")) + sorted((tree / "data/scripts").glob("upc_*.inc"))
 
 
+def _shape(body: str, w: int, h: int) -> str:
+    """The hardware shape that goes with the hack's frame size: it may be another than that of the sprite in the same place, and
+    then the old shape would show pieces of two frames."""
+    was = re.search(r"\.width\s*=\s*(\d+).*?\.height\s*=\s*(\d+)", body, re.S)
+    if not was or (int(was[1]), int(was[2])) == (w, h) or f"{w}x{h}" not in ("16x16", "16x32", "32x32", "64x32", "64x64"):
+        return body
+    body = re.sub(r"\.oam\s*=\s*&\w+", f".oam = &gObjectEventBaseOam_{w}x{h}", body)
+    return re.sub(r"\.subspriteTables\s*=\s*\w+", f".subspriteTables = sOamTables_{w}x{h}", body)
+
+
 def _var_gfx(tree: Path) -> set[int]:
     """Sprites a script picks by number for an object whose look is a variable."""
     return {int(m[2], 0) for f in _scripts(tree) for m in _GFX_VAR.finditer(f.read_text(errors="surrogateescape"))} - {0}
@@ -340,6 +350,7 @@ def _export(rom: Rom, tree: Path, dry_run: bool, base: Rom | None, names_of: dic
         b = re.sub(r"\.paletteTag\s*=\s*\w+", f".paletteTag = {tag}", body)
         b = re.sub(r"\.images\s*=\s*\w+", f".images = sPicTable_{name}", b)
         b = re.sub(r"\.size\s*=\s*\d+", f".size = {g['size']}", b)
+        b = _shape(b, w, h)
         b = re.sub(r"\.width\s*=\s*\d+", f".width = {w}", b)
         b = re.sub(r"\.height\s*=\s*\d+", f".height = {h}", b)
         b = re.sub(r"\.tileTag\s*=\s*\w+", ".tileTag = TAG_NONE", b)

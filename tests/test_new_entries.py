@@ -236,3 +236,11 @@ def test_ghost_greys_second_counter(tmp_path):
     shutil.copyfile(CACHE / "src/play_time.c", tmp_path / "src/play_time.c")
     assert export_rules.export_seconds_counter(rom("ghostgrey"), tmp_path) == {"flag": "0x4c8", "variable": "0x40d5"}
     assert export_rules.read_seconds_counter(rom("ashgray")) is None
+
+
+def test_a_wider_sprite_gets_the_shape_that_goes_with_it():
+    from upc.export_newobjects import _shape
+    b = "    .width = 16,\n    .height = 32,\n    .oam = &gObjectEventBaseOam_16x32,\n    .subspriteTables = sOamTables_16x32,\n"
+    got = _shape(b, 32, 32)
+    assert ".oam = &gObjectEventBaseOam_32x32" in got and ".subspriteTables = sOamTables_32x32" in got
+    assert _shape(b, 16, 32) == b and _shape(b, 128, 64) == b
