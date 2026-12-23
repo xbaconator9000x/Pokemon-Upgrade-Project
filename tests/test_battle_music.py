@@ -106,3 +106,15 @@ def test_map_music_table():
     rows = r.read_map_music(p.read_bytes())
     assert len(rows) == 8 and rows[0] == (3, 46, 274, 0x4054, 0)
     assert r.read_map_music(Path("/home/claude/rom/fr10.gba").read_bytes()) is None
+
+
+def test_field_rules_and_flag_moveset():
+    from upc import export_rules as r
+    want = {"fr10": {}, "jj_official_v12": {"run": "always"}, "rocket": {"no_escape": 105, "force_shiny": 255},
+            "odyssey": {"run": "auto", "national_dex": True, "wait_keys": True},
+            "unbound": {"run": "auto_b_walks", "text_speed": 1, "wait_keys": True, "force_shiny": 255}}
+    for n, w in want.items():
+        p = Path(f"/home/claude/rom/{n}.gba")
+        if p.exists():
+            assert r.read_field_rules(p.read_bytes()) == w, n
+            assert r.read_flag_moveset(p.read_bytes()) == (0x2B4 if n == "odyssey" else None), n

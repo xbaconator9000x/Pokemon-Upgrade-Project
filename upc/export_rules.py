@@ -442,6 +442,17 @@ u16 GetBattleBGM(void)
     return rep
 
 
+def flag_const(tree: Path, v: int) -> str:
+    """What the exported scripts call the hack's flag v: FireRed's name where the tree has it (the number behind a name can differ
+    between the two games), otherwise the number."""
+    from .export_maps import T
+    heads = "".join(p.read_text(errors="ignore") for p in sorted((Path(tree) / "include/constants").glob("flags*.h")))
+    for n in [T["flags"].get(str(v)), *T["flag_aliases"].get(str(v), [])]:
+        if n and re.search(rf"#define\s+{n}\b", heads):
+            return n
+    return f"{v:#x}"
+
+
 # ---- player avatar override (J&J: a flag makes InitPlayerAvatar take the avatar's gender from a script variable) ----
 HOOK_AVATAR = 0x5CA4C       # inside FireRed 1.0's InitPlayerAvatar: `ldr r0, [pc]; bx r0`
 VAR_0X8000_RAM = 0x020370B8
@@ -486,7 +497,7 @@ def export_avatar_override(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         return rep
     j = i + len(head) + len(marker)
     patch = (f"\n    // UPC avatar override: while flag {flag:#x} is set the hack takes the avatar from VAR_0x8000 (0 or 1; 0xFF leaves it alone)\n"
-             f"    if (FlagGet({flag:#x}) && gSpecialVar_0x8000 <= 1)\n        gender = gSpecialVar_0x8000;\n")
+             f"    if (FlagGet({flag_const(tree, flag)}) && gSpecialVar_0x8000 <= 1)\n        gender = gSpecialVar_0x8000;\n")
     rep["flag"] = f"{flag:#x}"
     rep["difference_counts"]["avatar_override"] = 1
     if not dry_run:
@@ -514,6 +525,15 @@ def read_scripted_moveset(data: bytes) -> int | None:
     return var
 
 
+def read_flag_moveset(data: bytes) -> int | None:
+    """Odyssey's form: `movs r0,#a; lsls r0,#b; adds r0,#c` (a flag), FlagGet, then the four moves from gSpecialVar_0x8000."""
+    for t in _hook_near(data, HOOK_MOVESET - 0x30, 0x50):
+        c = data[t:t + 8]
+        if c[:2] == b"\x0f\xb4" and c[3] == 0x20 and c[5] == 0 and c[7] == 0x30 and {0x0806E6D1, 0x020370B8, 0x0803E8B1} <= _words(data, t, 0x80):
+            return (c[2] << (int.from_bytes(c[4:6], "little") >> 6 & 31)) + c[6]
+    return None
+
+
 def export_scripted_moveset(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     """GiveBoxMonInitialMoveset: while the hack's variable is set and VAR_0x8003 holds a move, the new mon gets the moves in
     VAR_0x8003 to VAR_0x8006 (zeros skipped) instead of its level up moves. With 0 in VAR_0x8003 the hack gives no moves at
@@ -521,7 +541,8 @@ def export_scripted_moveset(rom: Rom, tree: Path, dry_run: bool = False) -> dict
     tree = Path(tree)
     rep: dict = {"difference_counts": {}}
     var = read_scripted_moveset(rom.data)
-    if var is None:
+    flag = read_flag_moveset(rom.data) if var is None else None
+    if var is None and flag is None:
         rep["skipped"] = "no scripted moveset in GiveBoxMonInitialMoveset"
         return rep
     path = tree / "src/pokemon.c"
@@ -534,12 +555,14 @@ def export_scripted_moveset(rom: Rom, tree: Path, dry_run: bool = False) -> dict
     if i < 0:
         rep["skipped"] = "GiveBoxMonInitialMoveset is not in the shape this edits"
         return rep
-    patch = (f"    // UPC scripted moveset: while variable {var:#x} is set the hack gives the moves in VAR_0x8003 to VAR_0x8006\n"
-             f"    if (VarGet({var:#x}) != 0 && (u8)gSpecialVar_0x8003 != 0)\n    {{\n"
-             "        const u16 *scripted = &gSpecialVar_0x8003;\n        s32 slot;\n\n"
+    first = "0x8003" if flag is None else "0x8000"
+    cond = f"VarGet({var:#x}) != 0" if flag is None else f"FlagGet({flag_const(tree, flag)})"
+    patch = (f"    // UPC scripted moveset: while this is set the hack gives the four moves held in the variables from {first} on\n"
+             f"    if ({cond} && (u8)gSpecialVar_{first} != 0)\n    {{\n"
+             f"        const u16 *scripted = &gSpecialVar_{first};\n        s32 slot;\n\n"
              "        for (slot = 0; slot < MAX_MON_MOVES; slot++)\n"
              "            if (scripted[slot] != 0)\n                GiveMoveToBoxMon(boxMon, scripted[slot]);\n        return;\n    }\n\n")
-    rep["variable"] = f"{var:#x}"
+    rep["variable" if flag is None else "flag"] = f"{var if flag is None else flag:#x}"
     rep["difference_counts"]["scripted_moveset"] = 1
     if not dry_run:
         j = i + len(head)
@@ -793,4 +816,139 @@ def export_map_music(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep["difference_counts"]["map_music"] = len(lines)
     if not dry_run:
         path.write_text(src.replace(sig, code + sig + use, 1))
+    return rep
+
+
+# ---- small rules a hack changes in place: running, national dex, text speed, key waits, forced shiny, no escape ----
+RUN_CHECK = 0x5BA30          # FireRed 1.0 MovePlayerNotOnBike: B held, then FlagGet(FLAG_SYS_B_DASH)
+RUN_ALWAYS = bytes.fromhex("02200540002d29d00c480120c046")            # the flag check replaced by TRUE
+RUN_AUTO = bytes.fromhex("0e4812f04dfe0006002803d102200540002d23d0")   # flag set: run without B; clear: hold B
+NATIONAL_DEX = 0x6E25C       # IsNationalPokedexEnabled
+TEXT_SPEED = 0xF78A8         # GetTextSpeedSetting
+WAIT_KEYS = 0x6B898          # the A or B wait after ScrCmd_closemessage
+TRY_RUN = 0x16748
+CREATE_BOX_MON = 0x3DAC4
+SEVII_AREAS = 0xCC204
+
+
+def _hook_near(data: bytes, lo: int, size: int) -> list[int]:
+    """Where the `ldr rN,[pc]; bx rN` jumps in [lo, lo+size) go."""
+    out = []
+    for o in range(lo, lo + size, 2):
+        w, w2 = (int.from_bytes(data[o + k:o + k + 2], "little") for k in (0, 2))
+        if (w & 0xF800) == 0x4800 and w2 == 0x4700 | (w >> 8 & 7) << 3:
+            lit = (o + 4 & ~3) + (w & 0xFF) * 4
+            v = int.from_bytes(data[lit:lit + 4], "little")
+            if v & 1 and v >> 24 in (8, 9) and v - 0x08000000 < len(data):
+                out.append((v & ~1) - 0x08000000)
+    return out
+
+
+def _words(data: bytes, t: int, n: int) -> set[int]:
+    return {int.from_bytes(data[o:o + 4], "little") for o in range(t & ~3, min(t + n, len(data) - 4), 4)}
+
+
+def read_run_rule(data: bytes) -> str | None:
+    """"always": hold B from the start of the game; "auto": the shoes flag means running without B; "auto_b_walks": the same, and B
+    walks. None: FireRed's rule."""
+    code = data[RUN_CHECK:RUN_CHECK + 20]
+    if code.startswith(RUN_ALWAYS):
+        return "always"
+    if code == RUN_AUTO:
+        return "auto"
+    if code[:4] == b"\x00\x48\x00\x47":                                   # CFRU's ShouldPlayerRun
+        t = (int.from_bytes(code[4:8], "little") & ~1) - 0x08000000
+        seen = [t] + [x for o in range(t, t + 0x30, 2) if (x := _branch(data, o)) is not None]
+        flags = set()
+        for s in seen:
+            if 0 < s < len(data) - 0x60 and 0x0806E6D1 in _words(data, s, 0x60):
+                flags |= {w for w in _words(data, s, 0x60) if 0x800 <= w < 0x1900}
+                if 0x82F in flags and b"\x58\x42\x58\x41" in data[s:s + 0x50]:
+                    return "auto_b_walks"
+        return "auto" if 0x82F in flags else "always"
+    return None
+
+
+def _branch(data: bytes, o: int) -> int | None:
+    a, b = (int.from_bytes(data[o + k:o + k + 2], "little") for k in (0, 2))
+    if (a & 0xF800) != 0xF000 or (b & 0xF800) != 0xF800:
+        return None
+    d = ((a & 0x7FF) << 11 | b & 0x7FF) << 1
+    return o + 4 + (d - (1 << 23) if d & 1 << 22 else d)
+
+
+def read_field_rules(data: bytes) -> dict:
+    """The small rules above, by what the code does. Only for FireRed 1.0, where the addresses hold."""
+    out: dict = {}
+    run = read_run_rule(data)
+    if run:
+        out["run"] = run
+    if data[NATIONAL_DEX:NATIONAL_DEX + 4] == b"\x01\x20\x70\x47":            # movs r0,#1; bx lr
+        out["national_dex"] = True
+    if data[TEXT_SPEED + 0x28:TEXT_SPEED + 0x2A] == b"\x01\x20":              # the delay read replaced by 1
+        out["text_speed"] = 1
+    for t in _hook_near(data, WAIT_KEYS, 0x10):
+        if data[t + 2:t + 8] == b"\xc1\x8d\x00\x29\x03\xd0" and {0x030030F0, 0x020370B8} <= _words(data, t, 0x30):
+            out["wait_keys"] = True                                          # any new key ends the wait and lands in VAR_0x8000
+    for t in _hook_near(data, TRY_RUN + 0x130, 0x18):
+        if data[t + 2:t + 6] == b"\x00\x78\x69\x28" and 0x020370C4 in _words(data, t, 0x30):
+            out["no_escape"] = 105                                           # low byte of VAR_0x8006
+    for t in _hook_near(data, CREATE_BOX_MON, 0x60):
+        if data[t + 2:t + 6] == b"\x00\x78\xff\x28" and 0x020370BC in _words(data, t, 0x80):
+            out["force_shiny"] = 255                                         # low byte of VAR_0x8002, once
+    return out
+
+
+def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    tree = Path(tree)
+    rep: dict = {"difference_counts": {}}
+    if rom.game_code != "BPRE" or rom.revision != 0:
+        rep["skipped"] = "only read from FireRed 1.0 hacks"
+        return rep
+    rules = read_field_rules(rom.data)
+    if not rules:
+        return rep
+    edits = []
+    if "run" in rules:
+        flag = "FlagGet(FLAG_SYS_B_DASH)"
+        cond = {"always": "     && (heldKeys & B_BUTTON) // UPC: the hack lets the player run from the start\n",
+                "auto": f"     && ((heldKeys & B_BUTTON) || {flag}) // UPC: the shoes make running automatic in this hack\n",
+                "auto_b_walks": f"     && (((heldKeys & B_BUTTON) != 0) != ({flag} != 0)) // UPC: automatic with the shoes, and B walks\n"}[rules["run"]]
+        edits.append(("run", "src/field_player_avatar.c", "     && (heldKeys & B_BUTTON)\n     && FlagGet(FLAG_SYS_B_DASH)\n", cond))
+    if "national_dex" in rules:
+        edits.append(("national_dex", "src/event_data.c", "bool32 IsNationalPokedexEnabled(void)\n{\n",
+                      "bool32 IsNationalPokedexEnabled(void)\n{\n    if (TRUE) // UPC: always on in this hack\n        return TRUE;\n"))
+    if "text_speed" in rules:
+        edits.append(("text_speed", "src/text.c", "GetPlayerTextSpeedDelay(void)\n{\n",
+                      "GetPlayerTextSpeedDelay(void)\n{\n    if (TRUE) // UPC: the hack prints at one speed\n        return 1;\n"))
+    if "wait_keys" in rules:
+        edits.append(("wait_keys", "src/scrcmd.c", "static bool8 WaitForAorBPress(void)\n{\n",
+                      "static bool8 WaitForAorBPress(void)\n{\n    if (gMain.newKeys) // UPC: any key, and the script can read which\n    {\n"
+                      "        gSpecialVar_0x8000 = gMain.newKeys;\n        return TRUE;\n    }\n"))
+    if "no_escape" in rules:
+        edits.append(("no_escape", "src/battle_util.c", "    if (FlagGet(WE_FLAG_NO_RUNNING))\n        return effect;\n",
+                      "    if (FlagGet(WE_FLAG_NO_RUNNING))\n        return effect;\n"
+                      f"    if ((u8)gSpecialVar_0x8006 == {rules['no_escape']}) // UPC: a scripted battle the hack does not let the player leave\n        return effect;\n"))
+    if "force_shiny" in rules:
+        edits.append(("force_shiny", "src/pokemon.c", "bool32 ComputePlayerShinyOdds(u32 personality, u32 value)\n{\n",
+                      "bool32 ComputePlayerShinyOdds(u32 personality, u32 value)\n{\n"
+                      f"    if ((u8)gSpecialVar_0x8002 == {rules['force_shiny']}) // UPC: a script asked for a shiny\n    {{\n"
+                      "        gSpecialVar_0x8002 &= 0xFF00;\n        return TRUE;\n    }\n\n"))
+    done, failed = {}, []
+    for name, rel, old, new in edits:
+        p = tree / rel
+        t = p.read_text() if p.exists() else ""
+        if old not in t:
+            failed.append(name)
+            continue
+        if not dry_run:
+            t = t.replace(old, new, 1)
+            if "gSpecialVar_" in new and '#include "event_data.h"' not in t:
+                t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "event_data.h"\n', 1)
+            p.write_text(t)
+        done[name] = rules[name]
+    rep["rules"] = done
+    if failed:
+        rep["failed"] = failed
+    rep["difference_counts"]["field_rules"] = len(done)
     return rep
