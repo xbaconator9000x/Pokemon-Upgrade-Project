@@ -54,6 +54,7 @@ RAM = {
     "gPlayerFacingPosition": ("gPlayerFacingPosition", 8, None), "gGlobalFieldTintMode": ("gGlobalFieldTintMode", 1, None), "gSpriteCoordOffsetX": ("gSpriteCoordOffsetX", 2, None),
     "gSpriteCoordOffsetY": ("gSpriteCoordOffsetY", 2, None), "sGlobalScriptContext": ("sGlobalScriptContext", 0x74, "SC"),
     "gHelpContextIdBackup": ("gUpcFrClock", 10, None),      # where the public real time clock routines keep the time
+    "sImmediateScriptContext": ("sImmediateScriptContext", 0x74, "SC"), "gBattlerTarget": ("gBattlerTarget", 1, None), "gBattlerAttacker": ("gBattlerAttacker", 1, None),
     "gBattleOutcome": ("gBattleOutcome", 1, None), "gBattleBufferA": ("gUpcFrScratch", 0x100, None),   # borrowed as scratch outside battles
    
     **{f"gSpecialVar_{n}": (f"gSpecialVar_{n}", 2, None) for n in ("0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009",
@@ -284,6 +285,29 @@ u32 UpcFr_MapSection(void)
     return 0xFF;
 }
 """),
+    "ChangeBgX": ("UpcFr_ChangeBgX", "\ns32 UpcFr_ChangeBgX(u8 bg, s32 value, u8 op)\n{\n    return ChangeBgX(bg, value, op);\n}\n"),
+    "ChangeBgY": ("UpcFr_ChangeBgY", "\ns32 UpcFr_ChangeBgY(u8 bg, s32 value, u8 op)\n{\n    return ChangeBgY(bg, value, op);\n}\n"),
+    "CopyBgTilemapBufferToVram": ("UpcFr_CopyBgTilemap", "\nvoid UpcFr_CopyBgTilemap(u8 bg)\n{\n    CopyBgTilemapBufferToVram(bg);\n}\n"),
+    "PlaySE12WithPanning": ("UpcFr_PlaySE12", "\nvoid UpcFr_PlaySE12(u16 song, s8 pan)\n{\n    PlaySE12WithPanning(UpcSong(song), pan);\n}\n"),
+    "FadeOutAndPlayNewMapMusic": ("UpcFr_FadeToMusic", "\nvoid UpcFr_FadeToMusic(u16 song, u8 speed)\n{\n    FadeOutAndPlayNewMapMusic(UpcSong(song), speed);\n}\n"),
+    "FadeInNewBGM": ("UpcFr_FadeInMusic", "\nvoid UpcFr_FadeInMusic(u16 song, u8 speed)\n{\n    FadeInNewBGM(UpcSong(song), speed);\n}\n"),
+    "HandleSetPokedexFlag": ("UpcFr_HandleSetPokedexFlag", "\nvoid UpcFr_HandleSetPokedexFlag(u16 dex, u8 what, u32 personality)\n{\n    HandleSetPokedexFlag(dex, what, personality);\n}\n"),
+    "DeleteFirstMoveAndGiveMoveToMon": ("UpcFr_PushMove", "\nvoid UpcFr_PushMove(struct Pokemon *mon, u16 move)\n{\n    DeleteFirstMoveAndGiveMoveToMon(mon, UpcMove(move));\n}\n"),
+    "GetAbilityBySpecies": ("UpcFr_AbilityOf", """
+u32 UpcFr_AbilityOf(u16 species, u8 slot)
+{
+    static const u16 sAbilities[] = {/*ABILITIES*/};
+
+    return From(sAbilities, ARRAY_COUNT(sAbilities), GetAbilityBySpecies(UpcSpecies(species), slot));
+}
+"""),
+    "DoNamingScreen": ("UpcFr_DoNamingScreen", """
+void UpcFr_DoNamingScreen(u8 kind, u8 *dst, u16 species, u16 gender, u32 personality, MainCallback after)
+{
+    // FireRed: player, box, caught Pokemon, nickname, rival; hacks add kinds of their own for a phrase
+    DoNamingScreen(kind < 4 ? kind : kind == 4 ? NAMING_SCREEN_RIVAL : NAMING_SCREEN_CODE, dst, UpcSpecies(species), gender, personality, after);
+}
+"""),
     "QuestLog_CutRecording": ("UpcFr_Nothing", "\nvoid UpcFr_Nothing(void)\n{\n}\n"), "PreservePaletteInWeather": ("PreservePaletteInWeather", ""),
 }
 ALSO = {"UpcFr_GetBoxMonDataAt": "GetMonData", "UpcFr_SetBoxMonDataAt": "SetMonData", "UpcFr_SetEscapeWarp": "SetWarpDestination", "UpcFr_SetContinueGameWarp": "SetWarpDestination", "UpcFr_SetMonData": "GetMonData", "UpcFr_LoadCompressedPalette": "LoadCompressedSpritePalette"}
@@ -300,6 +324,7 @@ ScriptContext_Stop SetBoxMonAt SetContinueGameWarpStatus SetGpuReg SetGpuRegBits
 StartSpriteAnim StartSpriteAnimIfDifferent StorageGetCurrentBox StringAppend StringAppendN StringCompare StringCompareN StringCopy StringCopyN StringCopy_Nickname StringExpandPlaceholders
 StringFill StringFillWithTerminator StringLength TranslateAnimHorizontalArc TranslateAnimVerticalArc UnloadPulseBlend UnmarkUsedPulseBlendPalettes UpdatePulseBlend VarGet VarSet
 WaitForVBlank ZeroBoxMonData ZeroEnemyPartyMons ZeroMonData ZeroPlayerPartyMons m4aSoundMode PlayerFreeze StopPlayerAvatar IsPlayerStandingStill AnimateSprites BuildOamBuffer LoadOam
+IsSEPlaying PrintCoinsString HideCoinsWindow ShowCoinsWindow StopMapMusic HideMapNamePopUpWindow
 ProcessSpriteCopyRequests TransferPlttBuffer ClearWindowTilemap CopyWindowToVram RemoveWindow HideBg ShowBg SetBgTilemapBuffer
 """.split())
 
@@ -318,6 +343,9 @@ HEAD = """// Written by upc.relink: what the hack's own routines (data/upc_relin
 #include "malloc.h"
 #include "menu.h"
 #include "money.h"
+#include "naming_screen.h"
+#include "battle.h"
+#include "coins.h"
 #include "overworld.h"
 #include "palette.h"
 #include "pokedex.h"
@@ -450,6 +478,7 @@ class Linker:
         self.wrappers: set[str] = set()
         self.calls: set[str] = set()              # port functions named
         self.refused: dict[int, str] = {}
+        self.known: dict[int, int] = {}           # tables whose length is known: offset -> bytes
         self._targets: list[int] | None = None
         # where a hack sends a FireRed function to a new version of its own, a call to that version means the function
         self.replaced: dict[int, int] = {}
@@ -755,10 +784,11 @@ class Linker:
             t = self.targets()
             i = bisect.bisect_right(t, o)
             size = (t[i] if i < len(t) else len(self.d)) - o
-            if size > MAX_DATA:
+            size = self.known.get(o, size)
+            if size > MAX_DATA and o not in self.known:
                 raise Refused(f"uses a table of unknown size at {ROM + o:#x}")
         syms: dict[int, str] = {}
-        if not text:
+        if not text and o not in self.known:
             for p in range((o + 3) & ~3, o + size - 3, 4):
                 v = self._u32(p)
                 if v >> 24 in (8, 9) and v - ROM < len(self.d) and v & 0xFFFFFF:
@@ -770,7 +800,7 @@ class Linker:
                         syms[p] = n or f"UpcCode_{ROM + t:08X}"
                     elif v in api_data():
                         syms[p] = api_data()[v]
-                    elif v - ROM < 0x760000 and self.d[v - ROM:v - ROM + 16] == self.base[v - ROM:v - ROM + 16] and not self.text_size(v - ROM):
+                    elif (v & 1 or v & 3 and v - ROM < 0x760000) and v - ROM < 0x760000 and self.d[v - ROM:v - ROM + 16] == self.base[v - ROM:v - ROM + 16] and not self.text_size(v - ROM):
                         raise Refused(f"its data points at FireRed's at {v:#x}")
                     else:
                         need.append(("data", v - ROM))
@@ -807,7 +837,7 @@ class Linker:
                     if x in objs or x in self.objects:
                         continue
                     objs[x] = self.data(x, need)
-                    total += objs[x]["size"]
+                    total += 0 if x in self.known else objs[x]["size"]
                     if total > MAX_TOTAL:
                         raise Refused("too much data")
                 todo += need
@@ -961,12 +991,28 @@ SPECIALS: set[str] = set()           # entries called with `special`
 ENTRIES: dict[str, str] = {}         # UpcNative_<address> -> the routine's label
 
 
+def known_tables(rom) -> dict[int, int]:
+    """Tables the hack's routines read that have a known number of entries. They are copied with the hack's own numbers in them, which
+    is what the routines use."""
+    from . import firered, firered_data
+    out = {}
+    try:
+        out[firered.anchor_base_stats(rom)] = firered.BASESTATS_STRUCT * firered.species_count(rom)
+        at = firered.anchor_names(rom, ["stench", "drizzle", "speed boost"], firered_data.ABILITY_NAME_LEN, "ability names")
+        out[at] = firered_data.ability_name_size(rom, at) * 256
+    except Exception:  # noqa: BLE001 - a table that is not found is just not known
+        pass
+    return out
+
+
 def begin(rom, base: bytes | None = None) -> None:
     global LINKER
     ENTRIES.clear()
     SPECIALS.clear()
     base = base or BASE
     LINKER = Linker(rom.data, base) if base and rom.game_code == "BPRE" and rom.revision == 0 else None
+    if LINKER:
+        LINKER.known = known_tables(rom)
 
 
 def entry(addr: int) -> str | None:
@@ -1057,6 +1103,10 @@ def install(rom, tree: Path, song=None) -> dict:
         have = set(re.findall(r"#define\s+(MOVEMENT_ACTION_\w+)", (tree / "include/constants/event_object_movement.h").read_text()))
         near = lambda n: next((x for x in (n, n.replace("_SLOWER_", "_SLOW_"), re.sub(r"(FACE_\w+)_FAST$", r"\1", n), "MOVEMENT_ACTION_DELAY_16") if x in have), "0")
         code = code.replace("/*ACTIONS*/", ", ".join(near(mv.get(str(i), "")) for i in range(max(map(int, mv)) + 1)))
+    if "/*ABILITIES*/" in code:
+        from .export_species import ST
+        have = set(re.findall(r"\b(ABILITY_\w+)", (tree / "include/constants/abilities.h").read_text()))
+        code = code.replace("/*ABILITIES*/", ", ".join(c if (c := ST["abilities"].get(str(i))) in have else "0" for i in range(256)))
     if "/*MAPSECS*/" in code:
         from .export_maps import T
         known = set()
@@ -1076,5 +1126,6 @@ def install(rom, tree: Path, song=None) -> dict:
         sp.write_text(t.rstrip("\n") + "\n" + "".join(f"\tdef_special {n}\n" for n in sorted(SPECIALS) if n not in t))
     sc = tree / "src/script.c"
     t = sc.read_text()
+    t = re.sub(r"^static (EWRAM_DATA )?struct ScriptContext sImmediateScriptContext", lambda m: (m[1] or "") + "struct ScriptContext sImmediateScriptContext", t, count=1, flags=re.M)
     sc.write_text(t.replace("static struct ScriptContext sGlobalScriptContext;", "struct ScriptContext sGlobalScriptContext; // UPC: the hack's routines read it", 1))
     return rep
