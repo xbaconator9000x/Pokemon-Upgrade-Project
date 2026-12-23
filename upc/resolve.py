@@ -275,7 +275,34 @@ def widen_logo(tree: Path) -> bool:
     if _layer_blocks(tree) == [("1", "2"), ("2", "3")]:
         return True
     f = tree / TITLE_CODE
-    f.write_text(_BG_BLOCK.sub(lambda m: f"{m[1]}{int(m[3]) + 1}", f.read_text()))
+    f.write_text(_logo_lz(_BG_BLOCK.sub(lambda m: f"{m[1]}{int(m[3]) + 1}", f.read_text())))
+    return True
+
+
+LAYER_TILES = 512              # a four bit layer has 16 KB of video memory to itself
+LOGO_SOLO_ROWS = 160           # 640 eight bit tiles when the logo is the only layer: the engine copies at most 40 KB to video memory at a time
+_SOLO_MARK = "// UPC: the logo is the whole title screen"
+_SOLO_TITLE = ("gGraphics_TitleScreen_BoxArtMonMap", "gGraphics_TitleScreen_CopyrightPressStartMap")
+
+
+def _logo_lz(s: str) -> str:
+    """The expansion's own tile compressor gives up on a dense picture this large; its LZ77 path takes it."""
+    return s.replace('firered/game_title_logo.png", ".8bpp.smol"', 'firered/game_title_logo.png", ".8bpp.lz"')
+
+
+def solo_logo(tree: Path) -> bool:
+    """Drop layers 1 and 2, which the hack leaves blank, so the logo picture can use their video memory. Safe to run again."""
+    f = tree / TITLE_CODE
+    if not f.exists():
+        return False
+    s = f.read_text()
+    if _SOLO_MARK in s:
+        return True
+    s, a = re.subn(r"^ +DecompressAndCopyTileDataToVram\([12], .*\n", "", s, flags=re.M)
+    s, b = re.subn(r"^( +)ShowBg\(([12])\);", r"\1HideBg(\2);", s, flags=re.M)
+    if a != 4 or not b:
+        return False
+    f.write_text(_logo_lz(s).replace("static const struct BgTemplate sBgTemplates[]", f"{_SOLO_MARK}\nstatic const struct BgTemplate sBgTemplates[]", 1))
     return True
 
 
@@ -312,6 +339,7 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
             pals[rel.rsplit("/", 1)[1].split(".")[0]] = hack[ptr[name]:ptr[name] + 32 * n]
     pending: list[tuple[str, str, str, int, bytes, bool]] = []  # (group, rel, symbol, offset, data, same)
     bad_groups: set[str] = set()
+    solo = all(k in ptr and _is_empty_picture(hack, ptr[k]) for k in _SOLO_TITLE) and (tree / TITLE_CODE).exists()
     remapped: dict[str, bytes] = {}  # tilemaps rewritten because their picture was repacked
     for name, (rel, kind, n) in assets.items():
         group = rel.rsplit("/", 1)[1].split(".")[0]  # a picture, its palette and its tilemap are used together
@@ -327,6 +355,8 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
             rep["skipped"].append(name)
             continue
         off = ptr[name]
+        if solo and group in ("box_art_mon", "copyright_press_start") and kind != "pal":
+            continue                             # blank in the hack; solo_logo() takes these layers out
         try:
             if kind == "pal":
                 new = _pal_text(hack[off:off + 32 * n], n, f.read_text()).encode()
@@ -361,8 +391,16 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
                     if partner not in ptr or not (tree / assets[partner][0]).exists():
                         raise ValueError(f"{size}, and it has no tilemap to repack it with")
                     tmap = lz77_decompress(hack, ptr[partner])
+                    room = w * len(px_old) // 64
+                    if n == 4:       # a four bit layer has its own 16 KB, less where the wide logo pushed the copyright text up
+                        room = 256 if any("Logo" in x for x in widen) and f.stem == "copyright_press_start" else LAYER_TILES
                     try:
-                        tiles, remapped[partner] = repack_tiles(tiles, tmap, n, w * len(px_old) // 64)
+                        tiles, remapped[partner] = repack_tiles(tiles, tmap, n, LOGO_SOLO_ROWS * w // 64 if solo and n == 8 else room)
+                        if n == 4:       # no more blank tiles than the picture had before
+                            used = 1 + max((e & 0x3FF for (e,) in struct.iter_unpack("<H", remapped[partner])), default=0)
+                            tiles = tiles[:32 * max(w * len(px_old) // 64, -(-used // (w // 8)) * (w // 8))]
+                        if n == 4 or solo:
+                            widen.add(name)
                     except ValueError as e:
                         if not (f.stem == "game_title_logo" and n == 8 and can_widen_logo(tree)):
                             raise ValueError(f"{size}, and {e}") from None
@@ -390,7 +428,9 @@ def resolve_title_screen(hack: bytes, base: bytes, map_text: str, tree: Path, dr
             rep["written"].append({"file": rel, "symbol": name, "from_offset": f"0x{off:06X}"})
             if not dry_run:
                 (tree / rel).write_bytes(new)
-            if name in widen:
+            if name in widen and solo:
+                rep["solo_logo"] = "patched src/title_screen_frlg.c" if not dry_run and solo_logo(tree) else "needs the title code patched"
+            elif name in widen and "Logo" in name:
                 rep["wide_logo"] = "patched src/title_screen_frlg.c" if not dry_run and widen_logo(tree) else "needs the title code patched"
     if decomp:
         _resolve_static(hack, base, decomp, tree, rep, dry_run, version)

@@ -292,6 +292,9 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"interface: left alone: {s}")
     print(f"interface: {ires['assets']} assets located ({len(ires['not_located'])} not), {ires['changed']} changed by the hack, "
           f"{len(ires['written'])} files {'would change' if a.dry_run else 'written'}, {len(ires['unchanged'])} already match, {len(ires['skipped'])} left alone")
+    from . import resolve_boot
+    for d in resolve_boot.apply(hack, base, Path(a.map).read_text(), Path(a.tree), decomp, a.dry_run):
+        print(f"start up: {d}")
     if a.report:
         import json
         Path(a.report).write_text(json.dumps({"interface": ires, "title_screen": rep}, indent=1))

@@ -65,6 +65,7 @@ def test_resolver_carries_a_longer_picture_with_its_tilemap(tmp_path, monkeypatc
     for at, data in ((0x1000, lz(tiles)), (0x2000, lz(struct.pack("<4H", *shown)))):
         hack[at:at + len(data)] = data
     monkeypatch.setattr(resolve, "title_pointers", lambda *a: {art + "Tiles": 0x1000, art + "Map": 0x2000})
+    monkeypatch.setattr(resolve, "LAYER_TILES", 4)
     before = png.read_bytes(), binf.read_bytes()
     rep = resolve.resolve_title_screen(bytes(hack), bytes(0x4000), "", tmp_path)
     if fits:
