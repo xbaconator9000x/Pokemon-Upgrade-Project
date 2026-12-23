@@ -57,3 +57,17 @@ Addresses are ROM offsets in the named build.
 One helper at 0x8FD1000 returns true when the halfword at SaveBlock1+0x11FA is 0x4A31 (or the 'CMJJ' word at 0x0203FBE8 says mode 1). 17 call sites in the ROM test it and branch to a rewritten body when it is true:
 CalculateBaseDamage (0xF52004), AbilityBattleEffects (0xF52048), a battle-script routine at 0xF5208C, two AI spots (0xF520D0, 0xF52330), UproarWakeUpCheck (0xF52124, 0xF52168), IsRunningFromBattleImpossible (0xF521B4), GetMoveTarget (0xF52200), AI Random spots (0xF52244, 0xF52294), SetMoveEffect (0xF522E4), 0xF52384, ItemBattleEffects (0xF523D8), BufferStringBattle (0xF5241C), AddTextPrinterParameterized3/4 (0xF52460, 0xF524A4), plus RemoveBagItem (0x292810), Repel (0x292A60), ItemId_GetPrice (0xCB0844) and two more at 0xFBC4D8, 0xFBC814, 0xFDC184.
 So QoL RC125 has an opt-in hard mode. The port carries the non-mode behaviour. The rewritten bodies are at 0xF548D5 .. 0xF56121 and have not been compared with vanilla yet; I read the IsRunningFromBattleImpossible one (0xF553F4) and it is the same shape as vanilla (Run Away, Shadow Tag, Arena Trap, held item), so the real differences need a diff, not a skim.
+
+## J&J QoL v1.2: the Hard mode trainer tables (decoded)
+
+Two complete trainer tables sit in the QoL ROM next to the official one. Rows are the vanilla FireRed struct (40 bytes: partyFlags, class, music, pic, name[12], items[4], double battle, aiFlags, partySize, party pointer):
+
+| Table | Where | Rows |
+|---|---|---|
+| Official (Normal) | 0x23EAF0 | 742, trainer 1 first |
+| Hard A | 0xEE8000 | 740, row t+1 is the Normal row t |
+| Hard B | 0xF34000 | same rows as A |
+
+Hard parties are custom-moves-and-held-item parties (partyFlags 3, 16 bytes a mon: IV, level, species, item, four moves) for every trainer. Levels are raised a little (a Level 5 trainer mon becomes 6), 140 of the 740 trainers have different species, held items are set, and aiFlags is 1031 for 640 trainers and 1807 for 90 (smart AI) against 1 in Normal. A and B differ in 345 rows, in moves and AI only (A gives a Sneasel Faint Attack, B swaps it for other moves), so one is the Classic set and the other the Modern set; which is which is not settled. Parties are at 0xF3C000 onward (B) and 0xEF0000 onward (A). `tools/jj_trainer_tables.py` reads the rows.
+
+This is the data for the Hard feature pack: export both sets as a second trainer table and pick it from a Hard choice at New Game, the way the Battle Mode menu already picks Classic or Modern.

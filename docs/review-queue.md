@@ -25,3 +25,7 @@ Order: J&J v1.2, J&J QoL, Rocket, Odyssey, Unbound. Cluster lists: `docs/review-
 
 - Note: Unbound's 'level cap' label on CreateBoxMon, PokemonUseItemEffects and the other 'level cap' gaps came from name matching and is wrong for CreateBoxMon (decoded: CFRU CreateBoxMon). The rest of the Unbound gap labels need the same decode before they can be trusted.
 - [x] QoL difficulty mode gate (17 sites) found; the rewritten bodies at 0xF548D5-0xF56121 still need a vanilla diff.
+
+- [x] J&J Hard trainer tables found and decoded (0xEE8000 and 0xF34000, 740 rows each; docs/review-decoded.md). Next: export them as a Hard party set and a Hard choice at New Game; decide which table is Classic and which Modern.
+- [x] Modern TM prices exporter (modern_tm_prices).
+- Expansion already has Nature Mints, Bottle Caps, Power items, Exp. Share (= Exp. All) as items; the QoL README's item package is data placement (shops, maps), not engine work.
