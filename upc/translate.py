@@ -467,6 +467,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
     if len(out_args) > len(params):
         issue("arity", f"{len(out_args)} args but the expansion macro takes {len(params)}")
         res.count("arity")
+    if out_args == ["LAYOUT_NONE"]:
+        res.count("no_such_layout")
+        return f"\tnop @ layout {a.get('index')} does not exist (data read as a command)"
     res.count("renamed" if target != name else "direct")
     return (f"\t{target} " + ", ".join(out_args) if out_args else f"\t{target}") + trailer
 

@@ -64,6 +64,31 @@ def new_map_name(group: int, num: int) -> str:
     return f"UpcMap{group}_{num}"
 
 
+def add_layout(lid: int, l: dict, name: str, T: dict, known: dict[int, str], rep: dict, tree: Path, rom=None, dry_run: bool = False) -> None:
+    """A layout number the expansion has no name for: LAYOUT_UPC_<number>, with a new tileset where the hack made one."""
+    pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
+    if rom is not None:  # a tileset the hack made: a new expansion tileset named by its ROM offset
+        for off, sec_flag in ((l["primary_tileset_offset"], False), (l["secondary_tileset_offset"], True)):
+            if off is not None and off not in known and _is_tileset(rom, off):
+                tname = f"Upc_{off:x}"
+                if not dry_run:
+                    from .export_tilesets import add_new_tileset
+                    add_new_tileset(tree, tname, sec_flag)
+                known[off] = "gTileset_" + tname
+                rep["new_tileset_defs"].append(f"gTileset_{tname} <- {hex(off)}")
+        pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
+    if pri is None or sec is None:
+        rep["new_tilesets"].append(f"{name}: {_hx(l['primary_tileset_offset'])} / {_hx(l['secondary_tileset_offset'])}")
+    d = f"Upc_Layout_{lid}_Frlg"
+    e = {"id": f"LAYOUT_UPC_{lid}", "name": f"Upc_Layout_{lid}_Layout", "width": l["width"], "height": l["height"],
+         "border_width": 2, "border_height": 2, "primary_tileset": pri or FALLBACK_TILESETS[0],
+         "secondary_tileset": sec or FALLBACK_TILESETS[1],
+         "border_filepath": f"data/layouts/{d}/border.bin", "blockdata_filepath": f"data/layouts/{d}/map.bin",
+         "layout_version": "frlg"}
+    T["layouts"][str(lid)] = {"exp": e, "exp_id": e["id"]}
+    rep["new_layouts"] += 1
+
+
 def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run: bool = False, rom=None, rom_revision: int = 0, game_code: str = "BPRE") -> dict:
     """Add every map in `maps` that `T` does not know. `T` is the exporter's table (mutated); `extra_tables` are other
     {"g.n": const} lookups to update (translate's, the encounter exporter's). Returns a report."""
@@ -81,27 +106,7 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
         lid = x["layout_id"]
         l = lay_by_off.get(x["layout_offset"])
         if str(lid) not in T["layouts"] and l:
-            pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
-            if rom is not None:  # a tileset the hack made: a new expansion tileset named by its ROM offset
-                for off, sec_flag in ((l["primary_tileset_offset"], False), (l["secondary_tileset_offset"], True)):
-                    if off is not None and off not in known and _is_tileset(rom, off):
-                        tname = f"Upc_{off:x}"
-                        if not dry_run:
-                            from .export_tilesets import add_new_tileset
-                            add_new_tileset(tree, tname, sec_flag)
-                        known[off] = "gTileset_" + tname
-                        rep["new_tileset_defs"].append(f"gTileset_{tname} <- {hex(off)}")
-                pri, sec = (known.get(l["primary_tileset_offset"]), known.get(l["secondary_tileset_offset"]))
-            if pri is None or sec is None:
-                rep["new_tilesets"].append(f"{name}: {_hx(l['primary_tileset_offset'])} / {_hx(l['secondary_tileset_offset'])}")
-            d = f"Upc_Layout_{lid}_Frlg"
-            e = {"id": f"LAYOUT_UPC_{lid}", "name": f"Upc_Layout_{lid}_Layout", "width": l["width"], "height": l["height"],
-                 "border_width": 2, "border_height": 2, "primary_tileset": pri or FALLBACK_TILESETS[0],
-                 "secondary_tileset": sec or FALLBACK_TILESETS[1],
-                 "border_filepath": f"data/layouts/{d}/border.bin", "blockdata_filepath": f"data/layouts/{d}/map.bin",
-                 "layout_version": "frlg"}
-            T["layouts"][str(lid)] = {"exp": e, "exp_id": e["id"]}
-            rep["new_layouts"] += 1
+            add_layout(lid, l, name, T, known, rep, tree, rom, dry_run)
         if known_map:          # an existing map the hack moved onto a new layout: only the layout is new
             continue
         entry = {"const": const, "dir": name[:-5], "exp_const": const,

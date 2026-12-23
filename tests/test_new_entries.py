@@ -144,3 +144,16 @@ def test_a_family_known_by_another_name_is_kept(tmp_path):
     used, fam = prune_species.in_use(r, tmp_path), prune_species.families(tmp_path)
     for f in ("P_FAMILY_PUMPKABOO", "P_FAMILY_WISHIWASHI", "P_FAMILY_DEOXYS"):
         assert fam[f] & used, f
+
+def test_a_layout_only_a_script_uses_is_named_and_written(tmp_path):
+    """Seafoam B4F with its current stopped has no map header of its own: the script names it by FireRed's number."""
+    from upc import firered, export_scripts as xs
+    r = rom("radicalred")
+    maps = firered.read_maps(r)
+    lay = firered.layout_by_id(r, maps, 279)
+    assert (lay["width"], lay["height"]) == (38, 24) and firered.layout_by_id(r, maps, 2399) is None
+    p = xs.Plan.__new__(xs.Plan)
+    p.rom, p.rom_maps, p.rep = r, maps, {}
+    assert p._value("setmaplayoutindex", "index", 279) == "LAYOUT_SEAFOAM_ISLANDS_B4F_CURRENT_STOPPED" and 279 in xs.SCRIPT_LAYOUTS
+    assert p._value("setmaplayoutindex", "index", 2399) == "LAYOUT_NONE"
+    assert p._value("setstepcallback", "stepCbId", 4) == "STEP_CB_ICEFALL_CAVE"

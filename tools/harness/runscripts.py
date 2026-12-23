@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 MGBA = Path("/tmp/mgbah")
-MARK = 0x03007000
+MARK = 0x0203FD30
 
 
 def le(v, n):

@@ -3,7 +3,8 @@
      KEYS   as boot16: takes a new game to where the player can walk
      SYMS   "name address" lines: sGlobalScriptContext, sGlobalScriptContextStatus, sLockFieldControls, gMain, CB2_Overworld
      TESTS  "name hexbytes [frames]" lines. A first test called SETUP runs once, and the others start from what it leaves.
-   The bytes are placed in unused IWRAM. A test's script should end by writing 0x5A to 0x03007EC0 - see runscripts.py. */
+   The bytes go to the end of EWRAM, which the port must leave free (IWRAM is no good: a map load takes the stack through it).
+   A test script ends by writing 0x5A to MARK - see runscripts.py. */
 #include <mgba/core/core.h>
 #include <mgba/core/config.h>
 #include <mgba/core/log.h>
@@ -18,7 +19,7 @@
 #include <mgba/internal/arm/arm.h>
 
 static struct mCore *core; static mColor *buf; static unsigned w, h; static char *shots;
-static uint32_t ctx, status_, lock_, gmain, overworld, SCRIPT = 0x03007100, MARK = 0x03007000;
+static uint32_t ctx, status_, lock_, gmain, overworld, SCRIPT = 0x0203FD40, MARK = 0x0203FD30;
 static int fatal; static char why[256];
 
 static void onlog(struct mLogger *l, int cat, enum mLogLevel lev, const char *fmt, va_list a)
@@ -27,6 +28,21 @@ static void onlog(struct mLogger *l, int cat, enum mLogLevel lev, const char *fm
     if (lev & (mLOG_FATAL | mLOG_ERROR)) { if (!fatal) vsnprintf(why, sizeof why, fmt, a); fatal++; }
 }
 static struct mLogger logger = { .log = onlog };
+
+/* TRACE=1 in the environment: step instruction by instruction, keep the deepest stack and the last jumps before a crash */
+static int trace; static uint32_t low, lowpc, ring[64]; static int rp;
+static void frame(void)
+{
+    if (!trace) { core->runFrame(core); return; }
+    struct ARMCore *cpu = core->cpu; uint32_t f = core->frameCounter(core), last = 0;
+    while (core->frameCounter(core) == f && !fatal) {
+        uint32_t pc = cpu->gprs[15], sp = cpu->gprs[13];
+        if (cpu->privilegeMode == MODE_SYSTEM && sp < low) { low = sp; lowpc = pc; }
+        if (pc - last > 8) ring[rp++ & 63] = pc;
+        last = pc; core->step(core);
+    }
+    if (fatal) { printf("  deepest stack %08x at pc %08x, jumps:", low, lowpc); for (int i = 0; i < 64; i++) printf(" %x", ring[(rp + i) & 63]); puts(""); }
+}
 
 static void shot(const char *n)
 {
@@ -85,11 +101,12 @@ int main(int argc, char **argv)
     while (fgets(line, sizeof line, f)) {
         int frames = 300; char only = 0;                                      /* a last column A: press nothing but A */
         if (sscanf(line, "%255s %32767s %d %c", name, hex, &frames, &only) < 2) continue;
-        fatal = 0; why[0] = 0;
+        fatal = 0; why[0] = 0; low = ~0u; trace = getenv("TRACE") != NULL;
         if (!strncmp(name, "WARP:", 5)) {   /* the tests after this one start on that map */
             core->loadState(core, base); inject(hex);
-            for (int i = 0; i < 700; i++) { core->setKeys(core, i > 200 && i % 24 < 3 ? 1 : i > 200 && i % 24 >= 12 && i % 24 < 15 ? 2 : 0); core->runFrame(core); if (fatal) break; }
+            for (int i = 0; i < 700; i++) { core->setKeys(core, i > 200 && i % 24 < 3 ? 1 : i > 200 && i % 24 >= 12 && i % 24 < 15 ? 2 : 0); frame(); if (fatal) break; }
             core->setKeys(core, 0); for (int i = 0; i < 40 && !fatal; i++) core->runFrame(core);
+            if (trace) printf("  deepest stack %08x at pc %08x\n", low, lowpc);
             printf("%s\t%s\tcb2=%08x\tpc=%08x\t%s\n", fatal ? "CRASH" : rd(gmain + 4) == overworld ? "map" : "MAPSCREEN", name, rd(gmain + 4), ((struct ARMCore *)core->cpu)->gprs[15], why);
             if (fatal || rd(gmain + 4) != overworld) { shot(name + 5); core->loadState(core, base); }
             core->saveState(core, st); continue;
@@ -100,7 +117,7 @@ int main(int argc, char **argv)
         for (i = 0; i < frames; i++) {
             /* A now and then, and B now and then: texts, menus, and out of any screen */
             int k = i % 24 < 3 ? 1 : only != 'A' && i % 24 >= 12 && i % 24 < 15 ? 2 : 0;
-            core->setKeys(core, k); core->runFrame(core);
+            core->setKeys(core, k); frame();
             if (rd(gmain + 4) != overworld) screen = 1;
             uint32_t c = rd(gmain + 0x24); still = c == vb ? still + 1 : 0; vb = c;
             if (done < 0 && (core->busRead8(core, MARK) == 0x5A || (i > 2 && core->busRead8(core, status_) == 2))) done = i;

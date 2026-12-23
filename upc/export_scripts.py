@@ -132,6 +132,9 @@ STEP_OWNER = "255.254"   # walking scripts (export_step_scripts)
 ITEM_OWNER = "255.255"   # scripts run by items, not by a map (export_item_scripts)
 
 
+SCRIPT_LAYOUTS: set[int] = set()     # the layouts scripts put in place, for the map exporter
+STEP_CALLBACKS = {0: "STEP_CB_DUMMY", 2: "STEP_CB_DUMMY", 3: "STEP_CB_DUMMY", 5: "STEP_CB_DUMMY", 6: "STEP_CB_DUMMY", 1: "STEP_CB_ASH", 4: "STEP_CB_ICEFALL_CAVE", 7: "STEP_CB_CRACKED_FLOOR"}    # FireRed's ice is 4, which is Sootopolis's in the expansion; 2, 3, 5 and 6 do nothing in FireRed
+
 class Plan:
     """Partition and name everything reachable from the maps' script roots."""
 
@@ -139,6 +142,7 @@ class Plan:
                  hints: bool = True) -> None:
         self.rom, self.T, self.tree = rom, T, Path(tree)
         self.scripts = decoded["scripts"]
+        self.rom_maps = maps
         self.selected = selected  # MAP_ constants being exported (None = all)
         self.hints = hints
         self.rep: dict = {}
@@ -391,6 +395,15 @@ class Plan:
             return FRTABLES["trainers"].get(str(v))
         if arg == "move" and cmd in ("checkpartymove", "buffermovename") and v >= firered.NUM_MOVES:
             return self._hack_move(v)   # a move the hack added past FireRed's table: matched by name
+        if cmd == "setmaplayoutindex" and v < 0x4000:
+            from .export_maps import T as maptab
+            if firered.layout_by_id(self.rom, self.rom_maps, v) is None and str(v) not in maptab["layouts"]:
+                self.rep.setdefault("unmapped_value", []).append(f"setmaplayoutindex {v}")
+                return "LAYOUT_NONE"
+            SCRIPT_LAYOUTS.add(v)
+            return maptab["layouts"].get(str(v), {}).get("exp_id") or f"LAYOUT_UPC_{v}"
+        if cmd == "setstepcallback":
+            return STEP_CALLBACKS.get(v)
         fam = getattr(self.ctx_hint, "setvar", None)
         if fam == "species" and cmd == "setvar" and arg == "value":
             cmd, arg, fam = "playmoncry", "species", None

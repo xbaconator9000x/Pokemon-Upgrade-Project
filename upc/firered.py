@@ -498,6 +498,49 @@ def _read_events(rom: Rom, ev: int) -> dict:
     return {"objects": objs, "warps": warps, "coords": coords, "bgs": bgs}
 
 
+def read_layout(rom: Rom, lay_off: int) -> dict:
+    w, ht = rom.s32(lay_off), rom.s32(lay_off + 4)
+    implausible = not (0 < w <= 1024 and 0 < ht <= 1024)
+    if implausible:  # the header's layout pointer lands on other data: keep the map, with a 1x1 stand-in layout
+        w = ht = 1
+    rom.ledger.claim(lay_off, 24, "map_layout")
+    out = {
+        "offset": lay_off, "width": w, "height": ht, "implausible": implausible,
+        "border_offset": rom.ptr_at(lay_off + 8),
+        "blockdata_offset": rom.ptr_at(lay_off + 12),
+        "primary_tileset_offset": rom.ptr_at(lay_off + 16),
+        "secondary_tileset_offset": rom.ptr_at(lay_off + 20),
+    }
+    if out["blockdata_offset"] is not None:
+        rom.ledger.claim(out["blockdata_offset"], 2 * w * ht, "map_blockdata")
+    return out
+
+
+def layout_by_id(rom: Rom, maps: dict, lid: int) -> dict | None:
+    """A layout by its number, for the ones only a script puts in place (setmaplayoutindex) and no map header names.
+    gMapLayouts is found from the maps: their headers give both the number and the layout."""
+    if "layout_table" not in maps:
+        votes: dict[int, int] = {}
+        pairs = {m["layout_id"]: m["layout_offset"] for m in maps["maps"] if m["layout_offset"] is not None and m["layout_id"]}
+        for i in sorted(pairs)[::max(1, len(pairs) // 12)]:
+            want, at = (pairs[i] + 0x08000000).to_bytes(4, "little"), -1
+            while (at := rom.data.find(want, at + 1)) >= 0:
+                if at % 4 == 0:
+                    votes[at - 4 * (i - 1)] = votes.get(at - 4 * (i - 1), 0) + 1
+        best = max(votes, key=votes.get, default=None)
+        # an old copy that the hack stopped updating loses on the maps it no longer describes
+        good = [t for t in votes if votes[t] > 3]
+        if good:
+            best = max(good, key=lambda t: sum(rom.ptr_at(t + 4 * (i - 1)) == o for i, o in pairs.items()))
+        maps["layout_table"] = best if best is not None and votes[best] > 3 else None
+    t = maps["layout_table"]
+    off = rom.ptr_at(t + 4 * (lid - 1)) if t is not None and lid else None
+    if off is None:
+        return None
+    out = read_layout(rom, off)
+    return None if out["implausible"] or out["blockdata_offset"] is None else out
+
+
 def read_maps(rom: Rom) -> dict:
     groups_off, key, rebuilt = map_group_table(rom)
     arrays = _group_arrays(rom, groups_off, key)
@@ -538,20 +581,7 @@ def read_maps(rom: Rom) -> dict:
             scripts_off = rom.ptr_at(h + 8)
             con_off = rom.ptr_at(h + 12)
             if lay_off not in layouts:
-                w, ht = rom.s32(lay_off), rom.s32(lay_off + 4)
-                implausible = not (0 < w <= 1024 and 0 < ht <= 1024)
-                if implausible:  # the header's layout pointer lands on other data: keep the map, with a 1x1 stand-in layout
-                    w = ht = 1
-                rom.ledger.claim(lay_off, 24, "map_layout")
-                layouts[lay_off] = {
-                    "offset": lay_off, "width": w, "height": ht, "implausible": implausible,
-                    "border_offset": rom.ptr_at(lay_off + 8),
-                    "blockdata_offset": rom.ptr_at(lay_off + 12),
-                    "primary_tileset_offset": rom.ptr_at(lay_off + 16),
-                    "secondary_tileset_offset": rom.ptr_at(lay_off + 20),
-                }
-                if 0 < w <= 1024 and 0 < ht <= 1024 and layouts[lay_off]["blockdata_offset"] is not None:
-                    rom.ledger.claim(layouts[lay_off]["blockdata_offset"], 2 * w * ht, "map_blockdata")
+                layouts[lay_off] = read_layout(rom, lay_off)
             entry = {
                 "group": g, "num": m, "header_offset": h, "layout_offset": lay_off,
                 "events_offset": ev_off, "scripts_offset": scripts_off,

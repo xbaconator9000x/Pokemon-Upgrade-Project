@@ -401,21 +401,11 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     _text.KNOWN_NAMES = set(re.findall(r"^(\w+)\s*=", cm.read_text(), re.M)) if cm.exists() else None
     if scripts:
         plan, script_rep = _export_scripts(rom, maps, tree, only, rep)
-    for m in maps["maps"]:
-        ent = T["maps"].get(f"{m['group']}.{m['num']}")
-        if not ent or ent["exp"] is None:
-            skipped += 1
-            continue
-        if only is not None and ent["const"] not in only:
-            continue
-        mj = map_json(m, ent, rom, rep, plan)
-        d = tree / "data/maps" / ent["exp"]["name"]
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "map.json").write_text(json.dumps(mj, indent=2) + "\n")
+    layouts_done: set[int] = set()
+
+    def write_layout(layout_id: int, lay: dict | None, who: str) -> None:
         # layout: block data and border from the ROM, tileset names from the expansion's own entry
-        lid = T["layouts"].get(str(m["layout_id"]))
-        written.append(ent["exp"]["name"])
-        lay = lay_by_off.get(m["layout_offset"])
+        lid = T["layouts"].get(str(layout_id))
         if lid and lid["exp"] and lay and lay["blockdata_offset"] is not None:
             e = by_id.get(lid["exp_id"], lid["exp"])
             w, h = lay["width"], lay["height"]
@@ -435,10 +425,33 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
                 layouts["layouts"].append(e)
                 by_id[lid["exp_id"]] = e
         else:
-            rep.setdefault("layout_not_exported", []).append(ent["const"])
+            rep.setdefault("layout_not_exported", []).append(who)
+        layouts_done.add(layout_id)
+
+    for m in maps["maps"]:
+        ent = T["maps"].get(f"{m['group']}.{m['num']}")
+        if not ent or ent["exp"] is None:
+            skipped += 1
+            continue
+        if only is not None and ent["const"] not in only:
+            continue
+        mj = map_json(m, ent, rom, rep, plan)
+        d = tree / "data/maps" / ent["exp"]["name"]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "map.json").write_text(json.dumps(mj, indent=2) + "\n")
+        written.append(ent["exp"]["name"])
+        write_layout(m["layout_id"], lay_by_off.get(m["layout_offset"]), ent["const"])
         done += 1
-    layouts_path.write_text(json.dumps(layouts, indent=2) + "\n")
     from . import export_scripts as _xs
+    for n in sorted(_xs.SCRIPT_LAYOUTS - layouts_done):      # put in place by a script (a drained cave, a door blown open)
+        lay = firered.layout_by_id(rom, maps, n)
+        if lay is None:
+            rep.setdefault("layout_not_exported", []).append(f"setmaplayoutindex {n}")
+            continue
+        if str(n) not in T["layouts"]:
+            export_newmaps.add_layout(n, lay, f"setmaplayoutindex {n}", T, dict(ts_names), rep.setdefault("script_layouts", {"new_layouts": 0, "new_tilesets": [], "new_tileset_defs": []}), tree, rom if tilesets else None)
+        write_layout(n, lay, f"setmaplayoutindex {n}")
+    layouts_path.write_text(json.dumps(layouts, indent=2) + "\n")
     _xs._facility_objects(tree)
     if _xs._facility_salon(tree):
         _xs.install_helpers(tree, rom)   # the Salon scripts use two more helpers
