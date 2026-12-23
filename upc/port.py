@@ -432,8 +432,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         rargv += ["--keep", k_]
     if decomp:
         rargv += ["--decomp", decomp]
-    if hard_roster or hard_generate:
-        rargv += ["--difficulty", difficulty]
+    rargv += ["--difficulty", difficulty]  # only acts when the export wrote Hard trainers (from a roster, rules or the hack's own tables)
     code, text = _run(rargv, rep / "resolve.log")
     resolved = code == 0
     for line in text.splitlines():

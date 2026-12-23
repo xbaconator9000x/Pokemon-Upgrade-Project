@@ -103,6 +103,23 @@ def has_hard(tree: Path) -> bool:
     return p.exists() and "Difficulty: Hard" in p.read_text()
 
 
+def _classic_set(tree: Path) -> str | None:
+    """With both Hard sets in the tree, a Hard game in Classic mode uses the Classic teams. Returns what was done, or None."""
+    levels, code, menu = (tree / f for f in ("include/constants/difficulty.h", "src/difficulty.c", "src/upc_battle_mode_menu.c"))
+    if not levels.exists() or "DIFFICULTY_HARD_CLASSIC" not in levels.read_text() or not menu.exists():
+        return None
+    flag = re.search(r"#define UPC_FLAG_CLASSIC_MODE (\w+)", menu.read_text())
+    t = code.read_text()
+    if "DIFFICULTY_HARD_CLASSIC" not in t and flag:
+        n = t.replace("    return VarGet(B_VAR_DIFFICULTY);\n",
+                      f"    if (VarGet(B_VAR_DIFFICULTY) == DIFFICULTY_HARD && FlagGet({flag.group(1)})) // UPC: Classic battle mode\n"
+                      "        return DIFFICULTY_HARD_CLASSIC;\n    return VarGet(B_VAR_DIFFICULTY);\n", 1)
+        if n == t:
+            return None
+        code.write_text(n)
+    return "Hard teams follow the battle mode (Classic and Modern sets)"
+
+
 def apply(tree: Path, mode: str = "menu", dry_run: bool = False) -> dict:
     """mode: "menu" asks at new game, "normal" or "hard" fixes it. Returns {"applied", "failed"}."""
     tree = Path(tree)
@@ -121,6 +138,9 @@ def apply(tree: Path, mode: str = "menu", dry_run: bool = False) -> dict:
     (tree / "include/upc_difficulty_menu.h").write_text(HEADER)
     cur.write_text(_screen_source())
     done.append(f"Difficulty (variable {var})")
+    both = _classic_set(tree)
+    if both:
+        done.append(both)
     hooks = []
     store = ("storing the difficulty on a new game", "src/new_game.c", "UpcStoreDifficulty();",
              r"(\nvoid NewGameInitData\(void\)\n\{(?:(?!\n\}).)*)(\n\})",

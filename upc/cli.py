@@ -11,6 +11,11 @@ from .freespace import find_free_space, pointer_index
 from .rom import Rom, RomError
 
 
+def _hard_tables(rom) -> bool:
+    from . import export_hard
+    return bool(export_hard.find_hard_tables(rom.data))
+
+
 def cmd_inspect(a: argparse.Namespace) -> int:
     rom = Rom.load(a.rom)
     print(f"file      : {rom.name} ({rom.size} bytes)")
@@ -206,7 +211,10 @@ def cmd_export(a: argparse.Namespace) -> int:
     if getattr(a, "hard_roster", None) and not dry:
         from . import export_hard
         step("hard_mode", lambda: export_hard.apply(tree, Path(a.hard_roster), getattr(a, "hard_set", "Modern")))
-    if getattr(a, "hard_generate", False) and not getattr(a, "hard_roster", None) and not dry:
+    elif not dry and _hard_tables(rom):
+        from . import export_hard
+        step("hard_mode", lambda: export_hard.apply_from_rom(rom, tree))
+    elif getattr(a, "hard_generate", False) and not dry:
         from . import hard_generate
         step("hard_mode", lambda: hard_generate.apply(tree))
     if getattr(a, "prune_hoenn", False) and not dry:
