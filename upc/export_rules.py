@@ -708,7 +708,7 @@ def export_modern_tm_prices(rom: Rom, tree: Path, dry_run: bool = False) -> dict
         return rep
     table = "".join(f"    {{ {n}, {p} }},\n" for n, p in rows)
     helper = (
-        "// UPC: Modern mode TM prices from the hack's table (Classic keeps the item's own price)\n"
+        "// UPC: Modern mode TM prices from the hack price table (Classic keeps the base item price)\n"
         "static const struct { u16 item; u16 price; } sUpcModernTmPrices[] =\n{\n" + table + "};\n\n"
         "static u32 UpcModernTmPrice(enum Item itemId, u32 price)\n{\n    u32 i;\n\n"
         f"    if (FlagGet({flag.group(1)}))\n        return price;\n"

@@ -277,7 +277,17 @@ def _text_at(rom: Rom, p: int | None, kind: str) -> str:
 
 
 def read_item_descriptions(rom: Rom) -> dict[int, str]:
-    return {it["id"]: _text_at(rom, it["description_offset"], "item_description_text") for it in firered.read_items(rom)}
+    """Item descriptions by id. A pointer that does not lead to text (J&J QoL points Rare Candy's at 300+ bytes of sample data) is left out,
+    so the expansion keeps its own description."""
+    out = {}
+    for it in firered.read_items(rom):
+        p = it["description_offset"]
+        if p is not None:
+            e = rom.data.find(b"\xff", p)
+            if e < 0 or e - p > 300:
+                continue
+        out[it["id"]] = _text_at(rom, p, "item_description_text")
+    return out
 
 
 def read_species_to_dex(rom: Rom) -> list[int]:

@@ -86,3 +86,13 @@ def test_modern_tm_prices(tmp_path):
         shutil.copy(cache / f, tmp_path / f)
     (tmp_path / "src/upc_battle_mode_menu.c").write_text("#define UPC_FLAG_CLASSIC_MODE FLAG_UNUSED_X\n")
     assert r.export_modern_tm_prices(Rom(d), tmp_path)["tm_prices"] == 50
+
+
+def test_item_description_pointer_that_is_not_text():
+    from upc import firered_data as fd
+    from upc.rom import Rom
+    p = Path("/home/claude/rom/jj_qol_v12_patcher.gba")
+    if not p.exists():
+        pytest.skip("no ROM")
+    desc = fd.read_item_descriptions(Rom(p.read_bytes()))
+    assert 68 not in desc and 69 in desc          # Rare Candy points at sample data in the QoL v1.2 ROM; the rest read
