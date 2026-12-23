@@ -836,6 +836,7 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "move.h"
 #include "constants/frontier_util.h"
 #include "constants/battle_frontier_trainers.h"
+#include "constants/battle_frontier_mons.h"
 #include "pokemon_storage_system.h"
 #include "string_util.h"
 #include "pokemon.h"
@@ -1223,6 +1224,132 @@ void UpcFacilityChooseParty(void)
     ChoosePartyForBattleFrontier();
 }
 
+// VAR_0x8000: 0 one more win (UpcFacilityLost has counted it), 1 the streak is over
+void UpcFacilityStreakStep(void)
+{
+    UpcFacilitySetup();
+    if (gSpecialVar_0x8000 == 1)
+        gSaveBlock2Ptr->frontier.towerWinStreaks[VarGet(VAR_FRONTIER_BATTLE_MODE)][gSaveBlock2Ptr->frontier.lvlMode] = 0;
+}
+
+// Battle Points for the win just now, by the length of the streak
+u16 UpcFacilityPoints(void)
+{
+    u32 streak = UpcFacilityStreak(), tier = VarGet(0x50C4);
+
+    if (tier == 0x12)
+        return 10; // Metronome battles are long
+    if (streak == 20)
+        return 20;
+    if (streak == 50)
+        return 50;
+    if (streak <= 10)
+        return tier == 0 ? 2 : 3;
+    return streak < 20 ? 3 : streak <= 30 ? 4 : streak <= 40 ? 5 : streak < 50 ? 6 : 7;
+}
+
+// STR_VAR_1 to STR_VAR_3: the best streaks in singles, doubles and multi battles
+void UpcFacilityRecords(void)
+{
+    static const u8 sModes[] = {FRONTIER_MODE_SINGLES, FRONTIER_MODE_DOUBLES, FRONTIER_MODE_MULTIS};
+    u8 *out[] = {gStringVar1, gStringVar2, gStringVar3};
+    u32 i, k, best;
+
+    for (i = 0; i < ARRAY_COUNT(sModes); i++)
+    {
+        best = 0;
+        for (k = 0; k < FRONTIER_LVL_MODE_COUNT; k++)
+        {
+            best = max(best, gSaveBlock2Ptr->frontier.towerRecordWinStreaks[sModes[i]][k]);
+            best = max(best, gSaveBlock2Ptr->frontier.towerWinStreaks[sModes[i]][k]);
+        }
+        ConvertIntToDecimalStringN(out[i], best, STR_CONV_MODE_LEFT_ALIGN, 5);
+    }
+}
+
+static void UpcFacilityMon(struct Pokemon *mon, u32 id)
+{
+    CreateFacilityMon(&gFacilityTrainerMons[id], VarGet(0x50C2) >= 100 ? MAX_LEVEL : FRONTIER_MAX_LEVEL_50, MAX_PER_STAT_IVS, READ_OTID_FROM_SAVE, 0, mon);
+}
+
+// A drafted team. VAR_0x8001: 0 six new Pokemon, 1 the lead stays, 2 the beaten team joins from the fourth place on
+void UpcFacilityRandomTeam(void)
+{
+    u32 i, k, first = gSpecialVar_0x8001 == 1 ? 1 : 0;
+
+    UpcFacilitySetup();
+    if (gSpecialVar_0x8001 == 2)
+    {
+        for (i = 0; i < PARTY_SIZE / 2; i++)
+            gPlayerParty[i + PARTY_SIZE / 2] = gParties[B_TRAINER_OPPONENT_A][i];
+        CompactPartySlots();
+        CalculatePlayerPartyCount();
+        return;
+    }
+    for (i = first; i < PARTY_SIZE; i++)
+    {
+        do
+        {
+            UpcFacilityMon(&gPlayerParty[i], Random() % NUM_FRONTIER_MONS);
+            for (k = 0; k < i && GetMonData(&gPlayerParty[k], MON_DATA_SPECIES) != GetMonData(&gPlayerParty[i], MON_DATA_SPECIES)
+                 && GetMonData(&gPlayerParty[k], MON_DATA_HELD_ITEM) != GetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM); k++)
+                ;
+        } while (k < i);
+    }
+    CalculatePlayerPartyCount();
+}
+
+static void UpcFacilityGive(struct Pokemon *mon)
+{
+    gSpecialVar_Result = GiveScriptedMonToPlayer(mon, PARTY_SIZE);
+}
+
+// Species VAR_0x8000 as the Frontier's trainers use it, or a plain one with perfect values
+void UpcFacilityGiveSpecies(void)
+{
+    struct Pokemon mon;
+    u32 i, k, start = Random() % NUM_FRONTIER_MONS;
+
+    UpcFacilitySetup();
+    for (k = 0; k < NUM_FRONTIER_MONS; k++)
+    {
+        i = (start + k) % NUM_FRONTIER_MONS;
+        if (gFacilityTrainerMons[i].species == gSpecialVar_0x8000)
+            break;
+    }
+    if (k < NUM_FRONTIER_MONS)
+    {
+        UpcFacilityMon(&mon, i);
+    }
+    else
+    {
+        CreateMonWithIVs(&mon, gSpecialVar_0x8000, FRONTIER_MAX_LEVEL_50, Random32(), OTID_STRUCT_PLAYER_ID, MAX_PER_STAT_IVS);
+        GiveMonInitialMoveset(&mon);
+    }
+    UpcFacilityGive(&mon);
+}
+
+void UpcFacilityGiveRandom(void)
+{
+    struct Pokemon mon;
+
+    UpcFacilitySetup();
+    UpcFacilityMon(&mon, Random() % NUM_FRONTIER_MONS);
+    UpcFacilityGive(&mon);
+}
+
+void UpcFacilityNoRecord(void)
+{
+    gSpecialVar_Result = FALSE;
+}
+
+// The Battle Mine picks singles or doubles anew for every battle
+u16 UpcFacilityMineRules(void)
+{
+    VarSet(0x50C3, Random() % 2);
+    return VarGet(0x50C4);
+}
+
 // Keep only the chosen Pokemon (once per choice).
 void UpcFacilityReduceParty(void)
 {
@@ -1243,6 +1370,44 @@ void UpcFacilityReduceParty(void)
     "UpcFacilityOfferPartner": "",
     "UpcFacilityTakePartner": "",
     "UpcFacilityReduceParty": "",
+    **{f"UpcFacility{n}": "" for n in ("StreakStep", "Points", "Records", "RandomTeam", "GiveSpecies", "GiveRandom", "NoRecord", "MineRules")},
+    "UpcFacilityGiveSpread": """
+// A Pokemon the hack describes in full (`loadword 0` points at it): CFRU's struct BattleTowerSpread, in the hack's numbers. Level VAR_0x8000.
+void UpcFacilityGiveSpread(struct ScriptContext *ctx)
+{
+    static const u8 sIvs[] = {MON_DATA_HP_IV, MON_DATA_ATK_IV, MON_DATA_DEF_IV, MON_DATA_SPEED_IV, MON_DATA_SPATK_IV, MON_DATA_SPDEF_IV};
+    static const u8 sEvs[] = {MON_DATA_HP_EV, MON_DATA_ATK_EV, MON_DATA_DEF_EV, MON_DATA_SPEED_EV, MON_DATA_SPATK_EV, MON_DATA_SPDEF_EV};
+    const u8 *from = (const u8 *)ctx->data[0];
+    struct Pokemon mon;
+    u32 i, ivs, nature;
+    u16 item;
+
+    gSpecialVar_Result = MON_CANT_GIVE;
+    if (from == NULL)
+        return;
+    nature = from[2] % NUM_NATURES;
+    ivs = T1_READ_32(from + 4);
+    CreateMon(&mon, UpcSpecies(T1_READ_16(from)), gSpecialVar_0x8000, GetMonPersonality(UpcSpecies(T1_READ_16(from)), MON_GENDER_RANDOM, nature, RANDOM_UNOWN_LETTER), OTID_STRUCT_PLAYER_ID);
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        u8 iv = ivs >> (5 * i) & 31, ev = from[8 + i];
+
+        SetMonData(&mon, sIvs[i], &iv);
+        SetMonData(&mon, sEvs[i], &ev);
+    }
+    item = UpcItem(T1_READ_16(from + 14));
+    SetMonData(&mon, MON_DATA_HELD_ITEM, &item);
+    for (i = 0; i < MAX_MON_MOVES; i++)
+        SetMonMoveSlot(&mon, UpcMove(T1_READ_16(from + 16 + 2 * i)), i);
+    if (from[25] & 1)
+    {
+        u32 shiny = TRUE;
+        SetMonData(&mon, MON_DATA_IS_SHINY, &shiny);
+    }
+    CalculateMonStats(&mon);
+    gSpecialVar_Result = GiveScriptedMonToPlayer(&mon, PARTY_SIZE);
+}
+""",
     "UpcListMenuResult": """
 // After a CFRU list menu: B gives 0xFFFF, as the hack's ListMenu did.
 void UpcListMenuResult(void)
@@ -1648,6 +1813,27 @@ def _fr_table(tree: Path, header: str, prefix: str, kind: str, count: int) -> st
 RAIDS: dict = {}            # what raids.install found, for the report
 
 
+FACILITY_SCRIPT = """@ Written by upc: the records terminal of a battle facility, in place of the hack's own screen
+UpcEventScript_FacilityRecords::
+	special UpcFacilityRecords
+	msgbox UpcText_FacilityRecords, MSGBOX_SIGN
+	return
+
+UpcText_FacilityRecords::
+	.string "Best winning streaks\\p"
+	.string "Single Battles: {STR_VAR_1}\\n"
+	.string "Double Battles: {STR_VAR_2}\\p"
+	.string "Multi Battles: {STR_VAR_3}$"
+"""
+
+
+def _include_script(tree: Path, name: str, text: str) -> None:
+    (tree / "data/scripts" / name).write_text(text)
+    ev = tree / "data/event_scripts.s"
+    if name not in ev.read_text():
+        ev.write_text(ev.read_text().rstrip("\n") + f'\n\t.include "data/scripts/{name}"\n')
+
+
 def _define_specials(tree: Path, names: list[str]) -> None:
     sp = tree / "data/specials.inc"
     text = sp.read_text()
@@ -1684,11 +1870,16 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         return raid
     body = "".join(HELPERS[n] for n in used)
     head = HELPER_HEAD
+    if "UpcFacilityGiveSpread" in used and "UpcHackNumbers" not in more:
+        body = sc.fill(sc.HELPERS["UpcHackNumbers"], rom, tree) + body          # shared with the helpers further down
+        done = {"UpcHackNumbers"}
+    else:
+        done = set()
     if "UpcFacilityPickTrainer" in used and rom is not None:
         base = sc.facility_vars(rom)
         body = re.sub(r"\b0x50C([1-4])\b", lambda m: f"{base + int(m[1]) - 1:#x}", body)
     if more:
-        body += sc.fill("".join(sc.HELPERS[n] for n in sc.order(more)), rom, tree)
+        body += sc.fill("".join(sc.HELPERS[n] for n in sc.order(more) if n not in done), rom, tree)
         head += "".join(f'#include "{h}"\n' for h in sc.INCLUDES if f'"{h}"' not in HELPER_HEAD)
         used += more
     if "UpcTrainerFromVar" in used:
@@ -1708,6 +1899,8 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
     _define_specials(tree, [n for n in used if n != "UpcAshCommon"])
     if "UpcTrainerFromVar" in used:
         _hook_trainer_var(tree)
+    if "UpcFacilityRecords" in used:
+        _include_script(tree, "upc_facility.inc", FACILITY_SCRIPT)
     if "UpcSetFollower" in used:
         _enable_npc_followers(tree)
     return used + raid

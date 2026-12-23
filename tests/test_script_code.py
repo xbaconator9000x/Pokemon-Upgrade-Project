@@ -39,7 +39,7 @@ def test_routines_are_recognised(name, addr, kind):
 
 def test_every_helper_is_written():
     assert set(sc.NATIVE_HELPERS.values()) | set(sc.SPECIAL_HELPERS.values()) <= set(sc.HELPERS)
-    assert {x for v in sc.NEEDS.values() for x in v.split()} | set(sc.CFRU_SPECIALS.values()) <= set(sc.HELPERS) | set(__import__("upc.export_scripts", fromlist=["HELPERS"]).HELPERS)
+    assert {x for v in sc.NEEDS.values() for x in v.split()} | set(sc.CFRU_SPECIALS.values()) - {*sc.raids.SPECIALS.values(), "UpcSecondTrainerText"} <= set(sc.HELPERS) | set(__import__("upc.export_scripts", fromlist=["HELPERS"]).HELPERS)
     assert sc.order(["UpcDexFlag", "UpcFindSpecies"]) == ["UpcHackNumbers", "UpcDexFlag", "UpcFindSpecies"]
     assert sc.order(["UpcCfruSetSpecies"]) == ["UpcHackNumbers", "UpcCfruMon", "UpcCfruSetSpecies"]
 

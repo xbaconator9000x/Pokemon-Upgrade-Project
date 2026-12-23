@@ -419,13 +419,15 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if nm == "NullFieldSpecial" and native.special_helper(rom, v) == "UPC_DYN_MULTI" and name == "special":
                     res.count("dyn_multichoice_option")
                     return "\t@upc-dynmulti"   # joined with its setvar/loadword by _dynamic_multichoice
-                if nm in ("NullFieldSpecial", "UnnamedSpecial") and (helper := native.special_helper(rom, v)):
+                if (nm in ("NullFieldSpecial", "UnnamedSpecial") or v in script_code.CFRU_SPECIALS) and (helper := native.special_helper(rom, v)):
                     # a slot FireRed leaves empty, filled by the hack: installed by export_scripts.install_helpers
                     res.count("special_hack_helper")
                     if helper == "UpcRaidIntro":
                         return "\tcall UpcEventScript_RaidIntro"   # data/scripts/upc_raids.inc, asks and waits by itself
-                    if helper == "UpcSecondTrainerText":
-                        return "\tcallnative UpcSecondTrainerText"        # upc.partners; it reads the `loadword 0` before it
+                    if helper in ("UpcSecondTrainerText", "UpcFacilityGiveSpread"):
+                        return "\tcallnative " + helper                    # they read the `loadword 0` before them
+                    if helper == "UpcFacilityRecords":
+                        return "\tcall UpcEventScript_FacilityRecords"
                     out_args.append(helper)
                     i += 1
                     continue
@@ -821,7 +823,7 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         if line and "\tnop @ UNMAPPED special" in line and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
             out += _screen_done(cmds, i + 2)       # nothing would ever end the wait
             i += 1
-        if line == "\tcall UpcEventScript_RaidIntro" and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+        if line in ("\tcall UpcEventScript_RaidIntro", "\tcall UpcEventScript_FacilityRecords") and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
             i += 1
         # these two FireRed specials were followed by `waitstate`; the expansion's replacements wait by themselves
         if c["name"] == "special" and "special_id" in c["args"] and specials.fr_name(c["args"]["special_id"]) in WAITS_ITSELF \

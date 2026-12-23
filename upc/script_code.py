@@ -141,7 +141,10 @@ SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_
 # CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
 CFRU_SPECIALS = {0x0F: "UpcCfruAddEv", 0x10: "UpcCfruSetIv", 0x13: "UpcCfruFriendship", 0x16: "UpcCfruSetSpecies", 0x17: "UpcCfruSetMove", 0x64: "UpcCfruSetStatus", 0xAF: "UpcCfruDismount",
                  0xB2: "UpcCfruTypeInParty", 0xCC: "UpcCfruDracoMeteor", 0x101: "UpcCfruCanFly", 0x10A: "UpcCfruCanCut", 0x10B: "UpcCfruCanSmash", 0x10C: "UpcCfruCanPush",
-                 **raids.SPECIALS, 0xAC: "UpcSecondTrainerText", 0x12C: "UpcCfruPhrase", 0x14: "UpcCfruSetBall", 0x46: "UpcTimerStart", 0x47: "UpcTimerHalt", 0x48: "UpcTimerResume",
+                 **raids.SPECIALS, 0xAC: "UpcSecondTrainerText", 0x55: "UpcFacilityStreakStep", 0x56: "UpcFacilityPoints", 0x57: "UpcFacilityRecords",
+                 0x67: "UpcFacilityRandomTeam", 0x68: "UpcFacilityGiveSpecies", 0x69: "UpcFacilityGiveRandom", 0x6A: "UpcFacilityGiveSpread", 0x6E: "UpcFacilityNoRecord",
+                 0xEA: "UpcFacilityNoRecord", 0x70: "UpcFacilityMineRules", 0x58: "UpcCfruSwarm", 0x75: "UpcCfruMeasure", 0x76: "UpcCfruCompareSize", 0x9C: "UpcCfruCatchLesson",
+                 0xE2: "UpcCfruDexComplete", 0x12C: "UpcCfruPhrase", 0x14: "UpcCfruSetBall", 0x46: "UpcTimerStart", 0x47: "UpcTimerHalt", 0x48: "UpcTimerResume",
                  0x49: "UpcTimerStop", 0x4A: "UpcTimerValue", 0x4B: "UpcTimerStop", 0x4D: "UpcTimerReached", 0x4E: "UpcTimerHalt", 0x4F: "UpcTimerResume",
                  0x50: "UpcTimerToVar", 0x61: "UpcTimerFromVar", 0x52: "UpcFacilityPickTrainer", 0x53: "UpcFacilityIntroText", 0xD1: "UpcSetFollower"}
 # helpers that end by continuing the script themselves keep the script's waitstate
@@ -332,6 +335,86 @@ static u16 UNUSED UpcItem(u32 id)
 static u16 UNUSED UpcMove(u32 id)
 {
     return id < ARRAY_COUNT(sUpcHackMoves) && sUpcHackMoves[id] ? sUpcHackMoves[id] : id;
+}
+""",
+    "UpcCfruSwarm": """
+// special 0x58: today's swarm. STR_VAR_1 the place, STR_VAR_2 the Pokemon; returns the species. Half the wild Pokemon met there are it.
+static const struct { u16 section; u16 species; } sUpcSwarms[] = {/*SWARMS*/};
+
+static u32 UpcSwarmToday(void)
+{
+    RtcCalcLocalTime();
+    return (gLocalTime.days * 7 + gLocalTime.days / 7) % ARRAY_COUNT(sUpcSwarms);
+}
+
+u16 UpcCfruSwarm(void)
+{
+    u32 i = UpcSwarmToday();
+
+    if (sUpcSwarms[i].species == SPECIES_NONE)
+        return SPECIES_NONE;
+    GetMapName(gStringVar1, sUpcSwarms[i].section, 0);
+    StringCopy(gStringVar2, GetSpeciesName(sUpcSwarms[i].species));
+    return sUpcSwarms[i].species;
+}
+
+void UpcDailySwarm(u16 *species)
+{
+    u32 i = UpcSwarmToday();
+
+    if (sUpcSwarms[i].species != SPECIES_NONE && sUpcSwarms[i].section == GetCurrentRegionMapSectionId() && Random() % 100 < 50)
+        *species = sUpcSwarms[i].species;
+}
+""",
+    "UpcCfruMeasure": """
+void UpcMonSizeName(u32 species, u16 *record);
+// VAR_0x8005 names the variable that holds the record, VAR_0x8006 the species
+void UpcCfruMeasure(void)
+{
+    UpcMonSizeName(UpcSpecies(gSpecialVar_0x8006), GetVarPointer(gSpecialVar_0x8005));
+}
+""",
+    "UpcCfruCompareSize": """
+u32 UpcMonSizeCompare(u32 species, u16 *record);
+// 1 another species, 2 smaller, 3 bigger (and the new record), 4 the same
+u16 UpcCfruCompareSize(void)
+{
+    return UpcMonSizeCompare(UpcSpecies(gSpecialVar_0x8006), GetVarPointer(gSpecialVar_0x8005));
+}
+""",
+    "UpcCfruCatchLesson": """
+void UpcCatchLesson(u32 species, u32 level);
+// someone shows how to catch: species VAR_0x8004 at level VAR_0x8005
+void UpcCfruCatchLesson(void)
+{
+    UpcCatchLesson(UpcSpecies(gSpecialVar_0x8004), gSpecialVar_0x8005);
+}
+""",
+    "UpcCfruDexComplete": """
+enum { NUM_LAND_SLOTS = 12, NUM_WATER_SLOTS = 5 };
+
+static bool32 UpcAllCaught(const struct WildPokemonInfo *info, u32 count)
+{
+    u32 i;
+
+    if (info == NULL)
+        return TRUE;
+    for (i = 0; i < count; i++)
+        if (info->wildPokemon[i].species != SPECIES_NONE
+         && !GetSetPokedexFlag(SpeciesToNationalPokedexNum(info->wildPokemon[i].species), FLAG_GET_CAUGHT))
+            return FALSE;
+    return TRUE;
+}
+
+// every wild Pokemon of this place caught?
+void UpcCfruDexComplete(void)
+{
+    u32 id = GetCurrentMapWildMonHeaderId();
+
+    gSpecialVar_Result = TRUE;
+    if (id != HEADER_NONE)
+        gSpecialVar_Result = UpcAllCaught(gWildMonHeaders[id].encounterTypes[0].landMonsInfo, NUM_LAND_SLOTS)
+                          && UpcAllCaught(gWildMonHeaders[id].encounterTypes[0].waterMonsInfo, NUM_WATER_SLOTS);
 }
 """,
     "UpcDexFlag": """
@@ -973,11 +1056,11 @@ NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "Up
          "UpcTrainerPicHide": "UpcPicCommon", "UpcGlassTextOn": "UpcGlassCommon", "UpcGlassTextOff": "UpcGlassCommon", "UpcPortraitShow": "UpcPortraitCommon",
          "UpcPortraitHide": "UpcPortraitCommon", "UpcSwarmOn": "UpcHackNumbers UpcSwarmCommon", "UpcSwarmOff": "UpcSwarmCommon", "UpcNextWildShinySet": "UpcSwarmCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship", "UpcCfruSetBall")}, **{n: "UpcTimerCommon" for n in ("UpcTimerStart", "UpcTimerHalt", "UpcTimerResume", "UpcTimerValue", "UpcTimerToVar", "UpcTimerFromVar")},
          "UpcTimerStop": "UpcTimerCommon UpcTimerValue", "UpcTimerReached": "UpcTimerCommon UpcTimerValue",
-         "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
+         "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcHackNumbers" for n in ("UpcCfruMeasure", "UpcCfruCompareSize", "UpcCfruCatchLesson")}, **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
 NOT_SPECIALS = {"UpcTimerCommon", "UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcSwarmCommon", "UpcCfruMon", "UpcCfruFieldMove"}
 INCLUDES = ("battle.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
             "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h",
-            "wild_encounter.h", "metatile_behavior.h", "constants/metatile_behaviors.h", "safari_zone.h")
+            "wild_encounter.h", "metatile_behavior.h", "constants/metatile_behaviors.h", "safari_zone.h", "region_map.h", "constants/region_map_sections.h", "constants/wild_encounter.h")
 PORTRAIT_DIR = "graphics/upc_portraits"
 
 
@@ -1007,6 +1090,13 @@ def hook_shiny(tree: Path) -> bool:
 def hook_wild(tree: Path) -> bool:
     """Wild Pokemon ask the swarm and shiny switches, when the hack's scripts use them."""
     h, w, u = (Path(tree) / f"src/{n}.c" for n in ("upc_script_helpers", "wild_encounter", "script_pokemon_util"))
+    if h.exists() and w.exists() and "void UpcDailySwarm(" in h.read_text() and "UpcDailySwarm" not in w.read_text():
+        t = w.read_text()
+        a = "    CreateWildMon(wildMonInfo->wildPokemon[wildMonIndex].species, level);\n    return TRUE;\n"
+        i = t.find("bool8 TryGenerateWildMon(const struct WildPokemonInfo *wildMonInfo, enum WildPokemonArea area, u8 flags)\n{")
+        if i >= 0 and a in t[i:]:
+            w.write_text(t[:i] + "void UpcDailySwarm(u16 *species);\n" + t[i:].replace(
+                a, "    u16 upcSpecies = wildMonInfo->wildPokemon[wildMonIndex].species;\n    if (area == WILD_AREA_LAND)\n        UpcDailySwarm(&upcSpecies);\n    CreateWildMon(upcSpecies, level);\n    return TRUE;\n", 1))
     if not h.exists() or "gUpcSwarm" not in h.read_text() or not w.exists():
         return False
     t = w.read_text()
@@ -1103,8 +1193,71 @@ def _trainer_pics(rom) -> str:
     return ", ".join(out)
 
 
+def read_swarms(data: bytes) -> list[tuple[int, int]]:
+    """CFRU's gSwarmTable, [(map section, species)], through the routine of special 0x58 that names today's swarm."""
+    from .raids import _literals, _special
+    o = _special(data, 0x58)
+    for v in _literals(data, o, 0x60) if o > 0 else ():
+        a, out = v - 0x08000000, []
+        while 0x700000 < a < len(data) - 4:
+            sec, pad, sp = struct.unpack_from("<BBH", data, a)
+            if not 0x57 <= sec <= 0xC6 or pad or not 0 < sp < 0x700:
+                break
+            out.append((sec, sp))
+            a += 4
+        if len(out) >= 5:
+            return out
+    return []
+
+
+def _swarms(rom, tree: Path) -> str:
+    from .export import expansion_constants
+    from .export_maps import T, _mapsec_ids
+    from .export_text import _maps
+    sp = _maps(rom, tree)[0]
+    secs = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
+    rows = [f"{{{c}, {sp(s)}}}" for sec, s in read_swarms(rom.data) if (c := T["mapsec"].get(str(sec))) in secs and sp(s)]
+    return ", ".join(rows) or "{MAPSEC_NONE, SPECIES_NONE}"
+
+
+def hook_cfru(tree: Path) -> None:
+    """The parts of the engine the CFRU helpers reach into: Pokemon sizes for any species, the catching lesson with any Pokemon."""
+    h = Path(tree) / "src/upc_script_helpers.c"
+    code = h.read_text() if h.exists() else ""
+    p = Path(tree) / "src/pokemon_size_record.c"
+    if "UpcMonSize" in code and p.exists() and "UpcMonSizeName" not in p.read_text():
+        p.write_text(p.read_text().rstrip("\n") + """
+
+void UpcMonSizeName(u32 species, u16 *record)
+{
+    if (record != NULL)
+        GetMonSizeRecordInfo(species, record);
+}
+
+u32 UpcMonSizeCompare(u32 species, u16 *record)
+{
+    return record != NULL ? CompareMonSize(species, record) : 0;
+}
+""")
+    p = Path(tree) / "src/battle_setup.c"
+    if "UpcCatchLesson" in code and "UpcCatchLesson" not in p.read_text():
+        p.write_text(p.read_text().rstrip("\n") + """
+
+void UpcCatchLesson(u32 species, u32 level)
+{
+    CreateMaleMon(&gParties[B_TRAINER_OPPONENT_A][0], species, level);
+    LockPlayerFieldControls();
+    gMain.savedCallback = CB2_ReturnToFieldContinueScriptPlayMapMusic;
+    gBattleTypeFlags = BATTLE_TYPE_CATCH_TUTORIAL;
+    CreateBattleStartTask(B_TRANSITION_SLICE, 0);
+}
+""")
+
+
 def fill(body: str, rom, tree: Path) -> str:
     """Put the ROM's own tables where the helpers in `body` need them."""
+    if "/*SWARMS*/" in body:
+        body = body.replace("/*SWARMS*/", _swarms(rom, tree))
     if "/*FRMAPS*/" in body:
         body = body.replace("/*FRMAPS*/", _fr_maps(rom, tree))
     if "/*HACKSPECIES*/" in body:
