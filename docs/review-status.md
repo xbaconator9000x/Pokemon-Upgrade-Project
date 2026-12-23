@@ -54,3 +54,7 @@ Read in disassembly (J&J v1.2, the 23 routines with a small or logic diff):
 - `BattleSetup_GetBattleTowerBattleTransition`: a load narrowed from 16 to 8 bits (data width only).
 
 Hook targets were scanned for the vanilla functions and RAM they refer to (`tools/hook_sig.py`, results stored in each register entry as `calls`, `ram`, `target`); clusters are in `docs/review-clusters.md`. Names with +0x offsets are literal words that happen to fall inside a vanilla routine, so treat them as pointers, not calls.
+
+## J&J v1.2 patcher (supplied by Wade)
+
+The official patcher page ships the QoL pack as byte runs on top of the official v1.2 ROM (English CRC 847da691). Layers: `qol` (4303 runs, 738 KB), `jessie` (Play as Jessie, 3208 runs) and `signs` (translated station signs). Its own description of the QoL pack: "Hard mode, TM and item changes, Exp. All and the rest of the QoL list". That confirms the difficulty mode found in the code (marker 0x4A31 at SaveBlock1+0x11FA, helper at 0xFD1000, 'CMJJ' override word) is a shipped feature, not an accident. Patched ROMs rebuilt from the layers: `jj_qol_v12_patcher.gba` (QoL only) and `jj_qol_v12_patcher_jessie.gba` (QoL plus Jessie). The helper, the 'CMJJ' words (0xFD1038, 0xFD1074) and the 0x4A31 compares are present in them too, so the RC125 findings carry over.
