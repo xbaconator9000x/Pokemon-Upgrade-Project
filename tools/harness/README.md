@@ -49,3 +49,8 @@ What it has found so far, all of them converter faults that affected more than o
 - new maps all went in one group, and a map's number in its group is a signed byte;
 - warps to the maps the expansion renames (`_FRLG`) went nowhere;
 - the families of Pumpkaboo and Wishiwashi were switched off as unused, because their constants have other names.
+- 119 trainers FireRed never uses are left out of the expansion, and they are the first ones hacks fill in: 46 to 98 battles a hack
+  were against nobody. The numbers are now added, and trainer flags follow the new order in scripts, maps and converted saves;
+- people drawn in the four sprite slots FireRed never uses all looked like the same boy;
+- FireRed's `pokemartdecoration` is an ordinary shop, and crashed as a decoration shop;
+- `walk_slower` and nine other movements were dropped, which left characters a tile short.
