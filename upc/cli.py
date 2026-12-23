@@ -237,6 +237,9 @@ def cmd_export(a: argparse.Namespace) -> int:
     if a.music:  # last: cries are only carried when they fit beside everything else
         if not getattr(a, "no_cries", False):
             step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
+        if not dry:
+            from . import prune_tables
+            step("prune_tables", lambda: prune_tables.apply(tree))
         if getattr(a, "prune_sound", False) and not dry:
             from . import prune_sound
             step("prune_sound", lambda: prune_sound.apply(tree))
