@@ -271,3 +271,23 @@ def test_a_neighbour_past_the_edge_is_left_out():
         assert not x._never_meets(m, {"group": 3, "map": 70, "direction": 2, "offset": -10})
     finally:
         x.SIZES.clear()
+
+
+def test_text_is_read_where_the_hack_points_not_where_it_used_to_be():
+    from upc import resolve_strings as r
+    enc = lambda s: bytes(0xFE if c == "\n" else 0xBB + ord(c) - 65 for c in s) + b"\xff"
+    ptr = lambda o: (0x08000000 + o).to_bytes(4, "little")
+    base = bytearray(0x400)
+    base[0x100:0x107] = enc("YES\nNO")
+    base[0x20:0x2C] = b"\x01\x02\x03\x04" + ptr(0x100) + b"\x05\x06\x07\x08"
+    hack = bytearray(base)
+    hack[0x100:0x107] = enc("SI\nNO") + b"\xff"          # a leftover translation, no longer pointed at
+    hack[0x200:0x208] = enc("YEP\nNO")
+    hack[0x24:0x28] = ptr(0x200)
+    m = "                0x0000000008000100                gText_YesNo\n"
+    assert [c["new"] for c in r.changed_strings(bytes(hack), bytes(base), m)] == ["YEP\\nNO"]
+    hack[0x24:0x28] = ptr(0x100)                            # still pointed at: the text in place counts
+    assert [c["new"] for c in r.changed_strings(bytes(hack), bytes(base), m)] == ["SI\\nNO"]
+    hack[0x20:0x24] = hack[0x28:0x2C] = b"\0\0\0\0"        # everything around the pointer replaced: it may be anything
+    hack[0x24:0x28] = ptr(0x200)
+    assert r._followed(bytes(base), bytes(hack), 0x100, [0x24]) is None

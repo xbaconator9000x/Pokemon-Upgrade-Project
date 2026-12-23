@@ -1,4 +1,4 @@
-"""Third resolver: text the hack changed in place.
+"""Third resolver: text the hack changed, in place or by pointing somewhere else.
 
 A hack that translates or rewrites the game's own wording (the save prompt, the main menu, battle messages) overwrites the
 string where the original has it. The decomp's linker map names those strings (gText_..., sText_...), and the expansion keeps
@@ -50,14 +50,69 @@ def _moved(base: bytes, hack: bytes, off: int) -> bytes | None:
     return next(iter(seen)) if len(seen) == 1 else None
 
 
+# Entries of the party menu's list of messages that the Complete FireRed Upgrade gave to messages of its own (fusing, moving)
+_REUSED = {"gText_CutATreeOrGrass", "gText_LightUpDarkness"}
+_VARS = re.compile(r"\{(?:STR_VAR_\d|B_\w+|DYNAMIC \d+)\}")
+_KANA = re.compile("[\u3040-\u30ff]")
+
+
+def _references(base: bytes, offs: set[int]) -> dict[int, list[int]]:
+    """Every aligned word of the vanilla ROM that points at one of these strings."""
+    out: dict[int, list[int]] = {}
+    words = memoryview(base[:len(base) & ~3]).cast("I")
+    for i, v in enumerate(words):
+        if v - 0x08000000 in offs:
+            out.setdefault(v - 0x08000000, []).append(i * 4)
+    return out
+
+
+def _is_code(v: int) -> bool:
+    return bool(v & 1) and 0x08000000 < v < 0x0A000000
+
+
+def _followed(base: bytes, hack: bytes, off: int, refs: list[int], name: str = "") -> bytes | None:
+    """The text a hack shows in a string's place when nothing in the hack points at the old spot any more. What is still
+    written there is a leftover. None when it cannot be told for sure, and when the entry now does something else."""
+    w = lambda d, i: int.from_bytes(d[i:i + 4], "little")
+    old = 0x08000000 + off
+    if not refs or name in _REUSED or any(w(hack, i) == old for i in refs):
+        return None
+    seen: set[bytes] = set()
+    for i in refs:
+        v = w(hack, i)
+        if not 0x08000000 <= v < 0x08000000 + len(hack):
+            continue
+        if hack[i - 4:i] != base[i - 4:i] and hack[i + 4:i + 8] != base[i + 4:i + 8]:
+            continue  # the code around it was replaced too, so the word may be anything
+        if _is_code(w(base, i + 4)) and w(hack, i + 4) != w(base, i + 4):
+            return None  # a menu entry (text, routine) whose routine is another one now
+        h = _bytes_at(hack, v - 0x08000000)
+        if h and len(h) > 1:
+            seen.add(h)
+    if len(seen) != 1:
+        return None
+    h = next(iter(seen))
+    new, bad = text.to_source(h)
+    was, _ = text.to_source(_bytes_at(base, off) or b"\xff")
+    if bad or (_KANA.search(new) and not _KANA.search(was)) or set(_VARS.findall(new)) - set(_VARS.findall(was)):
+        return None
+    return h
+
+
 def changed_strings(hack: bytes, base: bytes, map_text: str) -> list[dict]:
-    """Strings that differ in place. A hack string that is empty or erased (moved elsewhere) is not reported."""
+    """Strings the hack words differently, in place or at the new address its pointers lead to. A string that is empty or erased
+    and cannot be followed is not reported."""
     out = []
-    for off, name in string_symbols(map_text):
+    syms = string_symbols(map_text)
+    refs = _references(base, {o for o, _ in syms})
+    for off, name in syms:
         if off + 2 > min(len(base), len(hack)):
             continue
         b, h = _bytes_at(base, off), _bytes_at(hack, off)
-        if not b or b == h:
+        if not b:
+            continue
+        h = _followed(base, hack, off, refs.get(off, []), name) or h
+        if b == h:
             continue
         if not h or len(h) < 2 or h[0] == 0xFF:
             h = _moved(base, hack, off)  # the hack erased it and repointed the references
