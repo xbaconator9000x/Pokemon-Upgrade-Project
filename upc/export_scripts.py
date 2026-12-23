@@ -1849,6 +1849,9 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
     text_all = "".join(f.read_text(errors="ignore")
                        for f in list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("*.inc")))
     from . import script_code as sc
+    if "UpcEventScript_FacilityRecords" in text_all:
+        _include_script(tree, "upc_facility.inc", FACILITY_SCRIPT)
+        text_all += FACILITY_SCRIPT
     used = [n for n in HELPERS if n in text_all]
     more = [n for n in sc.HELPERS if n not in sc.NOT_SPECIALS and re.search(rf"\b{n}\b", text_all)] if rom is not None else []
     if rom is not None and "gUpcFrRam" in text_all and "UpcRefreshRam" not in more:
@@ -1899,8 +1902,6 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
     _define_specials(tree, [n for n in used if n != "UpcAshCommon"])
     if "UpcTrainerFromVar" in used:
         _hook_trainer_var(tree)
-    if "UpcFacilityRecords" in used:
-        _include_script(tree, "upc_facility.inc", FACILITY_SCRIPT)
     if "UpcSetFollower" in used:
         _enable_npc_followers(tree)
     return used + raid
