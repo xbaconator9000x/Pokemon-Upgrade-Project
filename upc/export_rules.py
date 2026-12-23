@@ -652,3 +652,77 @@ def export_bag_capacity(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if not dry_run:
             path.write_text(src)
     return rep
+
+
+# ---- Modern-mode TM prices (J&J QoL: a 50 entry price table used instead of the items' own price) -------------------
+ITEM_GET_PRICE = 0x9A900     # FireRed 1.0 ItemId_GetPrice
+TM_MOVES_TABLE = 0x45A5A4    # FireRed 1.0 sTMHMMoves: TM01-TM50 then HM01-HM08
+
+
+def read_tm_prices(data: bytes) -> list[int] | None:
+    """The 50 prices a hack's ItemId_GetPrice takes for TM01-TM50 from a table, or None.
+
+    Follows the hook, requires `cmp r1,#0x31` on (item - 0x121), then takes the first literal pointing at 50 plausible prices."""
+    pos = _follow_hook(data, ITEM_GET_PRICE)
+    if pos == ITEM_GET_PRICE:
+        return None
+    window = data[pos:pos + 0x140]
+    if b"\x31\x29" not in window:                      # cmp r1, #0x31
+        return None
+    for o in range(pos, pos + 0x140, 4):
+        v = int.from_bytes(data[o:o + 4], "little")
+        t = v - 0x08000000
+        if 0 < t < len(data) - 100 and t % 2 == 0 and v >> 24 == 8:
+            prices = [int.from_bytes(data[t + 2 * k:t + 2 * k + 2], "little") for k in range(50)]
+            if all(100 <= p <= 60000 and p % 100 == 0 for p in prices):
+                return prices
+    return None
+
+
+def export_modern_tm_prices(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """In Modern mode a TM costs what the hack's table says (Classic keeps the item's own price)."""
+    tree = Path(tree)
+    rep: dict = {"difference_counts": {}}
+    prices = read_tm_prices(rom.data)
+    if not prices:
+        return rep
+    menu = tree / "src/upc_battle_mode_menu.c"
+    item_c = tree / "src/item.c"
+    if not menu.exists() or not item_c.exists():
+        rep["skipped"] = "no Battle Mode menu to key the prices on"
+        return rep
+    flag = re.search(r"#define UPC_FLAG_CLASSIC_MODE (\w+)", menu.read_text())
+    from .export import TABLES
+    moves = TABLES["moves"]
+    tms_h = (tree / "include/constants/tms_hms.h").read_text() if (tree / "include/constants/tms_hms.h").exists() else ""
+    known = set(re.findall(r"\bF\((\w+)\)", tms_h))
+    rows = []
+    for i, p in enumerate(prices):
+        mv = int.from_bytes(rom.data[TM_MOVES_TABLE + 2 * i:TM_MOVES_TABLE + 2 * i + 2], "little")
+        name = moves.get(str(mv), "")[5:]
+        if name in known:
+            rows.append((f"ITEM_TM_{name}", p))
+    src = item_c.read_text()
+    if not flag or "UpcModernTmPrice" in src or not rows:
+        rep["skipped"] = "already applied" if "UpcModernTmPrice" in src else "no TM items matched"
+        return rep
+    table = "".join(f"    {{ {n}, {p} }},\n" for n, p in rows)
+    helper = (
+        "// UPC: Modern mode TM prices from the hack's table (Classic keeps the item's own price)\n"
+        "static const struct { u16 item; u16 price; } sUpcModernTmPrices[] =\n{\n" + table + "};\n\n"
+        "static u32 UpcModernTmPrice(enum Item itemId, u32 price)\n{\n    u32 i;\n\n"
+        f"    if (FlagGet({flag.group(1)}))\n        return price;\n"
+        "    for (i = 0; i < ARRAY_COUNT(sUpcModernTmPrices); i++)\n"
+        "        if (sUpcModernTmPrices[i].item == itemId)\n            return sUpcModernTmPrices[i].price;\n    return price;\n}\n\n")
+    new, n = re.subn(r"u32 GetItemPrice\(enum Item itemId\)\n\{\n    return gItemsInfo\[SanitizeItemId\(itemId\)\]\.price;\n\}",
+                     lambda m: helper + "u32 GetItemPrice(enum Item itemId)\n{\n    return UpcModernTmPrice(itemId, gItemsInfo[SanitizeItemId(itemId)].price);\n}", src, count=1)
+    if not n:
+        rep["skipped"] = "GetItemPrice not in the expected form"
+        return rep
+    rep["tm_prices"] = len(rows)
+    rep["difference_counts"]["modern_tm_prices"] = len(rows)
+    if "event_data.h" not in new:
+        new = new.replace('#include "global.h"\n', '#include "global.h"\n#include "event_data.h"\n', 1)
+    if not dry_run:
+        item_c.write_text(new)
+    return rep

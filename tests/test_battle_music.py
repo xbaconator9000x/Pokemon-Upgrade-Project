@@ -68,3 +68,21 @@ def test_bag_capacity_clamps_to_saveblock1(tmp_path):
     rep = r.export_bag_capacity(Rom(p.read_bytes()), tmp_path)
     assert rep["pockets"] == {"BAG_ITEMS_COUNT": 84}
     assert rep["clamped_to_fit_saveblock1"]["BAG_ITEMS_COUNT"] == {"hack": 250, "port": 84}
+
+
+def test_modern_tm_prices(tmp_path):
+    import shutil
+    from upc import export_rules as r
+    from upc.rom import Rom
+    p = Path("/home/claude/rom/jj_qol_v12_patcher.gba")
+    cache = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+    if not p.exists() or not cache.exists():
+        pytest.skip("no ROM or expansion cache")
+    d = p.read_bytes()
+    assert r.read_tm_prices(d)[:3] == [6000, 7000, 6000]
+    assert r.read_tm_prices(Path("/home/claude/rom/fr10.gba").read_bytes()) is None
+    for f in ["src/item.c", "include/constants/tms_hms.h"]:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(cache / f, tmp_path / f)
+    (tmp_path / "src/upc_battle_mode_menu.c").write_text("#define UPC_FLAG_CLASSIC_MODE FLAG_UNUSED_X\n")
+    assert r.export_modern_tm_prices(Rom(d), tmp_path)["tm_prices"] == 50
