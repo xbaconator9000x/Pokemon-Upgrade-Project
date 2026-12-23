@@ -521,7 +521,7 @@ def layout_by_id(rom: Rom, maps: dict, lid: int) -> dict | None:
     gMapLayouts is found from the maps: their headers give both the number and the layout."""
     if "layout_table" not in maps:
         votes: dict[int, int] = {}
-        pairs = {m["layout_id"]: m["layout_offset"] for m in maps["maps"] if m["layout_offset"] is not None and m["layout_id"]}
+        pairs = {m["layout_id"]: m["layout_offset"] for m in maps["maps"] if m.get("layout_offset") is not None and m.get("layout_id")}
         for i in sorted(pairs)[::max(1, len(pairs) // 12)]:
             want, at = (pairs[i] + 0x08000000).to_bytes(4, "little"), -1
             while (at := rom.data.find(want, at + 1)) >= 0:

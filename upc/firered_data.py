@@ -199,6 +199,13 @@ def read_tutors(rom: Rom) -> tuple[list[int], dict[int, list[int]]]:
     if w := machines(rom):
         moves = [rom.u16(w["tutor_moves"] + 2 * i) for i in range(w["tutors"])]
         return moves, _rows(rom, w["tutor_learn"], w["tutor_row"], moves)
+    if rom.revision == 0 and rom.raw(0x120BA8, 8) == bytes.fromhex("40000149405a7047") and rom.raw(0x120BE8, 6) == bytes.fromhex("074a0732d208"):
+        # Hex Maniac Advance's expandable tutors: as many moves as the count beside the code says, a species' row in bytes
+        at, learn, n = rom.ptr_at(0x120BB0), rom.ptr_at(0x120C04), rom.u32(0x120C08)
+        if at is not None and learn is not None and 0 < n <= 256:
+            moves = [rom.u16(at + 2 * i) for i in range(n)]
+            rom.ledger.claim(at, 2 * n, "tutor_moves")
+            return moves, _rows(rom, learn, (n + 7) // 8, moves)
     mo = anchor_vote(rom, [(struct.pack("<5H", *TUTOR_SIG), 0), (struct.pack("<5H", 68, 69, 102, 118, 135), 10)], "tutor move list")
     moves = [rom.u16(mo + 2 * i) for i in range(NUM_TUTORS)]
     lo = anchor_vote(rom, [(struct.pack("<4H", 0, TUTOR_MASK, TUTOR_MASK, TUTOR_MASK), 0),

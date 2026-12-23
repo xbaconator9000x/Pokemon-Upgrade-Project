@@ -171,3 +171,8 @@ def test_every_firered_movement_becomes_a_step():
 def test_maps_the_expansion_names_differently_are_still_reached():
     from upc import translate
     assert translate._MAP_NAMES["2.59"] == "MAP_NAVEL_ROCK_HARBOR_FRLG" and translate._MAP_NAMES["1.39"] == "MAP_VICTORY_ROAD_1F_FRLG"
+
+
+def test_expandable_tutors_are_read():
+    moves, learn = fd.read_tutors(rom("ghostgrey"))
+    assert len(moves) == 35 and moves[5:8] == [7, 8, 9] and learn[1] and max(learn) > 300
