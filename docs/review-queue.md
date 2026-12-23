@@ -22,3 +22,6 @@ Order: J&J v1.2, J&J QoL, Rocket, Odyssey, Unbound. Cluster lists: `docs/review-
 - [ ] Unbound (537): start with the 49 gaps, then the 115 that were sorted by name only
 
 - [x] Bag capacity: exporter `bag_capacity` raises the pockets to at least FireRed's 42/30/13/58/43 and to the hack's own (QoL 250 via SetBagPocketsPointers immediates, Odyssey 400, Unbound table at its pocket copy 450/75/50/128/75). Open: check SaveBlock1 size and the save converter for the larger pockets.
+
+- Note: Unbound's 'level cap' label on CreateBoxMon, PokemonUseItemEffects and the other 'level cap' gaps came from name matching and is wrong for CreateBoxMon (decoded: CFRU CreateBoxMon). The rest of the Unbound gap labels need the same decode before they can be trusted.
+- [x] QoL difficulty mode gate (17 sites) found; the rewritten bodies at 0xF548D5-0xF56121 still need a vanilla diff.
