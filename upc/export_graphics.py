@@ -113,6 +113,7 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if n and n != "SPECIES_NONE" and (sid in species_names.RENUMBERED or not 252 <= sid <= 276):  # the old Unown placeholder slots have no species of their own
             by_name.setdefault(al.get(n, n), g)          # a female that only looks different has the number of a species of its own in some hacks
     seen = set()
+    taken: dict[str, str] = {}      # some forms use the plain Pokemon's picture in the expansion (the starter Pikachu): the first one owns the file
     for name, g in by_name.items():
         if name not in paths:
             rep["not_in_tree"].append(name)
@@ -144,6 +145,10 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                     cur, want = _tiles_of(tree, rel), g[kind]
                     if cur is not None and kind == "front":
                         cur = cur[:firered_gfx.PIC_SIZE]
+                if taken.setdefault(rel, name) != name:
+                    if cur != want and kind != "footprint" and name not in rep.setdefault("shows_the_plain_picture", []):
+                        rep["shows_the_plain_picture"].append(name)
+                    continue
                 if cur == want:
                     continue
                 if name not in diff.setdefault(kind, []):
