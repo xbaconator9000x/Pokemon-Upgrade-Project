@@ -239,7 +239,7 @@ def find_flag(tree: Path) -> str | None:
     words: dict[str, int] = {}
     for d in ("src", "include", "data"):
         for f in (tree / d).rglob("*") if (tree / d).exists() else []:
-            if f.suffix in (".c", ".h", ".inc", ".s", ".json", ".pory") and f.name != "upc_battle_mode_menu.c":
+            if f.suffix in (".c", ".h", ".inc", ".s", ".json", ".pory") and f.name not in ("upc_battle_mode_menu.c", "upc_relinked.c"):          # the second lists every flag
                 for w in re.findall(r"\bFLAG_(?:UNUSED_\w+|0x8[A-F][0-9A-F]\b)|(?<=flag )0x8[A-Fa-f][0-9A-Fa-f]\b", f.read_text(errors="ignore"), re.M):
                     w = w if w.startswith("FLAG_") else "FLAG_0x" + w[2:].upper()
                     words[w] = words.get(w, 0) + 1
