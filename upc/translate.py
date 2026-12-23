@@ -823,6 +823,8 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         if line and "\tnop @ UNMAPPED special" in line and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
             out += _screen_done(cmds, i + 2)       # nothing would ever end the wait
             i += 1
+        if line == "\tspecial UpcFacilityChooseParty" and "\tcall UpcEventScript_RaidIntro" in out:
+            out[-1] = "\tspecial UpcRaidChooseParty"          # no Battle Tower rules in a den
         if line in ("\tcall UpcEventScript_RaidIntro", "\tcall UpcEventScript_FacilityRecords") and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
             i += 1
         # these two FireRed specials were followed by `waitstate`; the expansion's replacements wait by themselves

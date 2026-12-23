@@ -304,12 +304,15 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"interface: left alone: {s}")
     print(f"interface: {ires['assets']} assets located ({len(ires['not_located'])} not), {ires['changed']} changed by the hack, "
           f"{len(ires['written'])} files {'would change' if a.dry_run else 'written'}, {len(ires['unchanged'])} already match, {len(ires['skipped'])} left alone")
+    walls = resolve_interface.resolve_wallpapers(hack, base, Path(a.tree), decomp, a.dry_run)
+    print(f"interface: {walls['written']} of 16 PC box wallpapers" + (f", not {', '.join(walls['left'])}" if walls.get("left") else "")
+          + (f" ({walls['note']})" if walls.get("note") else ""))
     from . import resolve_boot
     for d in resolve_boot.apply(hack, base, Path(a.map).read_text(), Path(a.tree), decomp, a.dry_run):
         print(f"start up: {d}")
     if a.report:
         import json
-        Path(a.report).write_text(json.dumps({"interface": ires, "title_screen": rep}, indent=1))
+        Path(a.report).write_text(json.dumps({"interface": ires, "wallpapers": walls, "title_screen": rep}, indent=1))
     from . import resolve_newgame, hack_fixes
     found = resolve_newgame.analyse(hack, base, Path(a.map).read_text())
     res = resolve_newgame.apply(Path(a.tree), found, a.dry_run)

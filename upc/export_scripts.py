@@ -1224,6 +1224,15 @@ void UpcFacilityChooseParty(void)
     ChoosePartyForBattleFrontier();
 }
 
+// A raid takes any three, legendary or not
+void UpcRaidChooseParty(void)
+{
+    VarSet(VAR_FRONTIER_FACILITY, FACILITY_MULTI_OR_EREADER);
+    gSpecialVar_0x8004 = FRONTIER_LVL_OPEN;
+    gSpecialVar_0x8005 = MULTI_PARTY_SIZE;
+    ChoosePartyForBattleFrontier();
+}
+
 // VAR_0x8000: 0 one more win (UpcFacilityLost has counted it), 1 the streak is over
 void UpcFacilityStreakStep(void)
 {
@@ -1366,6 +1375,7 @@ void UpcFacilityReduceParty(void)
     "UpcFacilityBattle": "",
     "UpcFacilityLost": "",
     "UpcFacilityChooseParty": "",
+    "UpcRaidChooseParty": "",
     "UpcFacilityBpAmount": "",
     "UpcFacilityOfferPartner": "",
     "UpcFacilityTakePartner": "",

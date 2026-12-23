@@ -42,3 +42,21 @@ def test_the_variables_come_from_the_scripts():
 def test_a_partner_picked_by_code():
     text = "\tcallnative UpcNative_09ECA490__s8005\n\tcopyvar 0x50BF, VAR_0x8000\n\tsetvar 0x50C0, 8\n"
     assert partners.picked(text, 0x50BE, _rom("unbound")) == {326: 8, 327: 8, 328: 8}
+
+
+def test_partner_team_is_put_in_and_taken_out(tmp_path):
+    from upc import partners
+    (tmp_path / "src").mkdir(); (tmp_path / "include").mkdir()
+    (tmp_path / "src/battle_main.c").write_text('#include "global.h"\nstatic void ReturnFromBattleToOverworld(void)\n{\n    X();\n}\n')
+    (tmp_path / "src/upc_raids.c").write_text('#include "global.h"\n        FillPartnerParty(gPartnerTrainerId);\n')
+    assert partners.team(tmp_path) == [] and partners.team(tmp_path) == []
+    raid = (tmp_path / "src/upc_raids.c").read_text()
+    assert raid.count("UpcPartnerTeamIn();") == 1 and raid.index("UpcPartnerTeamIn();") < raid.index("FillPartnerParty(")
+    assert (tmp_path / "src/battle_main.c").read_text().count("UpcPartnerTeamOut();") == 1
+
+
+def test_a_screen_of_another_drawing_is_left_alone():
+    from upc.resolve_interface import _same_screen
+    was = bytes(range(200)) * 2
+    assert _same_screen(was, was) and _same_screen(was[:300] + bytes(100), was)
+    assert not _same_screen(was + was, was) and not _same_screen(bytes(400), was)

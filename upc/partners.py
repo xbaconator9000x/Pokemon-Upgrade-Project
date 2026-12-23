@@ -85,6 +85,95 @@ u32 UpcTagPartner(void);
 """
 
 
+TEAM = """// Written by upc.partners: next to a partner the player fights with three Pokemon, the ones chosen beforehand or the first three that can.
+// The others wait outside and everyone is back in place after the battle.
+#include "global.h"
+#include "battle.h"
+#include "malloc.h"
+#include "party_menu.h"
+#include "pokemon.h"
+#include "upc_partner_team.h"
+
+struct PartnerTeam
+{
+    u8 places[MULTI_PARTY_SIZE];    // where the three belong, from 1
+    struct Pokemon others[PARTY_SIZE];
+};
+
+static EWRAM_DATA struct PartnerTeam *sTeam = NULL;
+
+void UpcPartnerTeamIn(void)
+{
+    struct Pokemon *party = gParties[B_TRAINER_PLAYER];
+    struct Pokemon three[MULTI_PARTY_SIZE];
+    u8 places[MULTI_PARTY_SIZE] = {0};
+    u32 i, n = 0, count = CalculatePlayerPartyCount();
+
+    for (i = 0; i < MULTI_PARTY_SIZE && gSelectedOrderFromParty[i] != 0; i++)
+        places[n++] = gSelectedOrderFromParty[i];
+    memset(gSelectedOrderFromParty, 0, sizeof(gSelectedOrderFromParty));
+    for (i = 0; i < n; i++)
+        if (places[i] > count)      // the script has already reduced the party to them
+            return;
+    if (n == 0 && count <= MULTI_PARTY_SIZE)
+        return;
+    if (n == 0)
+    {
+        for (i = 0; i < count && n < MULTI_PARTY_SIZE; i++)
+            if (GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG && GetMonData(&party[i], MON_DATA_HP) != 0)
+                places[n++] = i + 1;
+    }
+    if (n == 0 || sTeam != NULL || (sTeam = AllocZeroed(sizeof(*sTeam))) == NULL)
+        return;
+    memset(three, 0, sizeof(three));
+    memcpy(sTeam->others, party, sizeof(sTeam->others));
+    memcpy(sTeam->places, places, sizeof(places));
+    for (i = 0; i < n; i++)
+        three[i] = party[places[i] - 1];
+    ZeroPlayerPartyMons();
+    memcpy(party, three, sizeof(three));
+    CalculatePlayerPartyCount();
+}
+
+void UpcPartnerTeamOut(void)
+{
+    struct Pokemon *party = gParties[B_TRAINER_PLAYER];
+    u32 i;
+
+    if (sTeam == NULL)
+        return;
+    for (i = 0; i < MULTI_PARTY_SIZE; i++)
+        if (sTeam->places[i] != 0)
+            sTeam->others[sTeam->places[i] - 1] = party[i];
+    memcpy(party, sTeam->others, sizeof(sTeam->others));
+    TRY_FREE_AND_SET_NULL(sTeam);
+    CalculatePlayerPartyCount();
+}
+"""
+
+
+def team(tree: Path) -> list[str]:
+    """Install the three-Pokemon rule: into the party when a partner's party is made, out of it when the battle is over."""
+    tree = Path(tree)
+    (tree / "src/upc_partner_team.c").write_text(TEAM)
+    (tree / "include/upc_partner_team.h").write_text("#ifndef GUARD_UPC_PARTNER_TEAM_H\n#define GUARD_UPC_PARTNER_TEAM_H\n\nvoid UpcPartnerTeamIn(void);\n"
+                                                     "void UpcPartnerTeamOut(void);\n\n#endif // GUARD_UPC_PARTNER_TEAM_H\n")
+    p = tree / "src/battle_main.c"
+    t = p.read_text()
+    if "UpcPartnerTeamOut" not in t:
+        a = "static void ReturnFromBattleToOverworld(void)\n{\n"
+        if a not in t:
+            return ["src/battle_main.c"]
+        t = t.replace(a, a + "    UpcPartnerTeamOut();\n", 1).replace('#include "global.h"\n', '#include "global.h"\n#include "upc_partner_team.h"\n', 1)
+        p.write_text(t)
+    for name in ("src/upc_partners.c", "src/upc_raids.c"):
+        p = tree / name
+        if p.exists() and "UpcPartnerTeamIn" not in (t := p.read_text()):
+            call = "        FillPartnerParty(gPartnerTrainerId);\n"
+            p.write_text(t.replace(call, "        UpcPartnerTeamIn();\n" + call).replace('#include "global.h"\n', '#include "global.h"\n#include "upc_partner_team.h"\n', 1))
+    return []
+
+
 def _scripts(tree: Path) -> str:
     return "\n".join(p.read_text(errors="replace") for p in [*sorted((tree / "data/maps").glob("*/scripts.inc")), *sorted((tree / "data/scripts").glob("upc_*.inc"))])
 
@@ -135,7 +224,7 @@ def install(tree: Path, rom) -> dict:
     text = _scripts(tree)
     got = variables(text, flags["TWO_OPPONENTS"]) if "TWO_OPPONENTS" in flags else None
     if not got and "UpcSecondTrainerText" not in text:
-        return {"skipped": "no such battles in the scripts"}
+        return {"skipped": "no such battles in the scripts", **({"failed": bad} if (tree / "src/upc_raids.c").exists() and (bad := team(tree)) else {})}
     var, seconds, partners = got or (0x5010, set(), {})         # CFRU's published number
     partners = {**picked(text, var, rom.data), **partners}
     rep: dict = {"second_opponents": [], "partners": []}
@@ -196,4 +285,6 @@ def install(tree: Path, rom) -> dict:
         a = "    else if (FlagGet(UPC_RAID_DOUBLE) && able >= 2)\n"
         t = t.replace(a, "    else if (UpcTagPartner() != 0)\n    {\n        type = BATTLE_TYPE_DOUBLE | BATTLE_TYPE_MULTI | BATTLE_TYPE_INGAME_PARTNER;\n    }\n" + a, 1)
         r.write_text(t.replace('#include "upc_raids.h"\n', '#include "upc_partners.h"\n#include "upc_raids.h"\n', 1))
+    if bad := team(tree):
+        rep["failed"] = bad
     return rep

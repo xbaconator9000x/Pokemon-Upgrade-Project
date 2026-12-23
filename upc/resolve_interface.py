@@ -22,7 +22,7 @@ from . import codediff
 from .export_tilesets import _chunk, lz77_decompress, png_palette, read_png
 
 # art that another exporter or resolver carries
-OTHER_OWNERS = ("graphics/pokemon/", "graphics/trainers/", "graphics/items/icons/", "graphics/items/icon_palettes/",
+OTHER_OWNERS = ("graphics/pokemon/", "graphics/pokemon_storage/wallpapers/", "graphics/trainers/", "graphics/items/icons/", "graphics/items/icon_palettes/",
                 "graphics/object_events/", "graphics/title_screen/", "graphics/title_screen_frlg/",
                 # the healthbox pieces are an atlas the hack's own battle code assembles; the expansion assembles its own layout, so
                 # the hack's art lands in the wrong tiles (broken frame, as seen on Unbound). Left as the expansion draws them.
@@ -356,6 +356,18 @@ def _rank(rel: str, a: dict, named: str | None) -> tuple:
             theirs.stem == mine.stem, "frlg" in rel or "firered" in rel or "leafgreen" in rel)
 
 
+ANOTHER = " belongs to another screen in the expansion"
+
+
+def _same_screen(have: bytes, was: bytes) -> bool:
+    """Is the expansion's tilemap of that name FireRed's, give or take some cells? Emerald's summary screen has a page_info.bin too, of
+    another size and for another set of tiles; the hack's map written over it shows noise."""
+    if len(have) != len(was):
+        return False
+    cells = len(was) // 2
+    return sum(have[i:i + 2] == was[i:i + 2] for i in range(0, 2 * cells, 2)) * 2 >= cells
+
+
 def choose(tree: Tree, a: dict) -> tuple[str | None, tuple[int, int], str]:
     """(file, metatile layout, how it was found) for a changed asset; (None, _, reason) when it cannot be decided."""
     named = tree.source(tree.symbols.get(a["symbol"] or ""), a["kind"])
@@ -368,7 +380,13 @@ def choose(tree: Tree, a: dict) -> tuple[str | None, tuple[int, int], str]:
         return ranked[0], found[ranked[0]], "content"
     # the expansion has redrawn it (or it is too plain to search for): go by name
     path = tree.source(a["source"] or a["path"], a["kind"])
-    for rel, how in ((named, "symbol"), (path, "path")):
+    # the expansion keeps FireRed's own version of a shared screen in an `frlg` folder
+    frlg = next((r for r in (str(p) for q in (named, path) if q for p in
+                             (Path(q).parent / "frlg" / Path(q).name, Path(q).parent.with_name(Path(q).parent.name + "_frlg") / Path(q).name))
+                 if r in tree.files), None)
+    for rel, how in ((frlg, "frlg folder"), (named, "symbol"), (path, "path")):
+        if rel and a["kind"] == "map" and not _same_screen(tree.files[rel].read_bytes(), a["data"]):
+            return None, (1, 1), f"{rel}{ANOTHER}"
         if rel:
             return rel, (1, 1), how
     return None, (1, 1), "no counterpart in the expansion"
@@ -398,8 +416,12 @@ def resolve_interface(hack: bytes, base: bytes, map_text: str, tree_root: Path, 
         return rep
     tree = Tree(tree_root)
     plans: dict[tuple[str, str], list] = {}
-    for a in changed:
-        rel, layout, how = choose(tree, a)
+    chosen = [(a, *choose(tree, a)) for a in changed]
+    # a screen is a tilemap, its tiles and its colours: when the expansion's of that name is another drawing, none of them fits
+    other = {str(Path(a["path"]).parent) for a, rel, _, how in chosen if rel is None and how.endswith(ANOTHER)}
+    for a, rel, layout, how in chosen:
+        if rel is not None and how != "content" and str(Path(a["path"]).parent) in other:
+            rel, how = None, f"goes with a tilemap that{ANOTHER}"
         if rel is None:
             rep["skipped"].append(f"{a['path']}: {how}")
         else:
@@ -430,3 +452,66 @@ def resolve_interface(hack: bytes, base: bytes, map_text: str, tree_root: Path, 
         if not dry_run:
             f.write_bytes(new)
     return rep
+
+
+# ---- PC box wallpapers --------------------------------------------------------------------------------------------------
+
+WALLPAPERS = ("Forest", "City", "Desert", "Savanna", "Crag", "Volcano", "Snow", "Cave", "Beach", "Seafloor", "River", "Sky", "PolkaDot",
+              "Pokecenter", "Machine", "Plain")  # the expansion's names for the sixteen places FireRed's table also has
+WALLPAPER_NAMES = {"POLKADOT": "STARS", "MACHINE": "TILES"}  # what FireRed's menu calls the ones that are other pictures
+
+
+def _wallpaper_table(hack: bytes, base: bytes, decomp: Path) -> int | None:
+    """Where the hack keeps {tiles, tilemap, palettes}[16]: found in FireRed by its first picture, then by the code that reads it."""
+    f = decomp / "graphics/pokemon_storage/wallpapers/forest/tiles.4bpp.lz"
+    at = base.find(f.read_bytes()) if f.is_file() else -1
+    entry = base.find(struct.pack("<I", 0x08000000 + at)) if at >= 0 else -1
+    if entry < 0:
+        return None
+    here = base.find(struct.pack("<I", 0x08000000 + entry))
+    word = struct.unpack_from("<I", hack, here)[0] - 0x08000000 if here >= 0 else entry
+    return word if 0 < word < len(hack) - 192 and word % 4 == 0 else entry
+
+
+def resolve_wallpapers(hack: bytes, base: bytes, tree: Path, decomp: Path, dry_run: bool = False) -> dict:
+    """The PC boxes' backgrounds as the hack has them. Emerald has sixteen of its own under the same names, so the pictures, tilemaps
+    and colours go over together."""
+    header, storage = Path(tree) / "src/data/wallpapers.h", Path(tree) / "src/pokemon_storage_system.c"
+    table = _wallpaper_table(hack, base, decomp)
+    if table is None or not header.is_file():
+        return {"written": 0, "note": "FireRed's wallpaper table was not found"}
+    text, done, bad = header.read_text(), [], []
+    for i, name in enumerate(WALLPAPERS):
+        tiles, tilemap, pal = (w - 0x08000000 for w in struct.unpack_from("<3I", hack, table + 12 * i))
+        try:
+            gfx, cells = lz77_decompress(hack, tiles), lz77_decompress(hack, tilemap)
+        except (ValueError, IndexError, struct.error):
+            bad.append(name)
+            continue
+        # pictures may hold more tiles than their map shows; the box screen has room for 256
+        used = 32 * (1 + max(c & 0x3FF for c in struct.unpack("<%dH" % (len(cells) // 2), cells))) if cells else 0
+        gfx = gfx[:max(used, 0x2000)]
+        if len(cells) != 720 or not 0 < len(gfx) <= 0x2800 or not 0 < pal <= len(hack) - 64:
+            bad.append(name)
+            continue
+        rel = f"graphics/pokemon_storage/wallpapers/upc_{name.lower()}"
+        new = re.sub(rf"static const u16 sWallpaperPalettes_{name}\[\]\[16\] =\n\{{.*?\n\}};\nstatic const u32 sWallpaperTiles_{name}\[\][^\n]*\n"
+                     rf"static const u32 sWallpaperTilemap_{name}\[\][^\n]*\n",
+                     lambda _: f'static const u16 sWallpaperPalettes_{name}[][16] = INCBIN_U16("{rel}_colours.bin");\n'
+                               f'static const u32 sWallpaperTiles_{name}[] = INCGFX_U32("{rel}_tiles.bin", ".smol");\n'
+                               f'static const u32 sWallpaperTilemap_{name}[] = INCGFX_U32("{rel}_map.bin", ".smolTM");\n', text, count=1, flags=re.S)
+        if new == text and f"{rel}_map.bin" not in text:
+            bad.append(name)
+            continue
+        text = new
+        done.append(name)
+        if not dry_run:
+            for part, data in (("tiles", gfx), ("map", cells), ("colours", hack[pal:pal + 64])):
+                (Path(tree) / f"{rel}_{part}.bin").write_bytes(data)
+    if not dry_run and done:
+        header.write_text(text)
+        c = storage.read_text()
+        for menu, called in WALLPAPER_NAMES.items():
+            c = re.sub(rf'(\[MENU_{menu}\]\s*= COMPOUND_STRING\()"[^"]*"', rf'\1"{called}"', c)
+        storage.write_text(c)
+    return {"written": len(done), "table": f"0x{table:06X}", "left": bad}
