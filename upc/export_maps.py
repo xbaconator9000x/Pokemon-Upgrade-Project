@@ -52,8 +52,8 @@ def _object_gfx(o: dict, rep: dict) -> str:
         hi = 0
     if 0 < hi < 255:
         return str(o["graphics_id"] + 256 * hi)
-    if o["graphics_id"] == 0:
-        return "0"
+    if o["graphics_id"] == 0 and "OBJ_EVENT_GFX_RED_NORMAL" not in VALID.get("gfx", ()):
+        return "0"              # FireRed's sprite 0 is the player; the expansion's is Emerald's
     n = _name("gfx", o["graphics_id"], rep)
     # four sprites FireRed never uses are not in the expansion, and hacks draw their own people there: the number stays, for
     # export_new_objects to make a sprite of
