@@ -4,7 +4,7 @@ The hack's scripts set a flag (TWO_OPPONENTS, TAG_BATTLE), put the other trainer
 battle. The expansion has both kinds of battle but starts them with its own commands, so here its trainer battle looks at the flags.
 
 The variables differ by hack; the order does not: second opponent, partner, partner's back picture. The first is the one the
-scripts fill right after the TWO_OPPONENTS flag.
+scripts fill right after the TWO_OPPONENTS flag; a hack with CFRU's published flag numbers has its published variables (0x5010 on).
 """
 from __future__ import annotations
 
@@ -93,7 +93,10 @@ def variables(text: str, two: int) -> tuple[int, set[int], dict[int, int]] | Non
     """(second opponent's variable, the trainers scripts put there, {partner: back picture})."""
     from collections import Counter
     num = r"(0x[0-9A-Fa-f]+|\d+)"
-    seen = Counter(int(m[1], 0) for m in re.finditer(rf"\tsetflag 0x0*{two:x}\n\tsetvar {num}, {num}\n", text, re.I))
+    if two == 0x909:            # CFRU's published config, where the variables are published too
+        seen = Counter({0x5010: 1})
+    else:
+        seen = Counter(int(m[1], 0) for m in re.finditer(rf"\tsetflag 0x0*{two:x}\n\tsetvar {num}, {num}\n", text, re.I))
     if not seen:
         return None
     var = seen.most_common(1)[0][0]

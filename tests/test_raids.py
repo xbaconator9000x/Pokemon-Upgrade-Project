@@ -35,6 +35,8 @@ def test_the_variables_come_from_the_scripts():
     text = "\tsetflag 0x9F4\n\tsetvar 0x50BE, 0xCD\n\tsetvar 0x50BF, 0x27\n\tsetvar 0x50C0, 9\n"
     assert partners.variables(text, 0x9F4) == (0x50BE, {0xCD}, {0x27: 9})
     assert partners.variables(text, 0x123) is None
+    published = "\tsetflag 0x909\n\tsetvar 0x5011, 0x37\n\tsetvar 0x5012, 2\n\tsetvar 0x5010, 0x36\n"
+    assert partners.variables(published, 0x909) == (0x5010, {0x36}, {0x37: 2})
 
 
 def test_a_partner_picked_by_code():
