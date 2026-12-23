@@ -52,7 +52,12 @@ def _object_gfx(o: dict, rep: dict) -> str:
         hi = 0
     if 0 < hi < 255:
         return str(o["graphics_id"] + 256 * hi)
-    return "0" if o["graphics_id"] == 0 else _name("gfx", o["graphics_id"], rep)
+    if o["graphics_id"] == 0:
+        return "0"
+    n = _name("gfx", o["graphics_id"], rep)
+    # four sprites FireRed never uses are not in the expansion, and hacks draw their own people there: the number stays, for
+    # export_new_objects to make a sprite of
+    return str(o["graphics_id"]) if VALID.get("gfx") and n.startswith("OBJ_") and n not in VALID["gfx"] else n
 
 
 def _name(kind: str, v: int, rep: dict, fallback=None) -> str:
@@ -388,6 +393,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     headers = sorted((tree / "include/constants").glob("*.h"), key=lambda p: (p.name != "vars.h", p.name))
     TREE_VARS = _tree_vars("\n".join(p.read_text(errors="replace") for p in headers))
     VALID["music"] = expansion_constants(tree, "songs.h", "MUS_")
+    VALID["gfx"] = expansion_constants(tree, "event_objects.h", "OBJ_EVENT_GFX_")
     VALID["movement"] = expansion_constants(tree, "event_object_movement.h", "MOVEMENT_TYPE_")
     VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
     ts_names = export_newmaps.tileset_names(rom.revision, rom.game_code)

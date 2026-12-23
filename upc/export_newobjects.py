@@ -197,15 +197,50 @@ def _used_ids(tree: Path) -> dict[int, list[Path]]:
             continue
         for o in m.get("object_events") or []:
             g = str(o.get("graphics_id", ""))
-            if re.fullmatch(r"\d+", g) and int(g) >= FR_COUNT:
+            if re.fullmatch(r"\d+", g) and int(g):
                 out.setdefault(int(g), []).append(f)
     return out
 
 
+_GFX_VAR = re.compile(r"(setvar (?:VAR_OBJ_GFX_ID_\w+), )(0x[0-9A-Fa-f]+|\d+)\b")
+
+
+def _scripts(tree: Path) -> list[Path]:
+    return sorted((tree / "data/maps").glob("*/scripts.inc")) + sorted((tree / "data/scripts").glob("upc_*.inc"))
+
+
+def _var_gfx(tree: Path) -> set[int]:
+    """Sprites a script picks by number for an object whose look is a variable."""
+    return {int(m[2], 0) for f in _scripts(tree) for m in _GFX_VAR.finditer(f.read_text(errors="surrogateescape"))} - {0}
+
+
+def _name_the_rest(tree: Path, name) -> None:
+    """Numbers left over: in scripts, FireRed's number for a sprite is not the expansion's; on a map, a sprite that could not be
+    made is some person."""
+    for f in _scripts(tree):
+        t = f.read_text(errors="surrogateescape")
+        new = _GFX_VAR.sub(lambda m: m[1] + (name(int(m[2], 0)) or m[2]), t)
+        if new != t:
+            f.write_text(new, errors="surrogateescape")
+    left = _used_ids(tree)
+    _rename_objects(left, {i: name(i) or "OBJ_EVENT_GFX_BOY" for i in left if i < FR_COUNT})
+
+
 def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None = None) -> dict:
-    tree = Path(tree)
+    names_of: dict = {}
+    rep = _export(rom, Path(tree), dry_run, base, names_of)
+    if not dry_run:
+        made = dict(rep.get("existing") or {}) | {i: f"OBJ_EVENT_GFX_UPC_{i}" for i in rep["added"] if i not in rep.get("replaced", {})}
+        fr = names_of.get("fr") or (lambda i: None)
+        _name_the_rest(Path(tree), lambda i: made.get(i) or fr(i))
+    return rep
+
+
+def _export(rom: Rom, tree: Path, dry_run: bool, base: Rom | None, names_of: dict) -> dict:
     rep: dict = {"added": [], "skipped": {}}
     used = _used_ids(tree)
+    for v in _var_gfx(tree):
+        used.setdefault(v, [])
     aliases = firered_gfx.alias_pages(rom)
     outfits = {(v & 0xFF) if (v >> 8) in aliases else v for v in _outfit_ids(tree)} if has_outfit_hook(rom) else set()
     raw_outfits = _outfit_ids(tree) if outfits else set()
@@ -257,6 +292,9 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
                     return body
         return None
 
+    names_of["fr"] = tree_const
+    for i in [i for i, fs in used.items() if not fs and i < FR_COUNT and tree_const(i)]:      # only a script names it, and the tree has it
+        del used[i]
     consts, pics, tables, infos, ptrs, pals, palregs = [], [], [], [], [], [], []
     renames: dict[int, str] = {}
     existing: dict[int, str] = {}   # hack sprites the expansion already has (same picture and frame count)
@@ -307,11 +345,11 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
         b = re.sub(r"\.tileTag\s*=\s*\w+", ".tileTag = TAG_NONE", b)
         infos.append(f"const struct ObjectEventGraphicsInfo gObjectEventGraphicsInfo_{name} = {{{b}\n}};")
         palregs.append(f"    {{gObjectEventPal_{name}, {tag}}},")
-        if i in changed:
-            orig = tree_const(i)
-            if orig is None:
-                rep["skipped"][i] = "no constant for this FireRed sprite in the expansion"
-                continue
+        orig = tree_const(i) if i in changed else None
+        if i in changed and orig is None and i not in used:
+            rep["skipped"][i] = "no constant for this FireRed sprite in the expansion"
+            continue
+        if orig is not None:
             replaced[i] = orig
             ptrs.append(f"@{orig}=gObjectEventGraphicsInfo_{name}")
         else:
@@ -319,6 +357,7 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
             renames[i] = const
         rep["added"].append(i)
     rep["existing"] = existing
+    rep["replaced"] = replaced
     if dry_run:
         return rep
     _rename_objects(used, existing)
