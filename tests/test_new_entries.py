@@ -244,3 +244,18 @@ def test_a_wider_sprite_gets_the_shape_that_goes_with_it():
     got = _shape(b, 32, 32)
     assert ".oam = &gObjectEventBaseOam_32x32" in got and ".subspriteTables = sOamTables_32x32" in got
     assert _shape(b, 16, 32) == b and _shape(b, 128, 64) == b
+
+
+def test_every_ai_flag_a_trainer_can_have_is_one_the_expansion_knows():
+    import json
+    import re
+    from pathlib import Path
+
+    import pytest
+    h = next(iter(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/include/constants/battle_ai.h")), None)
+    if h is None:
+        pytest.skip("needs the expansion")
+    have = set(re.findall(r"#define (AI_FLAG_\w+)", h.read_text()))
+    t = json.loads((Path(__file__).parent.parent / "upc/data/frlg_tables.json").read_text())
+    flags = next(v for k, v in t.items() if isinstance(v, dict) and "Check Bad Move" in v.values())
+    assert not [n for n in flags.values() if n and "AI_FLAG_" + n.upper().replace(" ", "_") not in have]

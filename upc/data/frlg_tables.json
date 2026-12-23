@@ -4,15 +4,14 @@
 "1": "Check Viability",
 "2": "Try To Faint",
 "29": "Roaming",
-"3": "Setup First Turn",
+"3": "Force Setup First Turn",
 "30": "Safari",
 "31": "First Battle",
 "4": "Risky",
-"5": "Prefer Strongest Move",
+"5": "Prefer Highest Damage Move",
 "6": "Prefer Baton Pass",
 "7": "Double Battle",
-"8": "Hp Aware",
-"9": "Unknown"
+"8": "Hp Aware"
 },
 "items": {
 "0": "ITEM_NONE",
