@@ -813,3 +813,17 @@ u32 {N}(void)
 
 
 _add(0x9ED0FE8, "f57a527512de", _music)
+_add(0x9EC7998, "e6ec375c4bdc", """
+// fills the Pokedex up to 809
+u32 {N}(void)
+{
+    u32 i;
+
+    for (i = 1; i < 810; i++)
+    {
+        GetSetPokedexFlag(i, FLAG_SET_SEEN);
+        GetSetPokedexFlag(i, FLAG_SET_CAUGHT);
+    }
+    return 0;
+}
+""")

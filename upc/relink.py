@@ -201,7 +201,9 @@ void UpcFr_SetMonData(struct Pokemon *mon, s32 field, const u8 *data)
     "LoadCompressedSpriteSheetUsingHeap": ("UpcFr_LoadCompressedSheet", ""),
     "LoadCompressedSpritePaletteUsingHeap": ("UpcFr_LoadCompressedPalette", ""),
     "LoadCompressedSpritePalette": ("UpcFr_LoadCompressedPalette", "\nstruct UpcFrCompressedPalette { const u32 *data; u16 tag; };\n\nbool32 UpcFr_LoadCompressedPalette(const struct UpcFrCompressedPalette *src)\n{\n"
-                                    "    u16 colors[16];\n    struct SpritePalette pal = {colors, src->tag};\n\n    LZ77UnCompWram(src->data, colors);\n    return LoadSpritePalette(&pal) != 0xFF;\n}\n"),
+                                    "    u16 *colors = Alloc(max(src->data[0] >> 8, PLTT_SIZE_4BPP));         // some hold more than one palette: only the first counts\n"
+                                    "    struct SpritePalette pal = {colors, src->tag};\n    bool32 done;\n\n    if (colors == NULL)\n        return FALSE;\n    LZ77UnCompWram(src->data, colors);\n"
+                                    "    done = LoadSpritePalette(&pal) != 0xFF;\n    Free(colors);\n    return done;\n}\n"),
     "MoveCoords": ("UpcFr_MoveCoords", "\nvoid UpcFr_MoveCoords(u8 direction, s16 *x, s16 *y)\n{\n    MoveCoords(direction, x, y);\n}\n"),
     "GetObjectEventIdByLocalId": ("UpcFr_ObjectByLocalId", "\nu32 UpcFr_ObjectByLocalId(u8 localId)\n{\n    u32 i;\n\n    for (i = 0; i < OBJECT_EVENTS_COUNT; i++)\n    {\n"
                                   "        if (gObjectEvents[i].active && gObjectEvents[i].localId == localId)\n            return i;\n    }\n    return OBJECT_EVENTS_COUNT;\n}\n"),
@@ -817,7 +819,8 @@ class Linker:
                 need.append(("data", o))
                 return f"UpcData_{v:08X}", ("dat", v)
             if top in (2, 3):
-                return self.ram_symbol(v)
+                name, kind_ = self.ram_symbol(v)
+                return name, kind_ or (("own", v) if name.startswith("gUpcHackRam_") else None)
             return None, v
 
         while work:
@@ -852,6 +855,8 @@ class Linker:
                     for r in range(4):
                         if regs[r] and regs[r][0] in ("SB1", "SB1P") and not (r == 0 and callee in MONEY and regs[r] == ("SB1", 0x290)):
                             raise Refused("passes the save data on")
+                    if callee in ("memset", "memcpy") and regs[0] and regs[0][0] == "own" and not (regs[2] and regs[2][0] == "#" and regs[2][1] <= 64):
+                        raise Refused("fills a block of the hack's own memory")      # only the variables it names have room in the port
                     if callee == "ScriptContext_SetupScript" and regs[0] and regs[0][0] == "dat":      # starts one of the hack's scripts
                         v = regs[0][1]
                         lit_syms[came[0]] = f"UpcScript_{v:08X}"
