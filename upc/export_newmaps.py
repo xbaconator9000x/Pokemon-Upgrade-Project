@@ -41,6 +41,13 @@ def build_tileset_table(rom, maps: dict, T: dict) -> dict[str, str]:
 
 
 GROUP = "gMapGroup_UpcHack_Frlg"
+GROUP_SIZE = 125
+
+
+def group_name(k: int) -> str:
+    return GROUP if not k else GROUP.replace("UpcHack", f"UpcHack{k + 1}")
+
+
 FALLBACK_TILESETS = ("gTileset_General_Frlg", "gTileset_GenericBuilding1")
 
 
@@ -126,9 +133,12 @@ def register(maps: dict, tree: Path, T: dict, extra_tables: list[dict], dry_run:
     if names and not dry_run:
         f = Path(tree) / "data/maps/map_groups.json"
         mg = json.loads(f.read_text())
-        if GROUP not in mg["group_order"]:
-            mg["group_order"].append(GROUP)
-        mg[GROUP] = names
+        # a map's number within its group is a signed byte in the save (WarpData), so no group may pass 127 maps
+        for k in range(0, len(names), GROUP_SIZE):
+            g = group_name(k // GROUP_SIZE)
+            if g not in mg["group_order"]:
+                mg["group_order"].append(g)
+            mg[g] = names[k:k + GROUP_SIZE]
         f.write_text(json.dumps(mg, indent=2) + "\n")
     if names and not dry_run:
         _include_scripts(Path(tree), names)

@@ -24,7 +24,7 @@ _SRC = (".c", ".h", ".s", ".inc", ".json", ".pory", ".txt")
 
 def hoenn_maps(tree: Path) -> list[str]:
     g = json.loads((tree / "data/maps/map_groups.json").read_text())
-    return [m for k in g.get("group_order", []) if k != HACK_GROUP for m in g.get(k, [])
+    return [m for k in g.get("group_order", []) if not k.startswith(HACK_GROUP.removesuffix("_Frlg")) for m in g.get(k, [])
             if not m.endswith("_Frlg") and (tree / "data/maps" / m / "map.json").exists()]
 
 

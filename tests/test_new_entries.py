@@ -193,3 +193,18 @@ def test_no_entry_swallows_the_next():
     b = list(_blocks(t, "MOVE_"))
     assert len(b) > 900 and all(x[2] <= y[1] for x, y in zip(b, b[1:]))
     assert "BINDING_TURNS" not in _move_description(t, "INFESTATION")
+
+
+def test_a_group_of_new_maps_stays_within_a_signed_byte(tmp_path):
+    from upc import export_newmaps as nm, firered
+    from upc.export_maps import T
+    import copy
+    r = rom("ghostgrey")
+    (tmp_path / "data/maps").mkdir(parents=True)
+    shutil.copyfile(CACHE / "data/maps/map_groups.json", tmp_path / "data/maps/map_groups.json")
+    (tmp_path / "data/event_scripts.s").write_text('\t.include "data/maps/PalletTown_Frlg/scripts.inc"\n')
+    rep = nm.register(firered.read_maps(r), tmp_path, copy.deepcopy(T), [])
+    g = json.loads((tmp_path / "data/maps/map_groups.json").read_text())
+    mine = [k for k in g["group_order"] if "UpcHack" in k]
+    assert rep["new_maps"] > 256 and len(mine) == 3 and all(len(g[k]) <= 127 for k in g["group_order"]) and len(g["group_order"]) < 127
+    assert sum(len(g[k]) for k in mine) == rep["new_maps"]
