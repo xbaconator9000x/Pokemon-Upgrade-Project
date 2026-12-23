@@ -560,10 +560,17 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "field_weather.h"
 #include "frontier_util.h"
 #include "gpu_regs.h"
+#include "menu_helpers.h"
+#include "field_camera.h"
+#include "field_effect_helpers.h"
+#include "constants/battle.h"
+#include "constants/quest_log.h"
+#include "constants/rgb.h"
 #include "metatile_behavior.h"
 #include "scanline_effect.h"
 #include "script_menu.h"
 #include "tileset_anims.h"
+#include "constants/event_objects.h"
 #include "constants/field_effects.h"
 #include "constants/metatile_behaviors.h"
 #include "constants/hold_effects.h"
@@ -1601,9 +1608,11 @@ def install(rom, tree: Path, song=None, scripts: dict[int, str] | None = None, t
     code = wrapper_code(LINKER.wrappers)
     head = _numbers(rom, tree, HEAD, song)
     if LINKER.own:
-        code += "\n" + "\n".join(sorted(LINKER.externs)) + "\n"
+        from .export_maps import T
+        fr_gfx, gfx_have = T["gfx"], set(re.findall(r"\bOBJ_EVENT_GFX_\w+", (tree / "include/constants/event_objects.h").read_text()))
+        code += "\nextern struct ScriptContext sGlobalScriptContext;\nextern const u8 *gRamScriptRetAddr;\n" + "\n".join(sorted(LINKER.externs)) + "\n"
         for n, body in sorted(LINKER.own.items()):
-            gfx = lambda m: g if re.search(rf"\b{(g := f'OBJ_EVENT_GFX_UPC_{int(m[1], 16)}')}\b", (tree / "include/constants/event_objects.h").read_text()) else "0xFFFF"
+            gfx = lambda m: next((g for g in (f"OBJ_EVENT_GFX_UPC_{int(m[1], 16)}", fr_gfx.get(str(int(m[1], 16)), "")) if g in gfx_have), "0xFFFF")
             code += "\n" + re.sub(r"\{G:([0-9A-F]+)\}", gfx, body)
     if "/*ACTIONS*/" in code:
         mv = json.loads((Path(__file__).parent / "data/movement_firered.json").read_text())["const"]

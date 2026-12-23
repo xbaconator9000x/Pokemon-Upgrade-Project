@@ -44,25 +44,25 @@ static void {N}_Boss(u32 personality, const u8 *evFields, u32 evCount)
     if (VarGet(0x50DF) <= 1)
         return;
     value = 0x10001000;
-    SetMonData(&gParties[B_TRAINER_1][0], MON_DATA_PERSONALITY, &personality);
-    SetMonData(&gParties[B_TRAINER_1][0], MON_DATA_OT_ID, &value);
+    SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_PERSONALITY, &personality);
+    SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_OT_ID, &value);
     value = 0x3FFFFFFF;
-    SetMonData(&gParties[B_TRAINER_1][0], MON_DATA_IVS, &value);
+    SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_IVS, &value);
     for (i = 0; i < evCount; i++)
     {
         value = evFields[2 * i + 1];
-        SetMonData(&gParties[B_TRAINER_1][0], evFields[2 * i], &value);
+        SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], evFields[2 * i], &value);
     }
     value = 2;          // the hidden ability
-    SetMonData(&gParties[B_TRAINER_1][0], MON_DATA_ABILITY_NUM, &value);
+    SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_ABILITY_NUM, &value);
     if (VarGet(0x50DF) > 2)
     {
         value = 252;    // the hardest setting: every effort value full
         for (i = 0; i < NUM_STATS; i++)
-            SetMonData(&gParties[B_TRAINER_1][0], MON_DATA_HP_EV + i, &value);
+            SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_HP_EV + i, &value);
     }
-    CalculateMonStats(&gParties[B_TRAINER_1][0]);
-    HealPokemon(&gParties[B_TRAINER_1][0]);
+    CalculateMonStats(&gParties[B_TRAINER_OPPONENT_A][0]);
+    HealPokemon(&gParties[B_TRAINER_OPPONENT_A][0]);
 }
 """
 
@@ -74,7 +74,7 @@ u32 {N}(void)
     u32 item = UpcItem(200);
 
     if (VarGet(0x50DF) > 1)
-        SetMonData(&gParties[B_TRAINER_1][0], MON_DATA_HELD_ITEM, &item);
+        SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_HELD_ITEM, &item);
     {N}_Boss(0x76A3B9F1, sEvs, 3);
     return 0;
 }
@@ -188,9 +188,9 @@ u32 {N}(void)
     gSpecialVar_0x8005 = gSpecialVar_0x8006 = 0;
     if (gSpecialVar_0x8004 >= PARTY_SIZE)
         return 0;
-    species = GetMonData(&gParties[B_TRAINER_0][gSpecialVar_0x8004], MON_DATA_SPECIES);
+    species = GetMonData(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004], MON_DATA_SPECIES);
     gSpecialVar_0x8006 = UpcFrSpecies(species);
-    gSpecialVar_0x8005 = UpcFrAbility(GetAbilityBySpecies(species, GetMonData(&gParties[B_TRAINER_0][gSpecialVar_0x8004], MON_DATA_ABILITY_NUM) == 2 ? 0 : 2));
+    gSpecialVar_0x8005 = UpcFrAbility(GetAbilityBySpecies(species, GetMonData(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004], MON_DATA_ABILITY_NUM) == 2 ? 0 : 2));
     return 0;
 }
 """)
@@ -199,7 +199,7 @@ u32 {N}(void)
 {
     if (gSpecialVar_0x8004 < PARTY_SIZE)
     {
-        struct Pokemon *mon = &gParties[B_TRAINER_0][gSpecialVar_0x8004];
+        struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004];
         u32 slot = GetMonData(mon, MON_DATA_ABILITY_NUM) == 2 ? GetMonData(mon, MON_DATA_PERSONALITY) & 1 : 2;
 
         SetMonData(mon, MON_DATA_ABILITY_NUM, &slot);
@@ -281,7 +281,7 @@ u32 {N}(void)
 
     if (gSpecialVar_0x8004 >= PARTY_SIZE)
         return 0;
-    mon = &gParties[B_TRAINER_0][gSpecialVar_0x8004];
+    mon = &gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004];
     SetMonData(mon, MON_DATA_OT_NAME, {D:9F078C7});
     SetMonData(mon, MON_DATA_OT_ID, &sOtId);
     value = MALE;
@@ -376,7 +376,7 @@ u32 {N}(void)
     }
     for (i = 0; i < PARTY_SIZE; i++)
     {
-        struct Pokemon *mon = &gParties[B_TRAINER_0][i];
+        struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][i];
         u32 species = GetMonData(mon, MON_DATA_SPECIES);
 
         if (species == SPECIES_NONE)
@@ -643,11 +643,11 @@ u32 {N}(void)
     u32 slot = %s;
 
     if (slot < PARTY_SIZE)
-        ScriptMenu_ShowPokemonPic(GetMonData(&gParties[B_TRAINER_0][slot], MON_DATA_SPECIES), 10, 3);
+        ScriptMenu_ShowPokemonPic(GetMonData(&gParties[B_TRAINER_PLAYER][slot], MON_DATA_SPECIES), 10, 3);
     return 0;
 }
 """
-_add(0x9EB80FC, "582302c06d00", _PICTURE % "gPartiesCount[B_TRAINER_0] - 1")
+_add(0x9EB80FC, "582302c06d00", _PICTURE % "gPartiesCount[B_TRAINER_PLAYER] - 1")
 _add(0x9EB811C, "03a36c854247", _PICTURE % "gSpecialVar_0x8004")
 _add(0x9ECA878, "35a3ccc72544", """
 u32 {N}(void)
