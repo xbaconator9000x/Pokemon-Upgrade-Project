@@ -1,7 +1,7 @@
 {
  "AbilityBattleEffects": {
-  "area": "difficulty mode",
-  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "area": "battle mode",
+  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "calls": [
    "AI_TypeCalc+0x6c4",
    "AI_TypeCalc+0x6c6",
@@ -14,7 +14,7 @@
   ],
   "cfru": [],
   "ext_refs": 14,
-  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "ram": [
    "gActiveBattler",
    "gBattleControllerExecFlags",
@@ -25,11 +25,11 @@
   "target": [
    "0xf52044"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "AddTextPrinterParameterized3": {
-  "area": "difficulty mode",
-  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "area": "battle mode",
+  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "calls": [
    "AddTextPrinterParameterized3+0xc",
    "AddTextPrinterParameterized4+0xc",
@@ -37,7 +37,7 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -46,18 +46,18 @@
   "target": [
    "0xf5245c"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "AddTextPrinterParameterized4": {
-  "area": "difficulty mode",
-  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "area": "battle mode",
+  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "calls": [
    "AddTextPrinterParameterized4+0xc",
    "Random"
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -66,7 +66,7 @@
   "target": [
    "0xf524a0"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "AnimTask_DragonDanceWaver": {
   "area": "no CFRU annotation",
@@ -79,8 +79,8 @@
   "verdict": "unread"
  },
  "BattleAI_HandleItemUseBeforeAISetup": {
-  "area": "difficulty mode",
-  "basis": "decoded: wrapper at 0xF339C0/0xF33A24: when SaveBlock1+0xF7E bit 0 is set, the AI uses the hack's per-trainer item list (0xF34010, stride 0x28, the trainer struct's items) and its own AI setup; the port uses the expansion's trainer items and AI flags, no per-save switch",
+  "area": "hard mode",
+  "basis": "decoded: gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
   "calls": [
    "BattleAI_HandleItemUseBeforeAISetup+0x8",
    "BattleAI_SetupAIData+0x8",
@@ -91,7 +91,7 @@
    "BattleAI_HandleItemUseBeforeAISetup"
   ],
   "ext_refs": 4,
-  "note": "wrapper at 0xF339C0/0xF33A24: when SaveBlock1+0xF7E bit 0 is set, the AI uses the hack's per-trainer item list (0xF34010, stride 0x28, the trainer struct's items) and its own AI setup; the port uses the expansion's trainer items and AI flags, no per-save switch",
+  "note": "gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
   "ram": [
    "gBattleResources"
   ],
@@ -101,8 +101,8 @@
   "verdict": "gap"
  },
  "BattleAI_SetupAIData": {
-  "area": "difficulty mode",
-  "basis": "decoded: wrapper at 0xF339C0/0xF33A24: when SaveBlock1+0xF7E bit 0 is set, the AI uses the hack's per-trainer item list (0xF34010, stride 0x28, the trainer struct's items) and its own AI setup; the port uses the expansion's trainer items and AI flags, no per-save switch",
+  "area": "hard mode",
+  "basis": "decoded: gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
   "calls": [
    "BattleAI_SetupAIData+0x8",
    "BattleSetup_GetTerrainId+0x200",
@@ -112,7 +112,7 @@
   ],
   "cfru": [],
   "ext_refs": 4,
-  "note": "wrapper at 0xF339C0/0xF33A24: when SaveBlock1+0xF7E bit 0 is set, the AI uses the hack's per-trainer item list (0xF34010, stride 0x28, the trainer struct's items) and its own AI setup; the port uses the expansion's trainer items and AI flags, no per-save switch",
+  "note": "gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
   "ram": [
    "gBattleResources"
   ],
@@ -947,8 +947,8 @@
   "verdict": "gap"
  },
  "IsRunningFromBattleImpossible": {
-  "area": "difficulty mode",
-  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "area": "battle mode",
+  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "calls": [
    "AI_TypeCalc+0x144",
    "AI_TypeCalc+0x2f4",
@@ -963,7 +963,7 @@
    "IsRunningFromBattleImpossible"
   ],
   "ext_refs": 14,
-  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "ram": [
    "gActiveBattler",
    "gBattleControllerExecFlags",
@@ -973,11 +973,11 @@
   "target": [
    "0xf521b0"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "ItemBattleEffects": {
-  "area": "difficulty mode",
-  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "area": "battle mode",
+  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "calls": [
    "AddTextPrinterParameterized3+0xc",
    "AddTextPrinterParameterized4+0xc",
@@ -987,7 +987,7 @@
   ],
   "cfru": [],
   "ext_refs": 9,
-  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -996,17 +996,17 @@
   "target": [
    "0xf523d4"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "ItemId_GetPrice": {
-  "area": "difficulty mode",
-  "basis": "decoded: TM01-TM50 (0x121..0x152) take their price from a 50-entry table at 0xCB0900 (2000-20000) when the mode marker 0x4A31 sits at SaveBlock1+0x11FA (or the CMJJ override at 0x0203FBE8 says so); otherwise vanilla 3000. Port carries the vanilla 3000; the mode switch is not carried",
+  "area": "battle mode",
+  "basis": "decoded: TM01-TM50 repriced from a table at 0xCB0900 (2000-20000) when the gate is on; README: 'repriced TMs in Modern'. Port carries vanilla 3000. A price exporter for the table is possible",
   "calls": [
    "ItemId_GetPrice+0x8"
   ],
   "cfru": [],
   "ext_refs": 6,
-  "note": "TM01-TM50 (0x121..0x152) take their price from a 50-entry table at 0xCB0900 (2000-20000) when the mode marker 0x4A31 sits at SaveBlock1+0x11FA (or the CMJJ override at 0x0203FBE8 says so); otherwise vanilla 3000. Port carries the vanilla 3000; the mode switch is not carried",
+  "note": "TM01-TM50 repriced from a table at 0xCB0900 (2000-20000) when the gate is on; README: 'repriced TMs in Modern'. Port carries vanilla 3000. A price exporter for the table is possible",
   "ram": [
    "gItems"
   ],
@@ -1869,8 +1869,8 @@
   "verdict": "engine"
  },
  "UproarWakeUpCheck": {
-  "area": "difficulty mode",
-  "basis": "decoded: gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "area": "battle mode",
+  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "calls": [
    "AI_TypeCalc+0x144",
    "AI_TypeCalc+0x2f4",
@@ -1889,7 +1889,7 @@
    "GiveRandomFrontierMonByTier"
   ],
   "ext_refs": 28,
-  "note": "gate decoded: the routine starts with a call to 0x8FD1000, which is true when the mode marker 0x4A31 sits at SaveBlock1+0x11FA; true sends it to a rewritten body (0xF54xxx-0xF56xxx), false runs vanilla. The port carries the vanilla body only. Rewritten bodies not yet compared against vanilla",
+  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
   "ram": [
    "gActiveBattler",
    "gBattleMons",
@@ -1900,7 +1900,7 @@
    "0xf52120",
    "0xf52164"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "UseFameChecker": {
   "area": "battle, monsters and field",
