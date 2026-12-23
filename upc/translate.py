@@ -692,6 +692,12 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
                 if native.is_charselect(rom, addr):
                     # the hack's character pictures are not carried: confirm the default and carry on
                     lines = ["\tsetvar VAR_RESULT, 1 @ UPC: character select, default confirmed"]
+                    before = cmds[i - 1] if i else {"name": "", "args": {}}
+                    if before["name"] == "setvar" and list(before["args"].values()) == [0x8001, 0]:
+                        # the first page asks for a boy or a girl (VAR_0x8004)
+                        res.count("charselect_gender")
+                        lines = ["\tdynmultipush gText_Boy, 0", "\tdynmultipush gText_Girl, 1",
+                                 "\tdynmultistack 0, 0, TRUE, 2, FALSE, 0, DYN_MULTICHOICE_CB_NONE", "\tcopyvar VAR_0x8004, VAR_RESULT"] + lines
                 elif (ids := native.gift_items(rom, addr)) and ctx and ctx.value:
                     names = [ctx.value("additem", "itemId", v, None) for v in ids]
                     if all(n and n.startswith("ITEM_") for n in names):
@@ -753,6 +759,13 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
                     out.append("\twaitstate")
                     i += 1
                 out.append(f"\tcallnative {relink.after(cross)}")
+            continue
+        if c["name"] == "gotonative":
+            # waits until the routine says yes; without the routine there is nothing to wait for
+            own = relink.entry(c["args"].get("func", 0))
+            res.count("gotonative_relinked" if own else "gotonative_unported")
+            out.append(f"\tgotonative {own}" if own else f"\tnop @ UPC: gotonative 0x{c['args'].get('func', 0):08X} is the hack's own code, not carried")
+            i += 1
             continue
         if c["name"] == "callnative":
             # a call into the hack's own machine code, which a port does not carry: the address would point at nothing

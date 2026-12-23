@@ -20,7 +20,7 @@ import struct
 from pathlib import Path
 
 ROM = 0x08000000
-MAX_CODE, MAX_DATA, MAX_TOTAL = 1600, 2048, 16384      # instructions a routine may reach; bytes of one data object; of all it needs
+MAX_CODE, MAX_DATA, MAX_TOTAL = 6000, 16384, 65536      # instructions a routine may reach; bytes of one data object; of all it needs
 _API = None
 
 
@@ -36,6 +36,18 @@ def api() -> dict:
     return _API
 
 
+def fr_starts() -> set[int]:
+    """Where each of FireRed's functions begins, those no header names included."""
+    a = api()
+    if "start_set" not in a:
+        at, out = ROM, set()
+        for step in a.get("starts", ()):
+            at += step
+            out.add(at)
+        a["start_set"] = out
+    return a["start_set"]
+
+
 def api_data() -> dict[int, str]:
     return {int(a, 16): n for n, a in api()["data"].items()}
 
@@ -49,6 +61,7 @@ RAM = {
     "gObjectEvents": ("gObjectEvents", 16 * 0x24, "OBJ"), "gPlayerAvatar": ("gPlayerAvatar", 0x20, "PA"),
     "gSaveBlock1Ptr": ("gUpcFrSaveBlock1Ptr", 4, "SB1P"), "gSaveBlock2Ptr": ("gSaveBlock2Ptr", 4, "SB2P"),
     "gPlttBufferUnfaded": ("gPlttBufferUnfaded", 0x400, None), "gPlttBufferFaded": ("gPlttBufferFaded", 0x400, None), "gPaletteFade": ("gPaletteFade", 12, "PF"),
+    "gMultiuseListMenuTemplate": ("gUpcFrScratch+0x1C0", 0x18, None),      # in FireRed's form until ListMenuInit has it
     "gTotalCameraPixelOffsetX": ("gTotalCameraPixelOffsetX", 2, None), "gTotalCameraPixelOffsetY": ("gTotalCameraPixelOffsetY", 2, None),
     "gSelectedObjectEvent": ("gSelectedObjectEvent", 1, None), "gFieldCallback": ("gFieldCallback", 4, None), "gFieldCallback2": ("gFieldCallback2", 4, None),
     "gPlayerFacingPosition": ("gPlayerFacingPosition", 8, None), "gGlobalFieldTintMode": ("gGlobalFieldTintMode", 1, None), "gSpriteCoordOffsetX": ("gSpriteCoordOffsetX", 2, None),
@@ -56,13 +69,17 @@ RAM = {
     "gHelpContextIdBackup": ("gUpcFrClock", 10, None),      # where the public real time clock routines keep the time
     "sImmediateScriptContext": ("sImmediateScriptContext", 0x74, "SC"), "gBattlerTarget": ("gBattlerTarget", 1, None), "gBattlerAttacker": ("gBattlerAttacker", 1, None),
     "gBattleOutcome": ("gBattleOutcome", 1, None), "gBattleBufferA": ("gUpcFrScratch", 0x100, None),   # borrowed as scratch outside battles
+    "sPalettesBackup": ("gUpcFrScratch+0x1F0", 4, None), "sCoinsWindowId": ("gUpcFrScratch+0x1F4", 1, None),       # the same: a pointer and a window's number
+    "gBattlescriptCurrInstr": ("gUpcFrScratch+0x1E0", 4, None), "sPartyMenuInternal": ("gUpcFrScratch+0x1E4", 4, None),
+    "sItemMenuIconSpriteIds": ("gUpcFrScratch+0x1A0", 0x20, None), "sWeather": ("gUpcFrWeather-0x6C0", 0x740, "WX"),
+    "gBattlerPartyIndexes": ("gUpcFrScratch+0x1D8", 8, None), "gMapHeader": ("gMapHeader", 0x1C, "MH"), "gMPlayInfo_BGM": ("gMPlayInfo_BGM", 0x40, None),
    
     **{f"gSpecialVar_{n}": (f"gSpecialVar_{n}", 2, None) for n in ("0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009",
-                                                               "0x800A", "0x800B", "Result", "LastTalked", "Facing", "ItemId")},
+                                                               "0x800A", "0x800B", "Result", "LastTalked", "Facing", "ItemId", "MonBoxId", "MonBoxPos")},
 }
 SPECIAL_VARS = (0x020370B8, ["0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009", "0x800A", "0x800B"])
 # FireRed's data under the same name and in the same form in the port
-ROM_DATA = re.compile(r"gDummySprite(Affine)?AnimTable|gOamData_Affine\w+|gBitTable|gStandardMenuPalette|gText_EmptyString2?|gSineTable")
+ROM_DATA = re.compile(r"gStatNamesTable|gDummySprite(Affine)?AnimTable|gOamData_Affine\w+|gBitTable|gStandardMenuPalette|gText_EmptyString2?|gSineTable")
 # structure: offsets that may be read, that may be written
 _R = lambda *spans: frozenset(o for a, b in spans for o in range(a, b))
 LAYOUT = {
@@ -73,6 +90,8 @@ LAYOUT = {
     "SB1": (_R((0, 0x2C), (0x2E, 0x30)), _R()),   # a copy: position, warps and maps in FireRed's numbers, weather
     "SB2": (_R((0, 0x13)), _R((0, 9), (0xE, 0x13))),
     "PF": (_R((7, 8)), _R()),
+    "WX": (_R((0x6C6, 0x6C7), (0x6CB, 0x6CC)), _R()),      # a still picture of the weather: no fade is running
+    "MH": (_R((0, 4)), _R()),                      # the layout, which starts with width and height in both
     "SC": (_R((8, 12), (0x64, 0x74)), _R((8, 12), (0x64, 0x74))),
 }
 MOVED = {("OBJ", 4): 0x23, ("PF", 7): 15}       # read there instead
@@ -211,7 +230,7 @@ bool32 UpcFr_SetHeldMovement(struct ObjectEvent *object, u8 action)
     "SetSpritePosToOffsetMapCoords": ("SetSpritePosToOffsetMapCoords", ""), "CB2_ReturnToFieldContinueScript": ("CB2_ReturnToFieldContinueScript", ""),
     "CB2_ReturnToField": ("CB2_ReturnToField", ""), "CB2_ReturnToFieldContinueScriptPlayMapMusic": ("CB2_ReturnToFieldContinueScriptPlayMapMusic", ""),
     "FieldCB_ContinueScriptHandleMusic": ("FieldCB_ContinueScriptHandleMusic", ""), "ScheduleBgCopyTilemapToVram": ("ScheduleBgCopyTilemapToVram", ""),
-    "RemoveMoney": ("RemoveMoney", ""), "SaveMapView": ("SaveMapView", ""),
+    "SaveMapView": ("SaveMapView", ""),
     "Random": ("UpcFr_Random", "\nu32 UpcFr_Random(void)\n{\n    return Random();\n}\n"),
     "AllocZeroed": ("UpcFr_AllocZeroed", "\nvoid *UpcFr_AllocZeroed(u32 size)\n{\n    return AllocZeroed(size);\n}\n"), "Alloc": ("UpcFr_Alloc", "\nvoid *UpcFr_Alloc(u32 size)\n{\n    return Alloc(size);\n}\n"),
     "Free": ("UpcFr_Free", "\nvoid UpcFr_Free(void *p)\n{\n    Free(p);\n}\n"),
@@ -220,7 +239,7 @@ bool32 UpcFr_SetHeldMovement(struct ObjectEvent *object, u8 action)
     "__divsi3": ("UpcFr_div", "\ns32 UpcFr_div(s32 a, s32 b)\n{\n    return b ? a / b : 0;\n}\n"),
     "ItemId_GetPocket": ("UpcFr_ItemPocket", "\nu32 UpcFr_ItemPocket(u16 item)\n{\n    static const u8 sPockets[] = {[POCKET_ITEMS] = 1, [POCKET_KEY_ITEMS] = 2, [POCKET_POKE_BALLS] = 3, [POCKET_TM_HM] = 4, [POCKET_BERRIES] = 5};\n"
                          "    u32 pocket = GetItemPocket(UpcItem(item));\n\n    return pocket < ARRAY_COUNT(sPockets) ? sPockets[pocket] : 1;\n}\n"),
-    "ItemId_GetHoldEffectParam": ("UpcFr_ItemParam", "\nu32 UpcFr_ItemParam(u16 item)\n{\n    return GetItemHoldEffectParam(UpcItem(item));\n}\n"),
+    "ItemId_GetHoldEffectParam": ("UpcFr_ItemParam", "\nu32 UpcFr_ItemParam(u16 item)\n{\n    u32 effect = GetItemHoldEffect(UpcItem(item));\n\n    if (effect == HOLD_EFFECT_PLATE || effect == HOLD_EFFECT_MEMORY || effect == HOLD_EFFECT_GEMS || effect == HOLD_EFFECT_DRIVE)\n        return GetItemSecondaryId(UpcItem(item));      // the type\n    return GetItemHoldEffectParam(UpcItem(item));\n}\n"),
     "IsShinyOtIdPersonality": ("UpcFr_IsShiny", "\nbool32 UpcFr_IsShiny(u32 otId, u32 personality)\n{\n    return GET_SHINY_VALUE(otId, personality) < SHINY_ODDS;\n}\n"),
     "RemoveObjectEvent": ("UpcFr_RemoveObject", "\nvoid UpcFr_RemoveObject(struct ObjectEvent *object)\n{\n    RemoveObjectEventByLocalIdAndMap(object->localId, object->mapNum, object->mapGroup);\n}\n"),
     "SetWarpDestination": ("UpcFr_SetWarpDestination", """
@@ -296,9 +315,15 @@ u32 UpcFr_MapSection(void)
     "GetAbilityBySpecies": ("UpcFr_AbilityOf", """
 u32 UpcFr_AbilityOf(u16 species, u8 slot)
 {
+    return UpcFrAbility(GetAbilityBySpecies(UpcSpecies(species), slot));
+}
+"""),
+    "UpcFrAbility": ("UpcFrAbility", """
+static u32 UpcFrAbility(u32 ability)
+{
     static const u16 sAbilities[] = {/*ABILITIES*/};
 
-    return From(sAbilities, ARRAY_COUNT(sAbilities), GetAbilityBySpecies(UpcSpecies(species), slot));
+    return From(sAbilities, ARRAY_COUNT(sAbilities), ability);
 }
 """),
     "DoNamingScreen": ("UpcFr_DoNamingScreen", """
@@ -310,10 +335,164 @@ void UpcFr_DoNamingScreen(u8 kind, u8 *dst, u16 species, u16 gender, u32 persona
 """),
     "QuestLog_CutRecording": ("UpcFr_Nothing", "\nvoid UpcFr_Nothing(void)\n{\n}\n"), "PreservePaletteInWeather": ("PreservePaletteInWeather", ""),
 }
-ALSO = {"UpcFr_GetBoxMonDataAt": "GetMonData", "UpcFr_SetBoxMonDataAt": "SetMonData", "UpcFr_SetEscapeWarp": "SetWarpDestination", "UpcFr_SetContinueGameWarp": "SetWarpDestination", "UpcFr_SetMonData": "GetMonData", "UpcFr_LoadCompressedPalette": "LoadCompressedSpritePalette"}
+ALSO = {"UpcFr_AbilityOf": "UpcFrAbility", "UpcFr_GetBoxMonDataAt": "GetMonData", "UpcFr_SetBoxMonDataAt": "SetMonData", "UpcFr_SetEscapeWarp": "SetWarpDestination", "UpcFr_SetContinueGameWarp": "SetWarpDestination", "UpcFr_SetMonData": "GetMonData", "UpcFr_LoadCompressedPalette": "LoadCompressedSpritePalette"}
+MONEY = ("AddMoney", "RemoveMoney", "IsEnoughMoney", "GetMoney")      # their first argument is always the save's money
+_MONEY = lambda n, ret: (f"UpcFr_{n}", f"\n{ret} UpcFr_{n}(void *unused, u32 amount)\n{{\n    {'return ' if ret != 'void' else ''}{n}(&gSaveBlock1Ptr->money, amount);\n}}\n")
+_PASS = lambda n, args, names, ret="void": (f"UpcFr_{n}", f"\n{ret} UpcFr_{n}({args})\n{{\n    {'return ' if ret != 'void' else ''}{n}({names});\n}}\n")
+WRAPPERS.update({
+    "AddMoney": _MONEY("AddMoney", "void"), "RemoveMoney": _MONEY("RemoveMoney", "void"), "IsEnoughMoney": _MONEY("IsEnoughMoney", "bool32"),
+    "GetMoney": ("UpcFr_GetMoney", "\nu32 UpcFr_GetMoney(void *unused)\n{\n    return GetMoney(&gSaveBlock1Ptr->money);\n}\n"),
+    # the same function under another number type
+    "ShowMapNamePopup": ("UpcFr_ShowMapNamePopup", "\nvoid UpcFr_ShowMapNamePopup(bool32 palette)\n{\n    ShowMapNamePopup();\n}\n"),
+    "m4aMPlayImmInit": _PASS("m4aMPlayImmInit", "struct MusicPlayerInfo *player", "player"),
+    "ShowBg": _PASS("ShowBg", "u8 bg", "bg"), "HideBg": _PASS("HideBg", "u8 bg", "bg"), "RemoveWindow": _PASS("RemoveWindow", "u8 window", "window"),
+    "CopyWindowToVram": _PASS("CopyWindowToVram", "u8 window, u8 mode", "window, mode"), "ClearWindowTilemap": _PASS("ClearWindowTilemap", "u8 window", "window"),
+    "SetBgTilemapBuffer": _PASS("SetBgTilemapBuffer", "u8 bg, void *tilemap", "bg, tilemap"),
+    "InitBgsFromTemplates": _PASS("InitBgsFromTemplates", "u8 mode, const struct BgTemplate *templates, u8 count", "mode, templates, count"),
+    "InitWindows": ("UpcFr_InitWindows", "\nbool32 UpcFr_InitWindows(const struct WindowTemplate *templates)\n{\n    return InitWindowsChecked(templates, -1);\n}\n"),
+    "ResetBgsAndClearDma3BusyFlags": _PASS("ResetBgsAndClearDma3BusyFlags", "bool32 a", "a"),
+    "CopyToBgTilemapBuffer": _PASS("CopyToBgTilemapBuffer", "u8 bg, const void *src, u16 mode, u16 offset", "bg, src, mode, offset"),
+    "FillBgTilemapBufferRect_Palette0": _PASS("FillBgTilemapBufferRect_Palette0", "u8 bg, u16 tile, u8 x, u8 y, u8 width, u8 height", "bg, tile, x, y, width, height"),
+    "FillBgTilemapBufferRect": _PASS("FillBgTilemapBufferRect", "u8 bg, u16 tile, u8 x, u8 y, u8 width, u8 height, u8 pal", "bg, tile, x, y, width, height, pal"),
+    "ClearStdWindowAndFrame": _PASS("ClearStdWindowAndFrame", "u8 window, bool8 copy", "window, copy"),
+    "ClearStdWindowAndFrameToTransparent": _PASS("ClearStdWindowAndFrameToTransparent", "u8 window, bool8 copy", "window, copy"),
+    "SetStdWindowBorderStyle": ("UpcFr_StdWindow", "\nvoid UpcFr_StdWindow(u8 window, bool8 copy)\n{\n    DrawStdWindowFrame(window, copy);\n}\n"),
+    "AddTextPrinterParameterized3": ("UpcFr_AddText3", "\nvoid UpcFr_AddText3(u8 window, u8 font, u8 x, u8 y, const u8 *color, s8 speed, const u8 *str)\n{\n"
+                                     "    AddTextPrinterParameterized3(window, font == 0 ? FONT_SMALL : FONT_NORMAL, x, y, color, speed, str);\n}\n"),
+    "AddTextPrinterParameterized4": ("UpcFr_AddText4", "\nvoid UpcFr_AddText4(u8 window, u8 font, u8 x, u8 y, u8 letters, u8 lines, const u8 *color, s8 speed, const u8 *str)\n{\n"
+                                     "    AddTextPrinterParameterized4(window, font == 0 ? FONT_SMALL : FONT_NORMAL, x, y, letters, lines, color, speed, str);\n}\n"),
+    "LZDecompressWram": ("UpcFr_Unpack", "\nvoid UpcFr_Unpack(const void *src, void *dst)\n{\n    LZ77UnCompWram(src, dst);\n}\n"),
+    "LoadCompressedPalette": ("UpcFr_LoadPackedPalette", "\nvoid UpcFr_LoadPackedPalette(const u32 *src, u16 offset, u16 size)\n{\n    void *buffer = Alloc(src[0] >> 8);\n\n    if (buffer == NULL)\n        return;\n"
+                              "    LZ77UnCompWram(src, buffer);\n    LoadPalette(buffer, offset, size);\n    Free(buffer);\n}\n"),
+    "ListMenuInit": ("UpcFr_ListMenuInit", """
+struct UpcFrListMenu
+{
+    const struct ListMenuItem *items;
+    void (*moveCursorFunc)(s32, bool8, struct ListMenu *);
+    void (*itemPrintFunc)(u8, u32, u8);
+    u16 totalItems;
+    u16 maxShowed;
+    u8 windowId, headerX, itemX, cursorX;
+    u8 upTextY:4, cursorPal:4, fillValue:4, cursorShadowPal:4;
+    u8 lettersSpacing:3, itemVerticalPadding:3, scrollMultiple:2, fontId:6, cursorKind:2;
+};
+
+u32 UpcFr_ListMenuInit(const struct UpcFrListMenu *from, u16 scroll, u16 row)
+{
+    struct ListMenuTemplate menu = {0};
+
+    menu.items = from->items;
+    menu.moveCursorFunc = from->moveCursorFunc;
+    menu.itemPrintFunc = from->itemPrintFunc;
+    menu.totalItems = from->totalItems;
+    menu.maxShowed = from->maxShowed;
+    menu.windowId = from->windowId;
+    menu.header_X = from->headerX;
+    menu.item_X = from->itemX;
+    menu.cursor_X = from->cursorX;
+    menu.upText_Y = from->upTextY;
+    menu.cursorPal = from->cursorPal;
+    menu.fillValue = from->fillValue;
+    menu.cursorShadowPal = from->cursorShadowPal;
+    menu.lettersSpacing = from->lettersSpacing;
+    menu.itemVerticalPadding = from->itemVerticalPadding;
+    menu.scrollMultiple = from->scrollMultiple;
+    menu.fontId = from->fontId == 0 ? FONT_SMALL : FONT_NORMAL;
+    menu.cursorKind = from->cursorKind;
+    return ListMenuInit(&menu, scroll, row);
+}
+"""),
+    "DestroyListMenuTask": _PASS("DestroyListMenuTask", "u8 task, u16 *scroll, u16 *row", "task, scroll, row"),
+    "AdjustQuantityAccordingToDPadInput": _PASS("AdjustQuantityAccordingToDPadInput", "s16 *quantity, u16 most", "quantity, most", "bool32"),
+    "TeleportAnim_RotatePlayer": ("UpcFr_SpinObject", """
+u32 UpcFr_SpinObject(struct ObjectEvent *object, s16 *timer)
+{
+    static const u8 sNext[] = {[DIR_SOUTH] = DIR_WEST, [DIR_WEST] = DIR_NORTH, [DIR_NORTH] = DIR_EAST, [DIR_EAST] = DIR_SOUTH};
+    u32 next;
+
+    if ((*timer < 8 && ++(*timer) < 8) || !ObjectEventCheckHeldMovementStatus(object) || object->facingDirection >= ARRAY_COUNT(sNext))
+        return object->facingDirection;
+    next = sNext[object->facingDirection];
+    ObjectEventForceSetHeldMovement(object, GetFaceDirectionMovementAction(next));
+    *timer = 0;
+    return next;
+}
+"""),
+    "ModifyStatByNature": _PASS("ModifyStatByNature", "u8 nature, u16 value, u8 stat", "nature, value, stat", "u32"),
+    "IsTextPrinterActive": ("UpcFr_IsPrinting", "\nbool32 UpcFr_IsPrinting(u8 window)\n{\n    return IsTextPrinterActiveOnWindow(window);\n}\n"),
+    "FillWindowPixelRect": _PASS("FillWindowPixelRect", "u8 window, u8 fill, u16 x, u16 y, u16 width, u16 height", "window, fill, x, y, width, height"),
+    "ListMenuGetScrollAndRow": _PASS("ListMenuGetScrollAndRow", "u8 task, u16 *scroll, u16 *row", "task, scroll, row"),
+    "IndexOfSpriteTileTag": ("UpcFr_TilesIndex", "\nu32 UpcFr_TilesIndex(u16 tag)\n{\n    return GetSpriteTileStartByTag(tag) == 0xFFFF ? 0xFF : 0;      // only asked whether it is there\n}\n"),
+    "LoadSpritePalette": _PASS("LoadSpritePalette", "const struct SpritePalette *palette", "palette", "u32"),
+    "DestroyItemMenuIcon": ("UpcFr_DestroyItemIcon", """
+void UpcFr_DestroyItemIcon(u8 which)
+{
+    u8 *icon = (u8 *)gUpcFrScratch + 0x1A0 + 10 + which;      // where sItemMenuIconSpriteIds went
+
+    if (*icon < MAX_SPRITES)
+        DestroySpriteAndFreeResources(&gSprites[*icon]);
+    *icon = 0xFF;
+}
+"""),
+    "ItemIdToBattleMoveId": ("UpcFr_MachineMove", "\nu32 UpcFr_MachineMove(u16 item)\n{\n    return UpcFrMove(ItemIdToBattleMoveId(UpcItem(item)));\n}\n"),
+    "Task_WeatherMain": ("Task_WeatherMain", ""),           # only asked about; install() makes it known outside its file
+    "CreateObjectGraphicsSprite": ("UpcFr_ObjectSprite", """
+u32 UpcFr_ObjectSprite(u16 graphics, SpriteCallback callback, s16 x, s16 y, u8 priority)
+{
+    static const u16 sGraphics[][2] = {/*GFX*/{0xFFFF, 0}};
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sGraphics) - 1; i++)
+    {
+        if (sGraphics[i][0] == graphics)
+            return CreateObjectGraphicsSprite(sGraphics[i][1], callback, x, y, priority);
+    }
+    return MAX_SPRITES;
+}
+"""),
+    "MapGridGetMetatileIdAt": _PASS("MapGridGetMetatileIdAt", "s32 x, s32 y", "x, y", "u32"),
+    "DoShadowFieldEffect": ("UpcFr_Shadow", "\nvoid UpcFr_Shadow(struct ObjectEvent *object)\n{\n    if (object->noShadow)\n    {\n        object->noShadow = FALSE;\n        StartFieldEffectForObjectEvent(FLDEFF_SHADOW, object);\n    }\n}\n"),
+    "SetBGMVolume_SuppressHelpSystemReduction": ("UpcFr_MusicVolume", "\nvoid UpcFr_MusicVolume(u16 volume)\n{\n    m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, volume);\n}\n"),
+    "BGMVolumeMax_EnableHelpSystemReduction": ("UpcFr_MusicVolumeFull", "\nvoid UpcFr_MusicVolumeFull(void)\n{\n    m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 0x100);\n}\n"),
+    "Overworld_SetSavedMusic": ("UpcFr_SavedMusic", "\nvoid UpcFr_SavedMusic(u16 song)\n{\n    Overworld_SetSavedMusic(UpcSong(song));\n}\n"),
+    "PlaySE2WithPanning": ("UpcFr_PlaySE2", "\nvoid UpcFr_PlaySE2(u16 song, s8 pan)\n{\n    PlaySE2WithPanning(UpcSong(song), pan);\n}\n"),
+    "GetSpeciesName": ("UpcFr_SpeciesName", "\nvoid UpcFr_SpeciesName(u8 *dst, u16 species)\n{\n    StringCopy(dst, GetSpeciesName(UpcSpecies(species)));\n}\n"),
+    "GetMapName": ("UpcFr_MapName", """
+u8 *UpcFr_MapName(u8 *dst, u16 section, u16 fill)
+{
+    static const u16 sSections[][2] = {/*MAPSECS*/{0xFFFF, 0xFFFF}};
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sSections) - 1; i++)
+    {
+        if (sSections[i][1] == section)
+            return GetMapName(dst, sSections[i][0], fill);
+    }
+    return GetMapName(dst, MAPSEC_NONE, fill);
+}
+"""),
+    "AddItemIconObject": ("UpcFr_ItemIcon", "\nu32 UpcFr_ItemIcon(u16 tiles, u16 palette, u16 item)\n{\n    return AddItemIconSprite(tiles, palette, UpcItem(item));\n}\n"),
+    "AddItemIconObjectWithCustomObjectTemplate": ("UpcFr_CustomItemIcon", "\nu32 UpcFr_CustomItemIcon(const struct SpriteTemplate *template, u16 tiles, u16 palette, u16 item)\n{\n"
+                                                  "    return AddCustomItemIconSprite(template, tiles, palette, UpcItem(item));\n}\n"),
+    "DestroyMonIcon": _PASS("FreeAndDestroyMonIconSprite", "struct Sprite *sprite", "sprite"),
+    "FreeAndDestroyMonPicSprite": _PASS("FreeAndDestroyMonPicSprite", "u16 sprite", "sprite", "u32"),
+    "CreateMonIcon": ("UpcFr_MonIcon", "\nu32 UpcFr_MonIcon(u16 species, SpriteCallback callback, s16 x, s16 y, u8 priority, u32 personality)\n{\n    return CreateMonIcon(UpcSpecies(species), callback, x, y, priority, personality);\n}\n"),
+    "ItemId_GetHoldEffect": ("UpcFr_HoldEffect", """
+u32 UpcFr_HoldEffect(u16 item)
+{
+    static const u16 sEffects[] =       // CFRU's numbers for the kinds of item scripts ask about
+    {
+        [72] = HOLD_EFFECT_PLATE, [73] = HOLD_EFFECT_MEGA_STONE, [86] = HOLD_EFFECT_DRIVE, [87] = HOLD_EFFECT_MEMORY, [93] = HOLD_EFFECT_PRIMAL_ORB,
+        [94] = HOLD_EFFECT_GEMS, [130] = HOLD_EFFECT_Z_CRYSTAL,
+    };
+
+    return From(sEffects, ARRAY_COUNT(sEffects), GetItemHoldEffect(UpcItem(item)));
+}
+"""),
+})
 # Functions with the same signature that were read in both sources and mean the same (no number of a kind the games count differently)
 SAFE = set("""
-AddMoney IsEnoughMoney AddScrollIndicatorArrowPairParameterized BoxMonAtToMon BoxMonRestorePP CalcCenterToCornerVec CalculateMonStats CalculatePlayerPartyCount CompactPartySlots
+AddScrollIndicatorArrowPairParameterized BoxMonAtToMon BoxMonRestorePP CalcCenterToCornerVec CalculateMonStats CalculatePlayerPartyCount CompactPartySlots
 ConvertIntToDecimalStringN CpuSet CreateTask DestroySprite DestroySpriteAndFreeResources DestroyTask DisableInterrupts DrawStdFrameWithCustomTileAndPalette EnableInterrupts FadeScreen
 FindTaskIdByFunc FreeAllSpritePalettes FreeOamMatrix FreeSpriteOamMatrix FreeSpritePaletteByTag FreeSpriteTilesByTag FuncIsActiveTask GetBoxNamePtr GetCurrentWeather
 GetFaceDirectionMovementAction GetGameStat GetGpuReg GetMonEVCount GetMonGender GetMonNickname GetNationalPokedexCount GetVarPointer HasAllMons IncrementGameStat InitAnimArcTranslation
@@ -325,7 +504,9 @@ StartSpriteAnim StartSpriteAnimIfDifferent StorageGetCurrentBox StringAppend Str
 StringFill StringFillWithTerminator StringLength TranslateAnimHorizontalArc TranslateAnimVerticalArc UnloadPulseBlend UnmarkUsedPulseBlendPalettes UpdatePulseBlend VarGet VarSet
 WaitForVBlank ZeroBoxMonData ZeroEnemyPartyMons ZeroMonData ZeroPlayerPartyMons m4aSoundMode PlayerFreeze StopPlayerAvatar IsPlayerStandingStill AnimateSprites BuildOamBuffer LoadOam
 IsSEPlaying PrintCoinsString HideCoinsWindow ShowCoinsWindow StopMapMusic HideMapNamePopUpWindow
-ProcessSpriteCopyRequests TransferPlttBuffer ClearWindowTilemap CopyWindowToVram RemoveWindow HideBg ShowBg SetBgTilemapBuffer
+ProcessSpriteCopyRequests TransferPlttBuffer ClearWindowTilemap CopyWindowToVram DeactivateAllTextPrinters DecompressAndCopyTileDataToVram FreeAllWindowBuffers FreeTempTileDataBuffersIfPossible ResetTempTileDataBuffers LoadMonIconPalettes
+Menu_LoadStdPalAt ListMenu_ProcessInput TrySavingData MapGridGetMetatileIdAt GetSpritePaletteTagByPaletteNum ClearContinueGameWarpStatus
+FreeMonIconPalettes LoadSpriteSheet ScriptContext_SetupScript GetXYCoordsOneStepInFrontOfPlayer
 """.split())
 
 HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relinked.s) call in the port.
@@ -339,7 +520,12 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "fieldmap.h"
 #include "gpu_regs.h"
 #include "item.h"
+#include "item_icon.h"
+#include "list_menu.h"
+#include "load_save.h"
+#include "m4a.h"
 #include "main.h"
+#include "map_name_popup.h"
 #include "malloc.h"
 #include "menu.h"
 #include "money.h"
@@ -348,9 +534,16 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "coins.h"
 #include "overworld.h"
 #include "palette.h"
+#include "party_menu.h"
 #include "pokedex.h"
 #include "pokemon.h"
+#include "pokemon_icon.h"
 #include "pokemon_storage_system.h"
+#include "region_map.h"
+#include "save.h"
+#include "shop.h"
+#include "trainer_pokemon_sprites.h"
+#include "field_effect.h"
 #include "random.h"
 #include "rtc.h"
 #include "script.h"
@@ -362,8 +555,21 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "task.h"
 #include "text.h"
 #include "window.h"
+#include "bg.h"
+#include "daycare.h"
+#include "field_weather.h"
+#include "frontier_util.h"
+#include "gpu_regs.h"
+#include "metatile_behavior.h"
+#include "scanline_effect.h"
+#include "script_menu.h"
+#include "tileset_anims.h"
+#include "constants/field_effects.h"
+#include "constants/metatile_behaviors.h"
+#include "constants/hold_effects.h"
 #include "constants/items.h"
 #include "constants/moves.h"
+#include "constants/region_map_sections.h"
 #include "constants/songs.h"
 
 static const u16 sSpecies[] = {/*SPECIES*/};
@@ -466,18 +672,50 @@ CASE = {  # gcc's helpers for a switch: signed or not, byte or halfword entries 
     b"\x03\xb4\x71\x46\x49\x08\x40\x00\x49\x00\x09\x5a\x49\x00\x8e\x44\x03\xbc\x70\x47": ("H", 2), b"\x03\xb4\x71\x46\x49\x08\x40\x00\x49\x00\x09\x5e\x49\x00\x8e\x44\x03\xbc\x70\x47": ("h", 2)}
 
 
+def lz_size(d: bytes, o: int) -> int:
+    """Bytes of the compressed data at o, 0 when it is not any."""
+    if o & 3 or d[o] != 0x10:
+        return 0
+    want, p, n = int.from_bytes(d[o + 1:o + 4], "little"), o + 4, 0
+    if not 8 <= want <= 0x10000 or want & 3:
+        return 0
+    while n < want:
+        if p >= len(d):
+            return 0
+        flags = d[p]
+        p += 1
+        for b in range(8):
+            if n >= want:
+                break
+            if flags << b & 0x80:
+                back = ((d[p] & 15) << 8 | d[p + 1]) + 1
+                if back > n:
+                    return 0
+                n += (d[p] >> 4) + 3
+                p += 2
+            else:
+                n, p = n + 1, p + 1
+    return (p + 3 & ~3) - o if n == want else 0
+
+
 class Linker:
     def __init__(self, data: bytes, base: bytes) -> None:
         self.d, self.base = data, base
         self.by_addr = api()["by_addr"]
         self.same = set(api()["same"]) & SAFE
         self.ram = sorted((int(a, 16), n) for n, a in api()["ram"].items() if RAM.get(n))
+        self.str1 = next((a for a, n in self.ram if n == "gStringVar1"), 0)
         self.funcs: dict[int, dict] = {}          # hack routine -> its instructions, once accepted
         self.objects: dict[int, int] = {}         # hack data -> size
         self.private: set[int] = set()            # the hack's own variables, by address
         self.wrappers: set[str] = set()
         self.calls: set[str] = set()              # port functions named
         self.refused: dict[int, str] = {}
+        self.known_scripts: set[int] = set()      # where the maps' scripts begin
+        self.scripts: set[int] = set()            # the hack's scripts the routines start
+        self.own: dict[str, str] = {}             # routines written out in C: label -> text
+        self.externs: set[str] = set()            # declarations those need
+        self.stubs: dict[int, str] = {}           # routines only a table names, left out
         self.known: dict[int, int] = {}           # tables whose length is known: offset -> bytes
         self._targets: list[int] | None = None
         # where a hack sends a FireRed function to a new version of its own, a call to that version means the function
@@ -531,6 +769,8 @@ class Linker:
         base, names = SPECIAL_VARS
         if base <= v < base + 2 * len(names):
             return f"gSpecialVar_{names[(v - base) // 2]}" + ("+1" if v & 1 else ""), None
+        if v == self.str1 - 1:                         # a string's last letter, by its length
+            return "gStringVar1-1", None
         for a, n in self.ram:
             expr, size, kind = RAM[n]
             if a <= v < a + size:
@@ -550,24 +790,25 @@ class Linker:
         tables: dict[int, tuple] = {}
         work = [(start, tuple([None] * 16))]
         seen: set[int] = set()
+        came: dict[int, int] = {}                                    # register -> the pool word it was last loaded from
 
         def literal(v: int):
             """(symbol, type) of a pool word"""
             top = v >> 24
             if top in (8, 9) and v - ROM < len(self.d):
                 o = v - ROM
-                if v & 1 and self.looks_like_code(o & ~1):
+                if v & 1 and (self.looks_like_code(o & ~1) or v & ~1 in fr_starts() and self.d[o - 1:o + 11] == self.base[o - 1:o + 11]):
                     n = self.fr_function(o & ~1)
                     if n is None:
                         need.append(("code", o & ~1))
                         return f"UpcCode_{(o & ~1) + ROM:08X}", None
-                    return n, None
+                    return n, ("fn", v)
                 if v in api_data() or 0x0825E45C < v < 0x0825E4DC:
                     return api_data().get(v) or f"gBitTable+{v - 0x0825E45C}", None
                 if o < 0x760000 and self.d[o:o + 16] == self.base[o:o + 16] and not self.text_size(o):
                     raise Refused(f"uses FireRed's data at {v:#x}")
                 need.append(("data", o))
-                return f"UpcData_{v:08X}", None
+                return f"UpcData_{v:08X}", ("dat", v)
             if top in (2, 3):
                 return self.ram_symbol(v)
             return None, v
@@ -590,6 +831,7 @@ class Linker:
                     lits[l] = v
                     s, t = literal(v)
                     if s:
+                        came[h >> 8 & 7] = l
                         lit_syms[l] = s
                     ins[o] = ("ldr", h >> 8 & 7, l)
                     regs[h >> 8 & 7] = t if s else ("#", v)
@@ -598,9 +840,17 @@ class Linker:
                     if l >> 11 != 0x1F:
                         raise Refused("not a call")
                     t = o + 4 + _sx((h & 0x7FF) << 12 | (l & 0x7FF) << 1, 23)
+                    via = regs[self._u16(t) >> 3 & 15] if self._u16(t) >> 7 == 0x8E and (self._u16(t) >> 3 & 15) < 13 else None
+                    callee = self.by_addr.get(via[1] & ~1 if via and via[0] == "fn" else ROM + t)
                     for r in range(4):
-                        if regs[r] and regs[r][0] in ("SB1", "SB1P"):
+                        if regs[r] and regs[r][0] in ("SB1", "SB1P") and not (r == 0 and callee in MONEY and regs[r] == ("SB1", 0x290)):
                             raise Refused("passes the save data on")
+                    if callee == "ScriptContext_SetupScript" and regs[0] and regs[0][0] == "dat":      # starts one of the hack's scripts
+                        v = regs[0][1]
+                        lit_syms[came[0]] = f"UpcScript_{v:08X}"
+                        while ("data", v - ROM) in need:
+                            need.remove(("data", v - ROM))
+                        self.scripts.add(v)
                     case = next((v for k, v in CASE.items() if self.d[t:t + len(k)] == k), None)
                     nxt = o + 4
                     if case:
@@ -775,7 +1025,18 @@ class Linker:
 
     def looks_like_code(self, o: int) -> bool:
         h = self._u16(o)
-        return h >> 8 in (0xB4, 0xB5) or h == 0x4770 or h >> 11 == 9 or (ROM + o) in self.by_addr
+        if h >> 8 in (0xB4, 0xB5) or h == 0x4770 or h >> 11 == 9 or (ROM + o) in self.by_addr:
+            return True
+        # a routine need not begin with a push: a few plain instructions, then one, before anything a routine cannot have
+        if self.text_size(o + 1) or self.text_size(o):
+            return False
+        for k in range(1, 8):
+            h, was = self._u16(o + 2 * k), h
+            if was >> 11 not in (0, 1, 2, 3, 4, 5, 6, 7, 9) and was >> 10 not in (0x10, 0x11) and was >> 12 not in (6, 7, 8):
+                return False
+            if h >> 8 == 0xB5 or h == 0x4770:
+                return True
+        return False
 
     def data(self, o: int, need: list) -> dict:
         size = self.text_size(o)
@@ -784,22 +1045,30 @@ class Linker:
             t = self.targets()
             i = bisect.bisect_right(t, o)
             size = (t[i] if i < len(t) else len(self.d)) - o
-            size = self.known.get(o, size)
+            size = self.known.get(o, lz_size(self.d, o) or size)
             if size > MAX_DATA and o not in self.known:
                 raise Refused(f"uses a table of unknown size at {ROM + o:#x}")
         syms: dict[int, str] = {}
         if not text and o not in self.known:
             for p in range((o + 3) & ~3, o + size - 3, 4):
                 v = self._u32(p)
+                if not self.pointer_like(v):
+                    continue
                 if v >> 24 in (8, 9) and v - ROM < len(self.d) and v & 0xFFFFFF:
                     t = (v & ~1) - ROM
                     if v & 1 and self.looks_like_code(t):
-                        n = self.fr_function(t)
+                        try:
+                            n = self.fr_function(t)
+                        except Refused as e:
+                            n = self.missing(v, str(e))
                         if n is None:
-                            need.append(("code", t))
+                            need.append(("later", (o, p, t)))
                         syms[p] = n or f"UpcCode_{ROM + t:08X}"
                     elif v in api_data():
                         syms[p] = api_data()[v]
+                    elif v - ROM in self.known_scripts:
+                        self.scripts.add(v)
+                        syms[p] = f"UpcScript_{v:08X}"
                     elif (v & 1 or v & 3 and v - ROM < 0x760000) and v - ROM < 0x760000 and self.d[v - ROM:v - ROM + 16] == self.base[v - ROM:v - ROM + 16] and not self.text_size(v - ROM):
                         raise Refused(f"its data points at FireRed's at {v:#x}")
                     else:
@@ -807,8 +1076,22 @@ class Linker:
                         syms[p] = f"UpcData_{v:08X}"
                 elif v >> 24 in (2, 3) and v & 0xFFFFFF:
                     if 0x02000000 <= v < 0x02040000 or 0x03000000 <= v < 0x03008000:
-                        syms[p] = self.ram_symbol(v)[0]
+                        try:
+                            syms[p] = self.ram_symbol(v)[0]
+                        except Refused as e:
+                            self.stubs[v] = str(e)
         return {"size": size, "syms": syms}
+
+    def pointer_like(self, v: int) -> bool:
+        """Whether a word in a table is an address at all. Tables of numbers (0x0178, 0x0200) read as one now and then, but such an
+        address is in the middle of a function, off its boundary or in the memory that is handed out as the game runs."""
+        top, o = v >> 24, (v & ~1) - ROM
+        if top in (2, 3) and not any(lo <= v < hi for lo, hi in HACK_RAM):
+            i = bisect.bisect_left(api()["ram_sorted"], [v, ""])
+            return i < len(api()["ram_sorted"]) and api()["ram_sorted"][i][0] == v and v >= 0x0201C000
+        if top == 8 and o < 0x760000 and self.d[o:o + 16] == self.base[o:o + 16] and not self.text_size(v - ROM):
+            return v & ~1 in fr_starts() if v & 1 or o < 0x15F000 else not v & 2
+        return True
 
     def accept(self, addr: int) -> str | None:
         """Take in the routine at `addr` with all it needs. Returns its entry label, or None (reason in self.refused)."""
@@ -817,15 +1100,19 @@ class Linker:
             return None
         if o in self.funcs:
             return f"UpcCode_{ROM + o:08X}"
-        funcs, objs = {}, {}
+        funcs, objs, later = {}, {}, []
         keep = (set(self.private), set(self.wrappers), set(self.calls))
-        todo, total, count = [("code", o)], 0, 0
+        todo, total, count, x = [("code", o)], 0, 0, o
         try:
             if not addr & 1:
                 raise Refused("not Thumb code")
             while todo:
                 kind, x = todo.pop()
                 need: list = []
+                if kind == "later":
+                    later.append(x)
+                    x = o
+                    continue
                 if kind == "code":
                     if x in funcs or x in self.funcs:
                         continue
@@ -842,16 +1129,83 @@ class Linker:
                         raise Refused("too much data")
                 todo += need
         except (Refused, struct.error) as e:
-            self.refused[addr] = str(e)
+            self.refused[addr] = str(e) + (f" (in {ROM + x:#x})" if x != o else "")
             self.private, self.wrappers, self.calls = keep
             return None
         self.funcs.update(funcs)
         self.objects.update(objs)
+        # a routine named in a table: one that cannot be carried does nothing, the rest of the table is still good
+        for obj, p, t in later:
+            if self.accept(ROM + t | 1) is None:
+                self.objects[obj]["syms"][p] = self.missing(ROM + t | 1, self.refused.get(ROM + t | 1, "?"))
         return f"UpcCode_{ROM + o:08X}"
+
+    def own_routine(self, addr: int) -> str | None:
+        """The label of a routine written out in upc/own_routines.py, with what it uses taken in too."""
+        from . import own_routines
+        label = f"UpcOwn_{addr & ~1:08X}"
+        if label in self.own:
+            return label
+        body = own_routines.find(self.d, addr)
+        if body is None:
+            return None
+        for a in re.findall(r"\{C:([0-9A-F]+)\}", body):
+            got = self.accept(int(a, 16) | 1)
+            if got is None:
+                self.refused[addr] = f"its routine {a} is not carried: {self.refused.get(int(a, 16) | 1)}"
+                return None
+            body = body.replace(f"{{C:{a}}}", got)
+            self.externs.add(f"u32 {got}(void);")
+        for a in re.findall(r"\{D:([0-9A-F]+)\}", body):
+            o, need = int(a, 16) - ROM, []
+            if o not in self.objects:
+                try:
+                    self.objects[o] = self.data(o, need)
+                except Refused as e:
+                    self.refused[addr] = str(e)
+                    return None
+                todo = need
+                while todo:
+                    kind, x = todo.pop()
+                    if kind == "data" and x not in self.objects:
+                        more: list = []
+                        self.objects[x] = self.data(x, more)
+                        todo += more
+                    elif kind == "later" and self.accept(ROM + x[2] | 1) is None:
+                        self.objects[x[0]]["syms"][x[1]] = self.missing(ROM + x[2] | 1, "?")
+            body = body.replace(f"{{D:{a}}}", f"UpcData_{ROM + o:08X}")
+            self.externs.add(f"extern const u8 UpcData_{ROM + o:08X}[];")
+        for a in re.findall(r"\{S:([0-9A-F]+)\}", body):
+            self.scripts.add(int(a, 16))
+            self.externs.add(f"extern const u8 UpcScript_{int(a, 16):08X}[];")
+            body = body.replace(f"{{S:{a}}}", f"UpcScript_{int(a, 16):08X}")
+        for n, (c, code) in WRAPPERS.items():
+            if re.search(rf"\b{c}\b", body) and c.startswith("UpcFr"):
+                self.wrappers.add(n)
+        self.own[label] = body.replace("{N}", label)
+        return label
+
+    def fr_label(self, addr: int) -> str | None:
+        """A script may call one of FireRed's own functions directly: the port's function of that name."""
+        n = self.by_addr.get(addr & ~1)
+        if n is None or self.d[(addr & ~1) - ROM:(addr & ~1) - ROM + 8] != self.base[(addr & ~1) - ROM:(addr & ~1) - ROM + 8]:
+            return None
+        try:
+            return self.fr_function((addr & ~1) - ROM)
+        except Refused:
+            return None
+
+    def missing(self, v: int, why: str) -> str:
+        self.stubs[v] = why
+        self.wrappers.add("ResetItemMenuIconState")
+        self.wrappers.add("QuestLog_CutRecording")
+        return "UpcFr_Nothing"
 
     def resumes(self, label: str) -> bool:
         """Whether the routine (or a task or screen it starts) wakes the script again, so a `waitstate` after it must stay."""
         seen, todo = set(), [label]
+        if label in self.own:
+            return bool(re.search(r"\bScriptContext_Enable\b|\bCB2_ReturnToFieldContinueScript", self.own[label]))
         while todo:
             n = todo.pop()
             if n in seen:
@@ -869,6 +1223,9 @@ class Linker:
     def touched(self, label: str) -> set[int]:
         """The script variables whose address or number the routine, or one it calls, has at hand."""
         seen, todo, out = set(), [label], set()
+        if label in self.own:
+            return {int(v, 16) for v in re.findall(r"gSpecialVar_(0x80\w\w)", self.own[label])} | ({0x800D} if "gSpecialVar_Result" in self.own[label] else set()) \
+                | {int(v, 16) for v in re.findall(r"Var[GS]et\((0x[45]\w{3})\b", self.own[label])}
         while todo:
             n = todo.pop()
             m = re.fullmatch(r"Upc(Code|Data)_([0-9A-F]{8})", n)
@@ -914,6 +1271,9 @@ class Linker:
                     pending = []
                     npool += 1                                       # a value used again further on gets a copy there
             order = sorted(f["ins"])
+            # a routine that keeps its return address on the stack can jump further with `bl`
+            keeps = any(self._u16(o) >> 8 == 0xB5 for o in order[:12])
+            go = lambda o, t: "bl" if keeps and abs(t - o) > 900 else "b"
             for k, o in enumerate(order):
                 i = f["ins"][o]
                 if at is not None and o != at:                       # the code before ended here
@@ -937,9 +1297,9 @@ class Linker:
                         out += [f"\tadds r{rb}, #32", f"\tldrb r{rd}, [r{rb}, #{off - 32}]"] + ([] if rd == rb else [f"\tsubs r{rb}, #32"])
                 elif i[0] == "bcc":
                     # the other way round a plain branch, which reaches further
-                    out += [f"\tb{cond[i[1] ^ 1]} 1f", f"\tb {L(i[2])}", "1:"]
+                    out += [f"\tb{cond[i[1] ^ 1]} 1f", f"\t{go(o, i[2])} {L(i[2])}", "1:"]
                 elif i[0] == "b":
-                    out.append(f"\tb {L(i[1])}")
+                    out.append(f"\t{go(o, i[1])} {L(i[1])}")
                 elif i[0] == "bl":
                     out.append(f"\tbl {i[1]}")
                     at = o + 4
@@ -986,7 +1346,7 @@ class Linker:
             while p < end:
                 if p in marks:
                     flush()
-                    out.append(f"UpcData_{ROM + p:08X}:")
+                    out.append(f"\t.global UpcData_{ROM + p:08X}\nUpcData_{ROM + p:08X}:")
                 if p in syms and not any(p < m < p + 4 for m in marks):
                     flush()
                     out.append(f"\t.4byte {syms[p]}")
@@ -1056,7 +1416,7 @@ def begin(rom, base: bytes | None = None) -> None:
 
 def entry(addr: int) -> str | None:
     """The port's function for the hack's routine at `addr`, or None when it cannot be carried."""
-    label = LINKER.accept(addr) if LINKER else None
+    label = (LINKER.own_routine(addr) or LINKER.fr_label(addr) or LINKER.accept(addr)) if LINKER else None
     if label is None:
         return None
     name = f"UpcNative_{addr & ~1:08X}"
@@ -1083,9 +1443,30 @@ def special(rom, index: int) -> str | None:
     return n
 
 
+OWNER = "255.253"                   # the plan's pseudo map for the scripts these routines start
+
+
+def pseudo_map(scripts: dict[int, int]) -> dict:
+    return {"group": 255, "num": 253, "scripts_offset": None, "events": {"objects": [], "coords": [], "warps": [],
+            "bgs": [{"kind": 0, "x": i, "y": 0, "elevation": 0, "script_offset": s} for i, s in sorted(scripts.items())]}}
+
+
+def script_roots(rom, scripts: dict) -> set[int]:
+    """Scripts that no map names: the hack's own routines start them, or leave them for `returnram`."""
+    from . import translate
+    if LINKER is None:
+        return set()
+    begin(rom)
+    LINKER.known_scripts = set(scripts)
+    for cmds in scripts.values():
+        for c in cmds:
+            translate.own_code_vars(rom, c)
+    return {v for v in LINKER.scripts if v - ROM < len(LINKER.d)}
+
+
 def touched(addr: int) -> set[int]:
     """Script variables the carried routine at `addr` may read or write; none when it is not carried."""
-    label = LINKER.accept(addr) if LINKER else None
+    label = (LINKER.own_routine(addr) or LINKER.fr_label(addr) or LINKER.accept(addr)) if LINKER else None
     return LINKER.touched(label) if label else set()
 
 
@@ -1205,7 +1586,7 @@ static void UpcVarsToPort(const u16 (*vars)[2], u32 count)
 """
 
 
-def install(rom, tree: Path, song=None) -> dict:
+def install(rom, tree: Path, song=None, scripts: dict[int, str] | None = None, texts: dict[int, str] | None = None) -> dict:
     """Write the carried routines and what they call. Returns a report."""
     if LINKER is None:
         return {}
@@ -1213,12 +1594,17 @@ def install(rom, tree: Path, song=None) -> dict:
     for r in LINKER.refused.values():
         why[r] = why.get(r, 0) + 1
     rep = {"carried": len(ENTRIES), "refused": len(LINKER.refused), "why": dict(sorted(why.items(), key=lambda x: -x[1])[:40]),
-           "refused_routines": {f"{a:#x}": r for a, r in LINKER.refused.items()}}
+           "left_out_of_tables": {f"{a:#x}": r for a, r in LINKER.stubs.items()}, "refused_routines": {f"{a:#x}": r for a, r in LINKER.refused.items()}}
     if not ENTRIES:
         return rep
     tree = Path(tree)
     code = wrapper_code(LINKER.wrappers)
     head = _numbers(rom, tree, HEAD, song)
+    if LINKER.own:
+        code += "\n" + "\n".join(sorted(LINKER.externs)) + "\n"
+        for n, body in sorted(LINKER.own.items()):
+            gfx = lambda m: g if re.search(rf"\b{(g := f'OBJ_EVENT_GFX_UPC_{int(m[1], 16)}')}\b", (tree / "include/constants/event_objects.h").read_text()) else "0xFFFF"
+            code += "\n" + re.sub(r"\{G:([0-9A-F]+)\}", gfx, body)
     if "/*ACTIONS*/" in code:
         mv = json.loads((Path(__file__).parent / "data/movement_firered.json").read_text())["const"]
         have = set(re.findall(r"#define\s+(MOVEMENT_ACTION_\w+)", (tree / "include/constants/event_object_movement.h").read_text()))
@@ -1228,6 +1614,14 @@ def install(rom, tree: Path, song=None) -> dict:
         from .export_species import ST
         have = set(re.findall(r"\b(ABILITY_\w+)", (tree / "include/constants/abilities.h").read_text()))
         code = code.replace("/*ABILITIES*/", ", ".join(c if (c := ST["abilities"].get(str(i))) in have else "0" for i in range(256)))
+    if "/*GFX*/" in code:
+        from .export_maps import T
+        have = set(re.findall(r"\b(OBJ_EVENT_GFX_\w+)", (tree / "include/constants/event_objects.h").read_text()))
+        rows = {int(k): n for k, n in T["gfx"].items() if n in have} | {int(m[1]): n for n in have if (m := re.fullmatch(r"OBJ_EVENT_GFX_UPC_(\d+)", n))}
+        code = code.replace("/*GFX*/", "".join(f"{{{k}, {n}}}, " for k, n in sorted(rows.items())))
+    if "Task_WeatherMain" in LINKER.assembly():
+        fw = tree / "src/field_weather.c"
+        fw.write_text(fw.read_text().replace("static void Task_WeatherMain(u8 taskId)", "void Task_WeatherMain(u8 taskId)"))
     if "/*MAPSECS*/" in code:
         from .export_maps import T
         known = set()
@@ -1236,13 +1630,18 @@ def install(rom, tree: Path, song=None) -> dict:
         code = code.replace("/*MAPSECS*/", "".join(f"{{{n}, {k}}}, " for k, n in T["mapsec"].items() if not known or n in known))
     if "gBitTable" in LINKER.assembly() and not re.search(r"\bgBitTable\[", (tree / "src/battle_main.c").read_text(errors="ignore") if (tree / "src/battle_main.c").exists() else ""):
         code += "\nconst u32 gBitTable[32] =\n{\n" + "".join(f"    1u << {i},\n" for i in range(32)) + "};\n"
-    if "gUpcFrScratch" in LINKER.assembly():
-        code += "\nEWRAM_DATA u32 gUpcFrScratch[0x80] = {0};\n"
+    if "gUpcFrWeather" in LINKER.assembly():
+        code += "\nconst u8 gUpcFrWeather[0x80] = {[6] = 3};\n"
+    if "gUpcFrScratch" in LINKER.assembly() + code:
+        code = "\nEWRAM_DATA u32 gUpcFrScratch[0x80] = {0};\n" + code
     text = head + code + "\n" + LINKER.private_c()
     if CROSSING:
         text += CROSSING_C
     for n, x in sorted(ENTRIES.items()):
         if n not in CROSSING:
+            if not x.startswith(("UpcCode_", "UpcOwn_")):        # one of FireRed's own functions, called straight from a script
+                text += f"\nu32 {n}(void)\n{{\n    {x}();\n    return 0;\n}}\n"
+                continue
             text += f"\nu32 {x}(void);\nu32 {n}(void)\n{{\n    UpcRelinkSync();\n    return {x}();\n}}\n"
             continue
         t = "sVars_" + n.split("_", 1)[1]
@@ -1251,8 +1650,15 @@ def install(rom, tree: Path, song=None) -> dict:
                  f"u32 {n}(void)\n{{\n    u32 result;\n\n    UpcRelinkSync();\n    UpcVarsToHack({t}, ARRAY_COUNT({t}));\n    result = {x}();\n"
                  + ("" if LINKER.resumes(x) else f"    {after(n)}();\n") + "    return result;\n}\n")
     (tree / "asm").mkdir(exist_ok=True)
-    (tree / "asm/upc_relinked.s").write_text(LINKER.assembly() + "\n\t.text\n")
-    (tree / "src/upc_relinked.c").write_text(text)
+    named = lambda t: re.sub(r"\bUpcScript_([0-9A-F]{8})\b", lambda m: (scripts or {}).get(int(m[1], 16), "gUpcNoScript"), t)
+    if re.search(r"\bUpcScript_", text + LINKER.assembly()):
+        text += "\nconst u8 gUpcNoScript[] = {2, 0, 0, 0};      // `end`, for a script that is not there\n"
+        text = text.replace("\nextern const u8 Upc", "\nextern const u8 gUpcNoScript[];\nextern const u8 Upc", 1)
+    # a table that names data the scripts name too has to name the same copy: routines tell them apart by address
+    named_ = named
+    named = lambda t: re.sub(r"(\t\.4byte )UpcData_([0-9A-F]{8})\b", lambda m: m[1] + ((texts or {}).get(int(m[2], 16)) or f"UpcData_{m[2]}"), named_(t))
+    (tree / "asm/upc_relinked.s").write_text(named(LINKER.assembly()) + "\n\t.text\n")
+    (tree / "src/upc_relinked.c").write_text(named(text))
     if SPECIALS:
         sp = tree / "data/specials.inc"
         t = sp.read_text()

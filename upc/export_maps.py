@@ -306,12 +306,19 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     steps = xw.read_step_scripts(rom)
     if steps:
         maps = {**maps, "maps": maps["maps"] + [xw.pseudo_map(steps)]}
-    decoded = scr.decode_all(rom, maps)
     translate.specials.load_tree(tree)
     translate.specials.correct_from_rom(rom)
     translate.UNMAPPED_MAP_REFS.clear()
     from . import relink
     relink.begin(rom)
+    own, plain = {}, maps
+    while True:                    # the hack's own routines start scripts too, and those can run more routines
+        decoded = scr.decode_all(rom, maps)
+        found = relink.script_roots(rom, decoded["scripts"])
+        if found <= set(own.values()):
+            break
+        own = {k: v for k, v in enumerate(sorted(found | set(own.values())))}
+        maps = {**plain, "maps": plain["maps"] + [relink.pseudo_map({k: v & 0x1FFFFFF for k, v in own.items()})]}
     plan = xs.Plan(rom, maps, decoded, T, tree, only)
     files, srep = plan.render()
     # only the maps whose script file is written are replaced: a map the hack's table lacks keeps its stock scripts
@@ -325,7 +332,9 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
     xs.install_helpers(tree, rom)
-    srep["relinked_code"] = relink.install(rom, tree, lambda i: plan.song_name(i) and plan._defined("song", plan.song_name(i), i))
+    srep["relinked_code"] = relink.install(rom, tree, lambda i: plan.song_name(i) and plan._defined("song", plan.song_name(i), i),
+                                          {v: plan.maps[relink.OWNER]["root_label"][("bg", k)] for k, v in own.items()} if own else {},
+                                          {n[1] | 0x08000000: label for n, label in plan.node_label.items() if n[0] == "text"})
     srep["item_scripts"] = xi.install(rom, tree, plan, items)
     from . import script_code
     srep["wild_switches"] = script_code.hook_wild(tree)

@@ -126,6 +126,16 @@ def _is_script_ptr(rom: Rom, v: int) -> bool:
     return rom.is_ptr(v)
 
 
+def _wild_pointer(rom: Rom, o: int, defs: dict[int, dict]) -> bool:
+    """Is what decodes at `o` a command on an address no GBA has?"""
+    try:
+        c, _ = decode_command(rom, o, defs)
+    except (ScriptError, struct.error):
+        return True
+    return any(c["args"][k] >> 24 not in (2, 3, 8, 9) for k in ("source", "ptr") if k in c["args"] and c["args"][k] > 0xFFFF) \
+        or c["name"] == "setptrbyte" and c["args"]["destination"] >> 24 not in (2, 3)
+
+
 def decode_script(rom: Rom, start: int, defs: dict[int, dict], limit: int = 4000) -> tuple[list[dict], set[int]]:
     """Decode a run of commands from `start` until a terminator.
 
@@ -147,6 +157,8 @@ def decode_script(rom: Rom, start: int, defs: dict[int, dict], limit: int = 4000
                 targets.add(rom.off(a[last]))
         if name in TERMINATORS:
             break
+        if name == "hidemoneybox" and _wild_pointer(rom, nxt, defs):
+            nxt += 2          # script tools of the time wrote a position after it that FireRed does not read, and so ran as commands
         o = nxt
     else:
         raise ScriptError(f"script at 0x{start:x} did not terminate")

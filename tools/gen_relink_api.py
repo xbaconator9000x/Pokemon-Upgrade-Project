@@ -51,6 +51,8 @@ if __name__ == "__main__":
     addr = {n: f"{int(x, 16):#x}" for x, k, n in syms if n in want and k in "tT" and x.startswith("08")}
     ram = sorted([int(x, 16), n] for x, k, n in syms if x[:2] in ("02", "03") and k in "bBdDaA" and re.fullmatch(r"[a-zA-Z_]\w+", n) and not n.startswith("__"))
     data = {n: f"{int(x, 16):#x}" for x, k, n in syms if x.startswith("08") and k in "rRdDtTaA" and relink.ROM_DATA.fullmatch(n)}
-    out = {"data": data, "same": sorted(same), "addr": dict(sorted(addr.items())), "ram": {n: f"{a:#x}" for a, n in ram if n in relink.RAM}, "ram_sorted": ram}
+    starts = sorted({int(x, 16) & ~1 for x, k, n in syms if k in "tT" and x.startswith("08")})
+    out = {"starts": [b - a for a, b in zip([0x08000000] + starts, starts)],     # where every function begins, as steps
+           "data": data, "same": sorted(same), "addr": dict(sorted(addr.items())), "ram": {n: f"{a:#x}" for a, n in ram if n in relink.RAM}, "ram_sorted": ram}
     Path(sys.argv[3]).write_text(json.dumps(out, separators=(",", ":")).replace('],"', '],\n"').replace('},"', '},\n"') + "\n")
     print(len(a), "prototypes in FireRed:", len(same), "same,", len(numbered), "with numbers,", len(other), "changed")
