@@ -1,0 +1,212 @@
+{
+ "AI_CalcDmg": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "AbilityBattleEffects": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "BackupHelpContext": {
+  "area": "help system",
+  "basis": "read in place: the help context is no longer stored, the L/R help screen being switched off",
+  "verdict": "na"
+ },
+ "BattleStringExpandPlaceholders": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "CB2_ShowPartyMenuForItemUse": {
+  "area": "menus",
+  "basis": "the same change as in Odyssey: party menu layout and quick item swap, reusable TMs, nature colours on the summary, SELECT in the start menu; the expansion's own menus",
+  "verdict": "engine"
+ },
+ "CalculateBaseDamage": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "CheckMoveLimitations": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "ChooseMonForMoveTutor": {
+  "area": "items",
+  "basis": "read in place: TMs and tutor moves are not used up and the item removal call is taken out; the port's reusable TMs, and the hack's move numbers in a literal",
+  "verdict": "engine"
+ },
+ "ClearBattleMonForms": {
+  "area": "battle music",
+  "basis": "the same change as in Rocket: decoded in disassembly",
+  "verdict": "carried"
+ },
+ "CommitQuestLogWindow1": {
+  "area": "link and quest log",
+  "basis": "read in place: one stray halfword in wireless and quest log code no script reaches",
+  "verdict": "na"
+ },
+ "CopyTrainerId": {
+  "area": "trainer card",
+  "basis": "the same change as in Rocket: text positions on the trainer card; the expansion lays out its own card",
+  "verdict": "na"
+ },
+ "CreateBoxMon": {
+  "area": "shiny odds",
+  "basis": "read in place: shiny below 1 instead of 8 (export_shiny_odds), and the checksum call is skipped while building the Pokemon, with no effect",
+  "verdict": "carried"
+ },
+ "CreateMaleMon": {
+  "area": "field",
+  "basis": "read in place: the loop that waits for a male one is taken out; only the old man's tutorial uses it",
+  "verdict": "na"
+ },
+ "DexScreen_DrawMonAreaPage": {
+  "area": "species data",
+  "basis": "the same change as in Odyssey: Deoxys, Unown and Spinda special cases removed, longer dex and cry tables; the data itself is exported",
+  "verdict": "engine"
+ },
+ "DoBattlerEndTurnEffects": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "FieldUseFunc_Repel": {
+  "area": "repel",
+  "basis": "the same change as in Odyssey: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
+  "verdict": "engine"
+ },
+ "GetMonAilment": {
+  "area": "species data",
+  "basis": "the same change as in Odyssey: Deoxys, Unown and Spinda special cases removed, longer dex and cry tables; the data itself is exported",
+  "verdict": "engine"
+ },
+ "GetMoveTarget": {
+  "area": "battle",
+  "basis": "read in place: the hack's move numbers in two literals",
+  "verdict": "engine"
+ },
+ "GetTextSpeedSetting": {
+  "area": "text",
+  "basis": "read in place: text always prints at one frame a letter whatever the option says; the port follows the option",
+  "verdict": "gap"
+ },
+ "GetWhoStrikesFirst": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "InitPartyMenu": {
+  "area": "system",
+  "basis": "the same change as in Odyssey: save block relocation switched off, any flash chip accepted, link and mystery gift paths cut, padding; the port has its own system code",
+  "verdict": "na"
+ },
+ "ItemUseCB_EvolutionStone": {
+  "area": "evolution",
+  "basis": "the same change as in Odyssey: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "verdict": "engine"
+ },
+ "ItemUseCB_RareCandy": {
+  "area": "items",
+  "basis": "read in place: TMs and tutor moves are not used up and the item removal call is taken out; the port's reusable TMs, and the hack's move numbers in a literal",
+  "verdict": "engine"
+ },
+ "ItemUseCB_TMHM": {
+  "area": "menus",
+  "basis": "the same change as in Odyssey: party menu layout and quick item swap, reusable TMs, nature colours on the summary, SELECT in the start menu; the expansion's own menus",
+  "verdict": "engine"
+ },
+ "PlayTimeCounter_SetToMax": {
+  "area": "play time",
+  "basis": "read in place: the clock is no longer pinned at its maximum",
+  "verdict": "na"
+ },
+ "PlayTimeCounter_Update": {
+  "area": "play time",
+  "basis": "hook at 0xC5A240: with flag 0x4C8 on and the player free to move, variable 0x40D5 counts seconds: export_seconds_counter",
+  "verdict": "carried"
+ },
+ "RestoreHelpContext": {
+  "area": "help system",
+  "basis": "read in place: the help context is no longer stored, the L/R help screen being switched off",
+  "verdict": "na"
+ },
+ "RfuBackupQueue_Dequeue": {
+  "area": "link and quest log",
+  "basis": "read in place: one stray halfword in wireless and quest log code no script reaches",
+  "verdict": "na"
+ },
+ "RunBattleScriptCommands": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "RunHelpSystemCallback": {
+  "area": "help system",
+  "basis": "the same change as in Rocket: the L/R help screen is switched off; the port has its own handling of the help system",
+  "verdict": "na"
+ },
+ "SetCurrentAndNextWeather": {
+  "area": "dynamic palettes",
+  "basis": "the same change as in Rocket: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "SetHelpContext": {
+  "area": "help system",
+  "basis": "read in place: the help context is no longer stored, the L/R help screen being switched off",
+  "verdict": "na"
+ },
+ "SetHelpContextDontCheckBattle": {
+  "area": "help system",
+  "basis": "read in place: the help context is no longer stored, the L/R help screen being switched off",
+  "verdict": "na"
+ },
+ "SetMoveEffect": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ },
+ "Snow_Finish": {
+  "area": "system",
+  "basis": "the same change as in Odyssey: save block relocation switched off, any flash chip accepted, link and mystery gift paths cut, padding; the port has its own system code",
+  "verdict": "na"
+ },
+ "StartTrainerBattle": {
+  "area": "battle",
+  "basis": "the same change as in Rocket: removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
+  "verdict": "engine"
+ },
+ "StartUseItemAnim_CantEvolve": {
+  "area": "evolution",
+  "basis": "the same change as in Odyssey: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "verdict": "engine"
+ },
+ "Task_ReturnToBagFromContextMenu": {
+  "area": "items",
+  "basis": "read in place: the check that keeps a used item's row (item 0x16C) is taken out; the expansion's bag has its own",
+  "verdict": "engine"
+ },
+ "TradeEvolutionScene": {
+  "area": "evolution",
+  "basis": "the same change as in Odyssey: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "verdict": "engine"
+ },
+ "TrySetCantSelectMoveBattleScript": {
+  "area": "battle rules",
+  "basis": "the public Gen 4 to 6 battle upgrade, as in Rocket",
+  "verdict": "engine"
+ },
+ "UpdateRepelCounter": {
+  "area": "repel",
+  "basis": "the same change as in Odyssey: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
+  "verdict": "engine"
+ },
+ "UproarWakeUpCheck": {
+  "area": "battle rules",
+  "basis": "the same change as in Rocket: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "verdict": "engine"
+ }
+}

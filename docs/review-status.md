@@ -64,3 +64,15 @@ The official patcher page ships the QoL pack as byte runs on top of the official
 The README lists what the QoL pack contains: a Classic/Modern battle mode menu at New Game (Classic = Gen III rules, Modern = physical/special split and updated abilities); Hard mode, an optional New Game question that gives trainers stronger teams, held items, battle items, boss movesets and smarter AI, locked into the save; an L button move info panel; reusable TMs and repriced TMs in Modern; Light Ball for Raichu and Pichu; Pickup, Rare Candy and Route 2 fixes; a bigger Items pocket, 5 digit prices, Nature Mints, Bottle and Gold Caps, Power items, EV lowering berries and the EV and IV scientists; the Exp. All key item; a mode tag on Continue and the save menu; nature stat colours; replacement title music.
 
 Correction to the earlier cluster note: I called the whole 17-site gate "hard mode". The README says there are two switches, so the 0x4A31 gate that covers damage, abilities, items, text printers and TM prices is most likely Modern battle mode, and the AI/trainer switch at SaveBlock1+0xF7E bit 0 is Hard. The port already has Classic and Modern profiles, so the Modern part is mostly covered. Hard (stronger teams, held items, battle items, boss movesets, smarter AI) is the real gap. Still to confirm by decoding the New Game menu.
+
+## Ghost Grey and Radical Red (24 Dec 2026)
+
+| Hack | Routines | engine | carried | na | gap |
+|---|---|---|---|---|---|
+| Ghost Grey | 42 | 26 | 3 | 12 | 1 |
+| Radical Red | 442 | 315 | 75 | 29 | 23 |
+
+Ghost Grey's in-place edits were read one by one; its battle hooks are the public battle upgrade Rocket also uses, taken over by name.
+Radical Red is a build of CFRU: 428 of its 442 routines are hooked by Unbound as well, and those verdicts come from CFRU's source and
+Unbound's review, not from reading Radical Red's own copy again. What backs them up is running the result: every carried routine, every
+added move and species and every map script was run in the built port (`tools/harness/README.md`).

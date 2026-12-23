@@ -1,0 +1,2212 @@
+{
+ "AGBPrintInit": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "AI_TrySwitchOrUseItem": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AbilityBattleEffects": {
+  "area": "battle rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
+  "verdict": "engine"
+ },
+ "AddBagItem": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "AddCoins": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "AnimTask_AirCutterProjectile": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_CreateRaindrops": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_CreateSurfWave": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_DestinyBondWhiteShadow": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_ElectricBolt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_ElectricChargingParticles": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_FreeBallGfx": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_GrowAndGrayscale": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_GrudgeFlames": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_LoadBallGfx": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_PainSplitMovement": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_Rollout": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_SetCamouflageBlend": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_SkillSwap": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_SlideOffScreen": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_SnatchOpposingMonMove": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_SwitchOutBallEffect": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_ThrowBall": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_ThrowBallSpecial": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_TranslateMonEllipticalRespectSide": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "AnimTask_VoltTackleBolt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ApplyGlobalTintToPaletteSlot": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ApplyNewEncryptionKeyToBagItems": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "BackupHelpContext": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "BagPocketCompaction": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "BagPocketGetFirstEmptySlot": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "BattleAI_ChooseMoveOrAction": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleAI_HandleItemUseBeforeAISetup": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleDestroyYesNoCursorAt": {
+  "area": "raid battles",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "verdict": "gap"
+ },
+ "BattleIntroSlideEnd": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleLoadAllHealthBoxesGfx": {
+  "area": "raid battles",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "verdict": "gap"
+ },
+ "BattleLoadOpponentMonSpriteGfx": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "BattleLoadPlayerMonSpriteGfx": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleSetup_ConfigureTrainerBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleSetup_GetTerrainId": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleStringExpandPlaceholders": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleStringExpandPlaceholdersToDisplayedString": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleTurnPassed": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleUseFunc_PokeBallEtc": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BattleUseFunc_PokeDoll": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BeginNormalPaletteFade": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "BoxMonAtToMon": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BtlController_EmitChooseMove": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BtlController_EmitPrintSelectionString": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BtlController_EmitPrintString": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "BufferMoveToLearnIntoBattleTextBuff2": {
+  "area": "battle rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
+  "verdict": "engine"
+ },
+ "CB1_Overworld": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CB2_BagMenuFromBattle": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "CB2_ClosePokedex": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CB2_ContinueSavedGame": {
+  "area": "character customisation",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "gap"
+ },
+ "CB2_DoHallOfFameScreen": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CB2_DoHallOfFameScreenDontSaveData": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CB2_ExitPokeStorage": {
+  "area": "interface",
+  "basis": "Radical Red's build of CFRU hooks this one as well: its own menu, storage and battle interface; the expansion has its own",
+  "verdict": "engine"
+ },
+ "CB2_GiveHoldItem": {
+  "area": "evolution",
+  "basis": "CFRU's hook of the same routine, as in Unbound: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "verdict": "engine"
+ },
+ "CB2_InitBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CB2_InitCopyrightScreenAfterTitleScreen": {
+  "area": "own screens",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
+  "verdict": "gap"
+ },
+ "CB2_InitHofPC": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "CB2_InitMainMenu": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "CB2_OptionsMenuFromStartMenu": {
+  "area": "options",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's own option screen (difficulty, randomiser, music, battle and field toggles in 25 flags and variables); the port has the expansion's options",
+  "verdict": "gap"
+ },
+ "CB2_ReturnToFieldWithOpenMenu": {
+  "area": "system",
+  "basis": "decoded: save block relocation switched off, any flash chip accepted, link and mystery gift paths cut, padding; the port has its own system code",
+  "verdict": "na"
+ },
+ "CB2_ReturnToTradeMenuFromSummary": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "CB2_SetUpSaveAfterLinkBattle": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "CB2_ShowPartyMenuForItemUse": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "CEReaderTool_LoadTrainerTower": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "CableClub_AskSaveTheGame": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "CalculateMonStats": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CanMonLearnTMHM": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "CanUseEscapeRopeOnCurrMap": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CancelMultiTurnMoves": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CheckBagHasItem": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "CheckBagHasSpace": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "CheckMoveLimitations": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CheckPartyHasHadPokerus": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ClearBag": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "ClearBattleMonForms": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "ClearRoamerData": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ClearSelectedPartyOrder": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ClearTemporarySpeciesSpriteData": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CompleteOnInactiveTextPrinter": {
+  "area": "level cap",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's story level cap; the port has none",
+  "verdict": "gap"
+ },
+ "CopyBoxMonAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CopyToSprites": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "CopyTrainerId": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "CountPartyMons": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CreateBoxMon": {
+  "area": "field rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: with 255 in VAR_0x8002 the next Pokemon made is shiny and the variable is cleared: export_field_rules. Unbound's other hook is CFRU's own CreateBoxMon",
+  "verdict": "carried"
+ },
+ "CreateEgg": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CreateFameCheckerObject": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "CreateInvisibleSprite": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "CreateMonIcon": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "CreateMonSprite_PicBox": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "CreatePartyStatusSummarySprites": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CreatePokeballSpriteToReleaseMon": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "CreateStartMenuWindow": {
+  "area": "interface",
+  "basis": "Radical Red's build of CFRU hooks this one as well: its own menu, storage and battle interface; the expansion has its own",
+  "verdict": "engine"
+ },
+ "CreateTradePokeballSprite": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "CreateUnknownDebugSprite": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "CreateVirtualObject": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "DecompressPicFromTable": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "DestroyAnimSoundTask": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "DestroySprite": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "DexScreen_DestroyAreaScreenResources": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "DexScreen_DrawMonAreaPage": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "DexScreen_DrawMonFootprint": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "DexScreen_GetSetPokedexFlag": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "DexScreen_LoadResources": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "DexScreen_PrintMonFlavorText": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "DexScreen_PrintMonHeight": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "DexScreen_PrintMonWeight": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "DexScreen_RegisterMonToPokedex": {
+  "area": "dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: a caught Pokemon is registered whatever its number; the expansion's rule",
+  "verdict": "engine"
+ },
+ "DoBattlerEndTurnEffects": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "DoHitAnimHealthboxEffect": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "DoNamingScreen": {
+  "area": "interface",
+  "basis": "Radical Red's build of CFRU hooks this one as well: its own menu, storage and battle interface; the expansion has its own",
+  "verdict": "engine"
+ },
+ "DoPoisonFieldEffect": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "DoPokeballSendOutAnimation": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "DoSSAnneDepartureCutscene": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "DoShadowFieldEffect": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "DoesCurrentMapHaveFishingMons": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "DrawBattleEntryBackground": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "DrawDoorMetatileAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "DrawLevelUpWindowPg2": {
+  "area": "level cap",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's story level cap; the port has none",
+  "verdict": "gap"
+ },
+ "EnterPartyFromItemMenuInBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "EnterSafariMode": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "EvolutionScene": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "ExitSafariMode": {
+  "area": "field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
+  "verdict": "engine"
+ },
+ "FadeScreen": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FaintClearSetData": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FieldCB_DefaultWarpExit": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "FieldCB_FallWarpExit": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "FieldCB_RushInjuredPokemonToCenter": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FieldCB_WarpExitFadeFromBlack": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FieldGetPlayerInput": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "FieldUseFunc_Bike": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "FieldUseFunc_CoinCase": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "FieldUseFunc_Repel": {
+  "area": "repel",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
+  "verdict": "engine"
+ },
+ "FieldUseFunc_Rod": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "FishingWildEncounter": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FldEff_CutGrass": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FldEff_FeetInFlowingWater": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "FldEff_FieldMoveShowMonInit": {
+  "area": "field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
+  "verdict": "engine"
+ },
+ "FldEff_FlyOut": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FldEff_LongGrass": {
+  "area": "dynamic palettes",
+  "basis": "object palettes by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FldEff_NpcFlyOut": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FldEff_PokecenterHeal": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FldEff_QuestionMarkIcon": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FldEff_SandFootprints": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FldEff_SandPile": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "FldEff_Shadow": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FldEff_Splash": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "FldEff_SurfBlob": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FldEff_UseSurf": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "FldEff_UseWaterfall": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "FreeAndReserveObjectSpritePalettes": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "FreeBallGfx": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetAbilityBySpecies": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "GetAndCopyBoxMonDataAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetBagItemQuantity": {
+  "area": "engine internals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
+  "verdict": "engine"
+ },
+ "GetBattlerForBattleScript": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetBattlerSpriteCoord": {
+  "area": "raid battles",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "verdict": "gap"
+ },
+ "GetBattlerSpriteCoordAttr": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetBoxMonData3": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "GetBoxMonDataAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetBoxMonNickAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetBoxNamePtr": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetBoxWallpaper": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetBoxedMonPtr": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetCoins": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "GetCollisionFlagsAtCoords": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "GetColorFromTextColorTable": {
+  "area": "field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
+  "verdict": "engine"
+ },
+ "GetEvolutionTargetSpecies": {
+  "area": "evolution",
+  "basis": "CFRU's hook of the same routine, as in Unbound: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "verdict": "engine"
+ },
+ "GetFlagAddr": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "GetIconSpecies": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetInGameTradeSpeciesInfo": {
+  "area": "link, credits and trades",
+  "basis": "CFRU's hook of the same routine, as in Unbound: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
+  "verdict": "na"
+ },
+ "GetInitialPlayerAvatarState": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetItemEffectParamOffset": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetItemEffectType": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "GetItemIconGfxPtr": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "GetKantoPokedexCount": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetLedgeJumpDirection": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetLevelUpMovesBySpecies": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetLocalWaterMon": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetLocalWildMon": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetMartFontId": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "GetMonAilment": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "GetMonIconTiles": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetMonSpritePalFromSpeciesAndPersonality": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetMonSpritePalStructFromOtIdPersonality": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetMostSuitableMonToSwitchInto": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "GetMoveRelearnerMoves": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "GetMoveTarget": {
+  "area": "battle",
+  "basis": "decoded: in this range the changed compare is Mew's obedience exception (151 becomes 0), so a scripted Mew obeys; the expansion has no such exception",
+  "verdict": "engine"
+ },
+ "GetNumLevelsGainedFromDaycare": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetNumberOfRelearnableMoves": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetObjectEventIdByLocalIdAndMap": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "GetPlayerAvatarGenderByGraphicsId": {
+  "area": "character customisation",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "gap"
+ },
+ "GetPlayerAvatarGraphicsIdByCurrentState": {
+  "area": "character customisation",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "gap"
+ },
+ "GetPlayerAvatarGraphicsIdByStateId": {
+  "area": "character customisation",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "gap"
+ },
+ "GetPlayerAvatarGraphicsIdByStateIdAndGender": {
+  "area": "character customisation",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "gap"
+ },
+ "GetPlayerAvatarStateTransitionByGraphicsId": {
+  "area": "character customisation",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "gap"
+ },
+ "GetPlayerSpeed": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetSpeciesName": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetTrainerWonSpeech": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GetValidMonIconPalIndex": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetValidMonIconPalettePtr": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "GetVarPointer": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "GetWhoStrikesFirst": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GiveEggFromDaycare": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GiveMoveToMon": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "GroundEffect_DeepSandTracks": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "GroundEffect_SandTracks": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "HandleFaintedMonActions": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "HandleInput": {
+  "area": "interface",
+  "basis": "Radical Red's build of CFRU hooks this one as well: its own menu, storage and battle interface; the expansion has its own",
+  "verdict": "engine"
+ },
+ "HandleInputChooseMove": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "HandleIntroSlide": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "HandleSavingData": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "HandleSpeciesGfxDataChange": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "HandleWishPerishSongOnTurnEnd": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "HasAllKantoMons": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "HasAllMons": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "HasAtLeastOneBerry": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "HasNoMonsToSwitch": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "IndexOfSpritePaletteTag": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "InitBattleControllers": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "InitBattlerHealthboxCoords": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "InitBerryPouch": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "InitJumpSpecial": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "InitMoveSelectionsVarsAndStrings": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "InitPartyMenu": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "InitRoamer": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "InitSummaryScreenData": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "InitTMCase": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "IsBattlerSpritePresent": {
+  "area": "raid battles",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "verdict": "gap"
+ },
+ "IsCursorInBox": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "IsHMMove2": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "IsMoveHm": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "IsMultiBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "IsNationalPokedexEnabled": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "IsPageFlipInput": {
+  "area": "tiers and Camomons",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Battle Tower tier bans and Camomons rule set",
+  "verdict": "gap"
+ },
+ "IsPocketNotEmpty": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "IsPokemonJumpSpeciesInParty": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "IsRunningFromBattleImpossible": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ItemIdToBallId": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ItemIdToBattleMoveId": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ItemIdToBerryType": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "ItemId_GetName": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "ItemId_GetSecondaryId": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ItemMenu_SetExitCallback": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "ItemUseCB_EvolutionStone": {
+  "area": "evolution",
+  "basis": "CFRU's hook of the same routine, as in Unbound: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "verdict": "engine"
+ },
+ "ItemUseCB_Medicine": {
+  "area": "battle rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
+  "verdict": "engine"
+ },
+ "ItemUseCB_MedicineStep": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ItemUseCB_RareCandy": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ItemUseCB_TMHM": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ItemUseCB_TryRestorePP": {
+  "area": "battle rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
+  "verdict": "engine"
+ },
+ "ItemUseOnFieldCB_Itemfinder": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "ItemUseOutOfBattle_EscapeRope": {
+  "area": "items",
+  "basis": "decoded: TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
+  "verdict": "engine"
+ },
+ "LinkTradeDrawWindow": {
+  "area": "link, credits and trades",
+  "basis": "CFRU's hook of the same routine, as in Unbound: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
+  "verdict": "na"
+ },
+ "ListMenu": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "LoadAndCreateEnemyShadowSprites": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "LoadBallGfx": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "LoadCustomWeatherSpritePalette": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "LoadDroughtWeatherPalettes": {
+  "area": "field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
+  "verdict": "engine"
+ },
+ "LoadMapFromCameraTransition": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "LoadPicPaletteBySlot": {
+  "area": "character customisation",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "verdict": "gap"
+ },
+ "LoadPlayerObjectReflectionPalette": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "LoadSpecialObjectReflectionPalette": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "LoadSpecialPokePic": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "LoadSpecialPokePic_DontHandleDeoxys": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "LoadSpritePalette": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "MailSpeciesToIconSpecies": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "Menu_ProcessInput": {
+  "area": "interface",
+  "basis": "Radical Red's build of CFRU hooks this one as well: its own menu, storage and battle interface; the expansion has its own",
+  "verdict": "engine"
+ },
+ "MetatileBehavior_IsDiveable": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "MetatileBehavior_IsPuddle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "MetatileBehavior_IsUnableToEmerge": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "MonTryLearningNewMove": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "MoveBattleBar": {
+  "area": "raid battles",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "verdict": "gap"
+ },
+ "MoveObjectEventToMapCoords": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "MovePlayerNotOnBike": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "MovePlayerOnBike": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "MoveSaveBlocks_ResetHeap": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "NationalPokedexNumToSpecies": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "NewGameInitData": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "ObjectEventSetGraphicsId": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "ObjectEventSetHeldMovement": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "OpponentBufferExecCompleted": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "Overworld_IsBikingAllowed": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "Overworld_ResetStateAfterDigEscRope": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "PartySpreadPokerus": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "PatchObjectPalette": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "PatchObjectPaletteRange": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "PlayCryInternal": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "PlaySlotMachine": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "PlayTimeCounter_Update": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "PlayTrainerEncounterMusic": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "PlayerHandleGetRawMonData": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "PlayerIsMovingOnRockStairs": {
+  "area": "tile behaviours",
+  "basis": "CFRU's hook of the same routine, as in Unbound: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
+  "verdict": "carried"
+ },
+ "PlayerOnBikeCollide": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "PlayerRideWaterCurrent": {
+  "area": "tile behaviours",
+  "basis": "CFRU's hook of the same routine, as in Unbound: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
+  "verdict": "carried"
+ },
+ "PlayerRun": {
+  "area": "tile behaviours",
+  "basis": "CFRU's hook of the same routine, as in Unbound: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
+  "verdict": "carried"
+ },
+ "PlayerUseAcroBikeOnBumpySlope": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "PlayerWalkNormal": {
+  "area": "tile behaviours",
+  "basis": "CFRU's hook of the same routine, as in Unbound: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
+  "verdict": "carried"
+ },
+ "PocketCalculateInitialCursorPosAndItemsAbove": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "Pocket_CalculateNItemsAndMaxShowed": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "Pokedude_InitTMCase": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "PokemonItemUseNoEffect": {
+  "area": "battle rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
+  "verdict": "engine"
+ },
+ "PokemonUseItemEffects": {
+  "area": "level cap",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's story level cap; the port has none",
+  "verdict": "gap"
+ },
+ "PrepareStringBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "PrintCoinsString": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ProcessPlayerFieldInput": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "QL_RestoreMapLayoutId": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "QL_StartRecordingAction": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "QuestLog_CutRecording": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "RandomlyGivePartyPokerus": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RejectEggFromDayCare": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RemoveBagItem": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "RemoveBattleMonPPBonus": {
+  "area": "battle rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
+  "verdict": "engine"
+ },
+ "RemoveCoins": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "ResetEncounterRateModifiers": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "ResetTMCaseCursorPos": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "ReshowBattleScreenAfterMenu": {
+  "area": "raid battles",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Dynamax raid dens; the expansion has Dynamax but no raid battles",
+  "verdict": "gap"
+ },
+ "RestoreHelpContext": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "RestoreSerialTimer3IntrHandlers": {
+  "area": "link, credits and trades",
+  "basis": "CFRU's hook of the same routine, as in Unbound: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
+  "verdict": "na"
+ },
+ "ReturnFromLinkRoom": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ReturnToFieldFromFlyMapSelect": {
+  "area": "fly",
+  "basis": "flying from the field with a follower; the expansion handles followers",
+  "verdict": "engine"
+ },
+ "RoamerMove": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RoamerMoveToOtherLocationSet": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RockSmashWildEncounter": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RunBattleScriptCommands": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RunHelpSystemCallback": {
+  "area": "help system",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the L/R help screen is switched off; the port has its own handling of the help system",
+  "verdict": "na"
+ },
+ "RunOnResumeMapScript": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RunOnTransitionMapScript": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "RunSaveFailedScreen": {
+  "area": "help system",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the L/R help screen is switched off; the port has its own handling of the help system",
+  "verdict": "na"
+ },
+ "RunTextPrinters": {
+  "area": "text",
+  "basis": "prints more letters a frame for instant text; the expansion has the option",
+  "verdict": "engine"
+ },
+ "SafeFreeMonIconPalette": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "SafeLoadMonIconPalette": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "Sandstorm_Finish": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SanitizeItemId": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "Save_ResetSaveCounters": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "ScrCmd_addcoins": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "ScrCmd_bufferitemnameplural": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "ScrCmd_setwildbattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ScrCmd_showcoinsbox": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "ScrCmd_updatecoinsbox": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "ScriptGiveMon": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ScriptMenu_ShowPokemonPic": {
+  "area": "randomiser",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's randomiser option",
+  "verdict": "gap"
+ },
+ "ScrollToBox": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SeedWildEncounterRng": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "SeekToNextMonInBox": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBagPocketsPointers": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "SetBattleEndCallbacks": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBattleMonMoveSlot": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBattledTrainerFlag": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBattlerSpriteYOffsetFromOtherYScale": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBoxMonAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBoxMonDataAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBoxMonNickAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetBoxWallpaper": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetCoins": {
+  "area": "coins",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion keeps coins as a 32 bit value",
+  "verdict": "carried"
+ },
+ "SetControllerToLinkOpponent": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetControllerToOpponent": {
+  "area": "interface",
+  "basis": "Radical Red's build of CFRU hooks this one as well: its own menu, storage and battle interface; the expansion has its own",
+  "verdict": "engine"
+ },
+ "SetControllerToPlayer": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetCurrentAndNextWeather": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "SetDeoxysStats": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "SetHelpContext": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "SetHelpContextDontCheckBattle": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "SetLocalLinkPlayerId": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "SetMonMoveSlot": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "SetMoveEffect": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetMultiuseSpriteTemplateToTrainerBack": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "SetObjectEventDirection": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "SetPlacedMonSprite": {
+  "area": "storage",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's larger PC; the expansion's boxes are kept",
+  "verdict": "gap"
+ },
+ "SetRoamerInactive": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetSaveBlocksPointers": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "SetSpriteInvisible": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "SetUpBattleVars": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SetUpReflection": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "ShouldEggHatch": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "ShouldIgnoreDeoxysForm": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "ShowMountainDisguiseFieldEffect": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "ShowPokemonStorageSystemPC": {
+  "area": "engine internals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
+  "verdict": "engine"
+ },
+ "ShowSandDisguiseFieldEffect": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "ShowStartMenu": {
+  "area": "vanilla workarounds and removals",
+  "basis": "CFRU's hook of the same routine, as in Unbound: CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "verdict": "na"
+ },
+ "ShowTreeDisguiseFieldEffect": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "ShowWarpArrowSprite": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "Snow_Finish": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SortAndCompactBagPocket": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "SortPocketAndPlaceHMsFirst": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "SpeciesToCryId": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "SpeciesToPokedexNum": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "SpriteCB_AllyMon": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SpriteCB_BounceConfirmCancelButton": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SpriteCB_EnemyMon": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SpriteCB_FreePlayerSpriteLoadMonSprite": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SpriteCB_TrainerSlideIn": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "StandardWildEncounter": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "StartEscalatorWarp": {
+  "area": "followers",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the follower NPC is the expansion's own (UpcSetFollower and friends)",
+  "verdict": "carried"
+ },
+ "StartFishing": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "StartLegendaryBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "StartRegiBattle": {
+  "area": "transition",
+  "basis": "legendary battle transitions chosen by species; the expansion picks its own",
+  "verdict": "engine"
+ },
+ "StartTrainerBattle": {
+  "area": "battle",
+  "basis": "CFRU's hook of the same routine, as in Unbound: removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
+  "verdict": "engine"
+ },
+ "StartUseItemAnim_CantEvolve": {
+  "area": "battle rules",
+  "basis": "CFRU's hook of the same routine, as in Unbound: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
+  "verdict": "engine"
+ },
+ "StartWeather": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "StartWildBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "StoreSelectedPokemonInDaycare": {
+  "area": "level cap",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's story level cap; the port has none",
+  "verdict": "gap"
+ },
+ "SweetScentWildEncounter": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "SwitchInClearSetData": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TakePokemonFromRoute5Daycare": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "Task_BarnDoorWipe": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "Task_HandleChooseMonInput": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TeachMoveRelearnerMove": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TextPrinterWait": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TextPrinterWaitWithDownArrow": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TradeEvolutionScene": {
+  "area": "evolution",
+  "basis": "CFRU's hook of the same routine, as in Unbound: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "verdict": "engine"
+ },
+ "TriggerPendingDaycareEgg": {
+  "area": "species data",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "verdict": "carried"
+ },
+ "TryAddPokeballIconToHealthbox": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TryHandleLaunchBattleTableAnimation": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TryRunFromBattle": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TryRunOnFrameMapScript": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TrySetCantSelectMoveBattleScript": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "TryShinyAnimation": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TryStandardWildEncounter": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "TryStartQuestLogPlayback": {
+  "area": "quest log",
+  "basis": "CFRU's hook of the same routine, as in Unbound: quest log playback is switched off",
+  "verdict": "na"
+ },
+ "TryWriteSpecialSaveSector": {
+  "area": "saves",
+  "basis": "CFRU's hook of the same routine, as in Unbound: flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "verdict": "carried"
+ },
+ "UpdateDisguiseFieldEffect": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "UpdateHotSpringsWaterFieldEffect": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "UpdateLocationHistoryForRoamer": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "UpdateNickInHealthbox": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "UpdateOamPriorityInAllHealthboxes": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "UpdatePartyOwnerOnSwitch_NonMulti": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "UpdatePickStateFromSpecialVar8005": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "UpdateRepelCounter": {
+  "area": "repel",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
+  "verdict": "engine"
+ },
+ "UpdateRoamerHPStatus": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "UpdateShortGrassFieldEffect": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "UpdateSpritePaletteWithWeather": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "UproarWakeUpCheck": {
+  "area": "tiers and Camomons",
+  "basis": "CFRU's hook of the same routine, as in Unbound: Unbound's Battle Tower tier bans and Camomons rule set",
+  "verdict": "gap"
+ },
+ "UseFameChecker": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "UseRegisteredKeyItemOnField": {
+  "area": "bag, marts, TMs and dex",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "verdict": "engine"
+ },
+ "WaitFieldEffectSpriteAnim": {
+  "area": "paged sprites",
+  "basis": "CFRU's hook of the same routine, as in Unbound: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
+  "verdict": "carried"
+ },
+ "WarpFadeInScreen": {
+  "area": "day and night",
+  "basis": "the fade uses the time of day tint; the expansion's own day and night does",
+  "verdict": "engine"
+ },
+ "WarpFadeOutScreen": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ },
+ "Weather_UpdateBlend": {
+  "area": "dynamic palettes",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "verdict": "engine"
+ },
+ "ZeroBoxMonAt": {
+  "area": "battle, monsters and field",
+  "basis": "CFRU's hook of the same routine, as in Unbound: the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "verdict": "engine"
+ }
+}
