@@ -84,3 +84,8 @@ def test_walking_scripts_and_swarms():
     assert xw.read_step_scripts(rom("fr10")) == {}
     r = rom("ashgray")
     assert [native.special_helper(r, i) for i in (0x51, 0x56, 0x57)] == ["UpcNextWildShinySet", "UpcSwarmOn", "UpcSwarmOff"]
+
+
+def test_shiny_counter():
+    assert sc.has_shiny_counter(rom("ghostgrey")) and sc.has_shiny_counter(rom("jj_official_v12"))
+    assert not sc.has_shiny_counter(rom("odyssey")) and not sc.has_shiny_counter(rom("fr10"))

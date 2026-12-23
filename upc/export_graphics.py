@@ -157,7 +157,6 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                 elif kind == "footprint":
                     out.write_bytes(bits_to_png(want))
                 elif kind == "front":
-                    pp = _pal_of(tree, (paths[name].get("pal") or [""])[0]) or g.get("pal")
                     out.write_bytes(tiles_to_png(want + want, g.get("pal"), 8))
                 elif kind == "back":
                     out.write_bytes(tiles_to_png(want, g.get("pal"), 8))

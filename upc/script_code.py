@@ -564,6 +564,26 @@ void UpcCfruPhrase(void)
 }
 """,
     "UpcCfruNoRaid": "\n// special 0x115: raid dens are not carried, so none is ever open\nvoid UpcCfruNoRaid(void)\n{\n    gSpecialVar_Result = FALSE;\n}\n",
+    "UpcShinyCount": """
+// the public shiny counter: the next VAR_0x8003 & 0xFF Pokemon made are shiny; a high byte says which of them (bit 0: the last one)
+EWRAM_DATA u16 gUpcShinyCount = 0;
+
+void UpcShinyCount(void)
+{
+    gUpcShinyCount = gSpecialVar_0x8003;
+}
+
+void UpcShinyNow(struct BoxPokemon *mon)
+{
+    u32 shiny = TRUE;
+
+    if ((gUpcShinyCount & 0xFF) == 0)
+        return;
+    gUpcShinyCount--;
+    if (gUpcShinyCount < 0x100 || (gUpcShinyCount >> 8) & (1 << min(gUpcShinyCount & 0xFF, 7)))
+        SetBoxMonData(mon, MON_DATA_IS_SHINY, &shiny);
+}
+""",
     "UpcSwarmCommon": """
 // the public "special 0x56": wild Pokemon are replaced by one species for a while; "special 0x51": the next wild Pokemon is shiny
 EWRAM_DATA struct { u16 species; u16 chance; u8 times; u8 level; bool8 on; bool8 counted; } gUpcSwarm = {0};
@@ -815,6 +835,29 @@ NOT_SPECIALS = {"UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlass
 INCLUDES = ("battle.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
             "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h")
 PORTRAIT_DIR = "graphics/upc_portraits"
+
+
+def has_shiny_counter(rom) -> bool:
+    """SetBoxMonData, where the trainer id is set, calls a routine that looks at VAR_0x8003 (J&J, Ghost Grey)."""
+    d = getattr(rom, "data", b"")
+    if getattr(rom, "game_code", "") != "BPRE" or rom.revision != 0:
+        return False
+    p = struct.unpack_from("<I", d, 0x406D4)[0]
+    o = (p & 0x1FFFFFF) - 1
+    return p & 1 == 1 and p >> 24 in (8, 9) and o + 0x20 < len(d) and struct.unpack_from("<2H", d, o + 2) == (0x2803, 0xD103) and d[o + 0x12:o + 0x14] == b"\x43\x1e"
+
+
+def hook_shiny(tree: Path) -> bool:
+    h, p = Path(tree) / "src/upc_script_helpers.c", Path(tree) / "src/pokemon.c"
+    if not h.exists() or "gUpcShinyCount" not in h.read_text():
+        return False
+    t = p.read_text()
+    a = "    SetBoxMonData(boxMon, MON_DATA_IS_SHINY, &isShiny);\n"
+    m = re.search(r"^void CreateBoxMon\(", t, re.M)
+    if "UpcShinyNow" in t or not m or a not in t[m.start():]:
+        return "UpcShinyNow" in t
+    p.write_text(t[:m.start()] + "void UpcShinyNow(struct BoxPokemon *mon);\n" + t[m.start():].replace(a, a + "    UpcShinyNow(boxMon);\n", 1))
+    return True
 
 
 def hook_wild(tree: Path) -> bool:

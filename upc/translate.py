@@ -747,7 +747,10 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             res.count("callnative_unported")
             res.count(f"native 0x{c['args'].get('func', 0):08X} calls")
             out.append(f"\tnop @ UPC: callnative 0x{c['args'].get('func', 0):08X} is the hack's own code, not carried")
-            i += 2 if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate" else 1
+            if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+                out += _screen_done(cmds, i + 2)
+                i += 1
+            i += 1
             continue
         if ctx and hasattr(ctx, "hint"):
             ctx.hint.setvar = _setvar_family(cmds, i, rom)
@@ -763,6 +766,13 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         line = translate_command(rom, c, em_macros, res, ctx)
         if line:
             out.append(line)
+        if c["name"] == "setvar" and c["args"].get("destination") == 0x8003 and c["args"].get("value") and script_code.has_shiny_counter(rom) \
+                and any(x["name"] in ("setwildbattle", "trainerbattle", "givepokemon", "givemon", "giveegg") for x in cmds[i + 1:i + 9]):
+            res.count("shiny_counter")
+            out.append("\tspecial UpcShinyCount")
+        if line and "\tnop @ UNMAPPED special" in line and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+            out += _screen_done(cmds, i + 2)       # nothing would ever end the wait
+            i += 1
         # these two FireRed specials were followed by `waitstate`; the expansion's replacements wait by themselves
         if c["name"] == "special" and "special_id" in c["args"] and specials.fr_name(c["args"]["special_id"]) in WAITS_ITSELF \
                 and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
@@ -775,6 +785,15 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             braille_open = False
         i += 1
     return _dynamic_multichoice(out, res)
+
+
+def _screen_done(cmds: list[dict], i: int) -> list[str]:
+    """A screen of the hack's own that is not carried (a puzzle, a raid) and a script that asks right after it whether it went well
+    (VAR_RESULT is 1): it did, so the story does not stop there."""
+    c = cmds[i] if i < len(cmds) else {"name": "", "args": {}}
+    if c["name"] == "compare_var_to_value" and list(c["args"].values()) == [0x800D, 1]:
+        return ["\tsetvar VAR_RESULT, 1 @ UPC: the screen before this is not carried; it counts as done"]
+    return []
 
 
 def translate_script(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result) -> list[str]:

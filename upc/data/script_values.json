@@ -1927,7 +1927,7 @@
   "expansion": "rh-hideout/pokeemerald-expansion",
   "pokefirered": "pret/pokefirered"
  },
- "special_renames": {"StartSouthernIslandBattle": "BattleSetup_StartLatiBattle", "CreatePCMenu": "ScriptMenu_CreatePCMultichoice", "HallOfFamePCBeginFade": "AccessHallOfFamePC", 
+ "special_renames": {"DoDeoxysTriangleInteraction": "DoDeoxysRockInteraction", "SetDeoxysTrianglePalette": "SetDeoxysRockPalette", "CableClub_AskSaveTheGame": "SaveGame", "StartSouthernIslandBattle": "BattleSetup_StartLatiBattle", "CreatePCMenu": "ScriptMenu_CreatePCMultichoice", "HallOfFamePCBeginFade": "AccessHallOfFamePC", 
   "BufferBigGuyOrBigGirlString": "GetPlayerBigGuyGirlString",
   "BufferEReaderTrainerGreeting": "CopyEReaderTrainerGreeting",
   "ChangeBoxPokemonNickname": "ChangePokemonNickname",
