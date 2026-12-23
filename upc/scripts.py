@@ -36,6 +36,46 @@ def load_defs(name: str = "firered") -> dict[int, dict]:
     return {c["opcode"]: c for c in raw["commands"]}
 
 
+# Commands a hack rewrote to mean something else, known by the first halfwords of the new routine: (what it is called here, the
+# bytes it reads). The names with an underscore are written by translate.py.
+SCRIPT_TABLE_REF, SCRIPT_TABLE_SIZE = 0x69A9C, 0xD5          # FireRed 1.0: where the script engine holds its command table's address
+REWRITTEN = {
+    # Unbound: lock, and the one spoken to turns to the player
+    (0xB5F7, 0x2124, 0x4D1B, 0x782A, 0x000B, 0x4353, 0x4C1A, 0x5D1B): ("lock_faceplayer", []),
+    # Unbound: only the player stops
+    (0xB510, 0x0004, 0x2150, 0x4B05, 0x4805, 0xF004, 0xFEF5, 0x0020): ("lock_player", []),
+    # Unbound: takes the braille window away
+    (0xB510, 0x4C06, 0x2101, 0x7820, 0x4B05, 0xF000, 0xF969, 0x7820): ("close_braille", []),
+    # Unbound: fades out to a screen of its own
+    (0xB510, 0x2100, 0x2001, 0x4B05, 0xF000, 0xF80E, 0x4804, 0x2100): ("own_screen", []),
+}
+
+
+def defs_for(rom: Rom) -> dict[int, dict]:
+    """FireRed's commands as this ROM's own command table has them."""
+    defs = load_defs("firered")
+    if getattr(rom, "_script_defs", None) is not None:
+        return rom._script_defs
+    out = defs
+    d = rom.data
+    if len(d) > SCRIPT_TABLE_REF + 4 and rom.game_code == "BPRE" and rom.revision == 0:
+        at = struct.unpack_from("<I", d, SCRIPT_TABLE_REF)[0]
+        if at >> 24 in (8, 9) and (at & 0x1FFFFFF) + 4 * SCRIPT_TABLE_SIZE <= len(d):
+            for op, ptr in enumerate(struct.unpack_from(f"<{SCRIPT_TABLE_SIZE}I", d, at & 0x1FFFFFF)):
+                o = (ptr & 0x1FFFFFF) - 1
+                if ptr >> 24 not in (8, 9) or not 0 <= o <= len(d) - 16:
+                    continue
+                new = REWRITTEN.get(struct.unpack_from("<8H", d, o))
+                if new:
+                    out = dict(out)
+                    out[op] = {"opcode": op, "name": new[0], "macro": new[0], "params": [], "fields": new[1]}
+    try:
+        rom._script_defs = out
+    except AttributeError:
+        pass
+    return out
+
+
 class ScriptError(Exception):
     pass
 
@@ -164,7 +204,7 @@ def collect_roots(rom: Rom, maps: dict) -> dict[int, list[str]]:
 
 def decode_all(rom: Rom, maps: dict, defs: dict[int, dict] | None = None) -> dict:
     """Decode every script reachable from map data. Never raises; failures are reported."""
-    defs = defs or load_defs("firered")
+    defs = defs or defs_for(rom)
     roots = collect_roots(rom, maps)
     scripts: dict[int, list[dict]] = {}
     errors: list[dict] = []

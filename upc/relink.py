@@ -866,6 +866,33 @@ class Linker:
                 todo += (f["uses"] if m[1] == "Code" else f["syms"].values()) if f else []
         return False
 
+    def touched(self, label: str) -> set[int]:
+        """The script variables whose address or number the routine, or one it calls, has at hand."""
+        seen, todo, out = set(), [label], set()
+        while todo:
+            n = todo.pop()
+            m = re.fullmatch(r"Upc(Code|Data)_([0-9A-F]{8})", n)
+            if n in seen or not m:
+                continue
+            seen.add(n)
+            x = int(m[2], 16) - ROM
+            if m[1] == "Data":
+                todo += self.objects[x]["syms"].values() if x in self.objects else []
+                continue
+            f = self.funcs.get(x)
+            if not f:
+                continue
+            todo += f["uses"]
+            for v in f["lits"].values():
+                if 0x020370B8 <= v <= 0x020370CE:
+                    first = 0x8000 + (v - 0x020370B8) // 2
+                    out |= {first} if first != 0x8000 else set(range(0x8000, 0x800C))       # the first one's address also serves for the rest
+                elif v in (0x020370D0, 0x0203AD30):
+                    out.add(0x800D if v == 0x020370D0 else 0x800E)
+                elif 0x4000 <= v < 0x5200 or 0x8000 <= v < 0x8010:
+                    out.add(v)
+        return out
+
     # -- writing it out
     def assembly(self) -> str:
         cond = "eq ne cs cc mi pl vs vc hi ls ge lt gt le".split()
@@ -998,6 +1025,8 @@ LINKER: Linker | None = None         # set while a hack's scripts are translated
 BASE: bytes | None = None             # the vanilla ROM, given by the command line
 SPECIALS: set[str] = set()           # entries called with `special`
 ENTRIES: dict[str, str] = {}         # UpcNative_<address> -> the routine's label
+CROSSING: dict[str, tuple] = {}      # the same with "__i8004" and the like -> ((variable, "item" | "species" | "move"), ...)
+KINDS = {"item": "i", "species": "s", "move": "m"}
 
 
 def known_tables(rom) -> dict[int, int]:
@@ -1017,6 +1046,7 @@ def known_tables(rom) -> dict[int, int]:
 def begin(rom, base: bytes | None = None) -> None:
     global LINKER
     ENTRIES.clear()
+    CROSSING.clear()
     SPECIALS.clear()
     base = base or BASE
     LINKER = Linker(rom.data, base) if base and rom.game_code == "BPRE" and rom.revision == 0 else None
@@ -1034,17 +1064,46 @@ def entry(addr: int) -> str | None:
     return name
 
 
-def special(rom, index: int) -> str | None:
-    """The port's special for the hack's own routine in slot `index` of its table, or None."""
+def special_address(rom, index: int) -> int | None:
+    """The hack's own routine in slot `index` of its table of specials, or None when the slot is FireRed's."""
     from . import native
     table = native._u32(rom.data, native.SPECIAL_TABLE_LITERAL)
     addr = native._u32(rom.data, (table & 0x1FFFFFF) + 4 * index) if table >> 24 in (8, 9) else 0
     if addr >> 24 not in (8, 9) or LINKER is None or addr == native._u32(LINKER.base, (native._u32(LINKER.base, native.SPECIAL_TABLE_LITERAL) & 0x1FFFFFF) + 4 * index) and addr < 0x08160000:
         return None
-    n = entry(addr)
+    return addr
+
+
+def special(rom, index: int) -> str | None:
+    """The port's special for the hack's own routine in slot `index` of its table, or None."""
+    addr = special_address(rom, index)
+    n = entry(addr) if addr else None
     if n:
         SPECIALS.add(n)
     return n
+
+
+def touched(addr: int) -> set[int]:
+    """Script variables the carried routine at `addr` may read or write; none when it is not carried."""
+    label = LINKER.accept(addr) if LINKER else None
+    return LINKER.touched(label) if label else set()
+
+
+def with_numbers(name: str, crossing: tuple) -> str:
+    """The entry `name` for a call where these variables hold an item, species or move: the scripts keep the port's number in them
+    and the routine sees, and leaves, the hack's."""
+    if not crossing:
+        return name
+    n = name + "__" + "_".join(f"{KINDS[f]}{v:04X}" for v, f in crossing)
+    CROSSING[n], ENTRIES[n] = crossing, ENTRIES[name]
+    if name in SPECIALS:
+        SPECIALS.add(n)
+    return n
+
+
+def after(name: str) -> str:
+    """What to call once the screen that entry `name` opened is done."""
+    return name.replace("UpcNative_", "UpcAfter_", 1)
 
 
 def resumes(name: str) -> bool:
@@ -1098,6 +1157,54 @@ def wrapper_code(names) -> str:
     return "".join(code)
 
 
+# A variable that holds an item, species or move has the port's number while the scripts run. Around a call to one of the hack's
+# routines it has the hack's: what the routine leaves as it was gets its old value back, what it writes is renumbered.
+CROSSING_C = """
+static EWRAM_DATA u16 sUpcHeld[8][2] = {0};
+
+static u32 UpcRenumber(u32 kind, u32 id, bool32 toPort)
+{
+    switch (kind)
+    {
+    case 0:
+        return toPort ? UpcItem(id) : UpcFrItem(id);
+    case 1:
+        if (id == (toPort ? 412 : SPECIES_EGG))
+            return toPort ? SPECIES_EGG : 412;
+        return toPort ? UpcSpecies(id) : UpcFrSpecies(id);
+    default:
+        return toPort ? UpcMove(id) : UpcFrMove(id);
+    }
+}
+
+static void UpcVarsToHack(const u16 (*vars)[2], u32 count)
+{
+    u32 i;
+
+    for (i = 0; i < count && i < ARRAY_COUNT(sUpcHeld); i++)
+    {
+        u16 *var = GetVarPointer(vars[i][0]);
+
+        sUpcHeld[i][0] = *var;
+        *var = UpcRenumber(vars[i][1], *var, FALSE);
+        sUpcHeld[i][1] = *var;
+    }
+}
+
+static void UpcVarsToPort(const u16 (*vars)[2], u32 count)
+{
+    u32 i;
+
+    for (i = 0; i < count && i < ARRAY_COUNT(sUpcHeld); i++)
+    {
+        u16 *var = GetVarPointer(vars[i][0]);
+
+        *var = *var == sUpcHeld[i][1] ? sUpcHeld[i][0] : UpcRenumber(vars[i][1], *var, TRUE);
+    }
+}
+"""
+
+
 def install(rom, tree: Path, song=None) -> dict:
     """Write the carried routines and what they call. Returns a report."""
     if LINKER is None:
@@ -1132,7 +1239,17 @@ def install(rom, tree: Path, song=None) -> dict:
     if "gUpcFrScratch" in LINKER.assembly():
         code += "\nEWRAM_DATA u32 gUpcFrScratch[0x80] = {0};\n"
     text = head + code + "\n" + LINKER.private_c()
-    text += "".join(f"\nu32 {x}(void);\nu32 {n}(void)\n{{\n    UpcRelinkSync();\n    return {x}();\n}}\n" for n, x in sorted(ENTRIES.items()))
+    if CROSSING:
+        text += CROSSING_C
+    for n, x in sorted(ENTRIES.items()):
+        if n not in CROSSING:
+            text += f"\nu32 {x}(void);\nu32 {n}(void)\n{{\n    UpcRelinkSync();\n    return {x}();\n}}\n"
+            continue
+        t = "sVars_" + n.split("_", 1)[1]
+        text += (f"\nu32 {x}(void);\nstatic const u16 {t}[][2] = {{{', '.join(f'{{{v:#x}, {list(KINDS).index(f)}}}' for v, f in CROSSING[n])}}};\n"
+                 f"void {after(n)}(void)\n{{\n    UpcVarsToPort({t}, ARRAY_COUNT({t}));\n}}\n"
+                 f"u32 {n}(void)\n{{\n    u32 result;\n\n    UpcRelinkSync();\n    UpcVarsToHack({t}, ARRAY_COUNT({t}));\n    result = {x}();\n"
+                 + ("" if LINKER.resumes(x) else f"    {after(n)}();\n") + "    return result;\n}\n")
     (tree / "asm").mkdir(exist_ok=True)
     (tree / "asm/upc_relinked.s").write_text(LINKER.assembly() + "\n\t.text\n")
     (tree / "src/upc_relinked.c").write_text(text)

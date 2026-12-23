@@ -24,12 +24,13 @@ from pathlib import Path
 from . import firered
 from . import species_names
 from . import text as textmod
-from . import translate
+from . import idflow, translate
 from .export import TABLES as FRTABLES
 from .export import expansion_constants
 from .rom import Rom
 
 MOVE = json.loads((Path(__file__).parent / "data" / "movement_firered.json").read_text())
+SPECIES_EGG = 412        # what FireRed calls an egg where it names a species
 KIND_LABEL = {"script": "EventScript", "text": "Text", "movement": "Movement", "mart": "Mart", "braille": "Braille"}
 KIND_LETTER = {"script": "S", "text": "T", "movement": "M", "mart": "P", "braille": "B"}
 TYPE_SHORT = {1: "OnLoad", 2: "OnFrame", 3: "OnTransition", 4: "OnWarp", 5: "OnResume", 6: "OnDive", 7: "OnReturn"}
@@ -173,7 +174,8 @@ class Plan:
         self.used_labels: set[str] = set()
         self.values = json.loads((Path(__file__).parent / "data" / "script_values.json").read_text())
         self.value_fn = self._value
-        self.ctx_hint = type("Hint", (), {"item": False, "setvar": None})()
+        self.ctx_hint = type("Hint", (), {"item": False, "setvar": None, "id": None, "families": {}, "crossing": {}})()
+        self.ctx_hint.families = idflow.families(rom, self.scripts, lambda c: translate.own_code_vars(rom, c), self.ctx_hint.crossing)
         from .export import expansion_constants
         self.valid = {"vars": expansion_constants(self.tree, "vars.h", "VAR_") | expansion_constants(self.tree, "vars_frlg.h", "VAR_"),
                       "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_"),
@@ -429,6 +431,13 @@ class Plan:
             cmd, arg, fam = "playmoncry", "species", None
         if fam and cmd == "setvar" and arg == "value" and v < len(translate.SETVAR_FAMILIES[fam]):
             return translate.SETVAR_FAMILIES[fam][v]
+        fam = getattr(self.ctx_hint, "id", None)     # what the number turns out to be, by where the variable goes (idflow)
+        if fam and v < 0x4000 and (cmd, arg) in (("setvar", "value"), ("setorcopyvar", "source"), ("compare_var_to_value", "value")):
+            if fam == "species" and v == SPECIES_EGG:
+                return "SPECIES_EGG"
+            if fam == "move" and v >= firered.NUM_MOVES:
+                return self._hack_move(v)
+            cmd, arg = {"item": ("additem", "itemId"), "species": ("playmoncry", "species"), "move": ("buffermovename", "move")}[fam]
         if cmd == "setorcopyvar" and arg == "source" and getattr(self.ctx_hint, "item", None) and v < 0x4000:
             cmd, arg = ("additem", "itemId") if self.ctx_hint.item == "item" else ("playbgm", "song")
         for cat, spec in self.values["decoded_args"].items():

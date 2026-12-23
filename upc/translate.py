@@ -442,7 +442,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     return f"\tnop @ {nm}: FRLG help system / quest log, not in the expansion"
                 if em_name is None and name in ("special", "specialvar") and (own := relink.special(rom, v)):
                     res.count("special_relinked")
-                    out_args.append(own)
+                    out_args.append(relink.with_numbers(own, ctx.hint.crossing.get(off, ())) if ctx and hasattr(ctx, "hint") else own)
                     i += 1
                     continue
                 if em_name is None:
@@ -494,20 +494,15 @@ SETVAR_FAMILIES = {
 }
 
 
-_FR_DEFS: dict = {}
-
-
 def _calls_special(rom: Rom, ptr: int, special: str, depth: int = 3) -> bool:
     """Does the script at `ptr` run the named FireRed special within its first few commands?"""
-    from .scripts import decode_command
-    if not _FR_DEFS:
-        _FR_DEFS.update(load_defs("firered"))
+    from .scripts import decode_command, defs_for
     if not rom.is_ptr(ptr):
         return False
     o = rom.off(ptr)
     for _ in range(depth):
         try:
-            cmd, o = decode_command(rom, o, _FR_DEFS)
+            cmd, o = decode_command(rom, o, defs_for(rom))
         except Exception:
             return False
         if cmd["name"] in ("special", "specialvar") and specials.fr_name(cmd["args"].get("special_id", -1)) == special:
@@ -658,6 +653,10 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
     return text[:-1].split("\n")
 
 
+REWRITTEN_COMMANDS = {"lock_faceplayer": ["\tlock", "\tfaceplayer"], "lock_player": ["\tlockall"], "close_braille": ["\tclosebraillemessage"],
+                      "own_screen": ["\tnop @ UPC: a screen of the hack's own, not carried"]}
+
+
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
     """Translate a decoded run of commands (no label line). With a Ctx, `loadword 0, text` followed by a
     msgbox-family `callstd` is written as the expansion's `msgbox` macro."""
@@ -746,8 +745,14 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             continue
         if c["name"] == "callnative" and (own := relink.entry(c["args"].get("func", 0))):
             res.count("callnative_relinked")   # the routine itself comes along (upc/relink.py)
-            out.append(f"\tcallnative {own}")
+            cross = relink.with_numbers(own, ctx.hint.crossing.get(c["offset"], ())) if ctx and hasattr(ctx, "hint") else own
+            out.append(f"\tcallnative {cross}")
             i += 1
+            if cross != own and relink.resumes(cross):       # a screen: what it leaves is there once the wait is over
+                if i < len(cmds) and cmds[i]["name"] == "waitstate":
+                    out.append("\twaitstate")
+                    i += 1
+                out.append(f"\tcallnative {relink.after(cross)}")
             continue
         if c["name"] == "callnative":
             # a call into the hack's own machine code, which a port does not carry: the address would point at nothing
@@ -760,8 +765,19 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
                 i += 1
             i += 1
             continue
+        if c["name"] in REWRITTEN_COMMANDS:            # a hack's own meaning for the opcode (see scripts.REWRITTEN)
+            res.count(f"own_command_{c['name']}")
+            if c["name"] != "close_braille" or braille_open:      # waitbuttonpress has already closed it otherwise
+                out += REWRITTEN_COMMANDS[c["name"]]
+            if c["name"] == "own_screen" and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+                out += _screen_done(cmds, i + 2)
+                i += 1
+            braille_open = braille_open and c["name"] != "close_braille"
+            i += 1
+            continue
         if ctx and hasattr(ctx, "hint"):
             ctx.hint.setvar = _setvar_family(cmds, i, rom)
+            ctx.hint.id = ctx.hint.families.get(c["offset"]) if hasattr(ctx.hint, "families") else None
             # giveitem idiom: setorcopyvar 0x8000, <item> ... callstd STD_OBTAIN_ITEM / STD_FIND_ITEM
             ctx.hint.item = None
             if c["name"] == "setorcopyvar" and any(x["name"] == "callstd" and x["args"]["function"] in (0, 1, 8, 9)
@@ -774,6 +790,11 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         line = translate_command(rom, c, em_macros, res, ctx)
         if line:
             out.append(line)
+        if line and "__" in line and (own := line.split()[-1]) in relink.CROSSING and relink.resumes(own):
+            if i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
+                out.append("\twaitstate")
+                i += 1
+            out.append(f"\tcallnative {relink.after(own)}")
         if c["name"] == "setvar" and c["args"].get("destination") == 0x8003 and c["args"].get("value") and script_code.has_shiny_counter(rom) \
                 and any(x["name"] in ("setwildbattle", "trainerbattle", "givepokemon", "givemon", "giveegg") for x in cmds[i + 1:i + 9]):
             res.count("shiny_counter")
@@ -793,6 +814,23 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             braille_open = False
         i += 1
     return _dynamic_multichoice(out, res)
+
+
+def own_code_vars(rom: Rom, c: dict) -> set[int]:
+    """Script variables the hack's own routine this command runs may read or write; none for a routine that gets a replacement."""
+    if c["name"] == "callnative":
+        addr = c["args"].get("func", 0)
+        if addr in NATIVE_RESULTS or native.is_charselect(rom, addr) or native_equivalent(rom, addr) or native.callnative_kind(rom, addr) \
+                or native_constant_result(rom, addr) is not None:
+            return set()
+        return relink.touched(addr)
+    if c["name"] in ("special", "specialvar") and "special_id" in c["args"]:
+        v = c["args"]["special_id"]
+        nm = specials.fr_name(v)
+        if nm is None or specials.to_expansion(nm) or native.special_helper(rom, v) or (addr := relink.special_address(rom, v)) is None:
+            return set()
+        return relink.touched(addr)
+    return set()
 
 
 def _screen_done(cmds: list[dict], i: int) -> list[str]:

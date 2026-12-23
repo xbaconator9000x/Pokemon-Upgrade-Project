@@ -222,7 +222,7 @@ def _tile_script(rom: Rom, off: int) -> tuple | None:
     """("message", std, text offset) for a script that only shows a message, ("ladder",) for CFRU's climbable ladder, else None."""
     from . import scripts as scr
     try:
-        cmds, _ = scr.decode_script(rom, off, scr.load_defs("firered"))
+        cmds, _ = scr.decode_script(rom, off, scr.defs_for(rom))
     except (scr.ScriptError, struct.error):
         return None
     kinds = [c["name"] for c in cmds]

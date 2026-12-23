@@ -38,7 +38,7 @@ def read_step_scripts(rom: Rom) -> dict:
         code = struct.unpack_from("<40H", d, f)
         first = 1 if 0x3801 in code else 0            # subs r0, #1
         most = next((h & 0xFF for h in code if h >> 8 == 0x28 and 1 < h & 0xFF < 0x80), 32 - 1 + first)      # cmp r0, #n
-        defs, out = scripts.load_defs(), {}
+        defs, out = scripts.defs_for(rom), {}
         for v in range(max(first, 1), most + 1):
             at = table + 4 * (v - first)
             p = word(at)

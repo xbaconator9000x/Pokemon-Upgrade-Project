@@ -1828,11 +1828,16 @@
    "checkitemspace": "itemId",
    "givemon": "item",
    "removeitem": "itemId",
-   "setwildbattle": "item"
+   "setwildbattle": "item",
+   "checkitemtype": "itemId",
+   "addpcitem": "itemId",
+   "checkpcitem": "itemId",
+   "bufferitemnameplural": "item"
   },
   "move": {
    "buffermovename": "move",
-   "checkpartymove": "move"
+   "checkpartymove": "move",
+   "setmonmove": "move"
   },
   "movement_type": {
    "setobjectmovementtype": "movementType"
@@ -1927,7 +1932,13 @@
   "expansion": "rh-hideout/pokeemerald-expansion",
   "pokefirered": "pret/pokefirered"
  },
- "special_renames": {"DoDeoxysTriangleInteraction": "DoDeoxysRockInteraction", "SetDeoxysTrianglePalette": "SetDeoxysRockPalette", "CableClub_AskSaveTheGame": "SaveGame", "StartSouthernIslandBattle": "BattleSetup_StartLatiBattle", "CreatePCMenu": "ScriptMenu_CreatePCMultichoice", "HallOfFamePCBeginFade": "AccessHallOfFamePC", 
+ "special_renames": {
+  "DoDeoxysTriangleInteraction": "DoDeoxysRockInteraction",
+  "SetDeoxysTrianglePalette": "SetDeoxysRockPalette",
+  "CableClub_AskSaveTheGame": "SaveGame",
+  "StartSouthernIslandBattle": "BattleSetup_StartLatiBattle",
+  "CreatePCMenu": "ScriptMenu_CreatePCMultichoice",
+  "HallOfFamePCBeginFade": "AccessHallOfFamePC",
   "BufferBigGuyOrBigGirlString": "GetPlayerBigGuyGirlString",
   "BufferEReaderTrainerGreeting": "CopyEReaderTrainerGreeting",
   "ChangeBoxPokemonNickname": "ChangePokemonNickname",
