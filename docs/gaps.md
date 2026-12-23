@@ -1,5 +1,8 @@
 # What the tool does not carry from real hacks
 
+This is the state of 6 December 2026. Much of it has been carried since: see [names-and-new-entries.md](names-and-new-entries.md),
+[relinker.md](relinker.md) and the registers in `upc/reviews/`.
+
 Measured on 6 December 2026 by comparing each hack ROM with the vanilla build it was made from, then checking each difference
 against what `export` and `resolve` write. Read it as an evidence based to do list.
 

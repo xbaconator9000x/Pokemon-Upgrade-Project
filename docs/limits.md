@@ -1,6 +1,6 @@
 # Known gaps
 
-What does not work or does not come across, as far as I know on 6 December 2026. `upc doctor` and the export report tell
+What does not work or does not come across. Written on 6 December 2026, with later sections dated; corrected on 23 December 2026. `upc doctor` and the export report tell
 you which of these your ROM runs into.
 
 ## The hack ports
@@ -24,20 +24,14 @@ check is mGBA pressing buttons automatically for about four minutes of game time
 
 - What real hacks change that is not carried, ranked, is in [docs/gaps.md](docs/gaps.md). Carried: type chart, type names, shiny odds (only when the hack changes just the comparison constant) and enemy sprite elevation. Not carried: experience tables, Pokedex order tables, item effects, the screens the expansion draws with its own art (summary screen, bag, shop).
 
-- Custom code is not carried: battle mechanics, engine features, inserted routines. This is most of what CFRU style hacks
-  add. `upc codediff` helps find it; porting it is manual work.
-- Scripts that call custom or unmatched specials do nothing at that point, and are listed in the report.
+- Custom code in the engine is carried only where an exporter knows it. Routines that scripts call are carried when every call and address in
+  them is understood ([relinker.md](relinker.md)); the rest do nothing at that point and are listed in the report.
 
 ## Species, moves, items and abilities
 
-- Matching is by name. Anything the expansion has no namesake for is reported. In trainer parties an unknown species
-  becomes Rattata, and unknown moves and items are left out.
-- Hacks that give forms the base species' name get only the first of them. Mega, Gigantamax and Primal forms are never
-  matched.
+- Matching is by name, with short names, forms and the hack's own entries handled as in [names-and-new-entries.md](names-and-new-entries.md).
 - A hack that renames something to a different thing's name will be matched to that other thing.
-- Species added past FireRed's 412 bring stats, learnsets, evolutions and cries, but not pictures, names or Pokedex text.
-- TM, HM and tutor compatibility is not read for hacks with more species than FireRed.
-- Moves and items the expansion does not have are not created.
+- A new ability has no effect, a new move has a borrowed animation, and a new move's special conditions are not carried.
 - A species with an evolution that cannot be translated keeps all of the expansion's evolutions (expanded hacks).
 - Item effects (healing amounts, boosts), hold effects, field and battle use and pockets, and the expansion's newer move fields (category, contest data,
   animations) are not carried.
@@ -204,9 +198,9 @@ The translator matches them by their code (as for Unbound) and writes helpers in
 
 Of Ash Gray's 342 unnamed-special issues, 321 are now translated, including the stopwatch (specials 70, 74 and 79: two
 chained hardware timers that count seconds, used by Mom's berry errand in the Pallet Town house) and the A/B-held read (43).
-The 21 left are specials 81, 82 and 83 (screen effects at Kindle Road and Icefall Cave), 100, and 86, 87 and 129. The last
-three only set up or clear scratch memory of the hack's own (129 stores a text pointer a script loaded just before) and
-are left as no-ops; the others are not read.
+Read since (23 December 2026): special 81 makes the next wild Pokemon shiny, 86 and 87 switch a swarm on and off (the Spearow
+flock), and 129 resets the walking script. The first two are helpers now. 82 and 83 set two bytes that `SetMonData` hands out a few times;
+nothing visible was found.
 
 Boot-tested on an Ash Gray build: a new Pikachu loaded with special 6, given 50 Beauty, a held item (FireRed item 195),
 a move and 19 friendship, then written back, read back as 50, 195, 89 and species 25 (FireRed's number again, converted
@@ -248,7 +242,9 @@ are not carried.
   average, each plus or minus n, a range, or a fixed level. Patched into `ChooseWildMonLevel`. Builds; not yet seen in play.
   Also found in Unbound.
 - Safari Zone step hook: the hack's version keeps the vanilla step limit (the flag it tests, 0x800, is `FLAG_SYS_SAFARI_MODE`)
-  and adds step counters in a scratch block that nothing else reads. Nothing to port.
+  and adds step counters in a scratch block.
+- Walking scripts (variable 0x407E: Misty on your heels, for one). An earlier version of this page took the hook for the Safari counter and
+  said there was nothing to port, which was wrong. `upc/export_step_scripts.py` carries them, for Ghost Grey too (variable 0x500B).
 - Not decoded yet: specials 82 to 89 set up a small config block (a flag byte plus parameters) that the hack's trainer-sight
   and Unown-region code reads. They are left as no-ops, so those features do not run. Which maps use them is the next thing to check.
 
