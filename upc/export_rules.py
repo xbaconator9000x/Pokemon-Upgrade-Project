@@ -633,6 +633,9 @@ def read_pocket_table(data: bytes) -> list[int] | None:
 
 
 BAG_SLOT_BUDGET = 240   # pocket slots SaveBlock1 can hold in a port: the expansion assert fails past 246 (measured with the real compiler flags on a QoL port)
+POCKET_MAX = 250        # the bag menu counts a pocket's stacks in a byte
+# what the expansion can leave out of the save (include/config/save.h), in the order a bigger bag takes it, and the slots each frees
+FREEABLE = [("FREE_MYSTERY_EVENT_BUFFERS", 1104 // 4 - 4), ("FREE_MYSTERY_GIFT", 876 // 4 - 4)]
 
 
 def export_bag_capacity(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
@@ -654,10 +657,21 @@ def export_bag_capacity(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             return rep
         have[name] = int(m.group(1))
     floor = {n: max(have[n], FR_POCKETS[n]) for n in POCKET_MACROS}
-    want = {n: max(floor[n], wish.get(n, 0)) for n in POCKET_MACROS}
+    from . import firered_data
+    tms = firered_data.num_tm(rom) + firered_data.NUM_HM      # each different TM needs a slot
+    want = {n: min(POCKET_MAX, max(floor[n], wish.get(n, 0), tms if n == "BAG_TMHM_COUNT" else 0)) for n in POCKET_MACROS}
     spare = max(0, BAG_SLOT_BUDGET - sum(floor.values()))
+    cfg = tree / "include/config/save.h"
+    text = cfg.read_text() if cfg.exists() else ""
+    for flag, slots in FREEABLE:       # e-Reader and Mystery Gift need Nintendo's servers and cards; the hack's bag is worth more
+        if sum(want.values()) - sum(floor.values()) <= spare:
+            break
+        text, k = re.subn(rf"(#define {flag}\s+)FALSE", r"\1TRUE", text)
+        if k:
+            spare += slots
+            rep.setdefault("left_out_of_the_save", []).append(flag)
     out = dict(floor)
-    for n in ["BAG_ITEMS_COUNT", "BAG_TMHM_COUNT", "BAG_BERRIES_COUNT", "BAG_POKEBALLS_COUNT", "BAG_KEYITEMS_COUNT"]:
+    for n in ["BAG_TMHM_COUNT", "BAG_ITEMS_COUNT", "BAG_BERRIES_COUNT", "BAG_POKEBALLS_COUNT", "BAG_KEYITEMS_COUNT"]:
         add = min(spare, want[n] - floor[n])
         out[n] += add
         spare -= add
@@ -674,6 +688,8 @@ def export_bag_capacity(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         rep["difference_counts"]["bag_capacity"] = len(changed)
         if not dry_run:
             path.write_text(src)
+            if text:
+                cfg.write_text(text)
     return rep
 
 

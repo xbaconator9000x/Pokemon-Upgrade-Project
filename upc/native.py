@@ -7,7 +7,7 @@ for the form of a signature), so a hack with different code at the same address 
 
 from __future__ import annotations
 
-from . import script_code
+from . import battle_scripts, script_code
 
 # specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
 SPECIAL_SIGNATURES: dict[str, tuple] = {
@@ -128,7 +128,10 @@ def special_helper(rom, index: int) -> str | None:
     o = _code_offset(_u32(data, (table & 0x1FFFFFF) + 4 * index))
     if o is None:
         return None
-    return next((SPECIAL_HELPERS[n] for n, s in SPECIAL_SIGNATURES.items() if matches_signature(data, o, s)), None)
+    known = next((SPECIAL_HELPERS[n] for n, s in SPECIAL_SIGNATURES.items() if matches_signature(data, o, s)), None)
+    if known is None and index in script_code.CFRU_SPECIALS and o >= 0x800000 and battle_scripts.own_engine(rom):
+        return script_code.CFRU_SPECIALS[index]
+    return known
 
 
 # callnative routines the expansion has its own script command for

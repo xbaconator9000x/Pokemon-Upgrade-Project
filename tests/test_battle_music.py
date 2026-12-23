@@ -68,6 +68,12 @@ def test_bag_capacity_clamps_to_saveblock1(tmp_path):
     rep = r.export_bag_capacity(Rom(p.read_bytes()), tmp_path)
     assert rep["pockets"] == {"BAG_ITEMS_COUNT": 84}
     assert rep["clamped_to_fit_saveblock1"]["BAG_ITEMS_COUNT"] == {"hack": 250, "port": 84}
+    # with the expansion's save switches there is room for all of it
+    (tmp_path / "include/config").mkdir()
+    (tmp_path / "include/config/save.h").write_text("#define FREE_MYSTERY_EVENT_BUFFERS          FALSE   // x\n#define FREE_MYSTERY_GIFT                   FALSE\n")
+    rep = r.export_bag_capacity(Rom(p.read_bytes()), tmp_path)
+    assert rep["pockets"] == {"BAG_ITEMS_COUNT": 250} and rep["left_out_of_the_save"] == ["FREE_MYSTERY_EVENT_BUFFERS"]
+    assert "BUFFERS          TRUE" in (tmp_path / "include/config/save.h").read_text()
 
 
 def test_modern_tm_prices(tmp_path):

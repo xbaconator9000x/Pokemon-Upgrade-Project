@@ -120,6 +120,10 @@ NATIVE_HELPERS = {"portrait_show": "UpcPortraitShow", "portrait_hide": "UpcPortr
                   "object_xy": "UpcGetObjectXY", "glass_text_on": "UpcGlassTextOn", "glass_text_off": "UpcGlassTextOff", "custom_mon": "UpcGiveCustomMon",
                   "soft_reset": "UpcSoftReset", "iv_text": "UpcIvText", "ev_text": "UpcEvText"}
 SPECIAL_HELPERS = {"var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop"}
+# CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
+CFRU_SPECIALS = {0x0F: "UpcCfruAddEv", 0x10: "UpcCfruSetIv", 0x13: "UpcCfruFriendship", 0x16: "UpcCfruSetSpecies", 0x17: "UpcCfruSetMove", 0x64: "UpcCfruSetStatus", 0xAF: "UpcCfruDismount",
+                 0xB2: "UpcCfruTypeInParty", 0xCC: "UpcCfruDracoMeteor", 0x101: "UpcCfruCanFly", 0x10A: "UpcCfruCanCut", 0x10B: "UpcCfruCanSmash", 0x10C: "UpcCfruCanPush",
+                 0x115: "UpcCfruNoRaid", 0x12C: "UpcCfruPhrase"}
 # helpers that end by continuing the script themselves keep the script's waitstate
 KEEPS_WAITSTATE = {"evolve"}
 
@@ -244,6 +248,7 @@ void UpcPartySetLevel(void)
 // the hack's species and item numbers, as its scripts hold them
 static const u16 sUpcHackSpecies[] = {/*HACKSPECIES*/};
 static const u16 sUpcHackItems[] = {/*HACKITEMS*/};
+static const u16 UNUSED sUpcHackMoves[] = {/*HACKMOVES*/};
 
 static u16 UNUSED UpcSpecies(u32 id)
 {
@@ -253,6 +258,11 @@ static u16 UNUSED UpcSpecies(u32 id)
 static u16 UNUSED UpcItem(u32 id)
 {
     return id < ARRAY_COUNT(sUpcHackItems) && sUpcHackItems[id] ? sUpcHackItems[id] : id;
+}
+
+static u16 UNUSED UpcMove(u32 id)
+{
+    return id < ARRAY_COUNT(sUpcHackMoves) && sUpcHackMoves[id] ? sUpcHackMoves[id] : id;
 }
 """,
     "UpcDexFlag": """
@@ -348,6 +358,206 @@ void UpcChangeSpecies(void)
     gSpecialVar_0x8000 = gSpecialVar_0x8002;
 }
 """,
+    "UpcCfruMon": """
+// CFRU's Pokemon routines: party member VAR_0x8004, or box VAR_0x8000 slot VAR_0x8001 when VAR_0x8003 is 1
+static struct BoxPokemon *UpcCfruBox(void)
+{
+    if (gSpecialVar_0x8003 == 1)
+        return GetBoxedMonPtr(gSpecialVar_0x8000, gSpecialVar_0x8001);
+    return gSpecialVar_0x8004 < PARTY_SIZE ? &gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004].box : NULL;
+}
+
+static void UpcCfruSet(u32 field, u32 value)
+{
+    struct BoxPokemon *mon = UpcCfruBox();
+
+    if (mon == NULL)
+        return;
+    SetBoxMonData(mon, field, &value);
+    if (gSpecialVar_0x8003 != 1)
+        CalculateMonStats(&gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004]);
+}
+""",
+    "UpcCfruSetIv": """
+// special 0x10: stat VAR_0x8005 (6: all of them) gets the IV VAR_0x8006
+void UpcCfruSetIv(void)
+{
+    u32 i, stat = gSpecialVar_0x8005, value = min(gSpecialVar_0x8006, MAX_PER_STAT_IVS);
+
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        if (stat == i || stat == NUM_STATS)
+            UpcCfruSet(MON_DATA_HP_IV + i, value);
+    }
+    gSpecialVar_0x8005 = value;
+}
+""",
+    "UpcCfruAddEv": """
+// special 0xF: stat VAR_0x8005 gains VAR_0x8006 effort, or loses it when bit 8 is set
+void UpcCfruAddEv(void)
+{
+    struct BoxPokemon *mon = UpcCfruBox();
+    s32 value, amount = gSpecialVar_0x8006 & 0xFF;
+
+    if (mon == NULL || gSpecialVar_0x8005 >= NUM_STATS)
+        return;
+    value = GetBoxMonData(mon, MON_DATA_HP_EV + gSpecialVar_0x8005) + (gSpecialVar_0x8006 & 0x100 ? -amount : amount);
+    value = min(max(value, 0), MAX_PER_STAT_EVS);
+    UpcCfruSet(MON_DATA_HP_EV + gSpecialVar_0x8005, value);
+    gSpecialVar_0x8005 = value;
+}
+""",
+    "UpcCfruFriendship": """
+// special 0x13: friendship plus VAR_0x8005, or minus it when bit 8 is set
+void UpcCfruFriendship(void)
+{
+    struct BoxPokemon *mon = UpcCfruBox();
+    s32 value, amount = gSpecialVar_0x8005 & 0xFF;
+
+    if (mon == NULL)
+        return;
+    value = GetBoxMonData(mon, MON_DATA_FRIENDSHIP) + (gSpecialVar_0x8005 & 0x100 ? -amount : amount);
+    value = min(max(value, 0), MAX_FRIENDSHIP);
+    UpcCfruSet(MON_DATA_FRIENDSHIP, value);
+    gSpecialVar_0x8005 = value;
+    gSpecialVar_0x8006 = 0;
+}
+""",
+    "UpcCfruSetSpecies": """
+// special 0x16: the Pokemon becomes species VAR_0x8005; its name follows unless it has a nickname
+void UpcCfruSetSpecies(void)
+{
+    struct BoxPokemon *mon = UpcCfruBox();
+    u32 old, species = UpcSpecies(gSpecialVar_0x8005);
+
+    if (mon == NULL || species == SPECIES_NONE || species >= NUM_SPECIES)
+        return;
+    old = GetBoxMonData(mon, MON_DATA_SPECIES);
+    GetBoxMonData(mon, MON_DATA_NICKNAME, gStringVar4);
+    UpcCfruSet(MON_DATA_SPECIES, species);
+    if (!StringCompare(gStringVar4, GetSpeciesName(old)))
+        SetBoxMonData(mon, MON_DATA_NICKNAME, GetSpeciesName(species));
+}
+""",
+    "UpcCfruSetMove": """
+// special 0x17: teach move VAR_0x8006, over the one in slot VAR_0x8005 when there is no empty slot
+void UpcCfruSetMove(void)
+{
+    struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][gSpecialVar_0x8004];
+    u32 move = UpcMove(gSpecialVar_0x8006);
+
+    if (gSpecialVar_0x8004 >= PARTY_SIZE || gSpecialVar_0x8005 > MAX_MON_MOVES || move == MOVE_NONE)
+        return;
+    if (GiveMoveToMon(mon, move) == MON_HAS_MAX_MOVES && gSpecialVar_0x8005 < MAX_MON_MOVES)
+    {
+        SetMonMoveSlot(mon, move, gSpecialVar_0x8005);
+        RemoveMonPPBonus(mon, gSpecialVar_0x8005);
+    }
+}
+""",
+    "UpcCfruSetStatus": """
+// special 0x64: status condition VAR_0x8005 on party member VAR_0x8004 (15: everyone)
+void UpcCfruSetStatus(void)
+{
+    u32 i, status = gSpecialVar_0x8005;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][i];
+
+        if ((gSpecialVar_0x8004 == i || gSpecialVar_0x8004 == 15) && GetMonData(mon, MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG && GetMonData(mon, MON_DATA_HP) != 0)
+            SetMonData(mon, MON_DATA_STATUS, &status);
+    }
+}
+""",
+    "UpcCfruDismount": """
+// special 0xAF: off the bicycle
+void UpcCfruDismount(void)
+{
+    if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_MACH_BIKE | PLAYER_AVATAR_FLAG_ACRO_BIKE))
+    {
+        SetPlayerAvatarTransitionFlags(PLAYER_AVATAR_FLAG_ON_FOOT);
+        Overworld_ClearSavedMusic();
+        Overworld_PlaySpecialMapMusic();
+    }
+}
+""",
+    "UpcCfruFieldMove": """
+// specials 0x10A to 0x10C: VAR_0x8004 = the party member that can Cut, Rock Smash or use Strength here (6: none)
+static void UpcCfruFieldMoveUser(u32 badge, u32 move, u32 hm)
+{
+    u32 i;
+
+    gSpecialVar_0x8004 = PARTY_SIZE;
+    if (!FlagGet(badge) || TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING))
+        return;
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][i];
+        u32 species = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
+
+        if (species == SPECIES_NONE || species == SPECIES_EGG)
+            continue;
+        if (MonKnowsMove(mon, move) || (CheckBagHasItem(hm, 1) && CanLearnTeachableMove(species, move)))
+        {
+            gSpecialVar_0x8004 = i;
+            return;
+        }
+    }
+}
+""",
+    "UpcCfruCanCut": "\nvoid UpcCfruCanCut(void)\n{\n    UpcCfruFieldMoveUser(FLAG_BADGE02_GET, MOVE_CUT, ITEM_HM01);\n}\n",
+    "UpcCfruCanSmash": "\nvoid UpcCfruCanSmash(void)\n{\n    UpcCfruFieldMoveUser(FLAG_BADGE06_GET, MOVE_ROCK_SMASH, ITEM_HM06);\n}\n",
+    "UpcCfruCanPush": "\nvoid UpcCfruCanPush(void)\n{\n    UpcCfruFieldMoveUser(FLAG_BADGE04_GET, MOVE_STRENGTH, ITEM_HM04);\n}\n",
+    "UpcCfruCanFly": "\n// special 0x101: may the player fly from here?\nvoid UpcCfruCanFly(void)\n{\n    gSpecialVar_Result = Overworld_MapTypeAllowsTeleportAndFly(gMapHeader.mapType);\n}\n",
+    "UpcCfruTypeInParty": """
+// special 0xB2: VAR_RESULT = the first party member of type VAR_0x8000 (6: none)
+void UpcCfruTypeInParty(void)
+{
+    static const u8 sTypes[] = {TYPE_NORMAL, TYPE_FIGHTING, TYPE_FLYING, TYPE_POISON, TYPE_GROUND, TYPE_ROCK, TYPE_BUG, TYPE_GHOST, TYPE_STEEL, TYPE_MYSTERY, TYPE_FIRE, TYPE_WATER,
+                                TYPE_GRASS, TYPE_ELECTRIC, TYPE_PSYCHIC, TYPE_ICE, TYPE_DRAGON, TYPE_DARK, [23] = TYPE_FAIRY};
+    u32 i, type = gSpecialVar_0x8000 < ARRAY_COUNT(sTypes) ? sTypes[gSpecialVar_0x8000] : TYPE_NONE;
+
+    gSpecialVar_Result = PARTY_SIZE;
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        u32 species = GetMonData(&gParties[B_TRAINER_PLAYER][i], MON_DATA_SPECIES_OR_EGG);
+
+        if (species != SPECIES_NONE && species != SPECIES_EGG && (GetSpeciesType(species, 0) == type || GetSpeciesType(species, 1) == type))
+        {
+            gSpecialVar_Result = i;
+            return;
+        }
+    }
+}
+""",
+    "UpcCfruDracoMeteor": """
+// special 0xCC: is there a Dragon that does not know Draco Meteor yet?
+void UpcCfruDracoMeteor(void)
+{
+    u32 i;
+
+    gSpecialVar_Result = FALSE;
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][i];
+        u32 species = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
+
+        if (species != SPECIES_NONE && species != SPECIES_EGG && (GetSpeciesType(species, 0) == TYPE_DRAGON || GetSpeciesType(species, 1) == TYPE_DRAGON)
+         && !MonKnowsMove(mon, MOVE_DRACO_METEOR))
+            gSpecialVar_Result = TRUE;
+    }
+}
+""",
+    "UpcCfruPhrase": """
+// special 0x12C: type a phrase into gStringVar1 (special 0x12D compares it)
+void UpcCfruPhrase(void)
+{
+    gStringVar1[0] = EOS;
+    DoNamingScreen(NAMING_SCREEN_CODE, gStringVar1, 0, 0, 0, CB2_ReturnToFieldContinueScript);
+}
+""",
+    "UpcCfruNoRaid": "\n// special 0x115: raid dens are not carried, so none is ever open\nvoid UpcCfruNoRaid(void)\n{\n    gSpecialVar_Result = FALSE;\n}\n",
     "UpcGiveCustomMon": """
 // VAR_0x8000 species, 0x8001 level, 0x8002 item, 0x8007 to 0x800B and VAR_RESULT + 0 the IVs; VAR_RESULT not 0 makes it shiny
 void UpcGiveCustomMon(void)
@@ -549,9 +759,10 @@ void UpcPortraitHide(void)
 NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "UpcVarSubtract": "UpcRefreshRam", "UpcDexFlag": "UpcHackNumbers", "UpcSetMonDataFr": "UpcHackNumbers", "UpcFindSpecies": "UpcHackNumbers",
          "UpcEvolvePartyMon": "UpcHackNumbers", "UpcChangeSpecies": "UpcHackNumbers", "UpcGiveCustomMon": "UpcHackNumbers", "UpcTrainerPicShow": "UpcPicCommon",
          "UpcTrainerPicHide": "UpcPicCommon", "UpcGlassTextOn": "UpcGlassCommon", "UpcGlassTextOff": "UpcGlassCommon", "UpcPortraitShow": "UpcPortraitCommon",
-         "UpcPortraitHide": "UpcPortraitCommon"}
-NOT_SPECIALS = {"UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon"}
-INCLUDES = ("event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
+         "UpcPortraitHide": "UpcPortraitCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship")},
+         "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
+NOT_SPECIALS = {"UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcCfruMon", "UpcCfruFieldMove"}
+INCLUDES = ("battle.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
             "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h")
 PORTRAIT_DIR = "graphics/upc_portraits"
 
@@ -560,15 +771,17 @@ def order(used: list[str]) -> list[str]:
     """The shared code each helper needs goes in front of it."""
     out: list[str] = []
     for n in used:
-        for x in (NEEDS.get(n), n):
-            if x and x not in out:
+        for x in (*(NEEDS[n].split() if n in NEEDS else ()), n):
+            if x not in out:
                 out.append(x)
     return out
 
 
 def _fr_maps(rom, tree: Path) -> str:
     from .export_maps import T
-    names = {m[1] for f in (tree / "data/maps").glob("*/map.json") for m in [re.search(r'"id":\s*"(MAP_\w+)"', f.read_text(errors="ignore")[:400])] if m}
+    groups = tree / "data/maps/map_groups.json"
+    listed = set(re.findall(r'"(\w+)"', groups.read_text())) if groups.exists() else None       # a map outside the groups has no constant
+    names = {m[1] for f in (tree / "data/maps").glob("*/map.json") if listed is None or f.parent.name in listed for m in [re.search(r'"id":\s*"(MAP_\w+)"', f.read_text(errors="ignore")[:400])] if m}
     out = []
     for key, e in T["maps"].items():
         if e.get("exp"):
@@ -637,8 +850,10 @@ def fill(body: str, rom, tree: Path) -> str:
         body = body.replace("/*FRMAPS*/", _fr_maps(rom, tree))
     if "/*HACKSPECIES*/" in body:
         from .export_text import _maps
-        sp, _, it = _maps(rom, tree)
-        body = body.replace("/*HACKSPECIES*/", ", ".join(sp(i) or "0" for i in range(412))).replace("/*HACKITEMS*/", ", ".join(it(i) or "0" for i in range(375)))
+        from . import firered
+        sp, mv, it = _maps(rom, tree)
+        body = body.replace("/*HACKSPECIES*/", ", ".join(sp(i) or "0" for i in range(firered.species_count(rom)))).replace("/*HACKITEMS*/", ", ".join(it(i) or "0" for i in range(firered.item_count(rom))))
+        body = body.replace("/*HACKMOVES*/", ", ".join(mv(i) or "0" for i in range(firered.move_count(rom))))
     if "/*PORTRAITS*/" in body:
         body = body.replace("/*PORTRAITS*/", _portraits(rom, tree))
     if "/*TRAINERPICS*/" in body:

@@ -48,7 +48,9 @@ def pointer(rom: Rom, effect: int) -> int | None:
 
 def own_engine(rom: Rom) -> bool:
     """A battle engine of its own (CFRU): every script was rewritten, with commands FireRed does not have; the effect numbers stay."""
-    return sum(pointer(rom, i) != p for i, p in enumerate(DATA["effects"])) > 150
+    if not hasattr(rom, "_own_engine"):
+        rom._own_engine = table(rom) is not None and sum(pointer(rom, i) != p for i, p in enumerate(DATA["effects"])) > 150
+    return rom._own_engine
 
 
 def replaced(rom: Rom, effect: int) -> bool:

@@ -39,8 +39,14 @@ def test_routines_are_recognised(name, addr, kind):
 
 def test_every_helper_is_written():
     assert set(sc.NATIVE_HELPERS.values()) | set(sc.SPECIAL_HELPERS.values()) <= set(sc.HELPERS)
-    assert set(sc.NEEDS.values()) <= set(sc.HELPERS)
+    assert {x for v in sc.NEEDS.values() for x in v.split()} | set(sc.CFRU_SPECIALS.values()) <= set(sc.HELPERS)
     assert sc.order(["UpcDexFlag", "UpcFindSpecies"]) == ["UpcHackNumbers", "UpcDexFlag", "UpcFindSpecies"]
+    assert sc.order(["UpcCfruSetSpecies"]) == ["UpcHackNumbers", "UpcCfruMon", "UpcCfruSetSpecies"]
+
+
+def test_cfru_specials():
+    assert native.special_helper(rom("radicalred"), 0x10) == "UpcCfruSetIv"
+    assert native.special_helper(rom("odyssey"), 0x10) is None
 
 
 def test_memory_by_address():
