@@ -625,6 +625,8 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
         sets = {m[1]: m[2] for l in out[:k] if (m := re.match(r"\tsetvar VAR_0x800([01]), (\w+)$", l))}
         n = int(sets.get("0", "-1"), 0) if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", sets.get("0", "")) else -1
         labels = CFRU_LISTS.get(n)
+        if k + 1 < len(out) and out[k + 1] == "\twaitstate":
+            out[k + 1] = "\tnop @ the list has been waited for"      # nothing would end a second wait
         if not labels:
             out[k] = "\tnop @ UPC: CFRU list menu with an unknown list"
             res.count("cfru_list_unknown")

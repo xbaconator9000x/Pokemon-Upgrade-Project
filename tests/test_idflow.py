@@ -74,3 +74,13 @@ def test_a_command_the_hack_rewrote_is_read_its_way():
     defs = scripts.defs_for(Rom())
     assert defs[0x81]["name"] == "lock_faceplayer" and defs[0x81]["fields"] == []
     assert defs[0x6A]["name"] == "lock" and scripts.load_defs("firered")[0x81]["name"] == "bufferdecorationname"
+
+
+def test_nothing_waits_again_after_a_list_menu():
+    from upc import translate
+    n = next(iter(translate.CFRU_LISTS), None)
+    if n is None:
+        translate.CFRU_LISTS[0] = ["One", "Two"]
+        n = 0
+    out = translate._dynamic_multichoice([f"\tsetvar VAR_0x8000, {n}", "\t@upc-cfrulist", "\twaitstate", "\tend"], translate.Result())
+    assert "\tspecial UpcListMenuResult" in out and "\twaitstate" not in out
