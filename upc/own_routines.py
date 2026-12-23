@@ -787,17 +787,29 @@ u32 {N}(void)
     return 0;
 }
 """)
-_add(0x9ED0FE8, "f57a527512de", """
-// keeps the map's music from starting: flag 0x905 for no music at all, else when the follow-up in var 0x506E has its own
+
+
+def _music(data: bytes) -> str:
+    """Keeps the map's music from starting: flag 0x905 for no music at all, else when what var 0x506E names has its own."""
+    rows = [struct.unpack_from("<4xH2x", data, 0x1FB3CC4 + 8 * i)[0] for i in range(96)]
+    return """
+extern bool8 gDisableMusic;
+
 u32 {N}(void)
 {
+    static const u8 sHasOwn[] = {""" + ", ".join(str(int(r != 0)) for r in rows) + """};
+    u32 which = VarGet(0x506E);
+
     if (UpcFr_FlagGet(0x905))
     {
         gDisableMusic = TRUE;
         FlagSet(FLAG_DONT_TRANSITION_MUSIC);
     }
-    if ({C:9EBD3C4}())
+    if (which != 0 && which < ARRAY_COUNT(sHasOwn) && sHasOwn[which])
         FlagSet(FLAG_DONT_TRANSITION_MUSIC);
     return 0;
 }
-""")
+"""
+
+
+_add(0x9ED0FE8, "f57a527512de", _music)
