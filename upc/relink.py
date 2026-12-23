@@ -1076,6 +1076,28 @@ def _numbers(rom, tree: Path, head: str, song) -> str:
             .replace("/*SONGS*/", row(song or (lambda i: None), 700)).replace("/*FLAGS*/", "".join(rows)).replace("/*MAPS*/", _fr_maps(rom, tree).replace("\n", " ")))
 
 
+def wrapper_code(names) -> str:
+    """The C text of these wrappers, each once and after the ones it calls."""
+    code, done = [], set()
+
+    def add(n: str) -> None:
+        c, body = WRAPPERS[n]
+        if not body:                                   # an alias: the entry of the same C function that has the code
+            n = next((k for k, (x, y) in WRAPPERS.items() if x == c and y), None)
+            if n is None:
+                return
+            body = WRAPPERS[n][1]
+        if c in done:
+            return
+        done.add(c)
+        if c in ALSO:
+            add(ALSO[c])
+        code.append(body)
+    for n in sorted(names):
+        add(n)
+    return "".join(code)
+
+
 def install(rom, tree: Path, song=None) -> dict:
     """Write the carried routines and what they call. Returns a report."""
     if LINKER is None:
@@ -1088,24 +1110,7 @@ def install(rom, tree: Path, song=None) -> dict:
     if not ENTRIES:
         return rep
     tree = Path(tree)
-    code, done = "", set()
-
-    def add(n: str) -> None:
-        nonlocal code
-        c, body = WRAPPERS[n]
-        if not body:                                   # an alias: the entry of the same C function that has the code
-            n = next((k for k, (x, y) in WRAPPERS.items() if x == c and y), None)
-            if n is None:
-                return
-            body = WRAPPERS[n][1]
-        if c in done:
-            return
-        if c in ALSO:
-            add(ALSO[c])
-        done.add(c)
-        code += body
-    for n in sorted(LINKER.wrappers):
-        add(n)
+    code = wrapper_code(LINKER.wrappers)
     head = _numbers(rom, tree, HEAD, song)
     if "/*ACTIONS*/" in code:
         mv = json.loads((Path(__file__).parent / "data/movement_firered.json").read_text())["const"]

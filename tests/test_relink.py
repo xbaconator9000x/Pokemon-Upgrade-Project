@@ -30,3 +30,10 @@ def test_the_relinked_code_assembles(name, tmp_path, monkeypatch):
         assert p.returncode == 0, p.stderr[:2000]
     finally:
         relink.begin(Rom(relink.BASE))
+
+
+def test_every_wrapper_can_be_written_out():
+    for n, (c, _) in relink.WRAPPERS.items():
+        relink.wrapper_code([n])
+    text = relink.wrapper_code(relink.WRAPPERS)
+    assert all(text.count(b) == 1 for _, b in relink.WRAPPERS.values() if b)
