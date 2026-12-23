@@ -7,6 +7,8 @@ first entries of a table will fail its anchor; that is reported, not guessed.
 
 from __future__ import annotations
 
+import re
+
 from . import literals, text
 from .rom import ROM_BASE, Rom, RomError
 
@@ -362,6 +364,16 @@ def item_count(rom: Rom) -> int:
     return max(NUM_ITEMS, getattr(rom, "_item_count", 0))
 
 
+def long_name(rom: Rom, o: int) -> str | None:
+    """A name too long for its table (Unbound: Never-Melt Ice, Galarica Cuff) sits elsewhere, with a pointer in the entry's first four
+    bytes; the rest of the entry is what was left of the cut-off name."""
+    p = rom.ptr_at(o)
+    if p is None or p + 24 > rom.size or (end := rom.raw(p, 24).find(b"\xff")) <= 0:
+        return None
+    long = text.decode(rom.raw(p, end + 1))
+    return long if re.fullmatch(r"[A-Z][A-Za-z0-9é .,'’!?-]+", long) else None
+
+
 def read_items(rom: Rom, count: int = NUM_ITEMS) -> list[dict]:
     base = anchor_items(rom)
     rom.ledger.claim(base, NUM_ITEMS * ITEM_STRUCT, "items")
@@ -372,7 +384,7 @@ def read_items(rom: Rom, count: int = NUM_ITEMS) -> list[dict]:
         out.append(
             {
                 "id": i,
-                "name": text.decode(rom.raw(o, 14)),
+                "name": long_name(rom, o) or text.decode(rom.raw(o, 14)),
                 "offset": o,
                 "item_id_field": rom.u16(o + 14),
                 "price": rom.u16(o + 16),

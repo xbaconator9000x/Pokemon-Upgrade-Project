@@ -10,6 +10,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import struct
 from pathlib import Path
 
 from . import firered, text
@@ -146,6 +147,8 @@ def _read_names(rom: Rom, base: int, size: int, first_gap: int, vanilla_cap: int
         raw = rom.raw(o, size)
         end = raw.find(b"\xff")
         s = text.decode(raw[:end + 1]).strip() if end > 0 else ""
+        s = firered.long_name(rom, o) or s
+        end = max(end, 1) if firered.long_name(rom, o) else end
         if end <= 0 or not re.fullmatch(r"[A-Za-z0-9 .'’♀♂:!?\-é/]+", s) or set(s) <= {"?", "-"}:
             bad += 1
             if i > first_gap and bad >= 8:
@@ -157,6 +160,10 @@ def _read_names(rom: Rom, base: int, size: int, first_gap: int, vanilla_cap: int
         if upper and i >= vanilla_cap:  # a vanilla style table ends there; what follows is another table
             break
         out[i] = s
+    past = [i for i in out if i >= vanilla_cap]
+    if len(past) < 3:                    # text after a table that did not grow ("Buy")
+        for i in past:
+            del out[i]
     return out
 
 
@@ -396,6 +403,14 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
             return 999
         (t, v), (u, w) = row(i), stats[c]
         return sum(abs(a - b) for a, b in zip(v, w)) + 80 * (t != u)
+    # what a Pokemon evolves into is no battle form, and what it Gigantamaxes into is one
+    grown: set[int] = set()
+    try:
+        from .firered_data import FORM_CHANGE_METHODS, read_evolutions
+        if max(names) >= firered.NUM_SPECIES:
+            grown = {e["species"] for lst in read_evolutions(rom).values() for e in lst if e["method"] not in FORM_CHANGE_METHODS}
+    except (RomError, IndexError, struct.error):
+        pass
     lost: list[int] = []
     rep["forms"], rep["moved_to_free_slot"] = [], []
     for c, ids in twice.items():
@@ -408,7 +423,8 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
         forms = {al.get(x, x) for x in consts if x.startswith(root + "_") or x == ours or x.startswith(ours + "_")} & set(stats) | {c}
         free = forms - {k for k in held if k != c}
         for i in named[1:]:                            # the first holds the species itself
-            best = min(sorted(free - {c}), key=lambda x: (far(i, x), not x.endswith("_GMAX")), default=None)
+            fit = {x for x in free if not (i in grown and BATTLE_FORM.search(x))}
+            best = min(sorted(fit - {c}), key=lambda x: (far(i, x), not x.endswith("_GMAX")), default=None)
             here, there = far(i, c), far(i, best) if best else 999
             if i >= firered.NUM_SPECIES and here <= 20 and here <= there and not (best and here == there and best.endswith("_GMAX")):
                 continue                               # it only looks different: it stays the species

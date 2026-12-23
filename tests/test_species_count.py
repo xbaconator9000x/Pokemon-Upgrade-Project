@@ -86,7 +86,7 @@ def test_added_species_evolutions_and_unreadable_ones_are_kept(tmp_path, monkeyp
     p = tree / "src/data/pokemon/species_info/gen_4_families.h"
     p.write_text(p.read_text().replace('_("Lucario"),\n', '_("Lucario"),\n        .evolutions = EVOLUTION({EVO_LEVEL, 9, SPECIES_RIOLU}),\n'))
     rom = _rom(STARTERS | {450: "Riolu", 451: "Lucario"}, 452, 16,
-               {1: [(4, 16, 2)], 2: [(4, 32, 3)], 450: [(4, 20, 451), (254, 1, 451)], 451: [(34, 1, 450)]})
+               {1: [(4, 16, 2)], 2: [(4, 32, 3)], 450: [(4, 20, 451), (254, 1, 451)], 451: [(99, 1, 450)]})
     rep = el.export_evolutions(rom, tree)
     out = p.read_text()
     assert "{EVO_LEVEL, 20, SPECIES_LUCARIO}" in out  # the Mega entry is not an evolution and does not block it

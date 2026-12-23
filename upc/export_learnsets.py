@@ -213,7 +213,113 @@ def export_egg_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
 
 
 # ---- evolutions ---------------------------------------------------------------------------------------------------
-def evolution_entries(sid: int, evos: list[dict], sp, it, rep: dict) -> list[str]:
+TIMES = {"night": "{IF_TIME, TIME_NIGHT}", "day": "{IF_NOT_TIME, TIME_NIGHT}"}
+
+
+def _cfru_evolution(e: dict, T: str, mv, it) -> list[str] | None:
+    """The methods CFRU adds after FireRed's fifteen (its include/pokemon.h); `extra` is the entry's fourth number."""
+    from .export_maps import T as MT
+    from .export_species import ST
+    from .export_tilesets import BEHAVIORS
+    m, p, x = e["method"], e["param"], e.get("extra", 0)
+    level = lambda *c, at=p: [f"{{EVO_LEVEL, {at}, {T}, CONDITIONS({', '.join(c)})}}"]
+    use = lambda *c: [f"{{EVO_ITEM, {it(p)}, {T}, CONDITIONS({', '.join(c)})}}"] if it(p) else None
+    types = lambda i: ST["types"].get(str(i))
+    if m == 16:
+        return level("{IF_WEATHER, WEATHER_RAIN}") + level("{IF_WEATHER, WEATHER_FOG}")
+    if m == 17 and types(p):
+        return level(*([EVO_FRIENDSHIP] if x else []), f"{{IF_KNOWS_MOVE_TYPE, {types(p)}}}", at=0)
+    if m == 18 and types(x):
+        return level(f"{{IF_TYPE_IN_PARTY, {types(x)}}}")
+    if m == 19 and MT["mapsec"].get(str(p)):
+        return level(f"{{IF_IN_MAPSEC, {MT['mapsec'][str(p)]}}}", at=0)
+    if m in (20, 21):
+        return level(f"{{IF_GENDER, {'MON_MALE' if m == 20 else 'MON_FEMALE'}}}")
+    if m in (22, 23):
+        return level(TIMES["night" if m == 22 else "day"])
+    if m in (24, 25) and it(p):
+        return level(TIMES["night" if m == 24 else "day"], f"{{IF_HOLD_ITEM, {it(p)}}}", at=0)
+    if m in (26, 37, 38) and mv(p):
+        return level(f"{{IF_KNOWS_MOVE, {mv(p)}}}", *([] if m == 26 else [f"{{IF_GENDER, {'MON_MALE' if m == 37 else 'MON_FEMALE'}}}"]), at=0)
+    if m == 27 and e.get("party"):
+        return level(f"{{IF_SPECIES_IN_PARTY, {e['party']}}}", at=0)
+    if m == 28:
+        return level(f"{{IF_UPC_HOURS, {x >> 8}, {x & 0xFF}}}")
+    if m == 30:
+        return [f"{{EVO_BATTLE_END, 0, {T}, CONDITIONS({{IF_CRITICAL_HITS_GE, 3}})}}"]
+    if m in (31, 32):
+        return level("{IF_AMPED_NATURE}" if m == 31 else "{IF_LOW_KEY_NATURE}")
+    if m == 34:
+        return use(f"{{IF_UPC_ON_TILE, {BEHAVIORS['map'].get(str(x), x)}}}")
+    if m == 35 and it(x):
+        return level(f"{{IF_HOLD_ITEM, {it(x)}}}")
+    if m == 36 and it(x):
+        return use(f"{{IF_HOLD_ITEM, {it(x)}}}")
+    if m == 39:
+        return use(TIMES["night"])
+    return None
+
+
+# Two conditions the expansion has no word for: a range of hours, and the kind of tile the player stands on
+OWN_CONDITIONS = """        case IF_UPC_HOURS: // UPC: from arg1 o'clock until arg2
+            GetTimeOfDay();
+            currentCondition = gLocalTime.hours >= params[i].arg1 && gLocalTime.hours < params[i].arg2;
+            break;
+        case IF_UPC_ON_TILE: // UPC: the metatile behavior under the player
+            {
+                s16 x, y;
+
+                PlayerGetDestCoords(&x, &y);
+                currentCondition = MapGridGetMetatileBehaviorAt(x, y) == params[i].arg1;
+            }
+            break;
+"""
+
+
+def _own_conditions(tree: Path) -> bool:
+    hdr, src = tree / "include/constants/pokemon.h", tree / "src/pokemon.c"
+    h, c = (f.read_text() if f.exists() else "" for f in (hdr, src))
+    if "IF_UPC_HOURS" in h:
+        return True
+    if not h or not c:
+        return False
+    enum, case = "    IF_NOT_REGION,", "        case CONDITIONS_END:\n            break;\n        }\n\n        // check if an evolution"
+    if enum not in h or case not in c:
+        return False
+    line = next(l for l in h.splitlines(True) if l.startswith(enum))
+    hdr.write_text(h.replace(line, line + "    IF_UPC_HOURS,\n    IF_UPC_ON_TILE,\n", 1))
+    c = c.replace(case, OWN_CONDITIONS + case, 1)
+    for inc in ("rtc.h", "fieldmap.h", "field_player_avatar.h"):
+        if f'#include "{inc}"' not in c:
+            c = c.replace('#include "global.h"\n', f'#include "global.h"\n#include "{inc}"\n', 1)
+    src.write_text(c)
+    return True
+
+
+def _usable_items(tree: Path, items: set[str]) -> list[str]:
+    """An item the hack evolves Pokemon with by using it works from the bag, also where the expansion lets it only be held (Metal Coat,
+    Protector) or the item is the hack's own."""
+    p, done = tree / "src/data/items.h", []
+    if not items or not p.exists():
+        return done
+    t = p.read_text()
+    out, pos = [], 0
+    for name, a, b in _blocks(t, "ITEM_"):
+        body = t[a:b]
+        f = re.search(r"^(        \.fieldUseFunc = )(\w+)(,[^\n]*)", body, re.M)
+        if name not in items or not f or f[2] == "ItemUseOutOfBattle_EvolutionStone":
+            continue
+        body = body[:f.start()] + f"{f[1]}ItemUseOutOfBattle_EvolutionStone{f[3]}" + ("" if ".effect = " in body else "\n        .effect = gItemEffect_EvoItem,") + body[f.end():]
+        body = re.sub(r"^        \.type = \w+,", "        .type = ITEM_USE_PARTY_MENU,", body, count=1, flags=re.M)
+        out.append(t[pos:a] + body)
+        pos = b
+        done.append(name)
+    if done:
+        p.write_text("".join(out) + t[pos:])
+    return done
+
+
+def evolution_entries(sid: int, evos: list[dict], sp, it, rep: dict, mv=lambda i: None) -> list[str]:
     """The expansion's `{EVO_..., ...}` entries for one ROM species."""
     out = []
     ninjask = {e["species"] for e in evos if e["method"] == 13}
@@ -241,7 +347,8 @@ def evolution_entries(sid: int, evos: list[dict], sp, it, rep: dict) -> list[str
             if i is None:
                 rep.setdefault("unmapped", []).append(f"species {sid}: item {p}")
                 continue
-            s = f"{{EVO_ITEM, {i}, {T}}}"
+            who = {0: "MON_MALE", 0xFE: "MON_FEMALE"}.get(e.get("extra", 0)) if i == "ITEM_DAWN_STONE" else None
+            s = f"{{EVO_ITEM, {i}, {T}, CONDITIONS({{IF_GENDER, {who}}})}}" if who else f"{{EVO_ITEM, {i}, {T}}}"
         elif m in (8, 9, 10):
             c = {8: "IF_ATK_GT_DEF", 9: "IF_ATK_EQ_DEF", 10: "IF_ATK_LT_DEF"}[m]
             s = f"{{EVO_LEVEL, {p}, {T}, CONDITIONS({{{c}}})}}"
@@ -258,7 +365,10 @@ def evolution_entries(sid: int, evos: list[dict], sp, it, rep: dict) -> list[str
         elif m == 15:
             s = f"{{EVO_LEVEL, 0, {T}, CONDITIONS({{IF_MIN_BEAUTY, {p}}})}}"
         else:
-            rep.setdefault("unmapped", []).append(f"species {sid}: evolution method {m}")
+            more = _cfru_evolution({**e, "party": sp(p) if m == 27 else None}, T, mv, it)
+            if more is None:
+                rep.setdefault("unmapped", []).append(f"species {sid}: evolution method {m} ({p}, {e.get('extra', 0)})")
+            out += more or []
             continue
         out.append(s)
     return out
@@ -299,10 +409,13 @@ def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if not n:
             continue
         real = [e for e in evos if e["method"] not in fd.FORM_CHANGE_METHODS] if expanded else evos
-        ents = evolution_entries(sid, real, target, it, rep)
-        if expanded and len(ents) < len(real):  # writing part of a list would lose evolutions: keep the expansion's
+        missed = len(rep["unmapped"])
+        ents = evolution_entries(sid, real, target, it, rep, mv)
+        if expanded and len(rep["unmapped"]) > missed:  # writing part of a list would lose evolutions: keep the expansion's
             rep.setdefault("kept_from_expansion", []).append(n)
             continue
+        if expanded:        # CFRU lets the last match win, the expansion the first: what asks for more goes first
+            ents.sort(key=lambda x: "CONDITIONS(" not in x)
         want[n] = ents
     seen = set()
     for f in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")):
@@ -345,6 +458,11 @@ def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         out.append(text[pos:])
         if not dry_run and "".join(out) != text:
             f.write_text("".join(out))
+    written = [x for n in seen for x in want[n]]
+    if not dry_run:
+        rep["usable_items"] = _usable_items(tree, {m[1] for x in written if (m := re.match(r"\{EVO_ITEM, (ITEM_\w+)", x))})
+        if any("IF_UPC_" in x for x in written) and not _own_conditions(tree):
+            rep["failed"] = ["src/pokemon.c: evolution conditions"]
     rep["not_in_tree"] = sorted(set(want) - seen)
     rep["evolutions_matched"] = len(seen)
     if "kept_from_expansion" in rep:

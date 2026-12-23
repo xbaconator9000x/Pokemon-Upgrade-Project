@@ -279,7 +279,14 @@ def read_evolutions(rom: Rom, count: int | None = None) -> dict[int, list[dict]]
             if method == 0:
                 continue
             lst.append({"method": method, "param": param, "species": target})
+            if method > 6 and rom.u16(q + 6) and slots == EVOS_PER_MON_WIDE:
+                lst[-1]["extra"] = rom.u16(q + 6)
         out[sp] = lst
+    if slots == EVOS_PER_MON_WIDE and any({30, 31} <= {e["method"] for e in lst} for lst in out.values()):
+        # CFRU without its three critical hits method (Radical Red): what follows it sits one lower. Toxel's two natures show it.
+        for lst in out.values():
+            for e in lst:
+                e["method"] += 30 <= e["method"] < 200
     return out
 
 

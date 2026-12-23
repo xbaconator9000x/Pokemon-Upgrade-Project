@@ -60,7 +60,29 @@ def test_evolution_entries_maps_methods():
     assert out[2] == "{EVO_TRADE, 0, SPECIES_Y}"
     assert "IF_TIME, TIME_NIGHT" in out[3] and "IF_MIN_FRIENDSHIP" in out[3]
     assert out[4] == "{EVO_SPLIT_FROM_EVO, SPECIES_Y, SPECIES_X}"
-    assert rep["unmapped"] == ["species 290: evolution method 99"]
+    assert rep["unmapped"] == ["species 290: evolution method 99 (0, 0)"]
+
+
+def test_cfru_evolution_methods():
+    rep = {"unmapped": []}
+    sp, it, mv = (lambda i: f"SPECIES_{i}"), (lambda i: f"ITEM_{i}"), (lambda i: f"MOVE_{i}")
+    evos = [{"method": 26, "param": 246, "species": 5}, {"method": 21, "param": 33, "species": 6}, {"method": 35, "param": 36, "species": 7, "extra": 728},
+            {"method": 28, "param": 25, "species": 8, "extra": 0x1114}, {"method": 16, "param": 50, "species": 9}, {"method": 27, "param": 223, "species": 1}]
+    out = el.evolution_entries(1, evos, sp, it, rep, mv)
+    assert out == ["{EVO_LEVEL, 0, SPECIES_5, CONDITIONS({IF_KNOWS_MOVE, MOVE_246})}", "{EVO_LEVEL, 33, SPECIES_6, CONDITIONS({IF_GENDER, MON_FEMALE})}",
+                   "{EVO_LEVEL, 36, SPECIES_7, CONDITIONS({IF_HOLD_ITEM, ITEM_728})}", "{EVO_LEVEL, 25, SPECIES_8, CONDITIONS({IF_UPC_HOURS, 17, 20})}",
+                   "{EVO_LEVEL, 50, SPECIES_9, CONDITIONS({IF_WEATHER, WEATHER_RAIN})}", "{EVO_LEVEL, 50, SPECIES_9, CONDITIONS({IF_WEATHER, WEATHER_FOG})}",
+                   "{EVO_LEVEL, 0, SPECIES_1, CONDITIONS({IF_SPECIES_IN_PARTY, SPECIES_223})}"]
+    assert rep["unmapped"] == []
+
+
+def test_items_used_to_evolve_work_from_the_bag(tmp_path):
+    (tmp_path / "src/data").mkdir(parents=True)
+    p = tmp_path / "src/data/items.h"
+    p.write_text("    [ITEM_METAL_COAT] =\n    {\n        .type = EVO_HELD_ITEM_TYPE,\n        .fieldUseFunc = EVO_HELD_ITEM_FIELD_FUNC,\n    },\n")
+    assert el._usable_items(tmp_path, {"ITEM_METAL_COAT"}) == ["ITEM_METAL_COAT"]
+    t = p.read_text()
+    assert "ItemUseOutOfBattle_EvolutionStone" in t and "ITEM_USE_PARTY_MENU" in t and "gItemEffect_EvoItem" in t
 
 
 def test_evo_span_skips_preprocessor_branches():

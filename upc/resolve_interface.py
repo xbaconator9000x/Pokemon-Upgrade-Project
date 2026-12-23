@@ -497,7 +497,7 @@ def resolve_wallpapers(hack: bytes, base: bytes, tree: Path, decomp: Path, dry_r
         rel = f"graphics/pokemon_storage/wallpapers/upc_{name.lower()}"
         new = re.sub(rf"static const u16 sWallpaperPalettes_{name}\[\]\[16\] =\n\{{.*?\n\}};\nstatic const u32 sWallpaperTiles_{name}\[\][^\n]*\n"
                      rf"static const u32 sWallpaperTilemap_{name}\[\][^\n]*\n",
-                     lambda _: f'static const u16 sWallpaperPalettes_{name}[][16] = INCBIN_U16("{rel}_colours.bin");\n'
+                     lambda _: f'static const u16 sWallpaperPalettes_{name}[][16] =\n{{\n    INCBIN_U16("{rel}_frame_colours.bin"),\n    INCBIN_U16("{rel}_bg_colours.bin"),\n}};\n'
                                f'static const u32 sWallpaperTiles_{name}[] = INCGFX_U32("{rel}_tiles.bin", ".smol");\n'
                                f'static const u32 sWallpaperTilemap_{name}[] = INCGFX_U32("{rel}_map.bin", ".smolTM");\n', text, count=1, flags=re.S)
         if new == text and f"{rel}_map.bin" not in text:
@@ -506,7 +506,7 @@ def resolve_wallpapers(hack: bytes, base: bytes, tree: Path, decomp: Path, dry_r
         text = new
         done.append(name)
         if not dry_run:
-            for part, data in (("tiles", gfx), ("map", cells), ("colours", hack[pal:pal + 64])):
+            for part, data in (("tiles", gfx), ("map", cells), ("frame_colours", hack[pal:pal + 32]), ("bg_colours", hack[pal + 32:pal + 64])):
                 (Path(tree) / f"{rel}_{part}.bin").write_bytes(data)
     if not dry_run and done:
         header.write_text(text)
