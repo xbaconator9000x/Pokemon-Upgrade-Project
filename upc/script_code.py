@@ -141,7 +141,7 @@ SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_
 # CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
 CFRU_SPECIALS = {0x0F: "UpcCfruAddEv", 0x10: "UpcCfruSetIv", 0x13: "UpcCfruFriendship", 0x16: "UpcCfruSetSpecies", 0x17: "UpcCfruSetMove", 0x64: "UpcCfruSetStatus", 0xAF: "UpcCfruDismount",
                  0xB2: "UpcCfruTypeInParty", 0xCC: "UpcCfruDracoMeteor", 0x101: "UpcCfruCanFly", 0x10A: "UpcCfruCanCut", 0x10B: "UpcCfruCanSmash", 0x10C: "UpcCfruCanPush",
-                 **raids.SPECIALS, 0x12C: "UpcCfruPhrase", 0x14: "UpcCfruSetBall", 0x46: "UpcTimerStart", 0x47: "UpcTimerHalt", 0x48: "UpcTimerResume",
+                 **raids.SPECIALS, 0xAC: "UpcSecondTrainerText", 0x12C: "UpcCfruPhrase", 0x14: "UpcCfruSetBall", 0x46: "UpcTimerStart", 0x47: "UpcTimerHalt", 0x48: "UpcTimerResume",
                  0x49: "UpcTimerStop", 0x4A: "UpcTimerValue", 0x4B: "UpcTimerStop", 0x4D: "UpcTimerReached", 0x4E: "UpcTimerHalt", 0x4F: "UpcTimerResume",
                  0x50: "UpcTimerToVar", 0x61: "UpcTimerFromVar", 0x52: "UpcFacilityPickTrainer", 0x53: "UpcFacilityIntroText", 0xD1: "UpcSetFollower"}
 # helpers that end by continuing the script themselves keep the script's waitstate

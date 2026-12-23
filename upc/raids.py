@@ -150,7 +150,7 @@ def _partners(d: bytes, table: int) -> list[dict]:
         if not name:
             return {"name": None}
         s, bad = text.to_source(d[name - 0x08000000:d.index(b"\xff", name - 0x08000000) + 1])
-        return None if bad or not 0 < len(s) <= 16 else {"name": s, "class": cls, "gender": gender, "teams": [_team(d, p - 0x08000000, n) if p else None for p, n in zip(teams, sizes)]}
+        return None if bad or not 0 < len(s) <= 16 else {"name": s, "class": cls, "gender": gender, "back": back, "teams": [_team(d, p - 0x08000000, n) if p else None for p, n in zip(teams, sizes)]}
 
     best: list = []
     for a in range(max(0, table - 0x2000), table - 60, 4):
@@ -721,7 +721,10 @@ def install(tree: Path, rom) -> dict:
     ht = header.read_text()
     first = int(re.search(r"#define PARTNER_COUNT\s+(\d+)", ht)[1])
     report: dict = {}
+    from . import export_graphics
+    backs = set(export_graphics.register_back_pictures(rom, tree, sorted({p["back"] for p in data["partners"] if p["back"] > 5})))
     for p in data["partners"]:
+        p["pic"] = f"Upc Back {p['back']}" if p["back"] in backs else "Leaf" if p["gender"] else "Red"
         ids, seen = [], {}
         for team in p["teams"]:
             if not team:
@@ -801,7 +804,7 @@ def _offset_var(d: bytes) -> str:
 
 def _party(const: str, p: dict, team: tuple, klass: str, sp, mv, it) -> str | None:
     from .export import TRAINER_NAME_LENGTH
-    lines = [f"=== {const} ===", f"Name: {p['name'][:TRAINER_NAME_LENGTH]}", f"Class: {klass}", "Pic: " + ("Leaf" if p["gender"] else "Red"),
+    lines = [f"=== {const} ===", f"Name: {p['name'][:TRAINER_NAME_LENGTH]}", f"Class: {klass}", "Pic: " + p["pic"],
              "Gender: " + ("Female" if p["gender"] else "Male"), "Music: " + ("Female" if p["gender"] else "Male"), "AI: Basic Trainer"]
     names = ("HP", "Atk", "Def", "SpA", "SpD", "Spe")
     n = 0

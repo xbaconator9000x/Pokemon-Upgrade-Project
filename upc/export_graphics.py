@@ -519,6 +519,37 @@ BACK_PICS = ((0, "red", 0x2800), (1, "leaf", 0x2800), (2, "brendan_rs", 0x2000),
 BACK_DIR = "graphics/trainers/back_pics"
 
 
+def read_own_back_frames(rom: Rom) -> dict[int, dict]:
+    """A CFRU hack draws trainer backs from a table of its own, one {pointer, 0x800} for each frame, and has more than FireRed's six
+    (partners). FireRed's table keeps the old pictures, which do not go with the new palettes. Each palette follows its picture:
+    index -> {pic (all frames), pal}."""
+    from .export_rules import table_offset
+    from .export_tilesets import lz77_decompress
+    pals = table_offset(rom, "gTrainerBackPicPaletteTable")
+    if pals < 0x700000:
+        return {}
+    d, out = rom.data, {}
+    for i in range(64):
+        at = rom.ptr_at(pals + 8 * i)
+        if at is None or rom.u16(pals + 8 * i + 4) != i or at < 0x700000 or at + 32 > rom.size:
+            break
+        first = 0
+        for n in (4, 5, 3, 2, 1):              # is the frame `n` before the palette in a frame table?
+            k = d.find((0x08000000 + at - 0x800 * n).to_bytes(4, "little") + b"\x00\x08\x00\x00", 0x700000)
+            if k >= 0 and k % 4 == 0:
+                first = max(first, n)
+        if not first:
+            continue
+        pal = rom.raw(at, 32)
+        if pal[:4] == b"\x10\x20\x00\x00":
+            try:
+                pal = lz77_decompress(rom.data, at)
+            except ValueError:
+                continue
+        out[i] = {"pic": rom.raw(at - 0x800 * first, 0x800 * first), "pal": bytes(pal[:32])}
+    return out
+
+
 def read_trainer_back_pictures(rom: Rom) -> dict[int, dict]:
     """index (0 Red, 1 Leaf, 2 RS Brendan, 3 RS May, 4 Pokedude, 5 Old Man) -> {pic (all frames, 4bpp tiles), pal (32 bytes)}.
     The picture table is `{ptr, size, tag}` and the palette table `{ptr, tag}`, found through the code that uses them."""
@@ -526,6 +557,7 @@ def read_trainer_back_pictures(rom: Rom) -> dict[int, dict]:
     from .export_tilesets import lz77_decompress
     pics, pals = table_offset(rom, "gTrainerBackPicTable"), table_offset(rom, "gTrainerBackPicPaletteTable")
     out: dict[int, dict] = {}
+    own = read_own_back_frames(rom)
 
     def blob(off: int | None, size: int) -> bytes | None:
         """Retail keeps these uncompressed; a hack may compress them (a 0x10 header whose length is the size)."""
@@ -541,6 +573,9 @@ def read_trainer_back_pictures(rom: Rom) -> dict[int, dict]:
 
     for i, _, size in BACK_PICS:
         g: dict = {}
+        if i in own:
+            out[i] = {k: v for k, v in own[i].items() if k == "pal" or len(v) in (0x2000, 0x2800)}
+            continue
         if rom.u16(pics + 8 * i + 4) == size:  # the table's own size field: a hack with more or fewer frames changes it
             d = blob(rom.ptr_at(pics + 8 * i), size)
             if d is not None:
@@ -550,6 +585,35 @@ def read_trainer_back_pictures(rom: Rom) -> dict[int, dict]:
             g["pal"] = q
         out[i] = g
     return out
+
+
+def new_back_constant(i: int) -> str:
+    return f"TRAINER_PIC_UPC_BACK_{i}"
+
+
+def register_back_pictures(rom: Rom, tree: Path, ids: list[int]) -> list[int]:
+    """Backs that go with no trainer picture (a partner's, picked by a script): a trainer picture each, with FireRed's Red in front."""
+    tree = Path(tree)
+    own = {i: g for i, g in read_own_back_frames(rom).items() if i in ids and len(g["pic"]) >= 0x2000}
+    consts, gfx = tree / "include/constants/trainers.h", tree / "src/data/graphics/trainers.h"
+    ct, gt = consts.read_text(), gfx.read_text()
+    marker = "const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] ="
+    todo = [i for i in sorted(own) if new_back_constant(i) not in ct]
+    if not todo or marker not in gt or not gt.rstrip().endswith("};"):
+        return sorted(own) if not todo else []
+    plan: dict[str, dict] = {}
+    for i in todo:
+        _want(plan, f"{BACK_DIR}/upc_{i}.png", f"upc_{i}", tiles=own[i]["pic"], cols=8, pal=own[i]["pal"])
+    _apply_plan(tree, plan, {}, "back", False)
+    ct = ct.replace("    TRAINER_PIC_COUNT,", "".join(f"    {new_back_constant(i)},\n" for i in todo) + "    TRAINER_PIC_COUNT,", 1)
+    decls = "".join(f'const u8 gTrainerBackPic_Upc{i}[] = INCGFX_U8("{BACK_DIR}/upc_{i}.png", ".4bpp");\n'
+                    f'const u16 gTrainerBackPicPalette_Upc{i}[] = INCGFX_U16("{BACK_DIR}/upc_{i}.png", ".gbapal");\n\n' for i in todo)
+    rows = "".join(f"    [{new_back_constant(i)}] =\n    {{\n        .frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_Red, gTrainerPalette_Red),\n"
+                   f"        .backPic = TRAINER_BACK_PIC(4, gTrainerBackPic_Upc{i}, gTrainerBackPicPalette_Upc{i}, "
+                   f"{'sBackAnims_Kanto' if len(own[i]['pic']) >= 0x2800 else 'sBackAnims_Hoenn'}),\n    }},\n" for i in todo)
+    consts.write_text(ct)
+    gfx.write_text(gt.replace(marker, decls + marker, 1).rstrip()[:-2] + rows + "};\n")
+    return sorted(own)
 
 
 def export_trainer_back_pictures(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
@@ -577,6 +641,10 @@ def export_trainer_back_pictures(rom: Rom, tree: Path, dry_run: bool = False) ->
             continue
         if pic is None:
             pic = _tiles_of(tree, rel)
+        elif len(pic) != size and not dry_run:      # four frames where FireRed has five, or the other way round: the other throw
+            t = tree / "src/data/graphics/trainers.h"
+            sym = "gTrainerBackPic_" + {0: "Red", 1: "Leaf", 2: "RubySapphireBrendan", 3: "RubySapphireMay", 4: "Pokedude", 5: "OldMan"}[i]
+            t.write_text(re.sub(rf"(TRAINER_BACK_PIC\(\d+, {sym}, \w+, )\w+\)", rf"\g<1>{'sBackAnims_Kanto' if len(pic) > 0x2000 else 'sBackAnims_Hoenn'})", t.read_text()))
         _want(plan, rel, name, tiles=pic, cols=8, pal=pal)
     diff = _apply_plan(tree, plan, rep, "back", dry_run)
     rep["differences"] = {k.replace("back_", ""): v for k, v in diff.items()}

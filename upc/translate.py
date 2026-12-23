@@ -424,6 +424,8 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     res.count("special_hack_helper")
                     if helper == "UpcRaidIntro":
                         return "\tcall UpcEventScript_RaidIntro"   # data/scripts/upc_raids.inc, asks and waits by itself
+                    if helper == "UpcSecondTrainerText":
+                        return "\tcallnative UpcSecondTrainerText"        # upc.partners; it reads the `loadword 0` before it
                     out_args.append(helper)
                     i += 1
                     continue

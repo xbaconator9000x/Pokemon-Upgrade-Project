@@ -208,6 +208,8 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_rematch
         step("rematches", lambda: export_rematch.export_rematches(rom, tree, dry))
         step("cfru_battle_flags", lambda: export_cfru.export_battle_flags(rom, tree, dry))
+        from . import partners
+        step("two_trainer_battles", lambda: {"skipped": "dry run"} if dry else partners.install(tree, rom))
     if a.region_map:
         from . import export_region_map as er
         run(er, [("region_map", "export_region_map")])

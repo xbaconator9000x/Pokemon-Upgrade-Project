@@ -1,0 +1,37 @@
+"""Raid dens, partners and two-trainer battles of CFRU hacks, read from the ROMs."""
+from pathlib import Path
+
+import pytest
+
+from upc import export_graphics, partners, raids
+from upc.rom import Rom
+
+ROMS = Path("/home/claude/rom")
+
+
+def _rom(name):
+    p = ROMS / f"{name}.gba"
+    if not p.exists():
+        pytest.skip("no ROM")
+    return p.read_bytes()
+
+
+def test_tables():
+    u = raids.read(_rom("unbound"))
+    assert len(u["places"]) == 32 and u["flag"] == 0x1800 and u["here"] == {0x68, 0x7B, 0x7E, 0x9D, 0xBD}
+    assert [p["name"] for p in u["partners"]][:3] == ["Cathy", "Ginger", "Abimbola"] and bytes(u["levels"]) == raids.LEVELS
+    r = raids.read(_rom("radicalred"))
+    assert r["here"] is None and len(r["partners"]) == 8 and list(r["levels"][2:4]) == [20, 25]
+    assert raids.read(_rom("ashgray")) is None
+
+
+def test_backs_and_their_palettes():
+    own = export_graphics.read_own_back_frames(Rom(_rom("unbound")))
+    assert len(own) >= 20 and all(len(g["pal"]) == 32 and len(g["pic"]) in (0x2000, 0x2800) for g in own.values())
+    assert export_graphics.read_own_back_frames(Rom(_rom("odyssey"))) == {}
+
+
+def test_the_variables_come_from_the_scripts():
+    text = "\tsetflag 0x9F4\n\tsetvar 0x50BE, 0xCD\n\tsetvar 0x50BF, 0x27\n\tsetvar 0x50C0, 9\n"
+    assert partners.variables(text, 0x9F4) == (0x50BE, {0xCD}, {0x27: 9})
+    assert partners.variables(text, 0x123) is None
