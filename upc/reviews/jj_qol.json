@@ -1,7 +1,7 @@
 {
  "AbilityBattleEffects": {
   "area": "battle mode",
-  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AI_TypeCalc+0x6c4",
    "AI_TypeCalc+0x6c6",
@@ -14,7 +14,7 @@
   ],
   "cfru": [],
   "ext_refs": 14,
-  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gActiveBattler",
    "gBattleControllerExecFlags",
@@ -29,7 +29,7 @@
  },
  "AddTextPrinterParameterized3": {
   "area": "battle mode",
-  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AddTextPrinterParameterized3+0xc",
    "AddTextPrinterParameterized4+0xc",
@@ -37,7 +37,7 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -50,14 +50,14 @@
  },
  "AddTextPrinterParameterized4": {
   "area": "battle mode",
-  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AddTextPrinterParameterized4+0xc",
    "Random"
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -69,18 +69,19 @@
   "verdict": "engine"
  },
  "AnimTask_DragonDanceWaver": {
-  "area": "no CFRU annotation",
+  "area": "relocated data",
+  "basis": "decoded: only a pointer or padding differs; no instruction changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "only a pointer or padding differs; no instruction changes",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "na"
  },
  "BattleAI_HandleItemUseBeforeAISetup": {
   "area": "hard mode",
-  "basis": "decoded: gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
+  "basis": "decoded: gated on SaveBlock1+0xF7E bit 0, the Hard flag: AI flags, battle items and the transition's level sum come from the Hard trainer tables; export_hard.apply_from_rom writes both tables as Difficulty: Hard and Hard Classic",
   "calls": [
    "BattleAI_HandleItemUseBeforeAISetup+0x8",
    "BattleAI_SetupAIData+0x8",
@@ -91,18 +92,18 @@
    "BattleAI_HandleItemUseBeforeAISetup"
   ],
   "ext_refs": 4,
-  "note": "gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
+  "note": "gated on SaveBlock1+0xF7E bit 0, the Hard flag: AI flags, battle items and the transition's level sum come from the Hard trainer tables; export_hard.apply_from_rom writes both tables as Difficulty: Hard and Hard Classic",
   "ram": [
    "gBattleResources"
   ],
   "target": [
    "0xf339c0"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "BattleAI_SetupAIData": {
   "area": "hard mode",
-  "basis": "decoded: gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
+  "basis": "decoded: gated on SaveBlock1+0xF7E bit 0, the Hard flag: AI flags, battle items and the transition's level sum come from the Hard trainer tables; export_hard.apply_from_rom writes both tables as Difficulty: Hard and Hard Classic",
   "calls": [
    "BattleAI_SetupAIData+0x8",
    "BattleSetup_GetTerrainId+0x200",
@@ -112,14 +113,14 @@
   ],
   "cfru": [],
   "ext_refs": 4,
-  "note": "gated on SaveBlock1+0xF7E bit 0; README: Hard gives trainers stronger teams, held items, battle items, boss movesets and smarter AI. Hard is chosen at New Game and locked into the save. The per-trainer item list is at 0xF34010. Port has the expansion's AI flags but no Hard toggle",
+  "note": "gated on SaveBlock1+0xF7E bit 0, the Hard flag: AI flags, battle items and the transition's level sum come from the Hard trainer tables; export_hard.apply_from_rom writes both tables as Difficulty: Hard and Hard Classic",
   "ram": [
    "gBattleResources"
   ],
   "target": [
    "0xf33a24"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "BattleLoadAllHealthBoxesGfx": {
   "area": "dormant Mega Evolution",
@@ -150,19 +151,19 @@
   "verdict": "na"
  },
  "BattleSetup_GetBattleTowerBattleTransition": {
-  "area": "battle tower",
-  "basis": "name and hook target region",
+  "area": "trainer struct",
+  "basis": "decoded: reads the trainer class as a byte instead of a half word, for the tower's trainers; the expansion's struct is its own",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's Battle Tower (docs/limits.md)",
+  "note": "reads the trainer class as a byte instead of a half word, for the tower's trainers; the expansion's struct is its own",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "BattleSetup_GetTerrainId": {
-  "area": "trainer battle transitions",
-  "basis": "decoded in disassembly",
+  "area": "hard mode",
+  "basis": "decoded: gated on SaveBlock1+0xF7E bit 0, the Hard flag: AI flags, battle items and the transition's level sum come from the Hard trainer tables; export_hard.apply_from_rom writes both tables as Difficulty: Hard and Hard Classic",
   "calls": [
    "BattleSetup_GetTerrainId+0x200",
    "BattleSetup_GetTerrainId+0x348",
@@ -177,7 +178,7 @@
    "GetTrainerBattleTransition"
   ],
   "ext_refs": 4,
-  "note": "per-trainer transition lists (Elite Four, champion); queued",
+  "note": "gated on SaveBlock1+0xF7E bit 0, the Hard flag: AI flags, battle items and the transition's level sum come from the Hard trainer tables; export_hard.apply_from_rom writes both tables as Difficulty: Hard and Hard Classic",
   "ram": [
    "gTrainerBattleOpponent_A"
   ],
@@ -185,10 +186,11 @@
    "0xf33a88",
    "0x826b14"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "BattleStringExpandPlaceholders": {
-  "area": "battle, monsters and field",
+  "area": "battle mode",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "GetMonAbility",
    "GetMonData3",
@@ -203,7 +205,7 @@
    "ExpandedAbilityNamesBattle2"
   ],
   "ext_refs": 5,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gActiveBattler",
    "gBattleScripting",
@@ -220,18 +222,19 @@
   "verdict": "engine"
  },
  "BufferMoveToLearnIntoBattleTextBuff2": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle",
+  "basis": "decoded: Protect's success chance is 0xFFFF >> uses instead of a four entry table, so it keeps halving; the expansion scales it by uses too",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "Protect's success chance is 0xFFFF >> uses instead of a four entry table, so it keeps halving; the expansion scales it by uses too",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "CB2_InitMainMenu": {
-  "area": "vanilla workarounds and removals",
+  "area": "mode tag",
+  "basis": "decoded: prints the mode (Hard or Normal) on Continue and in the save window; cosmetic, not carried",
   "calls": [
    "AddTextPrinterParameterized3",
    "BeginNormalPaletteFade",
@@ -251,41 +254,42 @@
    "MainMenuRTCWarningHook2"
   ],
   "ext_refs": 14,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "prints the mode (Hard or Normal) on Continue and in the save window; cosmetic, not carried",
   "ram": [],
   "target": [
    "0xed306c",
    "0xed3270"
   ],
-  "verdict": "na"
+  "verdict": "gap"
  },
  "CB2_InitTitleScreen": {
-  "area": "Unbound menus and title",
-  "basis": "name and hook target region",
+  "area": "title screen",
+  "basis": "decoded: title artwork pointers, sizes and the song; resolve writes the hack's title screen files",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "note": "title artwork pointers, sizes and the song; resolve writes the hack's title screen files",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "CB2_ShowPartyMenuForItemUse": {
-  "area": "bag, marts, TMs and dex",
+  "area": "items",
+  "basis": "decoded: TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "calls": [],
   "cfru": [
    "ReusableTMCheck1",
    "ReusableTMCheck2"
   ],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "CalculateBaseDamage": {
-  "area": "damage",
-  "basis": "decoded in disassembly: four FlagGet results forced to 0 at 0x3EE24, 0x3EE56, 0x3EE8C, 0x3EEC4",
+  "area": "battle mode",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AI_TypeCalc+0x6c4",
    "AI_TypeCalc+0x6c6",
@@ -298,7 +302,7 @@
   ],
   "cfru": [],
   "ext_refs": 14,
-  "note": "gym badge stat boosts (flags 0x822, 0x824, 0x826) removed: the expansion's Modern default has none; the Classic profile restores them",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gActiveBattler",
    "gBattleControllerExecFlags",
@@ -332,7 +336,8 @@
   "verdict": "carried"
  },
  "CopyToSprites": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AI_TypeCalc+0xd32",
    "DestroySprite+0x8",
@@ -343,7 +348,7 @@
    "DeleteAllOBJs"
   ],
   "ext_refs": 15,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x81dc8e"
@@ -351,7 +356,8 @@
   "verdict": "engine"
  },
  "CreateFameCheckerObject": {
-  "area": "character customisation",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -368,17 +374,18 @@
    "SetPalNPC4"
   ],
   "ext_refs": 4,
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
   "target": [
    "0x81d57c"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "CreateInvisibleSprite": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -395,7 +402,7 @@
    "SetPalMisc"
   ],
   "ext_refs": 5,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gSpecialVar_0x8004"
   ],
@@ -425,7 +432,8 @@
   "verdict": "engine"
  },
  "CreateVirtualObject": {
-  "area": "character customisation",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -442,17 +450,18 @@
    "SetPalNPC3"
   ],
   "ext_refs": 4,
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
   "target": [
    "0x81d56c"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "DestroySprite": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AI_TypeCalc+0xd32",
    "DestroySprite+0x8",
@@ -463,7 +472,7 @@
    "DeleteOBJFreeTiles"
   ],
   "ext_refs": 16,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x81dc78"
@@ -499,17 +508,19 @@
   "verdict": "na"
  },
  "DoPokemonLeagueLightingEffect": {
-  "area": "no CFRU annotation",
+  "area": "relocated data",
+  "basis": "decoded: only a pointer or padding differs; no instruction changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "only a pointer or padding differs; no instruction changes",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "na"
  },
  "DoSSAnneDepartureCutscene": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AI_TypeCalc+0xd32",
    "DestroySprite+0x8",
@@ -523,7 +534,7 @@
    "SetPalSSAnneWake"
   ],
   "ext_refs": 32,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x81dc30",
@@ -532,27 +543,30 @@
   "verdict": "engine"
  },
  "EReaderHandleTransfer": {
-  "area": "no CFRU annotation",
+  "area": "relocated data",
+  "basis": "decoded: only a pointer or padding differs; no instruction changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "only a pointer or padding differs; no instruction changes",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "na"
  },
  "ExecuteTableBasedItemEffect": {
-  "area": "no CFRU annotation",
+  "area": "items",
+  "basis": "decoded: TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "engine"
  },
  "FadeScreen": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "FadeScreen+0x5a",
@@ -569,7 +583,7 @@
    "GetFadeType2"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette",
    "gDummySpriteTemplate",
@@ -581,31 +595,34 @@
   "verdict": "engine"
  },
  "FieldUseFunc_Repel": {
-  "area": "battle, monsters and field",
+  "area": "repel",
+  "basis": "decoded: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "calls": [],
   "cfru": [
    "TaskRepel"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "Field_AskSaveTheGame": {
-  "area": "battle, monsters and field",
+  "area": "mode tag",
+  "basis": "decoded: prints the mode (Hard or Normal) on Continue and in the save window; cosmetic, not carried",
   "calls": [],
   "cfru": [
    "SaveDialogCB_PrintAskSaveText"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "prints the mode (Hard or Normal) on Continue and in the save window; cosmetic, not carried",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "FldEff_FlyOut": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -622,7 +639,7 @@
    "SetPalFly"
   ],
   "ext_refs": 3,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
@@ -632,19 +649,21 @@
   "verdict": "engine"
  },
  "FldEff_PokecenterHeal": {
-  "area": "battle, monsters and field",
+  "area": "field",
+  "basis": "decoded: counts the party with CalculatePlayerPartyCount's box-safe version; same result",
   "calls": [],
   "cfru": [
    "Don't Count Eggs Healing PKMN Centre"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "counts the party with CalculatePlayerPartyCount's box-safe version; same result",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "FldEff_QuestionMarkIcon": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -661,7 +680,7 @@
    "SetPalEmotionBubble"
   ],
   "ext_refs": 6,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gSpecialVar_0x8004"
   ],
@@ -671,7 +690,8 @@
   "verdict": "engine"
  },
  "FldEff_SurfBlob": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -688,7 +708,7 @@
    "SetPalSurf"
   ],
   "ext_refs": 3,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
@@ -699,20 +719,21 @@
  },
  "GetEvolutionTargetSpecies": {
   "area": "evolution",
-  "basis": "decoded in disassembly: one branch made unconditional at 0x43156",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "calls": [],
   "cfru": [
    "GetEvolutionTargetSpecies",
    "Remove GF Evolution Limiters"
   ],
   "ext_refs": 0,
-  "note": "the hack lets evolutions past species 151 happen without the National Dex; the expansion has no such limiter",
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "GetMoveTarget": {
-  "area": "bag, marts, TMs and dex",
+  "area": "battle mode",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AI_TypeCalc+0x144",
    "AI_TypeCalc+0x2f4",
@@ -726,7 +747,7 @@
   ],
   "cfru": [],
   "ext_refs": 14,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gBattleControllerExecFlags",
    "gBattleMons",
@@ -773,11 +794,12 @@
   "verdict": "engine"
  },
  "GoToBagMenu": {
-  "area": "bag, marts, TMs and dex",
+  "area": "items",
+  "basis": "decoded: TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -815,19 +837,21 @@
   "verdict": "na"
  },
  "HandleSavingData": {
-  "area": "saves",
+  "area": "bag and saves",
+  "basis": "decoded: item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "calls": [],
   "cfru": [
    "HandleSavingData"
   ],
   "ext_refs": 0,
-  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "note": "item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "ram": [],
   "target": [],
   "verdict": "carried"
  },
  "IndexOfSpritePaletteTag": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "FuncIsActiveTask",
@@ -838,7 +862,7 @@
    "FindPalette"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette",
    "gDummySpriteTemplate",
@@ -930,7 +954,8 @@
   "verdict": "carried"
  },
  "IsPageFlipInput": {
-  "area": "tiers and Camomons",
+  "area": "summary screen",
+  "basis": "decoded: nature colours on the stats page; the expansion's P_SUMMARY_SCREEN_NATURE_COLORS",
   "calls": [],
   "cfru": [
    "CamomonsSummaryScreenHook",
@@ -941,14 +966,14 @@
    "ExpandedAbilityNamesSummaryScreen"
   ],
   "ext_refs": 0,
-  "note": "Unbound's Battle Tower tier bans and Camomons rule set",
+  "note": "nature colours on the stats page; the expansion's P_SUMMARY_SCREEN_NATURE_COLORS",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "IsRunningFromBattleImpossible": {
   "area": "battle mode",
-  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AI_TypeCalc+0x144",
    "AI_TypeCalc+0x2f4",
@@ -963,7 +988,7 @@
    "IsRunningFromBattleImpossible"
   ],
   "ext_refs": 14,
-  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gActiveBattler",
    "gBattleControllerExecFlags",
@@ -977,7 +1002,7 @@
  },
  "ItemBattleEffects": {
   "area": "battle mode",
-  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AddTextPrinterParameterized3+0xc",
    "AddTextPrinterParameterized4+0xc",
@@ -987,7 +1012,7 @@
   ],
   "cfru": [],
   "ext_refs": 9,
-  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gBattleCommunication",
    "gBattleMons",
@@ -1000,35 +1025,37 @@
  },
  "ItemId_GetPrice": {
   "area": "battle mode",
-  "basis": "decoded: TM01-TM50 repriced from a table at 0xCB0900 (2000-20000) when the gate is on; README: 'repriced TMs in Modern'. Port carries vanilla 3000. A price exporter for the table is possible",
+  "basis": "decoded: TM01 to TM50 cost what the table at 0xCB0900 says in Modern: export_modern_tm_prices",
   "calls": [
    "ItemId_GetPrice+0x8"
   ],
   "cfru": [],
   "ext_refs": 6,
-  "note": "TM01-TM50 repriced from a table at 0xCB0900 (2000-20000) when the gate is on; README: 'repriced TMs in Modern'. Port carries vanilla 3000. A price exporter for the table is possible",
+  "note": "TM01 to TM50 cost what the table at 0xCB0900 says in Modern: export_modern_tm_prices",
   "ram": [
    "gItems"
   ],
   "target": [
    "0xcb0800"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "ItemUseCB_EvolutionStone": {
-  "area": "vanilla workarounds and removals",
+  "area": "evolution",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "calls": [],
   "cfru": [
    "Remove GF Evolution Limiters"
   ],
   "ext_refs": 0,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [],
   "target": [],
-  "verdict": "na"
+  "verdict": "engine"
  },
  "ItemUseCB_TMHM": {
-  "area": "battle, monsters and field",
+  "area": "items",
+  "basis": "decoded: TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "calls": [],
   "cfru": [
    "PartyMenuAfterCancelLearnMoveHook",
@@ -1037,13 +1064,14 @@
    "Task_DoLearnedMoveFanfareAfterText"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "ItemUseOnFieldCB_Itemfinder": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -1060,7 +1088,7 @@
    "SetPalItemfinderArrow"
   ],
   "ext_refs": 9,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gSpecialVar_0x8004"
   ],
@@ -1070,28 +1098,30 @@
   "verdict": "engine"
  },
  "ItemUseOutOfBattle_EscapeRope": {
-  "area": "no CFRU annotation",
+  "area": "items",
+  "basis": "decoded: TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "engine"
  },
  "LinkFullSave_Init": {
-  "area": "link",
-  "basis": "name and hook target region",
+  "area": "bag and saves",
+  "basis": "decoded: item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "link cable and wireless code; not used in the port",
+  "note": "item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "ram": [],
   "target": [],
-  "verdict": "na"
+  "verdict": "carried"
  },
  "LoadCustomWeatherSpritePalette": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "LoadSpritePalettes+0x2c",
@@ -1102,7 +1132,7 @@
    "LoadCloudOrSandstormPalette"
   ],
   "ext_refs": 3,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode",
    "gPlttBufferFaded",
@@ -1114,39 +1144,41 @@
   "verdict": "engine"
  },
  "LoadGameSave": {
-  "area": "no CFRU annotation",
+  "area": "bag and saves",
+  "basis": "decoded: item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "carried"
  },
  "LoadPlayerObjectReflectionPalette": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "LoadSpecialObjectReflectionPalette": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "LoadSpritePalette": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "CreateInvisibleSprite+0x17e",
@@ -1163,7 +1195,7 @@
    "FindOrLoadPalette"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette",
    "gDummySpriteTemplate",
@@ -1192,19 +1224,21 @@
   "verdict": "gap"
  },
  "MonGainEVs": {
-  "area": "battle, monsters and field",
+  "area": "items",
+  "basis": "decoded: Power items add EVs and a stat stops at 252; the expansion's rules",
   "calls": [],
   "cfru": [
    "Lower EV Cap to 252"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "Power items add EVs and a stat stops at 252; the expansion's rules",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "MovePlayerNotOnBike": {
-  "area": "battle, monsters and field",
+  "area": "field rules",
+  "basis": "decoded: the running shoes flag check is replaced by TRUE and no script ever sets the flag: export_field_rules lets the player run from the start",
   "calls": [],
   "cfru": [
    "AutoRunHook",
@@ -1212,32 +1246,33 @@
    "Remove Old D/N Wild Switch Code"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the running shoes flag check is replaced by TRUE and no script ever sets the flag: export_field_rules lets the player run from the start",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "NewGameInitData": {
   "area": "saves",
+  "basis": "decoded: clears the hack's own flag and variable area on a new game; the port's storage for them is cleared with the rest",
   "calls": [],
   "cfru": [
    "NewGameSaveClearHook"
   ],
   "ext_refs": 0,
-  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "note": "clears the hack's own flag and variable area on a new game; the port's storage for them is cleared with the rest",
   "ram": [],
   "target": [],
   "verdict": "carried"
  },
  "ObjectEventSetGraphicsId": {
-  "area": "object palettes",
-  "basis": "decoded in disassembly: branch at 0x5F092 and a store removed at 0x5F114",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [
    "EventObjectSetGraphicsIdFix"
   ],
   "ext_refs": 0,
-  "note": "the hack skips the vanilla palette patch because its dynamic palettes load the palette; the expansion does the same",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -1284,7 +1319,8 @@
   "verdict": "na"
  },
  "PatchObjectPaletteRange": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "BlendPalette",
@@ -1295,7 +1331,7 @@
    "ClearAllPalettes"
   ],
   "ext_refs": 2,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x81d398"
@@ -1352,41 +1388,44 @@
   "verdict": "na"
  },
  "PokemonItemUseNoEffect": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "items",
+  "basis": "decoded: TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "TMs are not used up in Modern (0x2927F0 in place of RemoveBagItem), Rare Candy past the vanilla item range, and the item pack's Mints, Bottle Caps and EV berries; the expansion has all of these items",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "RecvPacket_GameState": {
-  "area": "no CFRU annotation",
+  "area": "relocated data",
+  "basis": "decoded: only a pointer or padding differs; no instruction changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "only a pointer or padding differs; no instruction changes",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "na"
  },
  "RunHelpSystemCallback": {
-  "area": "saves",
+  "area": "help system",
+  "basis": "decoded: the L/R help screen is switched off; the port has its own handling of the help system",
   "calls": [],
   "cfru": [
    "Remove Help System",
    "Save Expansion"
   ],
   "ext_refs": 0,
-  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "note": "the L/R help screen is switched off; the port has its own handling of the help system",
   "ram": [],
   "target": [],
-  "verdict": "carried"
+  "verdict": "na"
  },
  "Save_ResetSaveCounters": {
-  "area": "saves",
+  "area": "bag and saves",
+  "basis": "decoded: item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "calls": [
    "Save_ResetSaveCounters+0x6c4",
    "Save_ResetSaveCounters+0xa60",
@@ -1400,7 +1439,7 @@
    "TryLoadSaveSector"
   ],
   "ext_refs": 2,
-  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "note": "item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "ram": [
    "gBagPockets"
   ],
@@ -1488,7 +1527,8 @@
   "verdict": "na"
  },
  "SetCurrentAndNextWeather": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "FadeScreen+0x5a",
@@ -1510,7 +1550,7 @@
    "PaletteNeedsFogBrightening"
   ],
   "ext_refs": 8,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette",
    "gDummySpriteTemplate",
@@ -1527,7 +1567,8 @@
   "verdict": "engine"
  },
  "SetMoveEffect": {
-  "area": "battle, monsters and field",
+  "area": "battle mode and hard mode",
+  "basis": "decoded: two Modern gates and one Hard gate (0xF33AEC: prize money from the Hard table's last level); the expansion works prize money out from the party it built",
   "calls": [
    "AI_TypeCalc+0xbe0",
    "AI_TypeCalc+0xbe2",
@@ -1549,7 +1590,7 @@
    "OpenPartyScreenBatonPassExplosionFix"
   ],
   "ext_refs": 27,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "two Modern gates and one Hard gate (0xF33AEC: prize money from the Hard table's last level); the expansion works prize money out from the party it built",
   "ram": [
    "gBattleControllerExecFlags",
    "gBattleMons",
@@ -1565,7 +1606,8 @@
   "verdict": "engine"
  },
  "SetSpriteInvisible": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AI_TypeCalc+0xd32",
    "DestroySprite+0x8",
@@ -1576,7 +1618,7 @@
    "DeleteWarpArrow"
   ],
   "ext_refs": 14,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x81dcb2"
@@ -1584,7 +1626,8 @@
   "verdict": "engine"
  },
  "SetUpReflection": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AI_TypeCalc+0xd32",
    "AnimateSprite+0x1d8",
@@ -1602,7 +1645,7 @@
    "SetPalReflection"
   ],
   "ext_refs": 18,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
@@ -1613,8 +1656,8 @@
   "verdict": "engine"
  },
  "SetWildMonHeldItem": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle mode",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "BattleStringExpandPlaceholders+0xc",
    "GetMonAbility",
@@ -1629,7 +1672,7 @@
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gBattleStruct",
    "gBattleTypeFlags",
@@ -1644,7 +1687,8 @@
   "verdict": "engine"
  },
  "ShowMountainDisguiseFieldEffect": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -1661,7 +1705,7 @@
    "SetUpRockDisguise"
   ],
   "ext_refs": 2,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
@@ -1671,7 +1715,8 @@
   "verdict": "engine"
  },
  "ShowSandDisguiseFieldEffect": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -1688,7 +1733,7 @@
    "SetUpWeirdDisguise"
   ],
   "ext_refs": 3,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
@@ -1698,7 +1743,8 @@
   "verdict": "engine"
  },
  "ShowTreeDisguiseFieldEffect": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -1715,7 +1761,7 @@
    "SetUpTreeDisguise"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
@@ -1725,7 +1771,8 @@
   "verdict": "engine"
  },
  "ShowWarpArrowSprite": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -1742,7 +1789,7 @@
    "SetPalWarpArrow"
   ],
   "ext_refs": 7,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gSpecialVar_0x8004"
   ],
@@ -1752,44 +1799,47 @@
   "verdict": "engine"
  },
  "StartTrainerBattle": {
-  "area": "battle, monsters and field",
+  "area": "battle",
+  "basis": "decoded: removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
   "calls": [],
   "cfru": [
    "BattleSetup_StartTrainerBattle",
    "No Giving TMs To Hold By Choosing Party Menu Give"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "StartWeather": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "Task_BarnDoorWipe": {
-  "area": "battle, monsters and field",
+  "area": "relocated data",
+  "basis": "decoded: only a pointer or padding differs; no instruction changes",
   "calls": [],
   "cfru": [
    "Remove Old Whiteout screen fix",
    "WhiteoutScreenFix"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "only a pointer or padding differs; no instruction changes",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "na"
  },
  "TradeEvolutionScene": {
-  "area": "battle, monsters and field",
+  "area": "evolution",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "calls": [],
   "cfru": [
    "CreateShedinja",
@@ -1799,13 +1849,14 @@
    "RemoveEvoItem"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "UpdatePickStateFromSpecialVar8005": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -1822,7 +1873,7 @@
    "SetPalFameCheckerUnknown"
   ],
   "ext_refs": 10,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gSpecialVar_0x8004"
   ],
@@ -1832,19 +1883,21 @@
   "verdict": "engine"
  },
  "UpdateRepelCounter": {
-  "area": "battle, monsters and field",
+  "area": "repel",
+  "basis": "decoded: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "calls": [],
   "cfru": [
    "UpdateRepelCounter"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "UpdateSpritePaletteWithWeather": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "FadeScreen+0x5a",
    "FadeScreen+0x68",
@@ -1861,7 +1914,7 @@
    "FogBrightenOnStep"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x81d8f6"
@@ -1870,7 +1923,7 @@
  },
  "UproarWakeUpCheck": {
   "area": "battle mode",
-  "basis": "decoded: gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "basis": "decoded: gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "calls": [
    "AI_TypeCalc+0x144",
    "AI_TypeCalc+0x2f4",
@@ -1889,7 +1942,7 @@
    "GiveRandomFrontierMonByTier"
   ],
   "ext_refs": 28,
-  "note": "gate decoded (helper 0xFD1000 on the 0x4A31 marker at SaveBlock1+0x11FA, rewritten bodies 0xF548D5-0xF56121). Per the pack README the QoL pack has a Classic/Modern battle mode menu (Modern = physical/special split and updated abilities) and an L button move info panel, which matches these routines; so the gate is most likely Modern, which the expansion implements and the port's Modern profile covers. Which marker is Modern and which is Hard is not confirmed",
+  "note": "gated on 0x8FD1000 (SaveBlock1+0x11FA == 0x4A31), which the patcher's feature list puts in the base layer: the Modern battle mode. Modern in the port is the expansion's current rules, Classic its Gen III set",
   "ram": [
    "gActiveBattler",
    "gBattleMons",
@@ -1903,7 +1956,8 @@
   "verdict": "engine"
  },
  "UseFameChecker": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "ApplyGlobalFieldPaletteTint",
@@ -1920,7 +1974,7 @@
    "RefreshFameCheckerNPCs"
   ],
   "ext_refs": 3,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gGlobalFieldTintMode"
   ],
@@ -1930,8 +1984,8 @@
   "verdict": "engine"
  },
  "UseRegisteredKeyItemOnField": {
-  "area": "bag",
-  "basis": "decoded: 0xCB81B4 is the bag save copy (250 slot Items pocket at 0x0203C800 copied through a malloc buffer), not a registered key item routine; same layout as SetBagPocketsPointers",
+  "area": "bag and saves",
+  "basis": "decoded: item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "calls": [
    "AllocZeroed",
    "ClearItemSlots",
@@ -1943,7 +1997,7 @@
    "RestorePlayerBag"
   ],
   "ext_refs": 0,
-  "note": "0xCB81B4 is the bag save copy (250 slot Items pocket at 0x0203C800 copied through a malloc buffer), not a registered key item routine; same layout as SetBagPocketsPointers",
+  "note": "item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "ram": [],
   "target": [
    "0xcb81b4",
@@ -1952,7 +2006,8 @@
   "verdict": "carried"
  },
  "Weather_UpdateBlend": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "FadeScreen+0x5a",
    "FadeScreen+0x68",
@@ -1969,7 +2024,7 @@
    "FogBrightenAll"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x81d8d8"
@@ -1977,13 +2032,14 @@
   "verdict": "engine"
  },
  "WriteSaveBlock2": {
-  "area": "no CFRU annotation",
+  "area": "bag and saves",
+  "basis": "decoded: item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "no CFRU patch names this routine; needs a disassembly read",
+  "note": "item pack: every save and load goes through a wrapper (0x292B00 to 0x292B20) that moves the 250 slot Items pocket between 0x0203C800 and the save; the port keeps one bag in SaveBlock1 (export_bag_capacity)",
   "ram": [],
   "target": [],
-  "verdict": "unread"
+  "verdict": "carried"
  }
 }

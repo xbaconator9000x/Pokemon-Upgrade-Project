@@ -31,8 +31,8 @@
   "verdict": "na"
  },
  "AI_CalcDmg": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "AI_CalcDmg+0x21e",
    "AI_CalcDmg+0x228",
@@ -47,7 +47,7 @@
   ],
   "cfru": [],
   "ext_refs": 50,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "BattleScript_HitFromAtkCanceler",
    "BattleScript_IntimidateEnd",
@@ -80,8 +80,8 @@
   "verdict": "engine"
  },
  "AbilityBattleEffects": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "AbilityBattleEffects",
    "AbilityBattleEffects+0x1042",
@@ -96,7 +96,7 @@
   ],
   "cfru": [],
   "ext_refs": 90,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "BattleScript_ButItFailed",
    "BattleScript_EffectRapidSpin",
@@ -151,12 +151,12 @@
   "verdict": "carried"
  },
  "AddItemIconObjectWithCustomObjectTemplate": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -375,8 +375,8 @@
   "verdict": "engine"
  },
  "AnimTask_GetBattleTerrain": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "AnimTask_GetBattleTerrain+0xe",
    "BattleScript_DoFutureAttackHit+0xb",
@@ -386,7 +386,7 @@
   ],
   "cfru": [],
   "ext_refs": 4,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "gBattleAnimArgs",
    "gBattleTerrain",
@@ -810,19 +810,19 @@
   "verdict": "engine"
  },
  "AnimateElevator": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "AnimatePcTurnOff": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "DrawWholeMapView",
    "GetCurrentWeather",
@@ -830,7 +830,7 @@
   ],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gSpecialVar_0x8000",
    "gSpecialVar_Result"
@@ -841,8 +841,8 @@
   "verdict": "engine"
  },
  "AnimatePcTurnOn": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "DrawWholeMapView",
    "GetPlayerFacingDirection",
@@ -851,7 +851,7 @@
   ],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gSpecialVar_0x8004"
   ],
@@ -897,14 +897,14 @@
   "verdict": "engine"
  },
  "AtkCanceller_UnableToUseMove": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "AtkCanceller_UnableToUseMove+0x2e"
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "gBattleMons",
    "gBattleStruct",
@@ -919,8 +919,8 @@
   "verdict": "engine"
  },
  "BGMusicStopped": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "CreateTask",
    "IsNotWaitingForBGMStop",
@@ -933,7 +933,7 @@
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [
    "gScanlineEffect",
    "gSpecialVar_0x8000"
@@ -941,7 +941,7 @@
   "target": [
    "0x1ed1288"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "BackupHelpContext": {
   "area": "vanilla workarounds and removals",
@@ -956,11 +956,12 @@
   "verdict": "na"
  },
  "BagGetQuantityByItemId": {
-  "area": "bag, marts, TMs and dex",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -1050,8 +1051,8 @@
   "verdict": "engine"
  },
  "BattleAI_SetupAIData": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "BattleAI_SetupAIData+0x86",
    "BeginNormalPaletteFade+0x7c",
@@ -1060,7 +1061,7 @@
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "gBattleTypeFlags"
   ],
@@ -1225,15 +1226,15 @@
   "verdict": "engine"
  },
  "BattleSetup_GetBattleTowerBattleTransition": {
-  "area": "battle tower",
-  "basis": "name and hook target region",
+  "area": "trainer struct",
+  "basis": "decoded: reads the trainer class as a byte instead of a half word, for the tower's trainers; the expansion's struct is its own",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's Battle Tower (docs/limits.md)",
+  "note": "reads the trainer class as a byte instead of a half word, for the tower's trainers; the expansion's struct is its own",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "BattleSetup_GetTerrainId": {
   "area": "battle, monsters and field",
@@ -1316,14 +1317,14 @@
  },
  "BattleTower_SoftReset": {
   "area": "battle tower",
-  "basis": "name and hook target region",
+  "basis": "decoded: a write is skipped so leaving the tower does not reset; the facility helpers use the expansion's frontier",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's Battle Tower (docs/limits.md)",
+  "note": "a write is skipped so leaving the tower does not reset; the facility helpers use the expansion's frontier",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "BattleTurnPassed": {
   "area": "battle, monsters and field",
@@ -1419,21 +1420,23 @@
   "verdict": "na"
  },
  "BerryPouch_CursorResetToTop": {
-  "area": "bag, marts, TMs and dex",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "BerryPouch_StartFadeToExitCallback": {
-  "area": "bag, marts, TMs and dex",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -1544,8 +1547,8 @@
   "verdict": "engine"
  },
  "BufferMoveToLearnIntoBattleTextBuff2": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "BattleScriptExecute",
    "BattleScript_FaintedMonSendOutNew+0x24",
@@ -1560,7 +1563,7 @@
   ],
   "cfru": [],
   "ext_refs": 47,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "Start",
    "gBattleCommunication",
@@ -1579,12 +1582,12 @@
   "verdict": "engine"
  },
  "BuildOamBuffer": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 1,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [
    "gSpriteOrder",
    "gSpritePriorities",
@@ -1780,7 +1783,8 @@
   "verdict": "engine"
  },
  "CB2_GiveHoldItem": {
-  "area": "battle, monsters and field",
+  "area": "evolution",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "calls": [
    "BattleStringExpandPlaceholders+0xdb0",
    "CB2_ContinueSavedGame+0x7a0",
@@ -1802,7 +1806,7 @@
    "gSelectedOrderFromParty 0x203C750##"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [
    "gActiveBattler",
    "gBattleMons",
@@ -1851,8 +1855,8 @@
   "verdict": "engine"
  },
  "CB2_InitCopyrightScreenAfterTitleScreen": {
-  "area": "Unbound menus and title",
-  "basis": "name and hook target region",
+  "area": "own screens",
+  "basis": "decoded: Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "calls": [
    "Alloc",
    "CB2_InitCopyrightScreenAfterTitleScreen+0x1dec",
@@ -1867,7 +1871,7 @@
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "note": "Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "ram": [],
   "target": [
    "0xeb1590",
@@ -1951,8 +1955,8 @@
   "verdict": "na"
  },
  "CB2_InitTitleScreen": {
-  "area": "Unbound menus and title",
-  "basis": "name and hook target region",
+  "area": "own screens",
+  "basis": "decoded: Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "calls": [
    "BlendPalettes",
    "BlendPalettesGradually",
@@ -1967,7 +1971,7 @@
   ],
   "cfru": [],
   "ext_refs": 37,
-  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "note": "Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "ram": [
    "gEnemyParty",
    "gExitStairsMovementDisabled",
@@ -1986,8 +1990,8 @@
   "verdict": "gap"
  },
  "CB2_OpenFlyMap": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "Borrius rules",
+  "basis": "decoded: escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "calls": [
    "CB2_ContinueSavedGame+0x3a",
    "CB2_InitTitleScreen+0x204",
@@ -2002,7 +2006,7 @@
   ],
   "cfru": [],
   "ext_refs": 25,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "ram": [
    "gExitStairsMovementDisabled",
    "gText_RegionMap_NoData"
@@ -2015,16 +2019,17 @@
   "verdict": "gap"
  },
  "CB2_OptionsMenuFromStartMenu": {
-  "area": "bag, marts, TMs and dex",
+  "area": "options",
+  "basis": "decoded: Unbound's own option screen (difficulty, randomiser, music, battle and field toggles in 25 flags and variables); the port has the expansion's options",
   "calls": [],
   "cfru": [],
   "ext_refs": 1,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Unbound's own option screen (difficulty, randomiser, music, battle and field toggles in 25 flags and variables); the port has the expansion's options",
   "ram": [],
   "target": [
    "0x1ebdb80"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "CB2_ReturnToTradeMenuFromSummary": {
   "area": "vanilla workarounds and removals",
@@ -2068,7 +2073,8 @@
   "verdict": "carried"
  },
  "CB2_ShowDiploma": {
-  "area": "vanilla workarounds and removals",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [
    "CB2_ShowDiploma+0x3c0",
    "CB2_ShowDiploma+0x3e8",
@@ -2083,7 +2089,7 @@
   ],
   "cfru": [],
   "ext_refs": 104,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [
    "gSpecialVar_0x8000",
    "gSpecialVar_0x8002",
@@ -2166,8 +2172,8 @@
   "verdict": "na"
  },
  "CalculateBaseDamage": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "AI_TypeCalc+0x1a8",
    "AI_TypeCalc+0x358",
@@ -2182,7 +2188,7 @@
   ],
   "cfru": [],
   "ext_refs": 99,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "BattleScript_AbilityNoStatLoss",
    "BattleScript_IntimidateEnd",
@@ -2323,8 +2329,8 @@
   "verdict": "engine"
  },
  "CheckForObjectEventCollision": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "CreateTask",
    "FlagGet",
@@ -2336,7 +2342,7 @@
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gObjectEvents",
    "gSpecialVar_0x8004",
@@ -2622,7 +2628,8 @@
   "verdict": "engine"
  },
  "CopyToSprites": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "CreateFameCheckerObject+0x84",
@@ -2639,7 +2646,7 @@
    "DeleteAllOBJs"
   ],
   "ext_refs": 3,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a2798"
@@ -2679,8 +2686,8 @@
   "verdict": "engine"
  },
  "CreateBoxMon": {
-  "area": "pokemon creation",
-  "basis": "decoded: hook at 0x9A43C4 is Unbound's CFRU CreateBoxMon replacement (ZeroBoxMonData, PID and shiny roll, nature/gender mode branch), not a level cap as the first label said; the expansion's CreateBoxMon covers PID, shiny and ability rolls. Level cap is not in this routine",
+  "area": "field rules",
+  "basis": "decoded: with 255 in VAR_0x8002 the next Pokemon made is shiny and the variable is cleared: export_field_rules. Unbound's other hook is CFRU's own CreateBoxMon",
   "calls": [
    "AddBagItem",
    "CB2_ShowPartyMenuForItemUse+0x21e",
@@ -2700,7 +2707,7 @@
    "Remove Old D/N Wild Switch Code"
   ],
   "ext_refs": 5,
-  "note": "hook at 0x9A43C4 is Unbound's CFRU CreateBoxMon replacement (ZeroBoxMonData, PID and shiny roll, nature/gender mode branch), not a level cap as the first label said; the expansion's CreateBoxMon covers PID, shiny and ability rolls. Level cap is not in this routine",
+  "note": "with 255 in VAR_0x8002 the next Pokemon made is shiny and the variable is cleared: export_field_rules. Unbound's other hook is CFRU's own CreateBoxMon",
   "ram": [
    "gBattleTypeFlags",
    "gPlayerAvatar",
@@ -2712,11 +2719,11 @@
    "0x9a43c4",
    "0x8a1280"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "CreateBoxMonIconAtPos": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "CB2_ClosePokedex+0x2218",
    "CB2_ReturnToPokeStorage+0x25bc",
@@ -2731,13 +2738,13 @@
   ],
   "cfru": [],
   "ext_refs": 19,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x16501e8",
    "0x16501f8"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "CreateEgg": {
   "area": "battle, monsters and field",
@@ -2760,7 +2767,8 @@
   "verdict": "engine"
  },
  "CreateFameCheckerObject": {
-  "area": "character customisation",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -2777,12 +2785,12 @@
    "SetPalNPC4"
   ],
   "ext_refs": 1,
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a28e8"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "CreateInGameTradePokemon": {
   "area": "saves",
@@ -2813,7 +2821,8 @@
   "verdict": "carried"
  },
  "CreateInvisibleSprite": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -2830,7 +2839,7 @@
    "SetPalMisc"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a27f0"
@@ -2838,8 +2847,8 @@
   "verdict": "engine"
  },
  "CreateMonIcon": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "CreateBoxMonIconAtPos+0x14",
    "CreateBoxMonIconAtPos+0x5d0",
@@ -2854,16 +2863,16 @@
   ],
   "cfru": [],
   "ext_refs": 11,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165005c"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "CreateMonSprite_PicBox": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "CreateBoxMonIconAtPos+0x14",
    "CreateBoxMonIconAtPos+0x5d0",
@@ -2878,16 +2887,16 @@
   ],
   "cfru": [],
   "ext_refs": 11,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x1650098"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "CreateMovingMonIcon": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "CB2_ClosePokedex+0x2218",
    "CB2_ReturnToPokeStorage+0x25bc",
@@ -2902,17 +2911,17 @@
   ],
   "cfru": [],
   "ext_refs": 16,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x16501bc",
    "0x16501d8"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "CreatePartyMonsSprites": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "CB2_ClosePokedex+0x2218",
    "CB2_ReturnToPokeStorage+0x25bc",
@@ -2927,13 +2936,13 @@
   ],
   "cfru": [],
   "ext_refs": 19,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x1650208",
    "0x1650220"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "CreatePartyStatusSummarySprites": {
   "area": "battle, monsters and field",
@@ -2997,8 +3006,8 @@
   "verdict": "na"
  },
  "CreateScriptedWildMon": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "FlagClear",
    "FlagGet",
@@ -3010,7 +3019,7 @@
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [
    "0x8a4410"
@@ -3103,7 +3112,8 @@
   "verdict": "engine"
  },
  "CreateVirtualObject": {
-  "area": "character customisation",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -3120,23 +3130,23 @@
    "SetPalNPC3"
   ],
   "ext_refs": 1,
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a28d4"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "DecompressPicFromTable": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "DestroyAnimSoundTask": {
   "area": "battle, monsters and field",
@@ -3167,7 +3177,8 @@
   "verdict": "engine"
  },
  "DestroySprite": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "CreateFameCheckerObject+0x84",
@@ -3184,7 +3195,7 @@
    "DeleteOBJFreeTiles"
   ],
   "ext_refs": 4,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDummySpriteTemplate"
   ],
@@ -3194,14 +3205,15 @@
   "verdict": "engine"
  },
  "DexScreen_DestroyAreaScreenResources": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "DexScreen_DrawMonAreaPage": {
   "area": "bag, marts, TMs and dex",
@@ -3227,14 +3239,15 @@
   "verdict": "engine"
  },
  "DexScreen_DrawMonFootprint": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "DexScreen_GetSetPokedexFlag": {
   "area": "bag, marts, TMs and dex",
@@ -3269,7 +3282,8 @@
   "verdict": "engine"
  },
  "DexScreen_LoadResources": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "Alloc",
    "CB2_ClosePokedex+0x2218",
@@ -3284,12 +3298,12 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x16502c0"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "DexScreen_PrintMonCategory": {
   "area": "bag, marts, TMs and dex",
@@ -3317,7 +3331,8 @@
   "verdict": "engine"
  },
  "DexScreen_PrintMonFlavorText": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "Alloc",
    "DexScreen_GetSetPokedexFlag",
@@ -3332,12 +3347,12 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x1650324"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "DexScreen_PrintMonHeight": {
   "area": "bag, marts, TMs and dex",
@@ -3396,11 +3411,12 @@
   "verdict": "engine"
  },
  "DexScreen_RegisterMonToPokedex": {
-  "area": "bag, marts, TMs and dex",
+  "area": "dex",
+  "basis": "decoded: a caught Pokemon is registered whatever its number; the expansion's rule",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "a caught Pokemon is registered whatever its number; the expansion's rule",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -3495,8 +3511,8 @@
   "verdict": "na"
  },
  "DoFieldEndTurnEffects": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "gBattleMoves+0x1b1a",
    "gBattleMoves+0x1b28",
@@ -3511,7 +3527,7 @@
   ],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [
    "0x801010"
@@ -3656,7 +3672,8 @@
   "verdict": "engine"
  },
  "DoSSAnneDepartureCutscene": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CB2_ContinueSavedGame+0x3f8",
    "CB2_ContinueSavedGame+0x7c8",
@@ -3674,7 +3691,7 @@
    "SetPalSSAnneWake"
   ],
   "ext_refs": 7,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gFieldEffectArguments"
   ],
@@ -3685,15 +3702,15 @@
   "verdict": "engine"
  },
  "DoShadowFieldEffect": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "DoesCurrentMapHaveFishingMons": {
   "area": "bag, marts, TMs and dex",
@@ -3808,8 +3825,8 @@
   "verdict": "gap"
  },
  "DynamicPlaceholderTextUtil_ExpandPlaceholders": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "DynamicPlaceholderTextUtil_ExpandPlaceholders+0x18",
    "DynamicPlaceholderTextUtil_ExpandPlaceholders+0x20",
@@ -3819,7 +3836,7 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "gBattlescriptCurrInstr",
    "gStatuses3",
@@ -3947,18 +3964,19 @@
   "verdict": "na"
  },
  "ExitSafariMode": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "FadeScreen": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CB2_ContinueSavedGame+0x3f8",
    "CB2_ContinueSavedGame+0x7c8",
@@ -3975,7 +3993,7 @@
    "GetFadeType2"
   ],
   "ext_refs": 3,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gFieldEffectArguments"
   ],
@@ -4215,7 +4233,8 @@
   "verdict": "carried"
  },
  "FieldUseFunc_Repel": {
-  "area": "battle, monsters and field",
+  "area": "repel",
+  "basis": "decoded: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "calls": [
    "DisplayItemMessageInBag",
    "FieldUseFunc_Repel+0xac",
@@ -4230,7 +4249,7 @@
    "TaskRepel"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "ram": [
    "gSpecialVar_ItemId",
    "gStringVar4"
@@ -4355,19 +4374,19 @@
   "verdict": "engine"
  },
  "FldEff_FeetInFlowingWater": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "FldEff_FieldMoveShowMonInit": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "CalculateMonStats",
    "FieldEffectActiveListRemove",
@@ -4381,7 +4400,7 @@
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gFieldEffectArguments",
    "gPlayerParty",
@@ -4394,18 +4413,19 @@
   "verdict": "engine"
  },
  "FldEff_FlyIn": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "FldEff_FlyOut": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "BlendPalette",
    "BuildOamBuffer",
@@ -4422,7 +4442,7 @@
    "SetPalFly"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a2934"
@@ -4430,7 +4450,8 @@
   "verdict": "engine"
  },
  "FldEff_NpcFlyOut": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "BlendPalette",
    "BuildOamBuffer",
@@ -4447,7 +4468,7 @@
    "SetPalFly2"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a2958"
@@ -4467,7 +4488,8 @@
   "verdict": "engine"
  },
  "FldEff_QuestionMarkIcon": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -4484,7 +4506,7 @@
    "SetPalEmotionBubble"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a280c"
@@ -4514,18 +4536,19 @@
   "verdict": "engine"
  },
  "FldEff_SandPile": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "FldEff_Shadow": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "BlendPalette",
    "BuildOamBuffer",
@@ -4542,7 +4565,7 @@
    "SetPalShadow"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a297c"
@@ -4550,18 +4573,19 @@
   "verdict": "engine"
  },
  "FldEff_Splash": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "FldEff_SurfBlob": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "BlendPalette",
    "BuildOamBuffer",
@@ -4578,7 +4602,7 @@
    "SetPalSurf"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a2918"
@@ -4586,8 +4610,8 @@
   "verdict": "engine"
  },
  "FldEff_TallGrass": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "FldEff_SandFootprints+0x2c",
    "FldEff_SandFootprints+0x5e",
@@ -4596,7 +4620,7 @@
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gSpecialVar_0x8000",
    "gSpecialVar_Result"
@@ -4666,12 +4690,12 @@
   "verdict": "engine"
  },
  "FreeAndReserveObjectSpritePalettes": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -4752,18 +4776,19 @@
   "verdict": "engine"
  },
  "GetBagItemQuantity": {
-  "area": "bag, marts, TMs and dex",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "GetBattleTerrainGfxPtrs": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "CreateUnknownDebugSprite+0x88",
    "CreateUnknownDebugSprite+0xd4",
@@ -4774,7 +4799,7 @@
   ],
   "cfru": [],
   "ext_refs": 4,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [
    "0x828830"
@@ -5046,12 +5071,12 @@
   "verdict": "carried"
  },
  "GetColorFromTextColorTable": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -5077,25 +5102,26 @@
   "verdict": "engine"
  },
  "GetElevatorFloor": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "GetEvolutionTargetSpecies": {
-  "area": "battle, monsters and field",
+  "area": "evolution",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "calls": [],
   "cfru": [
    "GetEvolutionTargetSpecies",
    "Remove GF Evolution Limiters"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [],
   "target": [
    "0x9e0cf4"
@@ -5132,18 +5158,19 @@
   "verdict": "carried"
  },
  "GetGameProgressForLinkTrade": {
-  "area": "vanilla workarounds and removals",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [],
   "target": [],
   "verdict": "na"
  },
  "GetIconSpecies": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "DexScreen_GetSetPokedexFlag",
    "GetBoxMonDataAt",
@@ -5153,17 +5180,18 @@
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [
    "gPlayerParty"
   ],
   "target": [
    "0x165bdec"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetInGameTradeSpeciesInfo": {
-  "area": "vanilla workarounds and removals",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [
    "CalculateMonStats",
    "CreateMon",
@@ -5177,7 +5205,7 @@
   ],
   "cfru": [],
   "ext_refs": 13,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [
    "gEnemyParty",
    "gPlayerParty",
@@ -5295,19 +5323,20 @@
   "verdict": "engine"
  },
  "GetKantoPokedexCount": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "GetSetPokedexFlag",
    "SpeciesToNationalPokedexNum"
   ],
   "cfru": [],
   "ext_refs": 8,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165bf60"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetLRKeysPressed": {
   "area": "vanilla workarounds and removals",
@@ -5482,11 +5511,12 @@
   "verdict": "engine"
  },
  "GetMonAbility": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: a hidden ability slot in the species data; the expansion has one",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "a hidden ability slot in the species data; the expansion has one",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -5525,7 +5555,8 @@
   "verdict": "engine"
  },
  "GetMonFrontSpritePal": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "CB2_ClosePokedex+0x2218",
    "CB2_ReturnToPokeStorage+0x25bc",
@@ -5540,25 +5571,27 @@
   ],
   "cfru": [],
   "ext_refs": 8,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165024c"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetMonIconTiles": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetMonSpritePalFromSpeciesAndPersonality": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "DrawSpindaSpots",
    "GetBoxMonDataAt",
@@ -5567,17 +5600,18 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [
    "gPlayerParty"
   ],
   "target": [
    "0x165bd04"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetMonSpritePalStructFromOtIdPersonality": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "DrawSpindaSpots",
    "GetBoxMonDataAt",
@@ -5586,14 +5620,14 @@
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [
    "gPlayerParty"
   ],
   "target": [
    "0x165bcd0"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetMostSuitableMonToSwitchInto": {
   "area": "bag, marts, TMs and dex",
@@ -5844,7 +5878,8 @@
   "verdict": "engine"
  },
  "GetPokedexCount": {
-  "area": "bag, marts, TMs and dex",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [
    "CB2_ReturnToFieldContinueScript",
    "DrawWholeMapView",
@@ -5855,7 +5890,7 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [
    "gSpecialVar_0x8004"
   ],
@@ -5865,18 +5900,19 @@
   "verdict": "engine"
  },
  "GetSpeciesName": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetSpeciesPokedexAreaMarkers": {
-  "area": "bag, marts, TMs and dex",
+  "area": "Borrius rules",
+  "basis": "decoded: escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "calls": [
    "DestroyTask",
    "GetSpeciesPokedexAreaMarkers+0x1f4",
@@ -5887,25 +5923,25 @@
   ],
   "cfru": [],
   "ext_refs": 4,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "ram": [
    "gBitTable"
   ],
   "target": [
    "0x1ec2364"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "GetTextSpeedSetting": {
-  "area": "Unbound menus and title",
-  "basis": "name and hook target region",
+  "area": "field rules",
+  "basis": "decoded: text always prints at one frame a letter: export_field_rules",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "note": "text always prints at one frame a letter: export_field_rules",
   "ram": [],
   "target": [],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "GetTrainerWonSpeech": {
   "area": "battle, monsters and field",
@@ -5931,36 +5967,37 @@
   "verdict": "engine"
  },
  "GetUnlockedSeviiAreas": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "Borrius rules",
+  "basis": "decoded: escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "ram": [],
   "target": [],
   "verdict": "gap"
  },
  "GetValidMonIconPalIndex": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetValidMonIconPalettePtr": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GetVarPointer": {
   "area": "saves",
@@ -6084,26 +6121,26 @@
   "verdict": "engine"
  },
  "GroundEffect_DeepSandTracks": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "GroundEffect_SandTracks": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "HandleFaintedMonActions": {
   "area": "battle, monsters and field",
@@ -6264,37 +6301,37 @@
   "verdict": "engine"
  },
  "HasAllKantoMons": {
-  "area": "Unbound rules",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "GetSetPokedexFlag",
    "SpeciesToNationalPokedexNum"
   ],
   "cfru": [],
   "ext_refs": 6,
-  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165bfac"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "HasAllMons": {
-  "area": "Unbound rules",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "GetSetPokedexFlag"
   ],
   "cfru": [],
   "ext_refs": 10,
-  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [
    "gText_5Dashes"
   ],
   "target": [
    "0x165c034"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "HasAtLeastOneBerry": {
   "area": "bag, marts, TMs and dex",
@@ -6339,7 +6376,8 @@
   "verdict": "engine"
  },
  "IndexOfSpritePaletteTag": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "CpuSet",
@@ -6351,7 +6389,7 @@
    "FindPalette"
   ],
   "ext_refs": 0,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette"
   ],
@@ -6455,15 +6493,15 @@
   "verdict": "engine"
  },
  "InitJumpSpecial": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "InitMoveSelectionsVarsAndStrings": {
   "area": "bag, marts, TMs and dex",
@@ -6704,8 +6742,8 @@
   "verdict": "engine"
  },
  "IsFanfareTaskInactive": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "CreateTask",
    "DestroyTask",
@@ -6720,14 +6758,14 @@
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [
    "gSpecialVar_0x8000"
   ],
   "target": [
    "0x1ed1204"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "IsHMMove2": {
   "area": "bag, marts, TMs and dex",
@@ -6983,14 +7021,14 @@
   "verdict": "engine"
  },
  "IsTrainerReadyForRematch": {
-  "area": "Unbound rules",
-  "basis": "name and hook target region",
+  "area": "rematches",
+  "basis": "decoded: Unbound's own rematch list and rules",
   "calls": [
    "HasTrainerBeenFought"
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "note": "Unbound's own rematch list and rules",
   "ram": [
    "gSpecialVar_LastTalked",
    "gTrainerBattleOpponent_A"
@@ -7002,8 +7040,8 @@
   "verdict": "gap"
  },
  "ItemBattleEffects": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "AI_TypeCalc+0x1a8",
    "AI_TypeCalc+0x358",
@@ -7018,7 +7056,7 @@
   ],
   "cfru": [],
   "ext_refs": 121,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "BattleScript_EffectDefenseUp",
    "BattleScript_HitFromAtkCanceler",
@@ -7159,7 +7197,8 @@
   "verdict": "engine"
  },
  "ItemId_GetPrice": {
-  "area": "bag, marts, TMs and dex",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [
    "CB2_ContinueSavedGame+0x3a",
    "CB2_InitTitleScreen+0x204",
@@ -7174,7 +7213,7 @@
   ],
   "cfru": [],
   "ext_refs": 15,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [
    "gExitStairsMovementDisabled"
   ],
@@ -7262,8 +7301,8 @@
   "verdict": "engine"
  },
  "ItemPc_SetInitializedFlag": {
-  "area": "Unbound menus and title",
-  "basis": "name and hook target region",
+  "area": "own screens",
+  "basis": "decoded: Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "calls": [
    "AddBagItem",
    "AddTextPrinterParameterized",
@@ -7278,7 +7317,7 @@
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "note": "Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "ram": [
    "gStringVar1",
    "gStringVar2",
@@ -7294,24 +7333,25 @@
   "verdict": "gap"
  },
  "ItemUseCB_EvolutionStone": {
-  "area": "vanilla workarounds and removals",
+  "area": "evolution",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "calls": [],
   "cfru": [
    "Remove GF Evolution Limiters"
   ],
   "ext_refs": 0,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [],
   "target": [],
-  "verdict": "na"
+  "verdict": "engine"
  },
  "ItemUseCB_Medicine": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -7424,18 +7464,19 @@
   "verdict": "engine"
  },
  "ItemUseCB_TryRestorePP": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "ItemUseOnFieldCB_Itemfinder": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -7452,7 +7493,7 @@
    "SetPalItemfinderArrow"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a285c"
@@ -7488,7 +7529,8 @@
   "verdict": "engine"
  },
  "LinkTradeDrawWindow": {
-  "area": "vanilla workarounds and removals",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [
    "GetMonData3",
    "GetMultiplayerId",
@@ -7497,7 +7539,7 @@
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [
    "gEnemyParty",
    "gLinkPlayers",
@@ -7548,18 +7590,19 @@
   "verdict": "engine"
  },
  "ListMenu_ProcessInput": {
-  "area": "bag, marts, TMs and dex",
+  "area": "own screens",
+  "basis": "decoded: Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "calls": [
    "ListMenuGetYCoordForPrintingArrowCursor+0x69c"
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "ram": [],
   "target": [
    "0x1ec11a4"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "LoadAndCreateEnemyShadowSprites": {
   "area": "battle, monsters and field",
@@ -7632,8 +7675,8 @@
   "verdict": "engine"
  },
  "LoadChosenBattleElement": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "CreateUnknownDebugSprite+0x88",
    "CreateUnknownDebugSprite+0xd4",
@@ -7644,7 +7687,7 @@
   ],
   "cfru": [],
   "ext_refs": 8,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [
    "0x828844",
@@ -7653,7 +7696,8 @@
   "verdict": "engine"
  },
  "LoadCustomWeatherSpritePalette": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "Free",
@@ -7667,7 +7711,7 @@
    "LoadCloudOrSandstormPalette"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gBitTable",
    "gPlayerParty",
@@ -7679,12 +7723,12 @@
   "verdict": "engine"
  },
  "LoadDroughtWeatherPalettes": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -7771,30 +7815,30 @@
   "verdict": "gap"
  },
  "LoadPlayerObjectReflectionPalette": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "LoadSpecialObjectReflectionPalette": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "LoadSpecialPokePic": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "BattleLoadOpponentMonSpriteGfx+0x54",
    "BattleLoadPlayerMonSpriteGfx+0x54",
@@ -7809,16 +7853,16 @@
   ],
   "cfru": [],
   "ext_refs": 9,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x1650000"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "LoadSpecialPokePic_DontHandleDeoxys": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "BattleLoadOpponentMonSpriteGfx+0x54",
    "BattleLoadPlayerMonSpriteGfx+0x54",
@@ -7833,15 +7877,16 @@
   ],
   "cfru": [],
   "ext_refs": 9,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x1650000"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "LoadSpritePalette": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "FuncIsActiveTask",
@@ -7852,7 +7897,7 @@
    "FindOrLoadPalette"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette"
   ],
@@ -7862,15 +7907,15 @@
   "verdict": "engine"
  },
  "MailSpeciesToIconSpecies": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "MapGridGetCollisionAt": {
   "area": "battle, monsters and field",
@@ -7900,15 +7945,15 @@
   "verdict": "engine"
  },
  "MetatileBehavior_IsAshGrass": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "tile behaviours",
+  "basis": "decoded: 0x24 is ash grass again; the same id in the expansion",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "0x24 is ash grass again; the same id in the expansion",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "MetatileBehavior_IsDiveable": {
   "area": "battle, monsters and field",
@@ -8073,8 +8118,8 @@
   "verdict": "gap"
  },
  "MoveNextDirectionInSequence": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "CB2_ReturnToFieldContinueScriptPlayMapMusic",
    "DoNamingScreen",
@@ -8089,7 +8134,7 @@
   ],
   "cfru": [],
   "ext_refs": 10,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gObjectEvents",
    "gPlayerAvatar",
@@ -8104,15 +8149,15 @@
   "verdict": "engine"
  },
  "MoveObjectEventToMapCoords": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "MovePlayerNotOnBike": {
   "area": "battle, monsters and field",
@@ -8193,8 +8238,8 @@
   "verdict": "carried"
  },
  "MultiMove_TryMoveGroup": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "CB2_ClosePokedex+0x2218",
    "CB2_ReturnToPokeStorage+0x25bc",
@@ -8209,27 +8254,28 @@
   ],
   "cfru": [],
   "ext_refs": 8,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165023c"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "NationalPokedexNumToSpecies": {
-  "area": "bag, marts, TMs and dex",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "GetGenderFromSpeciesAndPersonality",
    "SpeciesToNationalPokedexNum"
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165bb34"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "NewGameInitData": {
   "area": "saves",
@@ -8261,7 +8307,8 @@
   "verdict": "carried"
  },
  "ObjectEventSetGraphicsId": {
-  "area": "character customisation",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -8278,7 +8325,7 @@
    "EventObjectSetGraphicsIdFix"
   ],
   "ext_refs": 3,
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDummySpriteTemplate",
    "gObjectEvents",
@@ -8287,7 +8334,7 @@
   "target": [
    "0x9a2688"
   ],
-  "verdict": "gap"
+  "verdict": "engine"
  },
  "ObjectEventSetHeldMovement": {
   "area": "followers",
@@ -8358,7 +8405,8 @@
   "verdict": "engine"
  },
  "Overworld_DoScrollSceneForCredits": {
-  "area": "vanilla workarounds and removals",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [
    "CB2_ContinueSavedGame+0x3a",
    "CB2_InitTitleScreen+0x204",
@@ -8373,7 +8421,7 @@
   ],
   "cfru": [],
   "ext_refs": 15,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [
    "gExitStairsMovementDisabled"
   ],
@@ -8384,11 +8432,12 @@
   "verdict": "na"
  },
  "Overworld_GetMapHeaderByGroupAndId": {
-  "area": "bag, marts, TMs and dex",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [],
   "cfru": [],
   "ext_refs": 2,
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [
    "gSpriteOrder",
    "gSpritePriorities",
@@ -8429,21 +8478,21 @@
   "verdict": "engine"
  },
  "Overworld_MusicCanOverrideMapMusic": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "story music",
+  "basis": "decoded: map music and arrival rules by map number and story variable 0x500C written as code, not a table",
   "calls": [
    "FlagGet"
   ],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "map music and arrival rules by map number and story variable 0x500C written as code, not a table",
   "ram": [
    "gMapHeader"
   ],
   "target": [
    "0x1ed0c90"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "Overworld_ResetStateAfterDigEscRope": {
   "area": "followers",
@@ -8475,15 +8524,15 @@
   "verdict": "carried"
  },
  "Overworld_SetWarpDestinationFromWarp": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "story music",
+  "basis": "decoded: map music and arrival rules by map number and story variable 0x500C written as code, not a table",
   "calls": [
    "Overworld_SetWarpDestinationFromWarp+0x10",
    "VarGet"
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "map music and arrival rules by map number and story variable 0x500C written as code, not a table",
   "ram": [],
   "target": [
    "0x1ed0d40",
@@ -8522,18 +8571,19 @@
   "verdict": "engine"
  },
  "PatchObjectPalette": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "PatchObjectPaletteRange": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "CpuSet",
@@ -8545,7 +8595,7 @@
    "ClearAllPalettes"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette"
   ],
@@ -8583,8 +8633,8 @@
   "verdict": "engine"
  },
  "PlayFanfareByFanfareNum": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8599,16 +8649,16 @@
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [],
   "target": [
    "0x1ed1174"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "PlaySE": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "FlagGet",
    "m4aMPlayContinue",
@@ -8619,16 +8669,16 @@
   ],
   "cfru": [],
   "ext_refs": 6,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [],
   "target": [
    "0x1ed1020"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "PlaySE12WithPanning": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8640,16 +8690,16 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [],
   "target": [
    "0x1ed1048"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "PlaySE1WithPanning": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8664,16 +8714,16 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [],
   "target": [
    "0x1ed10ac"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "PlaySE2WithPanning": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8688,12 +8738,12 @@
   ],
   "cfru": [],
   "ext_refs": 4,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [],
   "target": [
    "0x1ed10fc"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "PlaySlotMachine": {
   "area": "coins",
@@ -8820,19 +8870,19 @@
   "verdict": "engine"
  },
  "PlayerHasGrassPokemonInParty": {
-  "area": "Unbound rules",
-  "basis": "name and hook target region",
+  "area": "specials",
+  "basis": "decoded: the special now asks whether the party has the type held in a variable",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's dex-completion, grass-type and rematch rules",
+  "note": "the special now asks whether the party has the type held in a variable",
   "ram": [],
   "target": [],
   "verdict": "gap"
  },
  "PlayerIsMovingOnRockStairs": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "tile behaviours",
+  "basis": "decoded: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "calls": [
    "GetPlayerRunMovementAction",
    "GetWalkNormalMovementAction",
@@ -8844,7 +8894,7 @@
   ],
   "cfru": [],
   "ext_refs": 18,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "ram": [
    "gObjectEvents",
    "gPlayerAvatar"
@@ -8852,7 +8902,7 @@
   "target": [
    "0x87fb90"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "PlayerJumpLedge": {
   "area": "battle, monsters and field",
@@ -8919,8 +8969,8 @@
   "verdict": "engine"
  },
  "PlayerRideWaterCurrent": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "tile behaviours",
+  "basis": "decoded: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "calls": [
    "GetRideWaterCurrentMovementAction",
    "PlayerRun+0xa",
@@ -8928,7 +8978,7 @@
   ],
   "cfru": [],
   "ext_refs": 9,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "ram": [
    "gObjectEvents",
    "gPlayerAvatar"
@@ -8936,11 +8986,11 @@
   "target": [
    "0x87fdf0"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "PlayerRun": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "tile behaviours",
+  "basis": "decoded: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "calls": [
    "GetPlayerRunMovementAction",
    "GetRideWaterCurrentMovementAction",
@@ -8952,7 +9002,7 @@
   ],
   "cfru": [],
   "ext_refs": 18,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "ram": [
    "gObjectEvents",
    "gPlayerAvatar"
@@ -8960,15 +9010,15 @@
   "target": [
    "0x87fcc0"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "PlayerShakeHeadOrWalkInPlace": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -9001,8 +9051,8 @@
   "verdict": "carried"
  },
  "PlayerWalkNormal": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "tile behaviours",
+  "basis": "decoded: sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "calls": [
    "GetPlayerRunMovementAction",
    "GetWalkNormalMovementAction",
@@ -9014,7 +9064,7 @@
   ],
   "cfru": [],
   "ext_refs": 18,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "sideways stairs, tiles 0xB0 to 0xB5, the same code as Odyssey: export_behaviors",
   "ram": [
    "gObjectEvents",
    "gPlayerAvatar"
@@ -9022,7 +9072,7 @@
   "target": [
    "0x87fc00"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "PocketCalculateInitialCursorPosAndItemsAbove": {
   "area": "bag, marts, TMs and dex",
@@ -9124,12 +9174,12 @@
   "verdict": "engine"
  },
  "PokemonItemUseNoEffect": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -9322,12 +9372,12 @@
   "verdict": "engine"
  },
  "RecordItemEffectBattle": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [],
   "cfru": [],
   "ext_refs": 1,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "gBattleResources",
    "gBattlerAttacker",
@@ -9400,12 +9450,12 @@
   "verdict": "engine"
  },
  "RemoveBattleMonPPBonus": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -9528,23 +9578,23 @@
   "verdict": "na"
  },
  "RestoreSerialTimer3IntrHandlers": {
-  "area": "link",
-  "basis": "name and hook target region",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "link cable and wireless code; not used in the port",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [],
   "target": [],
   "verdict": "na"
  },
  "ResumePausedWeather": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -9608,12 +9658,12 @@
   "verdict": "engine"
  },
  "RfuMain1": {
-  "area": "link",
-  "basis": "name and hook target region",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "link cable and wireless code; not used in the port",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [],
   "target": [],
   "verdict": "na"
@@ -9717,17 +9767,18 @@
   "verdict": "engine"
  },
  "RunHelpSystemCallback": {
-  "area": "saves",
+  "area": "help system",
+  "basis": "decoded: the L/R help screen is switched off; the port has its own handling of the help system",
   "calls": [],
   "cfru": [
    "Remove Help System",
    "Save Expansion"
   ],
   "ext_refs": 0,
-  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "note": "the L/R help screen is switched off; the port has its own handling of the help system",
   "ram": [],
   "target": [],
-  "verdict": "carried"
+  "verdict": "na"
  },
  "RunOnResumeMapScript": {
   "area": "battle, monsters and field",
@@ -9792,38 +9843,39 @@
   "verdict": "engine"
  },
  "RunSaveFailedScreen": {
-  "area": "saves",
+  "area": "help system",
+  "basis": "decoded: the L/R help screen is switched off; the port has its own handling of the help system",
   "calls": [],
   "cfru": [
    "Save Expansion"
   ],
   "ext_refs": 0,
-  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
+  "note": "the L/R help screen is switched off; the port has its own handling of the help system",
+  "ram": [],
+  "target": [],
+  "verdict": "na"
+ },
+ "SafeFreeMonIconPalette": {
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
+  "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
   "verdict": "carried"
  },
- "SafeFreeMonIconPalette": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
-  "calls": [],
-  "cfru": [],
-  "ext_refs": 0,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
-  "ram": [],
-  "target": [],
-  "verdict": "engine"
- },
  "SafeLoadMonIconPalette": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "Sandstorm_Finish": {
   "area": "battle, monsters and field",
@@ -9903,8 +9955,8 @@
   "verdict": "carried"
  },
  "ScanlineEffect_InitHBlankDmaTransfer": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [
    "FlagGet",
    "FlagSet",
@@ -9913,7 +9965,7 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [
    "gScanlineEffect",
    "gSpecialVar_0x8004",
@@ -9966,22 +10018,22 @@
   "verdict": "engine"
  },
  "ScrCmd_closemessage": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "field rules",
+  "basis": "decoded: the wait after a message ends on any key and leaves the key in VAR_0x8000: export_field_rules",
   "calls": [
    "ScrCmd_closemessage+0x1a",
    "ScrCmd_closemessage+0x96"
   ],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "the wait after a message ends on any key and leaves the key in VAR_0x8000: export_field_rules",
   "ram": [
    "gSpecialVar_0x8000"
   ],
   "target": [
    "0x842ee0"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "ScrCmd_setwildbattle": {
   "area": "battle, monsters and field",
@@ -10166,8 +10218,8 @@
   "verdict": "engine"
  },
  "SetAllRenewableItemFlags": {
-  "area": "renewable hidden items",
-  "basis": "name and hook target region",
+  "area": "hidden items",
+  "basis": "decoded: hidden items regrow from Unbound's own list at 0x9FB4878, 1500 steps apart, one Random roll a map; the expansion's list covers Kanto",
   "calls": [
    "FlagClear",
    "FlagGet",
@@ -10177,7 +10229,7 @@
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "Unbound regrows hidden items on a timer; the expansion does not",
+  "note": "hidden items regrow from Unbound's own list at 0x9FB4878, 1500 steps apart, one Random roll a map; the expansion's list covers Kanto",
   "ram": [
    "gSpecialVar_Result",
    "gSprites"
@@ -10528,7 +10580,8 @@
   "verdict": "engine"
  },
  "SetCurrentAndNextWeather": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CB2_ContinueSavedGame+0x3f8",
    "CB2_ContinueSavedGame+0x7c8",
@@ -10550,7 +10603,7 @@
    "PaletteNeedsFogBrightening"
   ],
   "ext_refs": 20,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gFieldEffectArguments"
   ],
@@ -10638,15 +10691,15 @@
   "verdict": "engine"
  },
  "SetLastHealLocationWarp": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "Borrius rules",
+  "basis": "decoded: escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "calls": [
    "SetObjEventTemplateMovementType+0xc8",
    "VarGet"
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "ram": [],
   "target": [
    "0x1ec1ff0"
@@ -10798,8 +10851,8 @@
   "verdict": "gap"
  },
  "SetPokemonCryLength": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -10814,12 +10867,12 @@
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [],
   "target": [
    "0x1ed114c"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "SetRoamerInactive": {
   "area": "battle, monsters and field",
@@ -10862,18 +10915,19 @@
   "verdict": "carried"
  },
  "SetSerialCallback": {
-  "area": "link",
-  "basis": "name and hook target region",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "link cable and wireless code; not used in the port",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [],
   "target": [],
   "verdict": "na"
  },
  "SetSpriteInvisible": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "CreateFameCheckerObject+0x84",
@@ -10890,7 +10944,7 @@
    "DeleteWarpArrow"
   ],
   "ext_refs": 2,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a27c4"
@@ -10928,8 +10982,8 @@
   "verdict": "engine"
  },
  "SetUpFieldTasks": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "CreateTask",
    "DoCoordEventWeather+0x34",
@@ -10940,7 +10994,7 @@
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gMapHeader"
   ],
@@ -10950,7 +11004,8 @@
   "verdict": "engine"
  },
  "SetUpReflection": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -10968,7 +11023,7 @@
    "SetPalReflection"
   ],
   "ext_refs": 4,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a2908",
@@ -10977,8 +11032,8 @@
   "verdict": "engine"
  },
  "SetWildMonHeldItem": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "GetAbilityBySpecies",
    "SetWildMonHeldItem+0x4a",
@@ -10987,7 +11042,7 @@
   ],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "gPlayerParty",
    "gTrainers"
@@ -11030,7 +11085,8 @@
   "verdict": "na"
  },
  "ShowMountainDisguiseFieldEffect": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "IndexOfSpritePaletteTag",
@@ -11043,7 +11099,7 @@
    "SetUpRockDisguise"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gSandstormWeatherPalette"
   ],
@@ -11053,8 +11109,8 @@
   "verdict": "engine"
  },
  "ShowPlayerTrainerCard": {
-  "area": "Unbound menus and title",
-  "basis": "name and hook target region",
+  "area": "own screens",
+  "basis": "decoded: Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "calls": [
    "AddScrollIndicatorArrowPairParameterized",
    "AllocZeroed",
@@ -11069,7 +11125,7 @@
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
+  "note": "Unbound's item PC, trainer card, title and list screens; the port uses the expansion's, with the hack's title art where it is in FireRed's format",
   "ram": [
    "gPaletteFade",
    "gSpecialVar_Result",
@@ -11081,15 +11137,15 @@
   "verdict": "gap"
  },
  "ShowPokemonStorageSystemPC": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [
    "SSAnne_2F_Corridor_EventScript_RivalSquirtle+0xa",
    "ShowPokemonStorageSystemPC+0x64"
   ],
   "cfru": [],
   "ext_refs": 37,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [],
   "target": [
    "0x1e76b8c"
@@ -11097,8 +11153,8 @@
   "verdict": "engine"
  },
  "ShowPokemonSummaryScreen": {
-  "area": "species graphics and lists",
-  "basis": "name and hook target region",
+  "area": "engine internals",
+  "basis": "decoded: faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "calls": [
    "CountPartyMons+0x4a0",
    "EnterPokeStorage",
@@ -11107,7 +11163,7 @@
   ],
   "cfru": [],
   "ext_refs": 33,
-  "note": "Unbound relocates species graphics, names and icons for its larger dex; the port exports them into the expansion's species tables",
+  "note": "faster sprite sorting, relocated tables, 16 bit bag counts, prices past 65535; no rule changes",
   "ram": [],
   "target": [
    "0x1e76b50"
@@ -11115,7 +11171,8 @@
   "verdict": "engine"
  },
  "ShowSandDisguiseFieldEffect": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "IndexOfSpritePaletteTag",
@@ -11128,7 +11185,7 @@
    "SetUpWeirdDisguise"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gSandstormWeatherPalette"
   ],
@@ -11158,7 +11215,8 @@
   "verdict": "na"
  },
  "ShowTreeDisguiseFieldEffect": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "IndexOfSpritePaletteTag",
@@ -11171,7 +11229,7 @@
    "SetUpTreeDisguise"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gPlayerParty",
    "gSandstormWeatherPalette"
@@ -11182,7 +11240,8 @@
   "verdict": "engine"
  },
  "ShowWarpArrowSprite": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -11199,7 +11258,7 @@
    "SetPalWarpArrow"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a2834"
@@ -11265,20 +11324,20 @@
   "verdict": "engine"
  },
  "SpeciesToCryId": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "GetGenderFromSpeciesAndPersonality",
    "SpeciesToNationalPokedexNum"
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165bb2c"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "SpeciesToPokedexNum": {
   "area": "bag, marts, TMs and dex",
@@ -11548,7 +11607,8 @@
   "verdict": "engine"
  },
  "StartTrainerBattle": {
-  "area": "battle, monsters and field",
+  "area": "battle",
+  "basis": "decoded: removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
   "calls": [
    "BattleScriptPushCursor",
    "DynamicPlaceholderTextUtil_ExpandPlaceholders+0x18",
@@ -11566,7 +11626,7 @@
    "No Giving TMs To Hold By Choosing Party Menu Give"
   ],
   "ext_refs": 4,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
   "ram": [
    "gBattleMons",
    "gBattleTypeFlags",
@@ -11584,23 +11644,23 @@
   "verdict": "engine"
  },
  "StartUseItemAnim_CantEvolve": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "StartWeather": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [],
   "verdict": "engine"
@@ -11966,7 +12026,8 @@
   "verdict": "engine"
  },
  "TradeEvolutionScene": {
-  "area": "battle, monsters and field",
+  "area": "evolution",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "calls": [
    "CB2_ContinueSavedGame+0x3a",
    "CB2_GiveHoldItem+0xa48",
@@ -11987,7 +12048,7 @@
    "RemoveEvoItem"
   ],
   "ext_refs": 18,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [
    "gBattleTypeFlags",
    "gBattlerPartyIndexes",
@@ -12003,20 +12064,20 @@
   "verdict": "engine"
  },
  "TriggerPendingDaycareEgg": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "species data",
+  "basis": "decoded: Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "calls": [
    "GetMonData3",
    "SpeciesToNationalPokedexNum"
   ],
   "cfru": [],
   "ext_refs": 7,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "Dynamic Pokemon Expansion (public, by the same author): gender and form icons, longer name, dex, cry and palette tables, breeding tables. The tables are exported into the expansion's species data; form logic is the expansion's",
   "ram": [],
   "target": [
    "0x165ba7c"
   ],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "TryAddPokeballIconToHealthbox": {
   "area": "battle, monsters and field",
@@ -12077,8 +12138,8 @@
   "verdict": "engine"
  },
  "TryRegenerateRenewableHiddenItems": {
-  "area": "renewable hidden items",
-  "basis": "name and hook target region",
+  "area": "hidden items",
+  "basis": "decoded: hidden items regrow from Unbound's own list at 0x9FB4878, 1500 steps apart, one Random roll a map; the expansion's list covers Kanto",
   "calls": [
    "FlagClear",
    "FlagGet",
@@ -12088,7 +12149,7 @@
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "Unbound regrows hidden items on a timer; the expansion does not",
+  "note": "hidden items regrow from Unbound's own list at 0x9FB4878, 1500 steps apart, one Random roll a map; the expansion's list covers Kanto",
   "ram": [
    "gSpecialVar_Result",
    "gSprites"
@@ -12251,13 +12312,14 @@
   "verdict": "engine"
  },
  "TryStartQuestLogPlayback": {
-  "area": "vanilla workarounds and removals",
+  "area": "quest log",
+  "basis": "decoded: quest log playback is switched off",
   "calls": [],
   "cfru": [
    "Remove Old D/N Wild Switch Code"
   ],
   "ext_refs": 0,
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+  "note": "quest log playback is switched off",
   "ram": [],
   "target": [],
   "verdict": "na"
@@ -12275,8 +12337,8 @@
   "verdict": "carried"
  },
  "TypeCalc": {
-  "area": "battle and item rules",
-  "basis": "name and hook target region",
+  "area": "battle rules",
+  "basis": "decoded: remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "calls": [
    "AI_CalcDmg+0x6c2",
    "AI_CalcDmg+0xf0",
@@ -12291,7 +12353,7 @@
   ],
   "cfru": [],
   "ext_refs": 22,
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
+  "note": "remains of the older battle upgrade under CFRU (Klutz, Embargo, Magnet Rise, Dry Skin, Life Orb, field terrains) plus party screen item effects; the expansion implements them",
   "ram": [
    "BattleScript_IntimidateEnd",
    "BattleScript_MultiHitLoop",
@@ -12310,19 +12372,19 @@
   "verdict": "engine"
  },
  "UpdateDisguiseFieldEffect": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "UpdateEscapeWarp": {
-  "area": "Unbound map logic",
-  "basis": "name and hook target region",
+  "area": "Borrius rules",
+  "basis": "decoded: escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "calls": [
    "GetCurrentMapType",
    "GetMapTypeByGroupAndId",
@@ -12334,7 +12396,7 @@
   ],
   "cfru": [],
   "ext_refs": 0,
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
+  "note": "escape, respawn and fly rules for Borrius maps written as map number tests; respawn from variables 0x405A to 0x405C is the same scheme as Ash Gray's",
   "ram": [],
   "target": [
    "0x1ec1e9c"
@@ -12342,15 +12404,15 @@
   "verdict": "gap"
  },
  "UpdateHotSpringsWaterFieldEffect": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "UpdateLocationHistoryForRoamer": {
   "area": "battle, monsters and field",
@@ -12467,7 +12529,8 @@
   "verdict": "engine"
  },
  "UpdatePickStateFromSpecialVar8005": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "AnimateSprite+0x1d8",
    "BlendPalette",
@@ -12484,7 +12547,7 @@
    "SetPalFameCheckerUnknown"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a2878"
@@ -12492,7 +12555,8 @@
   "verdict": "engine"
  },
  "UpdateRepelCounter": {
-  "area": "battle, monsters and field",
+  "area": "repel",
+  "basis": "decoded: the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "calls": [
    "GetCurrentRegionMapSectionId",
    "MoveCoords",
@@ -12504,7 +12568,7 @@
    "UpdateRepelCounter"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the shared Repel patch: the last repel used is kept in the counter's high byte and a script offers another one; the expansion does this (VAR_LAST_REPEL_LURE_USED)",
   "ram": [
    "gObjectEvents",
    "gPlayerAvatar",
@@ -12536,8 +12600,8 @@
   "verdict": "engine"
  },
  "UpdateRunSlowAnim": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [
    "GetCurrentRegionMapSectionId",
    "GetPlayerFacingDirection",
@@ -12545,7 +12609,7 @@
   ],
   "cfru": [],
   "ext_refs": 1,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [
    "gObjectEvents",
    "gPlayerAvatar",
@@ -12558,18 +12622,19 @@
   "verdict": "engine"
  },
  "UpdateShortGrassFieldEffect": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "UpdateSpritePaletteWithWeather": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CB2_ContinueSavedGame+0x3f8",
    "CB2_ContinueSavedGame+0x7c8",
@@ -12586,7 +12651,7 @@
    "FogBrightenOnStep"
   ],
   "ext_refs": 4,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gFieldEffectArguments"
   ],
@@ -12648,7 +12713,8 @@
   "verdict": "gap"
  },
  "UseFameChecker": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "BlendPalette",
    "BuildOamBuffer",
@@ -12665,7 +12731,7 @@
    "RefreshFameCheckerNPCs"
   ],
   "ext_refs": 1,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [],
   "target": [
    "0x9a299c"
@@ -12703,8 +12769,8 @@
   "verdict": "engine"
  },
  "WaitFanfare": {
-  "area": "sound",
-  "basis": "name and hook target region",
+  "area": "options",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "calls": [
    "CreateTask",
    "DestroyTask",
@@ -12719,23 +12785,23 @@
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "Unbound's own sound and cry lookups; the port uses the expansion's m4a with the exported music and cry tables",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
   "ram": [],
   "target": [
    "0x1ed11b8"
   ],
-  "verdict": "engine"
+  "verdict": "gap"
  },
  "WaitFieldEffectSpriteAnim": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "paged sprites",
+  "basis": "decoded: reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "reads the object's 16 bit graphics id (a call to 0x801D760 in place of the byte at +5); the port's object ids are 16 bit",
   "ram": [],
   "target": [],
-  "verdict": "engine"
+  "verdict": "carried"
  },
  "WarpFadeOutScreen": {
   "area": "battle, monsters and field",
@@ -12768,7 +12834,8 @@
   "verdict": "engine"
  },
  "Weather_UpdateBlend": {
-  "area": "battle, monsters and field",
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CB2_ContinueSavedGame+0x3f8",
    "CB2_ContinueSavedGame+0x7c8",
@@ -12785,7 +12852,7 @@
    "FogBrightenAll"
   ],
   "ext_refs": 4,
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gFieldEffectArguments"
   ],
@@ -12817,19 +12884,19 @@
   "verdict": "engine"
  },
  "dive_warp": {
-  "area": "field effects and objects",
-  "basis": "name and hook target region",
+  "area": "field",
+  "basis": "decoded: small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "calls": [],
   "cfru": [],
   "ext_refs": 0,
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
+  "note": "small field changes: elevator tiles, PC screen tiles, running on more surfaces, a dex text colour by gender; the expansion's behaviour stands",
   "ram": [],
   "target": [],
   "verdict": "engine"
  },
  "rfu_LMAN_manager_entity": {
-  "area": "link",
-  "basis": "name and hook target region",
+  "area": "link, credits and trades",
+  "basis": "decoded: wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "calls": [
    "CB2_ContinueSavedGame+0x3a",
    "CB2_InitTitleScreen+0x204",
@@ -12844,7 +12911,7 @@
   ],
   "cfru": [],
   "ext_refs": 6,
-  "note": "link cable and wireless code; not used in the port",
+  "note": "wireless code removed, in-game trades read from Unbound's list (exported with the trades), credits scenes",
   "ram": [
    "gExitStairsMovementDisabled"
   ],

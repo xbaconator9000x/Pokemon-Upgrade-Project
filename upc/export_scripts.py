@@ -399,6 +399,9 @@ class Plan:
                 name = self.values["categories"][cat].get(str(v))
                 if cat == "species":  # the hack's own numbering, matched by name
                     name = species_names.RENUMBERED.get(v, name)
+                if name is None and cat == "heal":   # a point the hack added, or a number no table has
+                    from .export_heal import script_name
+                    return script_name(self.rom, v)
                 if name is None:
                     if v < 0x4000:  # 0x4000 and up are variables, which stay as numbers
                         self.rep.setdefault("unmapped_value", []).append(f"{cmd}.{arg}={v} ({cat})")

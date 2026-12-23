@@ -149,6 +149,8 @@ def cmd_export(a: argparse.Namespace) -> int:
         from . import export_maps
         only = None if a.maps == "all" else set(a.maps.split(","))
         step("maps", lambda: export_maps.export_maps(rom, firered.read_maps(rom), tree, only, scripts=not a.no_scripts, tilesets=a.tilesets, remap_behaviors=not a.raw_behaviors))
+        from . import export_heal
+        step("heal_locations", lambda: export_heal.export_heal_locations(rom, tree, dry))
     modern = None
     if getattr(a, "modernise", False):
         # carry only what the hack changed from vanilla FireRed; the rest keeps the expansion's modern data

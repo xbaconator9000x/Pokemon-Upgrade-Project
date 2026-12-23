@@ -56,3 +56,24 @@ def test_install(tmp_path):
     assert "UpcStairsDirection" in (tmp_path / "src/event_object_movement.c").read_text()
     h = (tmp_path / "include/constants/metatile_behaviors.h").read_text()
     assert len(re.findall("MB_UPC_", h)) == 10
+
+
+def test_heal_locations(tmp_path):
+    import json
+    from upc import export_heal as h
+    if not CACHE.exists():
+        pytest.skip("no expansion cache")
+    p = tmp_path / "src/data/heal_locations.json"
+    p.parent.mkdir(parents=True)
+    shutil.copy(CACHE / "src/data/heal_locations.json", p)
+    assert h.export_heal_locations(_rom("fr10"), tmp_path)["changed"] == []         # the reader agrees with the expansion's own FireRed data
+    assert len(h.export_heal_locations(_rom("ashgray"), tmp_path)["changed"]) >= 16
+    pewter = next(r for r in json.loads(p.read_text())["heal_locations"] if r["id"] == "HEAL_LOCATION_PEWTER_CITY")
+    assert (pewter["x"], pewter["y"]) != (17, 26)
+    assert h.script_name(_rom("ghostgrey"), 21) == "HEAL_LOCATION_UPC_21" and h.script_name(_rom("fr10"), 21) == "HEAL_LOCATION_NONE"
+
+
+def test_whiteout_map_numbers(tmp_path):
+    from upc import export_heal as h
+    s = h.map_switch(_rom("ashgray"), tmp_path)
+    assert "case 0x10: return MAP_ROUTE4_POKEMON_CENTER_1F;" in s                   # raw, 0x10 is Sidney's room in the expansion

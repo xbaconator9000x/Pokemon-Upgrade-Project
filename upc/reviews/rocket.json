@@ -1,124 +1,7 @@
 {
- "GetWhoStrikesFirst": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "CaptureExperienceEvolutionHook",
-   "EndBattleFlagClearHook",
-   "GetWhoStrikesFirst",
-   "HandleEndTurn_BattleLost",
-   "HandleEndTurn_BattleWon",
-   "HandleEndTurn_RanFromBattle"
-  ],
-  "target": [
-   "0x90caa0",
-   "0x909b10",
-   "0x90ca64"
-  ],
-  "calls": [
-   "AI_TypeCalc+0x60c",
-   "AI_TypeCalc+0x65c",
-   "AI_TypeCalc+0x720",
-   "AI_TypeCalc+0x81c",
-   "AbilityBattleEffects+0x1c92",
-   "AbilityBattleEffects+0x9b0",
-   "AbilityBattleEffects+0xcc0",
-   "BattleScriptPushCursor",
-   "CheckMoveLimitations+0x1a0",
-   "CheckMoveLimitations+0x1ac"
-  ],
-  "ram": [
-   "gBattleCommunication",
-   "gBattleMons",
-   "gBattleMoveDamage",
-   "gBattleScripting",
-   "gBattleStruct",
-   "gBattleWeather",
-   "gBattlerAttacker",
-   "gBattlerTarget"
-  ],
-  "ext_refs": 55
- },
- "RunBattleScriptCommands": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "AIXItemStringHook",
-   "GetPokeBallBattleScriptHook",
-   "HandleAction_UseMove"
-  ],
-  "target": [
-   "0x90a380"
-  ],
-  "calls": [
-   "BattleScript_HitFromAtkAnimation+0x12",
-   "GetBattlerSide",
-   "GetBattlerTurnOrderNum",
-   "RunBattleScriptCommands+0x434",
-   "RunBattleScriptCommands+0x584"
-  ],
-  "ram": [
-   "gActiveBattler",
-   "gBattleMons",
-   "gBattleStruct",
-   "gBattlerAttacker",
-   "gBattlerTarget",
-   "gBattlersCount",
-   "gBattlescriptCurrInstr",
-   "gCurrentMove"
-  ],
-  "ext_refs": 0
- },
- "TryRunFromBattle": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "TryRunFromBattle"
-  ],
-  "target": [
-   "0x8782d0"
-  ],
-  "calls": [
-   "TryRunFromBattle+0x140",
-   "TryRunFromBattle+0x144"
-  ],
-  "ram": [
-   "gBattleOutcome",
-   "gBattlersCount",
-   "gCurrentTurnActionNumber",
-   "gSpecialVar_0x8006"
-  ],
-  "ext_refs": 7
- },
- "BattleStringExpandPlaceholders": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "BattleStringExpandPlaceholders",
-   "BufferMaxMoveNameBattle",
-   "DisplayStatStageMessage",
-   "ExpandedAbilityNamesBattle2"
-  ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
  "AI_CalcDmg": {
-  "verdict": "engine",
-  "area": "battle and item rules",
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [
-   "0x908aa0",
-   "0x90bc70",
-   "0x908200"
-  ],
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
   "calls": [
    "AI_CalcDmg+0x2b4",
    "AI_CalcDmg+0x33c",
@@ -131,6 +14,9 @@
    "CalculateBaseDamage+0x34a",
    "GetWhoStrikesFirst+0x194"
   ],
+  "cfru": [],
+  "ext_refs": 15,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
   "ram": [
    "Start",
    "gActiveBattler",
@@ -141,120 +27,16 @@
    "gBattlerTarget",
    "gBattlescriptCurrInstr"
   ],
-  "ext_refs": 15
- },
- "SetMoveEffect": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "AutoScrollBattleLevelUpBoxHook1",
-   "AutoScrollBattleLevelUpBoxHook2",
-   "Fix Trainer Winnings String",
-   "FrontierCheckBattleOverHook",
-   "MultiMoneyCalcHook",
-   "OpenPartyScreenBatonPassExplosionFix"
-  ],
   "target": [
-   "0x908a40"
+   "0x908aa0",
+   "0x90bc70",
+   "0x908200"
   ],
-  "calls": [
-   "AI_CalcDmg+0xf0",
-   "AbilityBattleEffects+0x17be",
-   "AbilityBattleEffects+0x1ba2",
-   "SetMoveEffect+0x121c",
-   "SetMoveEffect+0x1240",
-   "SetMoveEffect+0x1280",
-   "__divsi3"
-  ],
-  "ram": [
-   "gActiveBattler",
-   "gBattleMons",
-   "gBattleMoveDamage",
-   "gBattleTypeFlags",
-   "gBattlerAttacker",
-   "gBattlescriptCurrInstr",
-   "gCurrentMove"
-  ],
-  "ext_refs": 6
- },
- "UproarWakeUpCheck": {
-  "verdict": "gap",
-  "area": "tiers and Camomons",
-  "note": "Unbound's Battle Tower tier bans and Camomons rule set",
-  "cfru": [
-   "CalcMonHiddenPowerType",
-   "DoubleWildDexHook1",
-   "DoubleWildDexHook2",
-   "GetCurrentPocketItemAmountHook",
-   "GiveRandomFrontierMonByTier"
-  ],
-  "target": [
-   "0x9085d0",
-   "0x908f04",
-   "0x909768"
-  ],
-  "calls": [
-   "AbilityBattleEffects+0x1c92",
-   "AbilityBattleEffects+0x6a8",
-   "BattleScriptPushCursor",
-   "IsMonDisobedient+0x4ae",
-   "IsMonDisobedient+0x514",
-   "IsMonDisobedient+0xc70",
-   "Random",
-   "TryRunFromBattle+0x140",
-   "TryRunFromBattle+0x144",
-   "UproarWakeUpCheck+0x1560"
-  ],
-  "ram": [
-   "BattleScript_DoTurnDmgEnd",
-   "BattleScript_HitFromAtkCanceler",
-   "gBattleMons",
-   "gBattleMoveDamage",
-   "gBattleOutcome",
-   "gBattleStruct",
-   "gBattleTypeFlags",
-   "gBattleWeather"
-  ],
-  "ext_refs": 34
- },
- "BattleSetup_GetTerrainId": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "BattleSetup_GetTerrainId",
-   "GetTrainerBattleTransition"
-  ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "StartTrainerBattle": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "BattleSetup_StartTrainerBattle",
-   "No Giving TMs To Hold By Choosing Party Menu Give"
-  ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
+  "verdict": "engine"
  },
  "AbilityBattleEffects": {
-  "verdict": "engine",
-  "area": "battle and item rules",
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [
-   "0x909990",
-   "0x908f60",
-   "0x90c250"
-  ],
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
   "calls": [
    "AI_TypeCalc+0x16a",
    "AI_TypeCalc+0x60c",
@@ -267,6 +49,9 @@
    "AbilityBattleEffects+0x1c42",
    "AbilityBattleEffects+0x1c92"
   ],
+  "cfru": [],
+  "ext_refs": 59,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
   "ram": [
    "BattleScript_MoveEnd",
    "BattleScript_WeatherFormChanges",
@@ -277,817 +62,47 @@
    "gBattleWeather",
    "gBattlerAttacker"
   ],
-  "ext_refs": 59
- },
- "CheckMoveLimitations": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "CheckMoveLimitations"
-  ],
   "target": [
-   "0x90cb30"
+   "0x909990",
+   "0x908f60",
+   "0x90c250"
   ],
-  "calls": [
-   "AbilityBattleEffects+0x1c92",
-   "AbilityBattleEffects+0x9b0",
-   "AbilityBattleEffects+0xcc0",
-   "BattleScriptPushCursor",
-   "CheckMoveLimitations+0x1a0",
-   "CheckMoveLimitations+0x1ac",
-   "CheckMoveLimitations+0x1b4",
-   "SetMoveEffect+0x31c"
-  ],
-  "ram": [
-   "gBattleCommunication",
-   "gBattleScripting",
-   "gBattlerAttacker",
-   "gBattlescriptCurrInstr"
-  ],
-  "ext_refs": 3
+  "verdict": "engine"
  },
- "DoBattlerEndTurnEffects": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "TurnBasedEffects"
-  ],
-  "target": [
-   "0x908960",
-   "0x908ec0",
-   "0x9080f0"
-  ],
-  "calls": [
-   "AI_CalcDmg+0x33c",
-   "AI_CalcDmg+0x348",
-   "AI_CalcDmg+0xf0",
-   "AbilityBattleEffects",
-   "AbilityBattleEffects+0x1c92",
-   "AbilityBattleEffects+0x6a8",
-   "BattleScript_MonWokeUpInUproar+0x8",
-   "CalculateBaseDamage+0x26c",
-   "DoBattlerEndTurnEffects+0x23c",
-   "DoBattlerEndTurnEffects+0x256"
-  ],
-  "ram": [
-   "BattleScript_MoveEnd",
-   "gBattleMons",
-   "gBattleMoveDamage",
-   "gBattleWeather",
-   "gBattlerAttacker",
-   "gBattlerTarget",
-   "gBattlescriptCurrInstr",
-   "gChosenMoveByBattler"
-  ],
-  "ext_refs": 28
- },
- "IsMonDisobedient": {
-  "verdict": "gap",
-  "area": "character customisation",
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
-  "cfru": [
-   "BuildTMMoveset",
-   "BuildTutorMoveset",
-   "CanSpeciesEvolve",
-   "ChangeEventObjPal",
-   "ChangeTrainerBackPal",
-   "ChangeTrainerPicPal"
-  ],
-  "target": [
-   "0x908690",
-   "0x90c960",
-   "0x908860"
-  ],
-  "calls": [
-   "AbilityBattleEffects",
-   "BattleScriptPushCursor",
-   "CalculateBaseDamage+0x328",
-   "CalculateBaseDamage+0x32c",
-   "CalculateBaseDamage+0x334",
-   "DoBattlerEndTurnEffects+0x23c",
-   "DoBattlerEndTurnEffects+0x9ac",
-   "DoBattlerEndTurnEffects+0x9ba",
-   "GetWhoStrikesFirst+0x16e",
-   "GetWhoStrikesFirst+0x194"
-  ],
-  "ram": [
-   "BattleScript_DoTurnDmgEnd",
-   "BattleScript_HitFromAtkCanceler",
-   "gBattleMons",
-   "gBattleMoveDamage",
-   "gBattleStruct",
-   "gBattleTypeFlags",
-   "gBattleWeather",
-   "gBattlerAttacker"
-  ],
-  "ext_refs": 18
- },
- "TrySetCantSelectMoveBattleScript": {
-  "verdict": "engine",
-  "area": "bag, marts, TMs and dex",
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
-  "cfru": [
-   "TrySetCantSelectMoveBattleScript"
-  ],
-  "target": [
-   "0x90c9fc"
-  ],
-  "calls": [
-   "AbilityBattleEffects+0x1c92",
-   "AbilityBattleEffects+0x9b0",
-   "AbilityBattleEffects+0xcc0",
-   "CheckMoveLimitations+0x1a0",
-   "CheckMoveLimitations+0x1ac",
-   "CheckMoveLimitations+0x1b4",
-   "GetWhoStrikesFirst+0x16e",
-   "GetWhoStrikesFirst+0xcc",
-   "TrySetCantSelectMoveBattleScript+0x172",
-   "TrySetCantSelectMoveBattleScript+0x1a6"
-  ],
-  "ram": [
-   "gBattleMons",
-   "gBattleWeather",
-   "gBattlerAttacker",
-   "gBattlescriptCurrInstr",
-   "gCurrentMove",
-   "gItems",
-   "gLastUsedItem",
-   "gSelectionBattleScripts"
-  ],
-  "ext_refs": 6
- },
- "CreateFameCheckerObject": {
-  "verdict": "gap",
-  "area": "character customisation",
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
-  "cfru": [
-   "SetPalNPC4"
-  ],
-  "target": [
-   "0xf00300"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 3
- },
- "CreateVirtualObject": {
-  "verdict": "gap",
-  "area": "character customisation",
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
-  "cfru": [
-   "SetPalNPC3"
-  ],
-  "target": [
-   "0xf002f0"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 3
- },
- "FreeAndReserveObjectSpritePalettes": {
-  "verdict": "engine",
-  "area": "field effects and objects",
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [],
+ "BattleSetup_GetTerrainId": {
+  "area": "transition",
+  "basis": "decoded: a wider class range for the transition; the expansion picks from its own table",
   "calls": [],
+  "cfru": [
+   "BattleSetup_GetTerrainId",
+   "GetTrainerBattleTransition"
+  ],
+  "ext_refs": 0,
+  "note": "a wider class range for the transition; the expansion picks from its own table",
   "ram": [],
-  "ext_refs": 0
- },
- "LoadPlayerObjectReflectionPalette": {
-  "verdict": "engine",
-  "area": "field effects and objects",
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
-  "cfru": [],
-  "basis": "name and hook target region",
   "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
+  "verdict": "engine"
  },
- "LoadSpecialObjectReflectionPalette": {
-  "verdict": "engine",
-  "area": "field effects and objects",
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
-  "cfru": [],
-  "basis": "name and hook target region",
+ "BattleStringExpandPlaceholders": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [],
+  "cfru": [
+   "BattleStringExpandPlaceholders",
+   "BufferMaxMoveNameBattle",
+   "DisplayStatStageMessage",
+   "ExpandedAbilityNamesBattle2"
+  ],
+  "ext_refs": 0,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [],
   "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "ObjectEventSetGraphicsId": {
-  "verdict": "gap",
-  "area": "character customisation",
-  "note": "Unbound's player outfits and trainer pictures chosen by variable; the port keeps the expansion's player graphics",
-  "cfru": [
-   "EventObjectSetGraphicsIdFix"
-  ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "PatchObjectPalette": {
-  "verdict": "engine",
-  "area": "field effects and objects",
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "PatchObjectPaletteRange": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "ClearAllPalettes"
-  ],
-  "target": [
-   "0xf00124"
-  ],
-  "calls": [
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "PatchObjectPalette",
-   "ShowSandDisguiseFieldEffect+0x10"
-  ],
-  "ram": [],
-  "ext_refs": 2
- },
- "UpdatePickStateFromSpecialVar8005": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalFameCheckerUnknown"
-  ],
-  "target": [
-   "0xf00942"
-  ],
-  "calls": [
-   "CreateInvisibleSprite+0x17e",
-   "CreateInvisibleSprite+0x18a",
-   "DestroySprite+0x8",
-   "DoSSAnneDepartureCutscene+0x1c8",
-   "DoSSAnneDepartureCutscene+0x2d6",
-   "FldEff_QuestionMarkIcon+0x4c",
-   "ItemUseOnFieldCB_Itemfinder+0x7b0",
-   "LoadSpritePalettes+0x2c",
-   "OpenMuseumFossilPic+0x6e",
-   "OpenMuseumFossilPic+0xae"
-  ],
-  "ram": [
-   "gDummySpriteTemplate",
-   "gSpecialVar_0x8004"
-  ],
-  "ext_refs": 3
- },
- "UseFameChecker": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "RefreshFameCheckerNPCs"
-  ],
-  "target": [
-   "0xf0039c"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 3
- },
- "FldEff_FlyOut": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalFly"
-  ],
-  "target": [
-   "0xf0033e"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 3
- },
- "FldEff_NpcFlyOut": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalFly2"
-  ],
-  "target": [
-   "0xf00360"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 3
- },
- "FldEff_Shadow": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalShadow"
-  ],
-  "target": [
-   "0xf00382"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 3
- },
- "FldEff_SurfBlob": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalSurf"
-  ],
-  "target": [
-   "0xf00324"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 3
- },
- "SetSpriteInvisible": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "DeleteWarpArrow"
-  ],
-  "target": [
-   "0xf00a62"
-  ],
-  "calls": [
-   "DestroySprite+0x8",
-   "SetOamMatrix+0x20",
-   "SetUpReflection+0x218"
-  ],
-  "ram": [
-   "gDummySpriteTemplate"
-  ],
-  "ext_refs": 1
- },
- "SetUpReflection": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "DeleteReflection",
-   "SetPalReflection"
-  ],
-  "target": [
-   "0xf00318",
-   "0xf00a4a"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "DestroySprite+0x8",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48"
-  ],
-  "ram": [
-   "gDummySpriteTemplate",
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 5
- },
- "ShowMountainDisguiseFieldEffect": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetUpRockDisguise"
-  ],
-  "target": [
-   "0xf0028c"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [],
-  "ext_refs": 1
- },
- "ShowSandDisguiseFieldEffect": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetUpWeirdDisguise"
-  ],
-  "target": [
-   "0xf002ac"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode"
-  ],
-  "ext_refs": 1
- },
- "ShowTreeDisguiseFieldEffect": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetUpTreeDisguise"
-  ],
-  "target": [
-   "0xf0026c"
-  ],
-  "calls": [
-   "AnimateSprite+0x1d8",
-   "ApplyGlobalFieldPaletteTint",
-   "BlendPalette",
-   "BuildOamBuffer",
-   "CreateFameCheckerObject+0x84",
-   "CreateVirtualObject+0xc0",
-   "FldEff_FlyOut+0x382",
-   "FldEff_NpcFlyOut+0x30",
-   "FldEff_SurfBlob+0x48",
-   "LoadSpritePalettes+0x2c"
-  ],
-  "ram": [],
-  "ext_refs": 1
- },
- "ShowWarpArrowSprite": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalWarpArrow"
-  ],
-  "target": [
-   "0xf00904"
-  ],
-  "calls": [
-   "CreateInvisibleSprite+0x17e",
-   "CreateInvisibleSprite+0x18a",
-   "DestroySprite+0x8",
-   "DoSSAnneDepartureCutscene+0x1c8",
-   "DoSSAnneDepartureCutscene+0x2d6",
-   "FldEff_QuestionMarkIcon+0x4c",
-   "ItemUseOnFieldCB_Itemfinder+0x7b0",
-   "LoadSpritePalettes+0x2c",
-   "OpenMuseumFossilPic+0x6e",
-   "OpenMuseumFossilPic+0xae"
-  ],
-  "ram": [
-   "gDummySpriteTemplate",
-   "gSpecialVar_0x8004"
-  ],
-  "ext_refs": 3
- },
- "FadeScreen": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "GetFadeType2"
-  ],
-  "target": [
-   "0xf0071c"
-  ],
-  "calls": [
-   "ApplyGlobalFieldPaletteTint",
-   "FadeScreen+0x5a",
-   "FadeScreen+0x68",
-   "FuncIsActiveTask",
-   "LoadSpritePalettes+0x2c",
-   "SetCurrentAndNextWeather+0x578",
-   "SetCurrentAndNextWeather+0x6d0",
-   "SetCurrentAndNextWeather+0x7ec",
-   "SetCurrentAndNextWeather+0x998",
-   "SetCurrentAndNextWeather+0xac"
-  ],
-  "ram": [
-   "gDefaultWeatherSpritePalette"
-  ],
-  "ext_refs": 1
- },
- "LoadCustomWeatherSpritePalette": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "LoadCloudOrSandstormPalette"
-  ],
-  "target": [
-   "0xf0042c"
-  ],
-  "calls": [
-   "ApplyGlobalFieldPaletteTint",
-   "LoadSpritePalettes+0x2c",
-   "TintPalette_GrayScale",
-   "TintPalette_SepiaTone"
-  ],
-  "ram": [
-   "gGlobalFieldTintMode",
-   "gPlttBufferFaded",
-   "gPlttBufferUnfaded"
-  ],
-  "ext_refs": 4
- },
- "SetCurrentAndNextWeather": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "FogBrightenAndFadeIn",
-   "GetDarkeningType1",
-   "GetDarkeningType2",
-   "GetDarkeningType3",
-   "GetFadeType1",
-   "PaletteNeedsFogBrightening"
-  ],
-  "target": [
-   "0xf006f8",
-   "0xf00684",
-   "0xf00690"
-  ],
-  "calls": [
-   "ApplyGlobalFieldPaletteTint",
-   "FadeScreen+0x5a",
-   "FadeScreen+0x68",
-   "FuncIsActiveTask",
-   "LoadSpritePalettes+0x2c",
-   "SetCurrentAndNextWeather+0x398",
-   "SetCurrentAndNextWeather+0x3c0",
-   "SetCurrentAndNextWeather+0x3e4",
-   "SetCurrentAndNextWeather+0x40c",
-   "SetCurrentAndNextWeather+0x578"
-  ],
-  "ram": [
-   "gDefaultWeatherSpritePalette",
-   "gGlobalFieldTintMode",
-   "gPlttBufferFaded",
-   "gPlttBufferUnfaded"
-  ],
-  "ext_refs": 8
- },
- "StartWeather": {
-  "verdict": "engine",
-  "area": "field effects and objects",
-  "note": "dynamic object palettes, reflections, footprints, weather and walking states are the expansion's own",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "UpdateSpritePaletteWithWeather": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "FogBrightenOnStep"
-  ],
-  "target": [
-   "0xf006c2"
-  ],
-  "calls": [
-   "FadeScreen+0x5a",
-   "FadeScreen+0x68",
-   "FuncIsActiveTask",
-   "LoadSpritePalettes+0x2c",
-   "SetCurrentAndNextWeather+0x398",
-   "SetCurrentAndNextWeather+0x3c0",
-   "SetCurrentAndNextWeather+0x3e4",
-   "SetCurrentAndNextWeather+0x40c",
-   "SetCurrentAndNextWeather+0x578",
-   "SetCurrentAndNextWeather+0x6d0"
-  ],
-  "ram": [
-   "gDefaultWeatherSpritePalette"
-  ],
-  "ext_refs": 1
- },
- "Weather_UpdateBlend": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "FogBrightenAll"
-  ],
-  "target": [
-   "0xf006a4"
-  ],
-  "calls": [
-   "FadeScreen+0x5a",
-   "FadeScreen+0x68",
-   "FuncIsActiveTask",
-   "LoadSpritePalettes+0x2c",
-   "SetCurrentAndNextWeather+0x398",
-   "SetCurrentAndNextWeather+0x3c0",
-   "SetCurrentAndNextWeather+0x3e4",
-   "SetCurrentAndNextWeather+0x40c",
-   "SetCurrentAndNextWeather+0x578",
-   "SetCurrentAndNextWeather+0x6d0"
-  ],
-  "ram": [],
-  "ext_refs": 1
- },
- "RunHelpSystemCallback": {
-  "verdict": "carried",
-  "area": "saves",
-  "note": "flags and variables past the vanilla arrays live in SaveBlock3; the expansion's save code is kept",
-  "cfru": [
-   "Remove Help System",
-   "Save Expansion"
-  ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "ItemUseOnFieldCB_Itemfinder": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalItemfinderArrow"
-  ],
-  "target": [
-   "0xf0092a"
-  ],
-  "calls": [
-   "CreateInvisibleSprite+0x17e",
-   "CreateInvisibleSprite+0x18a",
-   "DestroySprite+0x8",
-   "DoSSAnneDepartureCutscene+0x1c8",
-   "DoSSAnneDepartureCutscene+0x2d6",
-   "FldEff_QuestionMarkIcon+0x4c",
-   "ItemUseOnFieldCB_Itemfinder+0x7b0",
-   "LoadSpritePalettes+0x2c",
-   "OpenMuseumFossilPic+0x6e",
-   "OpenMuseumFossilPic+0xae"
-  ],
-  "ram": [
-   "gDummySpriteTemplate",
-   "gSpecialVar_0x8004"
-  ],
-  "ext_refs": 3
- },
- "CopyTrainerId": {
-  "verdict": "engine",
-  "area": "bag, marts, TMs and dex",
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
-  "cfru": [
-   "Expanded Pokedex RAM##"
-  ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "Overworld_SetWarpDestinationFromWarp": {
-  "verdict": "gap",
-  "area": "Unbound map logic",
-  "note": "Unbound's own fly map, heal and escape warp, elevator and Safari rules; map ids are carried, the rules are the expansion's",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [
-   "0x81b100"
-  ],
-  "calls": [
-   "GetVarPointer",
-   "Overworld_GetMapHeaderByGroupAndId"
-  ],
-  "ram": [],
-  "ext_refs": 22
+  "verdict": "engine"
  },
  "CB2_GiveHoldItem": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+  "area": "evolution",
+  "basis": "decoded: removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
+  "calls": [],
   "cfru": [
    "CursorCb_Enter",
    "CursorCb_NoEntry",
@@ -1096,32 +111,26 @@
    "New Field Moves",
    "gSelectedOrderFromParty 0x203C750##"
   ],
-  "target": [],
-  "calls": [],
+  "ext_refs": 0,
+  "note": "removes FireRed's rule that Pokemon past 151 cannot evolve before the National Dex; the expansion has no such rule",
   "ram": [],
-  "ext_refs": 0
+  "target": [],
+  "verdict": "engine"
  },
- "DexScreen_RegisterMonToPokedex": {
-  "verdict": "engine",
-  "area": "bag, marts, TMs and dex",
-  "note": "the expansion's bag, mart, TM case and dex, sized by the exported tables and its config",
-  "cfru": [],
-  "target": [],
+ "CB2_InitTitleScreen": {
+  "area": "title screen",
+  "basis": "decoded: title artwork pointers, sizes and the song; resolve writes the hack's title screen files",
   "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "title artwork pointers, sizes and the song; resolve writes the hack's title screen files",
   "ram": [],
-  "ext_refs": 0
+  "target": [],
+  "verdict": "carried"
  },
  "CalculateBaseDamage": {
-  "verdict": "engine",
-  "area": "battle and item rules",
-  "note": "CFRU's Gen 8 battle, AI, item and breeding rules; the expansion's battle engine has these (config switches)",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [
-   "0x909dd0",
-   "0x90c4e0",
-   "0x90c850"
-  ],
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
   "calls": [
    "AI_CalcDmg+0x33c",
    "AI_CalcDmg+0x348",
@@ -1134,6 +143,9 @@
    "CalculateBaseDamage+0x26c",
    "CalculateBaseDamage+0x2fc"
   ],
+  "cfru": [],
+  "ext_refs": 46,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
   "ram": [
    "BattleScript_MoveEnd",
    "BattleScript_SpikesOnAttackerFainted",
@@ -1144,123 +156,154 @@
    "gBattlerAttacker",
    "gBattlerByTurnOrder"
   ],
-  "ext_refs": 46
+  "target": [
+   "0x909dd0",
+   "0x90c4e0",
+   "0x90c850"
+  ],
+  "verdict": "engine"
  },
- "ClearBattleMonForms": {
-  "verdict": "carried",
-  "area": "battle music",
-  "note": "class and variable music tables: carried by export_battle_music (upc/export_rules.py); the encounter music index table holds the vanilla songs for indexes 0 to 9",
+ "CheckMoveLimitations": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x9b0",
+   "AbilityBattleEffects+0xcc0",
+   "BattleScriptPushCursor",
+   "CheckMoveLimitations+0x1a0",
+   "CheckMoveLimitations+0x1ac",
+   "CheckMoveLimitations+0x1b4",
+   "SetMoveEffect+0x31c"
+  ],
   "cfru": [
-   "GetMUS_ForBattle"
+   "CheckMoveLimitations"
+  ],
+  "ext_refs": 3,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "gBattleCommunication",
+   "gBattleScripting",
+   "gBattlerAttacker",
+   "gBattlescriptCurrInstr"
   ],
   "target": [
-   "0x88a3b0"
+   "0x90cb30"
   ],
+  "verdict": "engine"
+ },
+ "ClearBattleMonForms": {
+  "area": "battle music",
+  "basis": "decoded in disassembly",
   "calls": [
    "GetVarPointer",
    "GetWhoStrikesFirst+0xa36",
    "GetWhoStrikesFirst+0xa96",
    "PlayBGM"
   ],
+  "cfru": [
+   "GetMUS_ForBattle"
+  ],
+  "ext_refs": 6,
+  "note": "class and variable music tables: carried by export_battle_music (upc/export_rules.py); the encounter music index table holds the vanilla songs for indexes 0 to 9",
   "ram": [
    "gBattleTypeFlags",
    "gTrainerBattleOpponent_A"
   ],
-  "ext_refs": 6,
-  "basis": "decoded in disassembly"
+  "target": [
+   "0x88a3b0"
+  ],
+  "verdict": "carried"
+ },
+ "CopyToSprites": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "DestroySprite+0x8",
+   "SetOamMatrix+0x20",
+   "SetUpReflection+0x218"
+  ],
+  "cfru": [
+   "DeleteAllOBJs"
+  ],
+  "ext_refs": 2,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDummySpriteTemplate"
+  ],
+  "target": [
+   "0xf00a3e"
+  ],
+  "verdict": "engine"
+ },
+ "CopyTrainerId": {
+  "area": "trainer card",
+  "basis": "decoded: text positions on the trainer card; the expansion lays out its own card",
+  "calls": [],
+  "cfru": [
+   "Expanded Pokedex RAM##"
+  ],
+  "ext_refs": 0,
+  "note": "text positions on the trainer card; the expansion lays out its own card",
+  "ram": [],
+  "target": [],
+  "verdict": "na"
  },
  "CreateBoxMon": {
-  "verdict": "gap",
-  "area": "level cap",
-  "note": "Unbound's story level cap; the port has none",
+  "area": "field rules",
+  "basis": "decoded: with 255 in VAR_0x8002 the next Pokemon made is shiny and the variable is cleared: export_field_rules. Unbound's other hook is CFRU's own CreateBoxMon",
+  "calls": [
+   "CreateBoxMon+0x50",
+   "Random"
+  ],
   "cfru": [
    "CreateBoxMonHook",
    "Max Level Updates##",
    "Remove Fixed Ability Prevention",
    "Remove Old D/N Wild Switch Code"
   ],
-  "target": [
-   "0x851560"
-  ],
-  "calls": [
-   "CreateBoxMon+0x50",
-   "Random"
-  ],
+  "ext_refs": 1,
+  "note": "with 255 in VAR_0x8002 the next Pokemon made is shiny and the variable is cleared: export_field_rules. Unbound's other hook is CFRU's own CreateBoxMon",
   "ram": [
    "gSpecialVar_0x8000",
    "gSpecialVar_0x8002"
   ],
-  "ext_refs": 1
- },
- "TryStartQuestLogPlayback": {
-  "verdict": "na",
-  "area": "vanilla workarounds and removals",
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
-  "cfru": [
-   "Remove Old D/N Wild Switch Code"
+  "target": [
+   "0x851560"
   ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
+  "verdict": "carried"
  },
- "ScrCmd_givemon": {
-  "verdict": "na",
-  "area": "vanilla workarounds and removals",
-  "note": "CFRU removing or working around a vanilla routine the expansion has already replaced",
+ "CreateFameCheckerObject": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
   "cfru": [
-   "Remove Old D/N Wild Switch Code"
+   "SetPalNPC4"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
   ],
   "target": [
-   "0x8022b0"
+   "0xf00300"
   ],
-  "calls": [
-   "ScrCmd_givemon+0x2a",
-   "StringCopy",
-   "gTrainers"
-  ],
-  "ram": [
-   "gSpecialVar_0x8000",
-   "gSpecialVar_0x8002",
-   "gSpecialVar_0x8003",
-   "gSpecialVar_LastTalked",
-   "gSpecialVar_Result",
-   "gSpeciesNames",
-   "gStringVar4",
-   "gTrainerBattleOpponent_A"
-  ],
-  "ext_refs": 9
- },
- "CopyToSprites": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "DeleteAllOBJs"
-  ],
-  "target": [
-   "0xf00a3e"
-  ],
-  "calls": [
-   "DestroySprite+0x8",
-   "SetOamMatrix+0x20",
-   "SetUpReflection+0x218"
-  ],
-  "ram": [
-   "gDummySpriteTemplate"
-  ],
-  "ext_refs": 2
+  "verdict": "engine"
  },
  "CreateInvisibleSprite": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SetPalMisc"
-  ],
-  "target": [
-   "0xf008cc"
-  ],
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -1273,42 +316,380 @@
    "OpenMuseumFossilPic+0x6e",
    "OpenMuseumFossilPic+0xae"
   ],
+  "cfru": [
+   "SetPalMisc"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDummySpriteTemplate",
    "gSpecialVar_0x8004"
   ],
-  "ext_refs": 3
+  "target": [
+   "0xf008cc"
+  ],
+  "verdict": "engine"
  },
- "DestroySprite": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+ "CreateVirtualObject": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
   "cfru": [
-   "DeleteOBJFreeTiles"
+   "SetPalNPC3"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
   ],
   "target": [
-   "0xf00a20"
+   "0xf002f0"
   ],
+  "verdict": "engine"
+ },
+ "DestroySprite": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "DestroySprite+0x8",
    "SetOamMatrix+0x20",
    "SetUpReflection+0x218"
   ],
+  "cfru": [
+   "DeleteOBJFreeTiles"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDummySpriteTemplate"
   ],
-  "ext_refs": 3
+  "target": [
+   "0xf00a20"
+  ],
+  "verdict": "engine"
  },
- "IndexOfSpritePaletteTag": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+ "DexScreen_RegisterMonToPokedex": {
+  "area": "dex",
+  "basis": "decoded: a caught Pokemon is registered whatever its number; the expansion's rule",
+  "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "a caught Pokemon is registered whatever its number; the expansion's rule",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "DoBattlerEndTurnEffects": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "AI_CalcDmg+0x33c",
+   "AI_CalcDmg+0x348",
+   "AI_CalcDmg+0xf0",
+   "AbilityBattleEffects",
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x6a8",
+   "BattleScript_MonWokeUpInUproar+0x8",
+   "CalculateBaseDamage+0x26c",
+   "DoBattlerEndTurnEffects+0x23c",
+   "DoBattlerEndTurnEffects+0x256"
+  ],
   "cfru": [
-   "FindPalette"
+   "TurnBasedEffects"
+  ],
+  "ext_refs": 28,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "BattleScript_MoveEnd",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleWeather",
+   "gBattlerAttacker",
+   "gBattlerTarget",
+   "gBattlescriptCurrInstr",
+   "gChosenMoveByBattler"
   ],
   "target": [
-   "0xf00784"
+   "0x908960",
+   "0x908ec0",
+   "0x9080f0"
   ],
+  "verdict": "engine"
+ },
+ "DoSSAnneDepartureCutscene": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "SetOamMatrix+0x20",
+   "SetUpReflection+0x218"
+  ],
+  "cfru": [
+   "SetPalSSAnneSmoke",
+   "SetPalSSAnneWake"
+  ],
+  "ext_refs": 6,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDummySpriteTemplate"
+  ],
+  "target": [
+   "0xf009d8",
+   "0xf009fa"
+  ],
+  "verdict": "engine"
+ },
+ "FadeScreen": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x578",
+   "SetCurrentAndNextWeather+0x6d0",
+   "SetCurrentAndNextWeather+0x7ec",
+   "SetCurrentAndNextWeather+0x998",
+   "SetCurrentAndNextWeather+0xac"
+  ],
+  "cfru": [
+   "GetFadeType2"
+  ],
+  "ext_refs": 1,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDefaultWeatherSpritePalette"
+  ],
+  "target": [
+   "0xf0071c"
+  ],
+  "verdict": "engine"
+ },
+ "Field_AskSaveTheGame": {
+  "area": "saves",
+  "basis": "decoded: skips a link check",
+  "calls": [],
+  "cfru": [
+   "SaveDialogCB_PrintAskSaveText"
+  ],
+  "ext_refs": 0,
+  "note": "skips a link check",
+  "ram": [],
+  "target": [],
+  "verdict": "na"
+ },
+ "FldEff_FlyOut": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "SetPalFly"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "target": [
+   "0xf0033e"
+  ],
+  "verdict": "engine"
+ },
+ "FldEff_NpcFlyOut": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "SetPalFly2"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "target": [
+   "0xf00360"
+  ],
+  "verdict": "engine"
+ },
+ "FldEff_QuestionMarkIcon": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "cfru": [
+   "SetPalEmotionBubble"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "target": [
+   "0xf008de"
+  ],
+  "verdict": "engine"
+ },
+ "FldEff_Shadow": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "SetPalShadow"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "target": [
+   "0xf00382"
+  ],
+  "verdict": "engine"
+ },
+ "FldEff_SurfBlob": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "SetPalSurf"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "target": [
+   "0xf00324"
+  ],
+  "verdict": "engine"
+ },
+ "FreeAndReserveObjectSpritePalettes": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "GetWhoStrikesFirst": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "AI_TypeCalc+0x60c",
+   "AI_TypeCalc+0x65c",
+   "AI_TypeCalc+0x720",
+   "AI_TypeCalc+0x81c",
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x9b0",
+   "AbilityBattleEffects+0xcc0",
+   "BattleScriptPushCursor",
+   "CheckMoveLimitations+0x1a0",
+   "CheckMoveLimitations+0x1ac"
+  ],
+  "cfru": [
+   "CaptureExperienceEvolutionHook",
+   "EndBattleFlagClearHook",
+   "GetWhoStrikesFirst",
+   "HandleEndTurn_BattleLost",
+   "HandleEndTurn_BattleWon",
+   "HandleEndTurn_RanFromBattle"
+  ],
+  "ext_refs": 55,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "gBattleCommunication",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleScripting",
+   "gBattleStruct",
+   "gBattleWeather",
+   "gBattlerAttacker",
+   "gBattlerTarget"
+  ],
+  "target": [
+   "0x90caa0",
+   "0x909b10",
+   "0x90ca64"
+  ],
+  "verdict": "engine"
+ },
+ "IndexOfSpritePaletteTag": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "CreateInvisibleSprite+0x17e",
@@ -1320,21 +701,139 @@
    "SetCurrentAndNextWeather+0xac",
    "ShowWarpArrowSprite+0x82"
   ],
+  "cfru": [
+   "FindPalette"
+  ],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette"
   ],
-  "ext_refs": 0
+  "target": [
+   "0xf00784"
+  ],
+  "verdict": "engine"
  },
- "LoadSpritePalette": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+ "IsMonDisobedient": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "AbilityBattleEffects",
+   "BattleScriptPushCursor",
+   "CalculateBaseDamage+0x328",
+   "CalculateBaseDamage+0x32c",
+   "CalculateBaseDamage+0x334",
+   "DoBattlerEndTurnEffects+0x23c",
+   "DoBattlerEndTurnEffects+0x9ac",
+   "DoBattlerEndTurnEffects+0x9ba",
+   "GetWhoStrikesFirst+0x16e",
+   "GetWhoStrikesFirst+0x194"
+  ],
   "cfru": [
-   "FindOrLoadPalette"
+   "BuildTMMoveset",
+   "BuildTutorMoveset",
+   "CanSpeciesEvolve",
+   "ChangeEventObjPal",
+   "ChangeTrainerBackPal",
+   "ChangeTrainerPicPal"
+  ],
+  "ext_refs": 18,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "BattleScript_DoTurnDmgEnd",
+   "BattleScript_HitFromAtkCanceler",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleStruct",
+   "gBattleTypeFlags",
+   "gBattleWeather",
+   "gBattlerAttacker"
   ],
   "target": [
-   "0xf007bc"
+   "0x908690",
+   "0x90c960",
+   "0x908860"
   ],
+  "verdict": "engine"
+ },
+ "ItemUseOnFieldCB_Itemfinder": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "cfru": [
+   "SetPalItemfinderArrow"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "target": [
+   "0xf0092a"
+  ],
+  "verdict": "engine"
+ },
+ "LoadCustomWeatherSpritePalette": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "LoadSpritePalettes+0x2c",
+   "TintPalette_GrayScale",
+   "TintPalette_SepiaTone"
+  ],
+  "cfru": [
+   "LoadCloudOrSandstormPalette"
+  ],
+  "ext_refs": 4,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode",
+   "gPlttBufferFaded",
+   "gPlttBufferUnfaded"
+  ],
+  "target": [
+   "0xf0042c"
+  ],
+  "verdict": "engine"
+ },
+ "LoadPlayerObjectReflectionPalette": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "LoadSpecialObjectReflectionPalette": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "LoadSpritePalette": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "ApplyGlobalFieldPaletteTint",
    "CreateInvisibleSprite+0x17e",
@@ -1347,68 +846,362 @@
    "ShowWarpArrowSprite+0x82",
    "UpdatePickStateFromSpecialVar8005+0x16a"
   ],
+  "cfru": [
+   "FindOrLoadPalette"
+  ],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDefaultWeatherSpritePalette"
   ],
-  "ext_refs": 0
+  "target": [
+   "0xf007bc"
+  ],
+  "verdict": "engine"
  },
- "DoSSAnneDepartureCutscene": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+ "ObjectEventSetGraphicsId": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [],
   "cfru": [
-   "SetPalSSAnneSmoke",
-   "SetPalSSAnneWake"
+   "EventObjectSetGraphicsIdFix"
+  ],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "Overworld_SetWarpDestinationFromWarp": {
+  "area": "map music",
+  "basis": "decoded: GetLocationMusic looks the map up in a table at 0x81B000 (map, song, variable, value) before using the header's song: export_map_music",
+  "calls": [
+   "GetVarPointer",
+   "Overworld_GetMapHeaderByGroupAndId"
+  ],
+  "cfru": [],
+  "ext_refs": 22,
+  "note": "GetLocationMusic looks the map up in a table at 0x81B000 (map, song, variable, value) before using the header's song: export_map_music",
+  "ram": [],
+  "target": [
+   "0x81b100"
+  ],
+  "verdict": "carried"
+ },
+ "PatchObjectPalette": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "PatchObjectPaletteRange": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "PatchObjectPalette",
+   "ShowSandDisguiseFieldEffect+0x10"
+  ],
+  "cfru": [
+   "ClearAllPalettes"
+  ],
+  "ext_refs": 2,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [
+   "0xf00124"
+  ],
+  "verdict": "engine"
+ },
+ "RunBattleScriptCommands": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "BattleScript_HitFromAtkAnimation+0x12",
+   "GetBattlerSide",
+   "GetBattlerTurnOrderNum",
+   "RunBattleScriptCommands+0x434",
+   "RunBattleScriptCommands+0x584"
+  ],
+  "cfru": [
+   "AIXItemStringHook",
+   "GetPokeBallBattleScriptHook",
+   "HandleAction_UseMove"
+  ],
+  "ext_refs": 0,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "gActiveBattler",
+   "gBattleMons",
+   "gBattleStruct",
+   "gBattlerAttacker",
+   "gBattlerTarget",
+   "gBattlersCount",
+   "gBattlescriptCurrInstr",
+   "gCurrentMove"
   ],
   "target": [
-   "0xf009d8",
-   "0xf009fa"
+   "0x90a380"
   ],
+  "verdict": "engine"
+ },
+ "RunHelpSystemCallback": {
+  "area": "help system",
+  "basis": "decoded: the L/R help screen is switched off; the port has its own handling of the help system",
+  "calls": [],
+  "cfru": [
+   "Remove Help System",
+   "Save Expansion"
+  ],
+  "ext_refs": 0,
+  "note": "the L/R help screen is switched off; the port has its own handling of the help system",
+  "ram": [],
+  "target": [],
+  "verdict": "na"
+ },
+ "ScrCmd_givemon": {
+  "area": "scripts",
+  "basis": "decoded: level 255 in givemon means the level is in a variable; no script in the game uses it",
+  "calls": [
+   "ScrCmd_givemon+0x2a",
+   "StringCopy",
+   "gTrainers"
+  ],
+  "cfru": [
+   "Remove Old D/N Wild Switch Code"
+  ],
+  "ext_refs": 9,
+  "note": "level 255 in givemon means the level is in a variable; no script in the game uses it",
+  "ram": [
+   "gSpecialVar_0x8000",
+   "gSpecialVar_0x8002",
+   "gSpecialVar_0x8003",
+   "gSpecialVar_LastTalked",
+   "gSpecialVar_Result",
+   "gSpeciesNames",
+   "gStringVar4",
+   "gTrainerBattleOpponent_A"
+  ],
+  "target": [
+   "0x8022b0"
+  ],
+  "verdict": "na"
+ },
+ "SetCurrentAndNextWeather": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "ApplyGlobalFieldPaletteTint",
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x398",
+   "SetCurrentAndNextWeather+0x3c0",
+   "SetCurrentAndNextWeather+0x3e4",
+   "SetCurrentAndNextWeather+0x40c",
+   "SetCurrentAndNextWeather+0x578"
+  ],
+  "cfru": [
+   "FogBrightenAndFadeIn",
+   "GetDarkeningType1",
+   "GetDarkeningType2",
+   "GetDarkeningType3",
+   "GetFadeType1",
+   "PaletteNeedsFogBrightening"
+  ],
+  "ext_refs": 8,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDefaultWeatherSpritePalette",
+   "gGlobalFieldTintMode",
+   "gPlttBufferFaded",
+   "gPlttBufferUnfaded"
+  ],
+  "target": [
+   "0xf006f8",
+   "0xf00684",
+   "0xf00690"
+  ],
+  "verdict": "engine"
+ },
+ "SetMoveEffect": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "AI_CalcDmg+0xf0",
+   "AbilityBattleEffects+0x17be",
+   "AbilityBattleEffects+0x1ba2",
+   "SetMoveEffect+0x121c",
+   "SetMoveEffect+0x1240",
+   "SetMoveEffect+0x1280",
+   "__divsi3"
+  ],
+  "cfru": [
+   "AutoScrollBattleLevelUpBoxHook1",
+   "AutoScrollBattleLevelUpBoxHook2",
+   "Fix Trainer Winnings String",
+   "FrontierCheckBattleOverHook",
+   "MultiMoneyCalcHook",
+   "OpenPartyScreenBatonPassExplosionFix"
+  ],
+  "ext_refs": 6,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "gActiveBattler",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleTypeFlags",
+   "gBattlerAttacker",
+   "gBattlescriptCurrInstr",
+   "gCurrentMove"
+  ],
+  "target": [
+   "0x908a40"
+  ],
+  "verdict": "engine"
+ },
+ "SetSpriteInvisible": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "DestroySprite+0x8",
-   "DoSSAnneDepartureCutscene+0x1c8",
-   "DoSSAnneDepartureCutscene+0x2d6",
    "SetOamMatrix+0x20",
    "SetUpReflection+0x218"
   ],
+  "cfru": [
+   "DeleteWarpArrow"
+  ],
+  "ext_refs": 1,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDummySpriteTemplate"
   ],
-  "ext_refs": 6
- },
- "Field_AskSaveTheGame": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
-  "cfru": [
-   "SaveDialogCB_PrintAskSaveText"
+  "target": [
+   "0xf00a62"
   ],
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
+  "verdict": "engine"
  },
- "CB2_InitTitleScreen": {
-  "verdict": "gap",
-  "area": "Unbound menus and title",
-  "note": "Unbound's title screen, trainer card, options and item PC; the port uses the expansion's",
-  "cfru": [],
-  "basis": "name and hook target region",
-  "target": [],
-  "calls": [],
-  "ram": [],
-  "ext_refs": 0
- },
- "FldEff_QuestionMarkIcon": {
-  "verdict": "engine",
-  "area": "battle, monsters and field",
-  "note": "the expansion's own engine implements this CFRU feature (Gen 8 rules, Mega, Dynamax, evolution, breeding, field moves, followers, relearner, dynamic palettes and weather)",
+ "SetUpReflection": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "DestroySprite+0x8",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48"
+  ],
   "cfru": [
-   "SetPalEmotionBubble"
+   "DeleteReflection",
+   "SetPalReflection"
+  ],
+  "ext_refs": 5,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDummySpriteTemplate",
+   "gGlobalFieldTintMode"
   ],
   "target": [
-   "0xf008de"
+   "0xf00318",
+   "0xf00a4a"
   ],
+  "verdict": "engine"
+ },
+ "ShowMountainDisguiseFieldEffect": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "SetUpRockDisguise"
+  ],
+  "ext_refs": 1,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [
+   "0xf0028c"
+  ],
+  "verdict": "engine"
+ },
+ "ShowSandDisguiseFieldEffect": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "SetUpWeirdDisguise"
+  ],
+  "ext_refs": 1,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "target": [
+   "0xf002ac"
+  ],
+  "verdict": "engine"
+ },
+ "ShowTreeDisguiseFieldEffect": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "SetUpTreeDisguise"
+  ],
+  "ext_refs": 1,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [
+   "0xf0026c"
+  ],
+  "verdict": "engine"
+ },
+ "ShowWarpArrowSprite": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "calls": [
    "CreateInvisibleSprite+0x17e",
    "CreateInvisibleSprite+0x18a",
@@ -1421,10 +1214,266 @@
    "OpenMuseumFossilPic+0x6e",
    "OpenMuseumFossilPic+0xae"
   ],
+  "cfru": [
+   "SetPalWarpArrow"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
   "ram": [
    "gDummySpriteTemplate",
    "gSpecialVar_0x8004"
   ],
-  "ext_refs": 3
+  "target": [
+   "0xf00904"
+  ],
+  "verdict": "engine"
+ },
+ "StartTrainerBattle": {
+  "area": "battle",
+  "basis": "decoded: removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
+  "calls": [],
+  "cfru": [
+   "BattleSetup_StartTrainerBattle",
+   "No Giving TMs To Hold By Choosing Party Menu Give"
+  ],
+  "ext_refs": 0,
+  "note": "removes a battle type bit FireRed sets for the first battle's tutorial rules; the expansion does not set it for these trainers",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "StartWeather": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [],
+  "cfru": [],
+  "ext_refs": 0,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [],
+  "verdict": "engine"
+ },
+ "TryRunFromBattle": {
+  "area": "field rules",
+  "basis": "decoded: with 105 in VAR_0x8006 running always fails: export_field_rules (six scripts use it)",
+  "calls": [
+   "TryRunFromBattle+0x140",
+   "TryRunFromBattle+0x144"
+  ],
+  "cfru": [
+   "TryRunFromBattle"
+  ],
+  "ext_refs": 7,
+  "note": "with 105 in VAR_0x8006 running always fails: export_field_rules (six scripts use it)",
+  "ram": [
+   "gBattleOutcome",
+   "gBattlersCount",
+   "gCurrentTurnActionNumber",
+   "gSpecialVar_0x8006"
+  ],
+  "target": [
+   "0x8782d0"
+  ],
+  "verdict": "carried"
+ },
+ "TrySetCantSelectMoveBattleScript": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x9b0",
+   "AbilityBattleEffects+0xcc0",
+   "CheckMoveLimitations+0x1a0",
+   "CheckMoveLimitations+0x1ac",
+   "CheckMoveLimitations+0x1b4",
+   "GetWhoStrikesFirst+0x16e",
+   "GetWhoStrikesFirst+0xcc",
+   "TrySetCantSelectMoveBattleScript+0x172",
+   "TrySetCantSelectMoveBattleScript+0x1a6"
+  ],
+  "cfru": [
+   "TrySetCantSelectMoveBattleScript"
+  ],
+  "ext_refs": 6,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "gBattleMons",
+   "gBattleWeather",
+   "gBattlerAttacker",
+   "gBattlescriptCurrInstr",
+   "gCurrentMove",
+   "gItems",
+   "gLastUsedItem",
+   "gSelectionBattleScripts"
+  ],
+  "target": [
+   "0x90c9fc"
+  ],
+  "verdict": "engine"
+ },
+ "TryStartQuestLogPlayback": {
+  "area": "quest log",
+  "basis": "decoded: quest log playback is switched off",
+  "calls": [],
+  "cfru": [
+   "Remove Old D/N Wild Switch Code"
+  ],
+  "ext_refs": 0,
+  "note": "quest log playback is switched off",
+  "ram": [],
+  "target": [],
+  "verdict": "na"
+ },
+ "UpdatePickStateFromSpecialVar8005": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "CreateInvisibleSprite+0x17e",
+   "CreateInvisibleSprite+0x18a",
+   "DestroySprite+0x8",
+   "DoSSAnneDepartureCutscene+0x1c8",
+   "DoSSAnneDepartureCutscene+0x2d6",
+   "FldEff_QuestionMarkIcon+0x4c",
+   "ItemUseOnFieldCB_Itemfinder+0x7b0",
+   "LoadSpritePalettes+0x2c",
+   "OpenMuseumFossilPic+0x6e",
+   "OpenMuseumFossilPic+0xae"
+  ],
+  "cfru": [
+   "SetPalFameCheckerUnknown"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDummySpriteTemplate",
+   "gSpecialVar_0x8004"
+  ],
+  "target": [
+   "0xf00942"
+  ],
+  "verdict": "engine"
+ },
+ "UpdateSpritePaletteWithWeather": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x398",
+   "SetCurrentAndNextWeather+0x3c0",
+   "SetCurrentAndNextWeather+0x3e4",
+   "SetCurrentAndNextWeather+0x40c",
+   "SetCurrentAndNextWeather+0x578",
+   "SetCurrentAndNextWeather+0x6d0"
+  ],
+  "cfru": [
+   "FogBrightenOnStep"
+  ],
+  "ext_refs": 1,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gDefaultWeatherSpritePalette"
+  ],
+  "target": [
+   "0xf006c2"
+  ],
+  "verdict": "engine"
+ },
+ "UproarWakeUpCheck": {
+  "area": "battle rules",
+  "basis": "decoded: the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "calls": [
+   "AbilityBattleEffects+0x1c92",
+   "AbilityBattleEffects+0x6a8",
+   "BattleScriptPushCursor",
+   "IsMonDisobedient+0x4ae",
+   "IsMonDisobedient+0x514",
+   "IsMonDisobedient+0xc70",
+   "Random",
+   "TryRunFromBattle+0x140",
+   "TryRunFromBattle+0x144",
+   "UproarWakeUpCheck+0x1560"
+  ],
+  "cfru": [
+   "CalcMonHiddenPowerType",
+   "DoubleWildDexHook1",
+   "DoubleWildDexHook2",
+   "GetCurrentPocketItemAmountHook",
+   "GiveRandomFrontierMonByTier"
+  ],
+  "ext_refs": 34,
+  "note": "the public Gen 4 to 6 battle upgrade of the time: abilities 78 to 146 (Technician, Sand Rush, Prankster, Protean, Dry Skin, Rough Skin...), Choice items, Eviolite, Assault Vest, Life Orb, Sturdy, the physical/special byte, Freeze-Dry. The expansion has every one of them",
+  "ram": [
+   "BattleScript_DoTurnDmgEnd",
+   "BattleScript_HitFromAtkCanceler",
+   "gBattleMons",
+   "gBattleMoveDamage",
+   "gBattleOutcome",
+   "gBattleStruct",
+   "gBattleTypeFlags",
+   "gBattleWeather"
+  ],
+  "target": [
+   "0x9085d0",
+   "0x908f04",
+   "0x909768"
+  ],
+  "verdict": "engine"
+ },
+ "UseFameChecker": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "AnimateSprite+0x1d8",
+   "ApplyGlobalFieldPaletteTint",
+   "BlendPalette",
+   "BuildOamBuffer",
+   "CreateFameCheckerObject+0x84",
+   "CreateVirtualObject+0xc0",
+   "FldEff_FlyOut+0x382",
+   "FldEff_NpcFlyOut+0x30",
+   "FldEff_SurfBlob+0x48",
+   "LoadSpritePalettes+0x2c"
+  ],
+  "cfru": [
+   "RefreshFameCheckerNPCs"
+  ],
+  "ext_refs": 3,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [
+   "gGlobalFieldTintMode"
+  ],
+  "target": [
+   "0xf0039c"
+  ],
+  "verdict": "engine"
+ },
+ "Weather_UpdateBlend": {
+  "area": "dynamic palettes",
+  "basis": "decoded: the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "calls": [
+   "FadeScreen+0x5a",
+   "FadeScreen+0x68",
+   "FuncIsActiveTask",
+   "LoadSpritePalettes+0x2c",
+   "SetCurrentAndNextWeather+0x398",
+   "SetCurrentAndNextWeather+0x3c0",
+   "SetCurrentAndNextWeather+0x3e4",
+   "SetCurrentAndNextWeather+0x40c",
+   "SetCurrentAndNextWeather+0x578",
+   "SetCurrentAndNextWeather+0x6d0"
+  ],
+  "cfru": [
+   "FogBrightenAll"
+  ],
+  "ext_refs": 1,
+  "note": "the public dynamic overworld palettes patch (0x81D398 in J&J, 0xF00000 in Rocket and Odyssey, 0x9A28D4 in Unbound): every object and field effect asks one allocator for a palette slot by tag; the expansion allocates object palettes the same way",
+  "ram": [],
+  "target": [
+   "0xf006a4"
+  ],
+  "verdict": "engine"
  }
 }

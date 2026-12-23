@@ -622,6 +622,13 @@ def _literal_words(rom: bytes, lo: int, hi: int) -> set[int]:
     return {int.from_bytes(rom[a:a + 4], "little") for a in range(lo + (lo & 3), hi - 3, 4)}
 
 
+def _heal_point_from_vars(hack: bytes, map_text: str) -> bool:
+    """SetLastHealLocationWarp jumps to code that reads the three respawn variables when the id is 1."""
+    from .export_rules import _hook_near, _words
+    m = re.search(r"0x0*8([0-9a-f]{6})\s+SetLastHealLocationWarp\b", map_text)
+    return bool(m) and any({0x405A, 0x405B, 0x405C} <= _words(hack, t, 0xC0) for t in _hook_near(hack, int(m[1], 16), 0x10))
+
+
 def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, dry_run: bool = False) -> list[str]:
     """Ash Gray reads where a whiteout respawns from three variables (0x405A map group and number, 0x405B x, 0x405C y)
     instead of the heal location table. Found from the three variable ids in the hack's SetWhiteoutRespawnWarpAndHealerNpc.
@@ -631,7 +638,9 @@ def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, d
     if not fr:
         return []
     lits = _literal_words(hack, *fr)
-    if not {0x405A, 0x405B, 0x405C} <= lits or {0x405A, 0x405B, 0x405C} <= _literal_words(base, *fr):
+    three = {0x405A, 0x405B, 0x405C}
+    # VarGet takes 16 bits, and one hack has leftovers above them
+    if not three <= {w & 0xFFFF for w in lits} or three <= {w & 0xFFFF for w in _literal_words(base, *fr)}:
         return []
     f = tree / "src/heal_location.c"
     if not f.exists():
@@ -644,14 +653,32 @@ def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, d
     a_end = "    gSpecialVar_0x800B = healNpcLocalId;\n}"
     if a_head not in t or a_early not in t or a_end not in t:
         return ["Ash Gray whiteout: the expansion's whiteout code is not in the expected shape, left alone"]
-    helper = ("// upc: Ash Gray whiteout respawn point comes from variables 0x405A (group, number << 8), 0x405B (x), 0x405C (y)\n"
+    cases = ""
+    if len(hack) > 0x1000000 - 1:
+        from .export_heal import map_switch
+        from .rom import Rom
+        cases = map_switch(Rom(hack), tree)
+    helper = ("// upc: the hack's scripts store FireRed's map group and number; the tree's maps have other numbers\n"
+              "static u16 UpcMapFromHack(u16 map)\n{\n    switch (map)\n    {\n" + cases + "    }\n    return MAP_UNDEFINED;\n}\n\n"
+              "// upc: Ash Gray whiteout respawn point comes from variables 0x405A (group, number << 8), 0x405B (x), 0x405C (y)\n"
               "static void UpcWhiteoutVars(struct WarpData *warp)\n{\n"
-              "    u16 gm = VarGet(0x405A);\n    if (gm == 0)\n        return;\n"
-              "    warp->mapGroup = gm & 0xFF;\n    warp->mapNum = gm >> 8;\n    warp->warpId = WARP_ID_NONE;\n"
+              "    u16 map = UpcMapFromHack(VarGet(0x405A));\n\n    if (map == MAP_UNDEFINED)\n        return;\n"
+              "    warp->mapGroup = MAP_GROUP(map);\n    warp->mapNum = MAP_NUM(map);\n    warp->warpId = WARP_ID_NONE;\n"
               "    warp->x = VarGet(0x405B);\n    warp->y = VarGet(0x405C);\n}\n\n")
     t = t.replace(a_head, helper + a_head, 1)
     t = t.replace(a_early, a_early.replace("        return;", "        UpcWhiteoutVars(warp);\n        return;"), 1)
     t = t.replace(a_end, "    gSpecialVar_0x800B = healNpcLocalId;\n    UpcWhiteoutVars(warp);\n}", 1)
+    if _heal_point_from_vars(hack, map_text):   # Unbound: setrespawn 1 means the place in the variables, for Teleport too
+        ow, hh = tree / "src/overworld.c", tree / "include/heal_location.h"
+        sig = "void SetLastHealLocationWarp(u8 healLocationId)\n{\n    const struct HealLocation *healLocation = GetHealLocation(healLocationId);\n"
+        if ow.exists() and hh.exists() and sig in ow.read_text():
+            t = t.replace("static void UpcWhiteoutVars", "void UpcWhiteoutVars", 1)
+            if not dry_run:
+                o = ow.read_text().replace(sig, sig + "\n    if (healLocationId == HEAL_LOCATION_PALLET_TOWN && VarGet(0x405A) != 0) // UPC\n    {\n"
+                                           "        UpcWhiteoutVars(&gSaveBlock1Ptr->lastHealLocation);\n        return;\n    }\n", 1)
+                ow.write_text(o)
+                h = hh.read_text()
+                hh.write_text(h.replace("#endif", "void UpcWhiteoutVars(struct WarpData *warp);\n\n#endif", 1))
     if not dry_run:
         f.write_text(t)
     return ["Ash Gray whiteout: respawn warp read from variables 0x405A/0x405B/0x405C (standard table when 0x405A is 0)"]
