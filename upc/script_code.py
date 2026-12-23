@@ -108,6 +108,12 @@ NATIVES: dict[str, tuple] = {   # callnative; the helper of the same name in NAT
     "ev_text": (0xB5D0, 0xAF02, 0x2401, 0x0020, ("bl", 0xB5F0), 0x0020, 0xBCD0, 0xBC02, 0x4708),
 }
 SPECIALS: dict[str, tuple] = {
+    # the public battle and wild hooks that keep their switches at 0x0203F480
+    "next_shiny": (0xB500, (2, 0x0203F480), 0x7811, 0x2080, 0x4301, 0x7011, 0xBD00),
+    "swarm_on": (0xB5F0, (7, 0x020370C0), 0x8838, (6, 0x0203F480), 0x8879, 0x88BA, 0x88FB, 0x2401, 0x0424),
+    # Ash Gray's table points two instructions into this one; it switches the swarm off with species and chance 0 as well
+    "swarm_off_late": (0x2000, 0x6090, 0x8090, 0x70D0, 0x7190, 0x20DF, 0x7811, 0x4008),
+    "swarm_off": (0xB500, (2, 0x0203F480), 0x2000, 0x6090, 0x8090, 0x70D0, 0x7190, 0x20DF),
     # the public "special 0x3F": the variable named at 0x0203F4D8 -= the one named at 0x0203F4DA; TRUE if nothing is left
     "var_subtract": (0xB51E, (3, 0x0203F4D8), 0x8818, 0x885C, ("bl", 0x4900), 0x1C03, 0x1C20, 0x1C1C),
     # the public "special 0x62": drop party member VAR_0x8004, or the whole party for 15
@@ -119,7 +125,7 @@ NATIVE_HELPERS = {"portrait_show": "UpcPortraitShow", "portrait_hide": "UpcPortr
                   "change_species": "UpcChangeSpecies", "trainer_pic_show": "UpcTrainerPicShow", "trainer_pic_hide": "UpcTrainerPicHide", "save_game": "UpcSaveGame",
                   "object_xy": "UpcGetObjectXY", "glass_text_on": "UpcGlassTextOn", "glass_text_off": "UpcGlassTextOff", "custom_mon": "UpcGiveCustomMon",
                   "soft_reset": "UpcSoftReset", "iv_text": "UpcIvText", "ev_text": "UpcEvText"}
-SPECIAL_HELPERS = {"var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop"}
+SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_off_late": "UpcSwarmOff", "next_shiny": "UpcNextWildShinySet", "var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop"}
 # CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
 CFRU_SPECIALS = {0x0F: "UpcCfruAddEv", 0x10: "UpcCfruSetIv", 0x13: "UpcCfruFriendship", 0x16: "UpcCfruSetSpecies", 0x17: "UpcCfruSetMove", 0x64: "UpcCfruSetStatus", 0xAF: "UpcCfruDismount",
                  0xB2: "UpcCfruTypeInParty", 0xCC: "UpcCfruDracoMeteor", 0x101: "UpcCfruCanFly", 0x10A: "UpcCfruCanCut", 0x10B: "UpcCfruCanSmash", 0x10C: "UpcCfruCanPush",
@@ -558,6 +564,50 @@ void UpcCfruPhrase(void)
 }
 """,
     "UpcCfruNoRaid": "\n// special 0x115: raid dens are not carried, so none is ever open\nvoid UpcCfruNoRaid(void)\n{\n    gSpecialVar_Result = FALSE;\n}\n",
+    "UpcSwarmCommon": """
+// the public "special 0x56": wild Pokemon are replaced by one species for a while; "special 0x51": the next wild Pokemon is shiny
+EWRAM_DATA struct { u16 species; u16 chance; u8 times; u8 level; bool8 on; bool8 counted; } gUpcSwarm = {0};
+EWRAM_DATA bool8 gUpcNextWildShiny = FALSE;
+
+void UpcSwarmReplace(u16 *species, u8 *level)
+{
+    if (!gUpcSwarm.on || Random() > gUpcSwarm.chance)
+        return;
+    *species = gUpcSwarm.species;
+    if (gUpcSwarm.level != 0)
+        *level = gUpcSwarm.level;
+    if (gUpcSwarm.counted && --gUpcSwarm.times == 0)
+        gUpcSwarm.on = FALSE;
+}
+
+void UpcNextWildShinyApply(void)
+{
+    u32 shiny = TRUE;
+
+    if (gUpcNextWildShiny)
+        SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_IS_SHINY, &shiny);
+    gUpcNextWildShiny = FALSE;
+}
+""",
+    "UpcSwarmOn": """
+// VAR_0x8004 species, VAR_0x8005 how often of 65535, VAR_0x8006 how many times (0: until switched off), VAR_0x8007 level (0: the place's own)
+void UpcSwarmOn(void)
+{
+    u32 species = gSpecialVar_0x8004 >= VARS_START && gSpecialVar_0x8004 < 0x8000 ? VarGet(gSpecialVar_0x8004) : gSpecialVar_0x8004;
+
+    gUpcSwarm.on = FALSE;
+    if (species == SPECIES_NONE || species >= NUM_SPECIES || gSpecialVar_0x8005 == 0)
+        return;
+    gUpcSwarm.species = UpcSpecies(species);
+    gUpcSwarm.chance = gSpecialVar_0x8005;
+    gUpcSwarm.times = gSpecialVar_0x8006;
+    gUpcSwarm.counted = gSpecialVar_0x8006 != 0;
+    gUpcSwarm.level = gSpecialVar_0x8007 > 0 && gSpecialVar_0x8007 <= MAX_LEVEL ? gSpecialVar_0x8007 : 0;
+    gUpcSwarm.on = TRUE;
+}
+""",
+    "UpcSwarmOff": "\nvoid UpcSwarmOff(void)\n{\n    gUpcSwarm.on = FALSE;\n}\n",
+    "UpcNextWildShinySet": "\nvoid UpcNextWildShinySet(void)\n{\n    gUpcNextWildShiny = TRUE;\n}\n",
     "UpcGiveCustomMon": """
 // VAR_0x8000 species, 0x8001 level, 0x8002 item, 0x8007 to 0x800B and VAR_RESULT + 0 the IVs; VAR_RESULT not 0 makes it shiny
 void UpcGiveCustomMon(void)
@@ -759,12 +809,34 @@ void UpcPortraitHide(void)
 NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "UpcVarSubtract": "UpcRefreshRam", "UpcDexFlag": "UpcHackNumbers", "UpcSetMonDataFr": "UpcHackNumbers", "UpcFindSpecies": "UpcHackNumbers",
          "UpcEvolvePartyMon": "UpcHackNumbers", "UpcChangeSpecies": "UpcHackNumbers", "UpcGiveCustomMon": "UpcHackNumbers", "UpcTrainerPicShow": "UpcPicCommon",
          "UpcTrainerPicHide": "UpcPicCommon", "UpcGlassTextOn": "UpcGlassCommon", "UpcGlassTextOff": "UpcGlassCommon", "UpcPortraitShow": "UpcPortraitCommon",
-         "UpcPortraitHide": "UpcPortraitCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship")},
+         "UpcPortraitHide": "UpcPortraitCommon", "UpcSwarmOn": "UpcHackNumbers UpcSwarmCommon", "UpcSwarmOff": "UpcSwarmCommon", "UpcNextWildShinySet": "UpcSwarmCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship")},
          "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
-NOT_SPECIALS = {"UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcCfruMon", "UpcCfruFieldMove"}
+NOT_SPECIALS = {"UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcSwarmCommon", "UpcCfruMon", "UpcCfruFieldMove"}
 INCLUDES = ("battle.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
             "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h")
 PORTRAIT_DIR = "graphics/upc_portraits"
+
+
+def hook_wild(tree: Path) -> bool:
+    """Wild Pokemon ask the swarm and shiny switches, when the hack's scripts use them."""
+    h, w, u = (Path(tree) / f"src/{n}.c" for n in ("upc_script_helpers", "wild_encounter", "script_pokemon_util"))
+    if not h.exists() or "gUpcSwarm" not in h.read_text() or not w.exists():
+        return False
+    t = w.read_text()
+    if "UpcSwarmReplace" in t:
+        return True
+    a = "    CreateWildMon(wildMonInfo->wildPokemon[wildMonIndex].species, level);\n    return TRUE;\n"
+    i = t.find("bool8 TryGenerateWildMon(const struct WildPokemonInfo *wildMonInfo, enum WildPokemonArea area, u8 flags)\n{")
+    if i < 0 or a not in t[i:]:
+        return False
+    t = t[:i] + "void UpcSwarmReplace(u16 *species, u8 *level);\nvoid UpcNextWildShinyApply(void);\n" + t[i:].replace(
+        a, "    u16 upcSpecies = wildMonInfo->wildPokemon[wildMonIndex].species;\n    UpcSwarmReplace(&upcSpecies, &level);\n    CreateWildMon(upcSpecies, level);\n    UpcNextWildShinyApply();\n    return TRUE;\n", 1)
+    w.write_text(t)
+    s = u.read_text()
+    m = re.search(r"^void CreateScriptedWildMon\(.*?^\}", s, re.S | re.M)
+    if m:
+        u.write_text(s[:m.start()] + "void UpcNextWildShinyApply(void);\n" + m[0][:-1] + "    UpcNextWildShinyApply();\n}" + s[m.end():])
+    return True
 
 
 def order(used: list[str]) -> list[str]:

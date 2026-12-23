@@ -75,3 +75,12 @@ def test_rematches(tmp_path):
     assert "{TRAINER_YOUNGSTER_BEN, TRAINER_YOUNGSTER_BEN_2, 0xFFFF, TRAINER_YOUNGSTER_BEN_3, TRAINER_YOUNGSTER_BEN_4, 0}" in v
     assert "/*RS*/" not in v and "gRematchTable" not in v
     assert "I_VS_SEEKER_CHARGING        FLAG_SYS_VS_SEEKER_CHARGING" in (tmp_path / "include/config/item.h").read_text()
+
+
+def test_walking_scripts_and_swarms():
+    from upc import export_step_scripts as xw
+    assert xw.read_step_scripts(rom("ashgray")) == {"var": 0x407E, "scripts": {1: 0x840F9A, 2: 0x844DE8, 3: 0x8E8DD5}}
+    assert xw.read_step_scripts(rom("ghostgrey"))["var"] == 0x500B
+    assert xw.read_step_scripts(rom("fr10")) == {}
+    r = rom("ashgray")
+    assert [native.special_helper(r, i) for i in (0x51, 0x56, 0x57)] == ["UpcNextWildShinySet", "UpcSwarmOn", "UpcSwarmOff"]

@@ -1059,7 +1059,10 @@ def install(rom, tree: Path, song=None) -> dict:
         code = code.replace("/*ACTIONS*/", ", ".join(near(mv.get(str(i), "")) for i in range(max(map(int, mv)) + 1)))
     if "/*MAPSECS*/" in code:
         from .export_maps import T
-        code = code.replace("/*MAPSECS*/", "".join(f"{{{n}, {k}}}, " for k, n in T["mapsec"].items()))
+        known = set()
+        for f in [*(tree / "include/constants").glob("region_map_section*.h"), *(tree / "src/data/region_map").glob("region_map_sections.json")]:
+            known |= set(re.findall(r"\b(MAPSEC_\w+)", f.read_text()))
+        code = code.replace("/*MAPSECS*/", "".join(f"{{{n}, {k}}}, " for k, n in T["mapsec"].items() if not known or n in known))
     if "gUpcFrScratch" in LINKER.assembly():
         code += "\nEWRAM_DATA u32 gUpcFrScratch[0x80] = {0};\n"
     text = head + code + "\n" + LINKER.private_c()

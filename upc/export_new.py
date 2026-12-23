@@ -168,6 +168,16 @@ def add_abilities(rom: Rom, tree: Path, names: dict[int, str]) -> dict:
     return {names[i]: c for i, c in new.items()}
 
 
+def _without_evolutions(body: str) -> str:
+    """Drop `.evolutions = EVOLUTION(...)`, which may run over lines with an #if between its entries."""
+    m = re.search(r"^ {8}\.evolutions = .*?(?=^ {8}\.|^ {4}\},)", body, re.S | re.M)
+    if not m:
+        return body
+    marks = re.findall(r"^ *#(?:if|el|endif)[^\n]*\n", m[0], re.M)
+    even = sum(" #if" in " " + x.strip() for x in marks) == sum("#endif" in x for x in marks) and not (marks and "#if" not in marks[0])
+    return body[:m.start()] + ("" if even else "".join(marks)) + body[m.end():]
+
+
 def add_species(rom: Rom, tree: Path, lost: dict[int, str], names: dict[int, str]) -> dict:
     """A species or form of the hack's own is a copy of the species it is a form of, with pictures and learnsets of its own to fill in."""
     from .export_species import _blocks
@@ -198,7 +208,8 @@ def add_species(rom: Rom, tree: Path, lost: dict[int, str], names: dict[int, str
         low = "upc_" + c[len("SPECIES_UPC_"):].lower()
         body = re.sub(r"\[" + base + r"\]", f"[{c}]", body, count=1)
         body = re.sub(r"^#if P_GENDER_DIFFERENCES.*?^#endif.*?\n", "", body, flags=re.S | re.M)
-        body = re.sub(r"^ +\.(evolutions|formSpeciesIdTable|formChangeTable|frontPicFemale|backPicFemale|frontPicSizeFemale|backPicSizeFemale|frontPicYOffsetFemale|backPicYOffsetFemale|paletteFemale|shinyPaletteFemale|iconSpriteFemale) = [^\n]*,\n", "", body, flags=re.M)
+        body = _without_evolutions(body)
+        body = re.sub(r"^ +\.(formSpeciesIdTable|formChangeTable|frontPicFemale|backPicFemale|frontPicSizeFemale|backPicSizeFemale|frontPicYOffsetFemale|backPicYOffsetFemale|paletteFemale|shinyPaletteFemale|iconSpriteFemale) = [^\n]*,\n", "", body, flags=re.M)
         body = re.sub(r'\.speciesName = _\("[^"]*"\)', f'.speciesName = _("{_quote(names[i])}")', body)
         for sym in sorted(set(re.findall(r"\bgMon(?:FrontPic|BackPic|Palette|ShinyPalette|Icon)_\w+", body))):
             kind = sym[:sym.index("_")]

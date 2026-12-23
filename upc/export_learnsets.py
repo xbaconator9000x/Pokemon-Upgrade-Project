@@ -448,7 +448,7 @@ def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         path.write_text(out)
     old_all = re.findall(r"F\((\w+)\)", "".join(m[2] for m in (re.search(r"(#define " + mac + r"\(F\) \\\n)((?:\s*F\(\w+\)(?: \\)?\n?)+)", text) for mac in ("FOREACH_TM", "FOREACH_HM")) if m))
     if old_all and old_all != names:
-        rep["items"] = sync_tm_items(tree, old_all, names[:fd.NUM_TM] + names[n_tm:], dry_run)
+        rep["items"] = sync_tm_items(tree, old_all, names[:fd.NUM_TM] + names[n_tm:], dry_run, names)
         if n_tm > fd.NUM_TM and not dry_run:
             rep["items"]["described"] = describe_tms(tree, names[fd.NUM_TM:n_tm])
     return _finish(rep)
@@ -480,7 +480,12 @@ def _move_description(moves_info: str, move: str) -> str | None:
     if not span:
         return None
     m = _DESC.search(moves_info[span[0]:span[1]])
-    return m.group(0) if m else None
+    if not m:
+        return None
+    text = m.group(0)
+    while len(re.findall(r"^\s*#if", text, re.M)) > len(re.findall(r"^\s*#endif", text, re.M)):       # an #if that belongs to the next field
+        text = re.sub(r"^\s*#if[^\n]*\n(?![\s\S]*^\s*#if)", "", text, count=1, flags=re.M)
+    return text
 
 
 def describe_tms(tree: Path, moves: list[str]) -> int:
@@ -497,7 +502,7 @@ def describe_tms(tree: Path, moves: list[str]) -> int:
     return n
 
 
-def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = False) -> dict:
+def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = False, everything: list[str] | None = None) -> dict:
     """items.h has one explicit block per TM move. When a hack changes which moves are TMs and HMs, blocks for moves that left
     the list no longer compile (their constant is gone) and moves that joined have no block. The block of the move that
     left from the same slot is reused (name TMnn, price) with the new move's description."""
@@ -535,7 +540,7 @@ def sync_tm_items(tree: Path, old: list[str], new: list[str], dry_run: bool = Fa
             rep["added"].append(n)
     if not dry_run and (rep["removed"] or rep["added"]):
         path.write_text(text)
-        _alias_removed_tms(tree, [(o, slot) for slot, (o, n) in enumerate(zip(old, new)) if o != n and o not in new])
+        _alias_removed_tms(tree, [(o, slot) for slot, (o, n) in enumerate(zip(old, new)) if o != n and o not in new and o not in (everything or ())])
     return rep
 
 

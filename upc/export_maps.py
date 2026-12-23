@@ -284,9 +284,13 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     from . import scripts as scr
     from . import translate
     from . import export_item_scripts as xi
+    from . import export_step_scripts as xw
     items = xi.read_item_scripts(rom)
     if items:
         maps = {**maps, "maps": maps["maps"] + [xi.pseudo_map(items)]}
+    steps = xw.read_step_scripts(rom)
+    if steps:
+        maps = {**maps, "maps": maps["maps"] + [xw.pseudo_map(steps)]}
     decoded = scr.decode_all(rom, maps)
     translate.specials.load_tree(tree)
     translate.specials.correct_from_rom(rom)
@@ -308,6 +312,9 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     xs.install_helpers(tree, rom)
     srep["relinked_code"] = relink.install(rom, tree, lambda i: plan.song_name(i) and plan._defined("song", plan.song_name(i), i))
     srep["item_scripts"] = xi.install(rom, tree, plan, items)
+    from . import script_code
+    srep["wild_switches"] = script_code.hook_wild(tree)
+    srep["walking_scripts"] = xw.install(tree, plan, steps)
     srep["ghost_battle_hook"] = xs.hook_ghost_battle(rom, tree)
     srep["wild_level_hook"] = xs.hook_wild_level(rom, tree)
     from . import export_rules, hack_save_ids
