@@ -353,7 +353,7 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
     t = mv.read_text()
     k = t.index("sObjectEventSpritePalettes[] = {")
     end = t.index("    {NULL,", k)
-    mv.write_text(t[:end] + "\n".join(palregs) + "\n" + t[end:])
+    mv.write_text(_wide_palette_search(t[:end] + "\n".join(palregs) + "\n" + t[end:]))
     _rename_objects(used, renames)
     if outfits:
         cases = {}
@@ -374,6 +374,24 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
         rep["outfit_hook"] = _install_outfit_hook(tree, cases)
         rep["outfit_unmapped"] = sorted(v for v in outfits if v and v not in cases)
     return rep
+
+
+def _wide_palette_search(t: str) -> str:
+    """The expansion looks an object's palette up with an 8 bit counter: once a hack takes the list past 255 palettes the search
+    for a later one never ends and the game freezes. Counter, result and the "not found" value all get wider."""
+    t = t.replace("static u8 FindObjectEventPaletteIndexByTag(u16", "static u32 FindObjectEventPaletteIndexByTag(u16")
+    a = t.find("static u32 FindObjectEventPaletteIndexByTag(u16 tag)\n{")
+    if a < 0:
+        return t
+    b = t.index("\n}", a)
+    t = t[:a] + t[a:b].replace("    u8 i;", "    u32 i;").replace("return 0xFF;", "return 0xFFFF;") + t[b:]
+    t = re.sub(r"\bu(?:8|16) (\w+ = FindObjectEventPaletteIndexByTag\()", r"u32 \1", t)
+    out, last = [], 0
+    for m in re.finditer(r"u32 (\w+) = FindObjectEventPaletteIndexByTag\(", t):      # its test, further down in the same function
+        end = t.index("\n}", m.end())
+        out.append(t[last:m.end()] + re.sub(rf"\b({m[1]} [!=]= )0xFF\b", r"\g<1>0xFFFF", t[m.end():end]))
+        last = end
+    return "".join(out) + t[last:]
 
 
 def _rename_objects(used: dict[int, list[Path]], names: dict[int, str]) -> None:

@@ -176,3 +176,11 @@ def test_maps_the_expansion_names_differently_are_still_reached():
 def test_expandable_tutors_are_read():
     moves, learn = fd.read_tutors(rom("ghostgrey"))
     assert len(moves) == 35 and moves[5:8] == [7, 8, 9] and learn[1] and max(learn) > 300
+
+
+def test_more_than_255_object_palettes_can_be_searched():
+    from upc.export_newobjects import _wide_palette_search
+    t = _wide_palette_search((CACHE / "src/event_object_movement.c").read_text())
+    assert "u8 i = FindObjectEventPaletteIndexByTag" not in t and "u16 i = FindObjectEventPaletteIndexByTag" not in t
+    f = t[t.index("static u32 FindObjectEventPaletteIndexByTag(u16 tag)\n{"):]
+    assert "u32 i;" in f[:200] and "return 0xFFFF;" in f[:400]
