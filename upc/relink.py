@@ -1078,18 +1078,20 @@ class Linker:
         return False
 
     def data(self, o: int, need: list) -> dict:
-        size = self.text_size(o)
+        size, packed = self.text_size(o), 0
         text = bool(size)
         if not size:
             t = self.targets()
             i = bisect.bisect_right(t, o)
             size = (t[i] if i < len(t) else len(self.d)) - o
-            size = max(self.known.get(o, lz_size(self.d, o) or size), self.reach.get(o, 0))
+            packed = lz_size(self.d, o)
+            size = max(self.known.get(o, packed or size), self.reach.get(o, 0))
             if size > MAX_DATA and o not in self.known:
                 raise Refused(f"uses a table of unknown size at {ROM + o:#x}")
         syms: dict[int, str] = {}
         if not text and o not in self.known:
-            for p in range((o + 3) & ~3, o + size - 3, 4):
+            # a packed picture has no addresses in it, but now and then four of its bytes look like one (Unbound's 09FC4330)
+            for p in range((o + packed + 3) & ~3, o + size - 3, 4):
                 v = self._u32(p)
                 if not self.pointer_like(v):
                     continue

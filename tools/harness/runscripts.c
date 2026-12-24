@@ -31,7 +31,7 @@ static struct mLogger logger = { .log = onlog };
 
 /* TRACE=1 in the environment: step instruction by instruction, keep the deepest stack and the last jumps before a crash */
 static int trace, watching; static uint32_t watch, seen; /* with TRACE, WATCH=address reports every change of a word */
-static uint32_t low, lowpc, ring[64]; static int rp;
+static uint32_t low, lowpc, ring[512]; static int rp;
 static void frame(void)
 {
     if (!trace) { core->runFrame(core); return; }
@@ -39,11 +39,11 @@ static void frame(void)
     while (core->frameCounter(core) == f && !fatal) {
         uint32_t pc = cpu->gprs[15], sp = cpu->gprs[13];
         if (cpu->privilegeMode == MODE_SYSTEM && sp < low) { low = sp; lowpc = pc; }
-        if (pc - last > 8 && pc > 0x4000) ring[rp++ & 63] = pc;
+        if (pc - last > 8 && pc >= 0x08000000) ring[rp++ & 511] = pc;
         last = pc; core->step(core);
-        if (watch) { uint32_t v = core->busRead32(core, watch); if (v != seen) { if (watching) { printf("  %08x: %08x -> %08x at pc %08x lr %08x, jumps:", watch, seen, v, pc, cpu->gprs[14]); for (int i = 0; i < 64; i++) printf(" %x", ring[(rp + i) & 63]); puts(""); } seen = v; } watching = 1; }
+        if (watch) { uint32_t v = core->busRead32(core, watch); if (v != seen) { if (watching) { printf("  %08x: %08x -> %08x at pc %08x lr %08x, jumps:", watch, seen, v, pc, cpu->gprs[14]); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); } seen = v; } watching = 1; }
     }
-    if (fatal) { printf("  deepest stack %08x at pc %08x, jumps:", low, lowpc); for (int i = 0; i < 64; i++) printf(" %x", ring[(rp + i) & 63]); puts(""); }
+    if (fatal) { printf("  deepest stack %08x at pc %08x, jumps:", low, lowpc); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); }
 }
 
 static void shot(const char *n)

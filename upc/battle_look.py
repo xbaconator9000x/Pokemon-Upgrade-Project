@@ -91,7 +91,7 @@ def backgrounds(hack: bytes, map_text: str, tree: Path, dry_run: bool = False) -
         return ["battle backgrounds: could not be read, left as the expansion's"]
     k = t.index("const struct BattleEnvironment gBattleEnvironmentInfo")
     # a file of its own, read once: the Classic/Modern choice reads battle_environment.h twice
-    t = t[:k] + MARK + '\n#include "data/upc_battle_backgrounds.h"\n\n' + t[k:]
+    t = t[:k] + MARK + '\n#include "upc_battle_backgrounds.h"\n\n' + t[k:]
     scenes = 0
     for fr, em in SCENES.items():
         m, n = re.subn(rf"(#define MAP_BATTLE_SCENE_{fr}\s+)MAP_BATTLE_SCENE_NORMAL\b", rf"\g<1>MAP_BATTLE_SCENE_{em}", m)

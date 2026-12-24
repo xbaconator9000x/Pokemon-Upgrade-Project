@@ -548,12 +548,12 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
         tile_rep = export_tilesets(rom, tile_pairs, tree, [l for l, _ in tile_pairs], remap_behaviors=remap_behaviors)
     _t0.VALID_MAPS = None
     _text.KNOWN_NAMES = None
-    lost = _clones_without_target(tree)
-    if lost:
-        rep["stand_ins_without_a_person"] = lost
     gone = _drop_missing_localids(tree)
     if gone:
         rep["dropped_localids"] = gone
+    lost = _clones_without_target(tree)   # after the names: one that is gone has just become number 0
+    if lost:
+        rep["stand_ins_without_a_person"] = lost
     out = {k: (sorted(map(str, set(v))) if k.startswith("unmapped_") else v) for k, v in rep.items()}
     for k in list(out):
         if isinstance(out[k], list) and k not in ("unmapped",) and not k.startswith("unmapped_"):
