@@ -7,6 +7,7 @@ Pictures, colours and words come from the hack (see own_menus.py).
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 HEAD = r"""// The game's own summary screen: FireRed's (from pret/pokefirered), with the pictures and words this hack gave it.
 // Made by upc.own_summary. The expansion's own screen is still in pokemon_summary_screen.c; UPC_OWN_SUMMARY_SCREEN picks one.
@@ -302,12 +303,17 @@ def _pointer(rom: bytes, at: int) -> int:
 def category_icons(o) -> tuple[bytes, int, int] | None:
     """(three pictures of 24 by 16, where they stand in the window with the move's power), None when the hack shows none."""
     p = _pointer(o.hack, o.symbols["SpriteCB_MoveSelectionCursor"][0] - 0x08000000 + _ICON_HOOK)
-    if not 0 < p < len(o.hack) - 0x80 or o.hack[p:p + len(_ICON_CODE)] != _ICON_CODE:
+    # two rows of three tiles, `movs r2, #48; svc 11` each; the places in video memory and of the pictures are side by side behind the code
+    if not 0 < p < len(o.hack) - 0x90 or o.hack[p:p + 0x50].count(b"\x30\x22\x0b\xdf") != 2:
         return None
     at = o.symbols["sWindowTemplates_Moves"][0] - 0x08000000 + 8
     width, block = o.hack[at + 3], int.from_bytes(o.hack[at + 6:at + 8], "little")
-    tile = (int.from_bytes(o.hack[p + 0x60:p + 0x64], "little") - 0x06000000) // 32 - block
-    pics = _pointer(o.hack, p + 0x64)
+    word = lambda x: int.from_bytes(o.hack[x:x + 4], "little")
+    v = next((x for x in range(p + 0x48, p + 0x80, 4) if word(x) >> 16 in (0x0600, 0x0601)), None)
+    if v is None:
+        return None
+    tile = (word(v) - 0x06000000) // 32 - block
+    pics = next((word(x) - 0x08000000 for x in (v + 4, v - 4) if 0x08000000 < word(x) < 0x08000000 + len(o.hack) and not word(x) & 3), 0)
     if tile < 0 or not width or not 0 < pics <= len(o.hack) - 576:
         return None
     return o.hack[pics:pics + 576], tile % width * 8, tile // width * 8
@@ -385,3 +391,102 @@ def moved(o) -> bool:
             if b != h and b[1] == h[1] and b[1] >> 5 == 1:      # the same mov, cmp, add or sub with another number
                 n += 1
     return n > 0
+
+
+# ---- letters for the genes on the skills page, and the page of base stats, effort and genes (CFRU hacks) ----
+def iv_letters(o) -> tuple[bytes, list[tuple[int, int]], tuple | None] | None:
+    """(16 pictures of 16 by 8, one for every two points; where each stat's goes in the right pane; the hack's flags and variable that show them)."""
+    a = 0x137BF0
+    if o.hack[a:a + 4] != b"\x00\x49\x08\x47":
+        return None
+    p = _pointer(o.hack, a + 4) & ~1
+    if not 0 < p < len(o.hack) - 0x200 or b"\x27\x21" not in o.hack[p:p + 0x50]:
+        return None
+    pics, places, x = None, [], None
+    for i in range(p, p + 0x190, 2):
+        h = int.from_bytes(o.hack[i:i + 2], "little")
+        if h == 0x2003 and o.hack[i + 3] == 0x49:
+            pics = _pointer(o.hack, (i + 6 & ~3) + 4 * o.hack[i + 2])
+        if h == 0x9202 and o.hack[i - 1] == 0x22:            # movs r2, #x; str r2, [sp, #8]   movs r1, #y; str r1, [sp, #12]
+            places.append((o.hack[i - 2], o.hack[i + 2]))
+    if pics is None or not 0 < pics < len(o.hack) - 1024 or len(places) != 6:
+        return None
+    # Unbound asks first: a routine that looks at two flags and a variable (which must be 1)
+    when = None
+    if o.hack[p + 0xD] >> 3 == 0x1E and o.hack[p + 0xF] >> 3 == 0x1F:
+        hi, lo = (int.from_bytes(o.hack[p + 0xC + k:p + 0xE + k], "little") & 0x7FF for k in (0, 2))
+        q = p + 0x10 + ((hi << 12 | lo << 1) - (1 << 23 if hi & 0x400 else 0))
+        word = lambda x: int.from_bytes(o.hack[x:x + 4], "little")
+        flags = [w for w in (word(q + 0x2C), word(q + 0x34)) if 0 < w < 0x4000]
+        when = (flags, word(q + 0x3C) if 0x4000 <= word(q + 0x3C) < 0x6000 else None)
+    return o.hack[pics:pics + 1024], places, when
+
+
+def ev_page(o) -> dict | None:
+    """The page's words are followed by its map and its tiles, with the colours in between."""
+    from .own_menus import decode
+    from .resolve_strings import _bytes_at
+    head = bytes.fromhex("bccdfc131ebfd0fc1336c3d0ff")           # BS{CLEAR_TO 30}EV{CLEAR_TO 54}IV
+    at = o.hack.find(head)
+    if at < 0:
+        return None
+    from .battle_look import lz77_length
+    found = {}
+    for a in range(at & ~3, at + 0x1000, 4):
+        if o.hack[a] == 0x10 and (size := int.from_bytes(o.hack[a + 1:a + 4], "little")) in (0x800, 0x1600) and size not in found:
+            try:
+                found[size] = o.hack[a:a + lz77_length(o.hack, a)]
+                if size == 0x1600:
+                    pal = o.hack[a - 0x5C:a - 0x3C]
+            except (ValueError, IndexError):
+                pass
+    if set(found) != {0x800, 0x1600} or any(b & 0x80 for b in pal[1::2]):
+        return None
+    texts, a = [], at
+    while a < at + 0x500:
+        b = _bytes_at(o.hack, a)
+        if b:
+            texts.append((decode(b) or "").strip())
+        a += len(b or b"x")
+    pick = lambda start, default: next((x for x in texts if x.startswith(start)), default)
+    return {"map": found[0x800], "tiles": found[0x1600], "pal": pal,
+            "words": {"OPEN": pick("{DPAD_LEFTRIGHT}PAGE {A_BUTTON}", "{DPAD_LEFTRIGHT}Page {A_BUTTON}EV-IV"),
+                      "TOTAL": pick("TOTAL:", "TOTAL:"), "HAPPINESS": pick("Happiness:", "Happiness:") + " ", "NO_EVOLUTION": pick("No evolution", "No evolution."),
+                      "MANY": pick("Evolves in various", "Evolves in various ways."), "LEVEL": pick("Evolves at Lv", "Evolves at Lv") + " ", "ITEM": pick("Evolves by using a", "Evolves by using a") + " "}}
+
+
+def extras(o, t: str, tree: Path) -> tuple[str, dict[str, bytes]]:
+    """Both of them put into the converted screen; the files go beside its other pictures."""
+    files: dict[str, bytes] = {}
+    letters, page = iv_letters(o), ev_page(o)
+    if letters:
+        raw, places, when = letters
+        ask = ""
+        if when:
+            from .export_rules import flag_const
+            tests = [f"FlagGet({flag_const(tree, f)})" for f in when[0]] + ([f"VarGet({when[1]:#x}) == 1"] if when[1] else [])
+            ask = f"    if (!({' || '.join(tests)}))\n        return;\n" if tests else ""
+        files["iv_letters.4bpp"] = raw
+        rows = ", ".join(f"{{MON_DATA_{s}_IV, {x}, {y}}}" for s, (x, y) in zip(("HP", "ATK", "DEF", "SPATK", "SPDEF", "SPEED"), places))
+        t = t.replace("static void PokeSum_PrintAbilityDataOrMoveTypes(void)\n{", "// a letter for each stat's genes\n"
+                      'static void OwnIvLetters(void)\n{\n    static const u32 letters[] = INCBIN_U32("@DIR@/iv_letters.4bpp");\n'
+                      f"    static const u8 places[][3] = {{ {rows} }};\n\n{ask}    for (u32 i = 0; i < ARRAY_COUNT(places); i++)\n"
+                      "        BlitBitmapToWindow(sMonSummaryScreen->windowIds[POKESUM_WIN_RIGHT_PANE], (const u8 *)letters + 64 * (GetMonData(&sMonSummaryScreen->currentMon, places[i][0]) / 2),\n"
+                      "                           places[i][1], places[i][2], 16, 8);\n}\n\nstatic void PokeSum_PrintAbilityDataOrMoveTypes(void)\n{", 1)
+        t = _in(t, "PokeSum_PrintAbilityDataOrMoveTypes", [("    case OWN_PAGE_SKILLS:\n", "    case OWN_PAGE_SKILLS:\n        OwnIvLetters();\n")])
+    if page:
+        files |= {"ev_page.4bpp.lz": page["tiles"], "ev_page.bin.lz": page["map"], "ev_page.gbapal": page["pal"], "ev_page_text.gbapal": o.hack[0x471DEC:0x471E0C]}
+        src = (Path(__file__).parent / "summary_ev_page.c.txt").read_text()
+        for k, w in page["words"].items():
+            src = src.replace(f"@{k}@", w)
+        t = _in(t, "Task_InputHandler_Info", [("                else if (sMonSummaryScreen->curPageIndex == OWN_PAGE_MOVES)\n", "                else if (sMonSummaryScreen->curPageIndex == OWN_PAGE_SKILLS && sOwnMode != SUMMARY_MODE_SELECT_MOVE)\n                {\n"
+                "                    PlaySE(SE_SELECT);\n                    EvPage_FromSummary();\n                    sMonSummaryScreen->state3270 = OWN_STATE_ATEXIT_FADEOUT;\n                }\n"
+                "                else if (sMonSummaryScreen->curPageIndex == OWN_PAGE_MOVES)\n")])
+        t, n = re.subn(r"(PokeSum_PrintPageName\(gText_PokeSum_PageName_PokemonSkills\);\n\s+PokeSum_PrintControlsString\()gText_PokeSum_Controls_Page\)", lambda m: f'{m[1]}COMPOUND_STRING("{page["words"]["OPEN"]}"))', t)
+        t = t.replace("static void Task_InputHandler_Info(u8 taskId)\n{", "static EWRAM_DATA void *sOwnMons = NULL;\nstatic EWRAM_DATA MainCallback sOwnCallback = NULL;\nstatic EWRAM_DATA u16 sOwnNewMove = 0;\nstatic EWRAM_DATA u8 sOwnMode = 0;\n"
+                      "static EWRAM_DATA u8 sOwnLast = 0;\nstatic EWRAM_DATA bool8 sOwnBox = FALSE;\nstatic void EvPage_FromSummary(void);\n\nstatic void Task_InputHandler_Info(u8 taskId)\n{", 1)
+        t = t.replace("    OwnShowSummaryScreen(mons, monIndex, maxMonIndex, callback, own);", "    sOwnMode = mode;\n    sOwnMons = mons;\n    sOwnLast = maxMonIndex;\n    sOwnCallback = callback;\n"
+                      "    sOwnNewMove = newMove;\n    sOwnBox = boxed;\n    OwnShowSummaryScreen(mons, monIndex, maxMonIndex, callback, own);", 1)
+        t = t.replace('#include "data/upc_own_summary_text.h"\n', '#include "item.h"\n#include "constants/rgb.h"\n#include "data/upc_own_summary_text.h"\n', 1)
+        t = t.rstrip("\n") + "\n" + src
+    return t, files

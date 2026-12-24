@@ -401,6 +401,19 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"engine: {q_}")
     for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
+    if look != "expansion":
+        from . import own_opening, own_start_menu, party_grid
+        hers = own_menus.Original(hack, base, Path(a.map))
+        if hers.usable():
+            for q_ in own_opening.apply(hers, Path(a.tree), a.dry_run):
+                print(f"start up: {q_}")
+            if own_screens:
+                for step in (own_start_menu.apply, party_grid.apply):
+                    try:
+                        if q_ := step(hers, Path(a.tree), a.dry_run):
+                            print(f"menus: {q_}")
+                    except (ValueError, OSError) as e:
+                        print(f"menus: left as the expansion's: {e}")
     for q_ in resolve.resolve_ash_obedience(Path(a.tree), hack, a.dry_run):
         print(f"engine: {q_}")
     if "ASH_BOX_SKIP" in (getattr(a, "keep", None) or ()):  # opt-in: the port keeps the hack's variables out of the boxes

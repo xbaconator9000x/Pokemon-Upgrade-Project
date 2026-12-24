@@ -73,7 +73,7 @@ def _is_code(v: int) -> bool:
 
 def _is_text(rom: bytes, v: int) -> bool:
     b = _bytes_at(rom, v - 0x08000000) if 0x08000000 < v < 0x08000000 + len(rom) else None
-    if not b or not 1 < len(b) < 200:
+    if not b or not 1 < len(b) < 600:          # a page of the introduction is about 300
         return False
     s, bad = text.to_source(b)
     return not bad and sum(c.isascii() or c in "éÉ’…" for c in s) >= 0.9 * len(s)        # code read as text is mostly kana and accents

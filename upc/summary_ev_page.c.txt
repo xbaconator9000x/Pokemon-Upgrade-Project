@@ -1,0 +1,224 @@
+
+// ---- the hack's page of base stats, effort and genes, opened with A on the skills page ----
+struct EvPage
+{
+    struct Pokemon mon;
+    u8 picture;
+    u16 tilemap[BG_SCREEN_SIZE / 2];
+};
+
+static EWRAM_DATA struct EvPage *sEvPage = NULL;
+
+static const u32 sEvPage_Gfx[] = INCBIN_U32("@DIR@/ev_page.4bpp.lz");
+static const u32 sEvPage_Map[] = INCBIN_U32("@DIR@/ev_page.bin.lz");
+static const u16 sEvPage_Pal[] = INCBIN_U16("@DIR@/ev_page.gbapal");
+static const u16 sEvPageText_Pal[] = INCBIN_U16("@DIR@/ev_page_text.gbapal");
+
+static const struct BgTemplate sEvPageBgs[] =
+{
+    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 22, .priority = 0 },
+    { .bg = 1, .charBaseIndex = 2, .mapBaseIndex = 19, .priority = 1 },
+};
+
+static const struct WindowTemplate sEvPageWindows[] =
+{
+    { .bg = 0, .tilemapLeft = 0, .tilemapTop = 0, .width = 30, .height = 20, .paletteNum = 15, .baseBlock = 1 },
+    DUMMY_WIN_TEMPLATE
+};
+
+static void EvPage_Print(u32 font, s32 x, s32 y, const u8 *color, const u8 *text)
+{
+    AddTextPrinterParameterized3(0, font, x, y, color, TEXT_SKIP_DRAW, text);
+}
+
+static void EvPage_Number(s32 right, s32 y, const u8 *color, u32 n)
+{
+    u8 text[8];
+
+    ConvertIntToDecimalStringN(text, n, STR_CONV_MODE_LEFT_ALIGN, 4);
+    EvPage_Print(FONT_NORMAL, right - GetStringWidth(FONT_NORMAL, text, 0), y, color, text);
+}
+
+static void EvPage_Evolution(u8 *dest, enum Species species)
+{
+    const struct Evolution *evolutions = GetSpeciesEvolutions(species);
+
+    if (evolutions == NULL || evolutions[0].method == EVOLUTIONS_END)
+        StringCopy(dest, COMPOUND_STRING("@NO_EVOLUTION@"));
+    else if (evolutions[1].method != EVOLUTIONS_END)
+        StringCopy(dest, COMPOUND_STRING("@MANY@"));
+    else if (evolutions[0].method == EVO_LEVEL && evolutions[0].param != 0)
+    {
+        ConvertIntToDecimalStringN(StringCopy(dest, COMPOUND_STRING("@LEVEL@")), evolutions[0].param, STR_CONV_MODE_LEFT_ALIGN, 3);
+        StringAppend(dest, COMPOUND_STRING("."));
+    }
+    else if (evolutions[0].method == EVO_ITEM)
+    {
+        CopyItemName(evolutions[0].param, StringCopy(dest, COMPOUND_STRING("@ITEM@")));
+        StringAppend(dest, COMPOUND_STRING("."));
+    }
+    else
+        StringCopy(dest, COMPOUND_STRING("@MANY@"));
+}
+
+static void EvPage_Draw(void)
+{
+    static const u8 dark[] = { 0, 2, 3 }, red[] = { 0, 4, 3 }, blue[] = { 0, 8, 3 };
+    static const u8 stats[][3] = { { MON_DATA_HP_EV, MON_DATA_HP_IV, STAT_HP }, { MON_DATA_ATK_EV, MON_DATA_ATK_IV, STAT_ATK }, { MON_DATA_DEF_EV, MON_DATA_DEF_IV, STAT_DEF },
+                                   { MON_DATA_SPATK_EV, MON_DATA_SPATK_IV, STAT_SPATK }, { MON_DATA_SPDEF_EV, MON_DATA_SPDEF_IV, STAT_SPDEF }, { MON_DATA_SPEED_EV, MON_DATA_SPEED_IV, STAT_SPEED } };
+    struct Pokemon *mon = &sEvPage->mon;
+    enum Species species = GetMonData(mon, MON_DATA_SPECIES);
+    const struct NatureInfo *nature = &gNaturesInfo[GetNature(mon)];
+    u32 base = 0, effort = 0;
+    u8 text[80], *end;
+
+    if (sEvPage->picture != SPRITE_NONE)
+        FreeAndDestroyMonPicSprite(sEvPage->picture);
+    sEvPage->picture = CreateMonPicSprite(species, IsMonShiny(mon), GetMonData(mon, MON_DATA_PERSONALITY), TRUE, 190, 80, 0, species);
+    FillWindowPixelBuffer(0, PIXEL_FILL(0));
+    // (the title and the keys are part of the picture)
+    if (!sOwnBox)
+    {
+        end = ConvertIntToDecimalStringN(text, sLastViewedMonIndex + 1, STR_CONV_MODE_LEFT_ALIGN, 2);
+        *end++ = CHAR_SLASH;
+        ConvertIntToDecimalStringN(end, sOwnLast + 1, STR_CONV_MODE_LEFT_ALIGN, 2);
+        EvPage_Print(FONT_NORMAL, 19, 17, dark, text);
+    }
+    EvPage_Print(FONT_NORMAL, 72, 17, dark, COMPOUND_STRING("BS"));
+    EvPage_Print(FONT_NORMAL, 98, 17, dark, COMPOUND_STRING("EV"));
+    EvPage_Print(FONT_NORMAL, 122, 17, dark, COMPOUND_STRING("IV"));
+    GetMonData(mon, MON_DATA_NICKNAME, text);
+    EvPage_Print(FONT_NORMAL, 154, 17, dark, text);
+    for (u32 i = 0; i < ARRAY_COUNT(stats); i++)
+    {
+        u32 stat = stats[i][2], ev = GetMonData(mon, stats[i][0]), bs = GetSpeciesBaseStat(species, stat);
+        const u8 *color = nature->statUp == nature->statDown || stat == STAT_HP ? dark : nature->statUp == stat ? red : nature->statDown == stat ? blue : dark;
+
+        base += bs;
+        effort += ev;
+        EvPage_Number(85, 35 + 14 * i, color, bs);
+        EvPage_Number(110, 35 + 14 * i, color, ev);
+        EvPage_Number(134, 35 + 14 * i, color, GetMonData(mon, stats[i][1]));
+    }
+    EvPage_Print(FONT_NORMAL, 24, 123, dark, COMPOUND_STRING("@TOTAL@"));
+    EvPage_Number(85, 123, dark, base);
+    EvPage_Number(110, 123, dark, effort);
+    end = ConvertIntToDecimalStringN(StringCopy(text, COMPOUND_STRING("@HAPPINESS@")), GetMonData(mon, MON_DATA_FRIENDSHIP), STR_CONV_MODE_LEFT_ALIGN, 3);
+    ConvertIntToDecimalStringN(StringCopy(end, COMPOUND_STRING(" Lv")), GetMonData(mon, MON_DATA_LEVEL), STR_CONV_MODE_LEFT_ALIGN, 3);
+    EvPage_Print(FONT_SMALL, 120, 125, dark, text);
+    EvPage_Evolution(text, species);
+    EvPage_Print(FONT_SMALL, 14, 139, dark, text);
+    PutWindowTilemap(0);
+    CopyWindowToVram(0, COPYWIN_FULL);
+}
+
+static void EvPage_CB2(void)
+{
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
+}
+
+static void EvPage_VBlank(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+static void EvPage_BackToSummary(void)
+{
+    UpcOwnSummaryScreen_Show(sOwnMode, sOwnMons, sLastViewedMonIndex, sOwnLast, sOwnCallback, sOwnNewMove);
+}
+
+static void Task_EvPage_Leave(u8 taskId)
+{
+    if (gPaletteFade.active)
+        return;
+    DestroyTask(taskId);
+    FreeAllWindowBuffers();
+    FreeAndDestroyMonPicSprite(sEvPage->picture);
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    FREE_AND_SET_NULL(sEvPage);
+    SetMainCallback2(EvPage_BackToSummary);
+}
+
+static void Task_EvPage_Input(u8 taskId)
+{
+    if (gPaletteFade.active)
+        return;
+    if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_LEFT | DPAD_RIGHT))
+    {
+        PlaySE(SE_SELECT);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].func = Task_EvPage_Leave;
+    }
+    else if (JOY_NEW(DPAD_UP | DPAD_DOWN) && !sOwnBox && !gMain.inBattle)
+    {
+        struct Pokemon *mons = sOwnMons;
+        s32 i = sLastViewedMonIndex, step = JOY_NEW(DPAD_UP) ? -1 : 1;
+
+        do
+            i += step;
+        while (i >= 0 && i <= sOwnLast && (GetMonData(&mons[i], MON_DATA_SPECIES) == SPECIES_NONE || GetMonData(&mons[i], MON_DATA_IS_EGG)));
+        if (i < 0 || i > sOwnLast)
+            return;
+        sLastViewedMonIndex = i;
+        sEvPage->mon = mons[i];
+        PlaySE(SE_SELECT);
+        EvPage_Draw();
+    }
+}
+
+static void EvPage_Init(void)
+{
+    SetVBlankCallback(NULL);
+    SetHBlankCallback(NULL);
+    SetGpuReg(REG_OFFSET_DISPCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
+    ResetVramOamAndBgCntRegs();
+    ScanlineEffect_Stop();
+    ResetTasks();
+    ResetSpriteData();
+    ResetPaletteFade();
+    FreeAllSpritePalettes();
+    ResetAllPicSprites();
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sEvPageBgs, ARRAY_COUNT(sEvPageBgs));
+    SetBgTilemapBuffer(1, sEvPage->tilemap);
+    for (u32 i = 0; i < 2; i++)
+    {
+        ChangeBgX(i, 0, BG_COORD_SET);
+        ChangeBgY(i, 0, BG_COORD_SET);
+    }
+    InitWindows(sEvPageWindows);
+    DeactivateAllTextPrinters();
+    DecompressDataWithHeaderVram(sEvPage_Gfx, (void *)BG_CHAR_ADDR(2));
+    DecompressDataWithHeaderWram(sEvPage_Map, sEvPage->tilemap);
+    CopyBgTilemapBufferToVram(1);
+    LoadPalette(sEvPage_Pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+    LoadPalette(sEvPageText_Pal, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+    EvPage_Draw();
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+    ShowBg(0);
+    ShowBg(1);
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+    SetVBlankCallback(EvPage_VBlank);
+    CreateTask(Task_EvPage_Input, 0);
+    SetMainCallback2(EvPage_CB2);
+}
+
+// the summary closes and this page opens in the place of what would come after it
+static void EvPage_FromSummary(void)
+{
+    sEvPage = AllocZeroed(sizeof(*sEvPage));
+    if (sEvPage == NULL)
+        return;
+    sEvPage->mon = sMonSummaryScreen->currentMon;
+    sEvPage->picture = SPRITE_NONE;
+    sMonSummaryScreen->savedCallback = EvPage_Init;
+}

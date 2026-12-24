@@ -101,3 +101,31 @@ def apply(o, tree: Path, dry_run: bool = False) -> str | None:
         f.write_text(t)
     people = {w for _, b, _ in new["texts"] for w in b.split("\\n") if w.strip()}
     return f"credits: the hack's own, {len(people)} names" + (", with its own places" if new["scenes"] != was["scenes"] else "")
+
+
+ENGINE = "Pokémon Upgrade Project"
+
+
+def engine(tree: Path, dry_run: bool = False) -> bool:
+    """One page more, naming those whose engine the game now runs on. It stands in for their picture at start-up, which no hack has."""
+    f = Path(tree) / FILE
+    if not f.exists() or ENGINE in (t := f.read_text()):
+        return False
+    m = re.search(r"static const struct CreditsTextHeader sCreditsTexts\[\] = \{\n(.*?)^\};", t, re.S | re.M)
+    s = re.search(r"static const struct CreditsScrcmd sCreditsScript\[\] = \{\n(.*?)^\};", t, re.S | re.M)
+    if not m or not s:
+        return False
+    pages = [r for r in re.finditer(r"^    (?:CREDITS_PRINT\(\w+, (\d+)\)|\{ 0, \d+, (\d+) \}),\n", s[1], re.M) if int(r[1] or r[2]) >= 120]
+    if not pages:
+        return False
+    if not m[1].rstrip().endswith(","):
+        t = t[:m.start(1) + len(m[1].rstrip())] + "," + t[m.start(1) + len(m[1].rstrip()):]
+        m = re.search(r"static const struct CreditsTextHeader sCreditsTexts\[\] = \{\n(.*?)^\};", t, re.S | re.M)
+    row = f"    {{ 0, {m[1].count(chr(10))}, {pages[-1][1] or pages[-1][2]} }},\n"
+    page = f'    {{ COMPOUND_STRING("\\n{ENGINE}\\n\\n\\n\\n\\n"), COMPOUND_STRING("\\n\\npokeemerald-expansion\\nby RHH and pret\\n\\n\\n"), FALSE }},\n'
+    t = t[:m.end(1)] + page + t[m.end(1):]                    # the texts come after the script
+    at = s.start(1) + pages[-1].end()
+    t = t[:at] + row + t[at:]
+    if not dry_run:
+        f.write_text(t)
+    return True

@@ -1,0 +1,494 @@
+// Made by upc.own_start_menu: this hack's own START menu, a page of buttons two wide. The expansion's is still used in the Safari Zone,
+// on link and in the Battle Frontier. Pictures, words and places on the screen are the hack's.
+#include "global.h"
+#include "bg.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "event_object_lock.h"
+#include "event_object_movement.h"
+#include "field_player_avatar.h"
+#include "field_screen_effect.h"
+#include "field_specials.h"
+#include "field_weather.h"
+#include "gpu_regs.h"
+#include "main.h"
+#include "malloc.h"
+#include "menu.h"
+#include "option_menu.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
+#include "item_menu.h"
+#include "pokedex.h"
+#include "region_map.h"
+#include "scanline_effect.h"
+#include "script.h"
+#include "sound.h"
+#include "sprite.h"
+#include "string_util.h"
+#include "task.h"
+#include "text.h"
+#include "text_window.h"
+#include "trainer_card.h"
+#include "window.h"
+#include "constants/event_objects.h"
+#include "constants/game_stat.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
+#include "upc_start_menu_grid.h"
+
+#define SHOWN 6
+#define TAG_BUTTON 0x5100
+#define TAG_CLOSE  0x5101
+#define TAG_BAR    0x5102
+#define TAG_ICON   0x5110
+#define CURSOR_CLOSED 0xFF
+
+struct GridItem
+{
+    const u8 *name;
+    u16 flag;          // shown when it is set; 0: always
+    const u32 *icon;
+    const u16 *pal;
+    void (*open)(void);
+};
+
+struct GridMenu
+{
+    u8 cursor;         // which of the six on the screen
+    u8 scroll;         // rows gone past the top
+    u8 count;
+    u8 visible;
+    u8 items[8];
+    u8 iconSprites[SHOWN];
+    void (*open)(void);
+    u16 tilemap[BG_SCREEN_SIZE / 2];
+};
+
+static EWRAM_DATA struct GridMenu *sGrid = NULL;
+static EWRAM_DATA u8 sGridCursor = 0;
+static EWRAM_DATA u8 sGridScroll = 0;
+
+extern const u8 UpcEventScript_SaveFromMenu[];
+
+static void Task_GridInput(u8 taskId);
+static void Task_GridLeave(u8 taskId);
+static void SpriteCB_GridButton(struct Sprite *sprite);
+static void SpriteCB_GridIcon(struct Sprite *sprite);
+static void SpriteCB_GridBar(struct Sprite *sprite);
+
+static const u32 sGridBg_Gfx[] = INCBIN_U32("@DIR@/bg.4bpp.lz");
+static const u32 sGridBg_Map[] = INCBIN_U32("@DIR@/bg.bin.lz");
+static const u16 sGridBg_Pal[] = INCBIN_U16("@DIR@/bg.gbapal");
+static const u16 sGridText_Pal[] = INCBIN_U16("@DIR@/text.gbapal");
+static const u32 sGridButton_Gfx[] = INCBIN_U32("@DIR@/button.4bpp");
+static const u16 sGridButton_Pal[] = INCBIN_U16("@DIR@/button.gbapal");
+static const u32 sGridClose_Gfx[] = INCBIN_U32("@DIR@/close.4bpp");
+static const u16 sGridClose_Pal[] = INCBIN_U16("@DIR@/close.gbapal");
+static const u32 sGridBar_Gfx[] = INCBIN_U32("@DIR@/bar.4bpp");
+static const u16 sGridBar_Pal[] = INCBIN_U16("@DIR@/bar.gbapal");
+@ICONS@
+static void OpenDex(void)
+{
+    IncrementGameStat(GAME_STAT_CHECKED_POKEDEX);
+    SetMainCallback2(CB2_OpenPokedex);
+}
+
+static void OpenParty(void)
+{
+    SetMainCallback2(CB2_PartyMenuFromStartMenu);
+}
+
+static void OpenBag(void)
+{
+    SetMainCallback2(CB2_BagMenuFromStartMenu);
+}
+
+static void OpenCard(void)
+{
+    ShowPlayerTrainerCard(CB2_ReturnToFieldWithOpenMenu);
+}
+
+static void OpenOptions(void)
+{
+    gMain.savedCallback = CB2_ReturnToFieldWithOpenMenu;
+    SetMainCallback2(CB2_InitOptionMenu);
+}
+
+static void Task_GridSave(u8 taskId)
+{
+    if (IsWeatherNotFadingIn())
+    {
+        DestroyTask(taskId);
+        ScriptContext_SetupScript(UpcEventScript_SaveFromMenu);
+    }
+}
+
+static void FieldCB_GridSave(void)
+{
+    LockPlayerFieldControls();
+    FadeInFromBlack();
+    CreateTask(Task_GridSave, 10);
+}
+
+static void OpenSave(void)
+{
+    gFieldCallback = FieldCB_GridSave;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void BackToField(void)
+{
+    gFieldCallback = FieldCB_ReturnToFieldNoScript;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static const struct GridItem sGridItems[] =
+{
+@ITEMS@};
+
+static const struct BgTemplate sGridBgs[] =
+{
+    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 31, .priority = 0 },
+    { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 28, .priority = 3 },
+};
+
+static const struct WindowTemplate sGridWindows[] =
+{
+    { .bg = 0, .tilemapLeft = 0, .tilemapTop = 4, .width = 30, .height = 12, .paletteNum = 14, .baseBlock = 0x7b },
+    { .bg = 0, .tilemapLeft = 0, .tilemapTop = 16, .width = 30, .height = 4, .paletteNum = 14, .baseBlock = 0x1e4 },
+    DUMMY_WIN_TEMPLATE
+};
+
+static const u8 sGridTextColor[] = { 0, 1, 2 };
+
+static const struct OamData sOam_64x64 = { .objMode = ST_OAM_OBJ_BLEND, .shape = SPRITE_SHAPE(64x64), .size = SPRITE_SIZE(64x64), .priority = 1 };
+static const struct OamData sOam_32x32 = { .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32), .priority = 1 };
+static const struct OamData sOam_16x16 = { .shape = SPRITE_SHAPE(16x16), .size = SPRITE_SIZE(16x16), .priority = 1 };
+
+static const union AnimCmd sAnim_Left0[] = { ANIMCMD_FRAME(0, 4), ANIMCMD_END };
+static const union AnimCmd sAnim_Left1[] = { ANIMCMD_FRAME(128, 4), ANIMCMD_END };
+static const union AnimCmd sAnim_Right0[] = { ANIMCMD_FRAME(64, 4), ANIMCMD_END };
+static const union AnimCmd sAnim_Right1[] = { ANIMCMD_FRAME(192, 4), ANIMCMD_END };
+static const union AnimCmd sAnim_Icon1[] = { ANIMCMD_FRAME(16, 4), ANIMCMD_END };
+static const union AnimCmd sAnim_Close1[] = { ANIMCMD_FRAME(4, 4), ANIMCMD_END };
+static const union AnimCmd *const sAnims_Left[] = { sAnim_Left0, sAnim_Left1 };
+static const union AnimCmd *const sAnims_Right[] = { sAnim_Right0, sAnim_Right1 };
+static const union AnimCmd *const sAnims_Icon[] = { sAnim_Left0, sAnim_Icon1 };
+static const union AnimCmd *const sAnims_Close[] = { sAnim_Left0, sAnim_Close1 };
+
+static u32 ButtonAt(u32 id, const struct OamData *oam, const union AnimCmd *const *anims, u32 tag, s32 x, s32 y, SpriteCallback callback, s32 index)
+{
+    struct SpriteTemplate t = { .tileTag = tag, .paletteTag = tag, .oam = oam, .anims = anims, .images = NULL, .affineAnims = gDummySpriteAffineAnimTable, .callback = callback };
+    u32 spriteId = CreateSprite(&t, x, y, id);
+
+    gSprites[spriteId].data[0] = index;
+    return spriteId;
+}
+
+static void CB2_Grid(void)
+{
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    DoScheduledBgTilemapCopiesToVram();
+    UpdatePaletteFade();
+}
+
+static void VBlankCB_Grid(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+static u32 Rows(void)
+{
+    return (sGrid->count + 1) / 2;
+}
+
+static void SetVisible(void)
+{
+    sGrid->visible = min(SHOWN, sGrid->count - 2 * sGrid->scroll);
+}
+
+static void SpriteCB_GridButton(struct Sprite *sprite)
+{
+    s32 cursor = sGrid->cursor == CURSOR_CLOSED ? CURSOR_CLOSED : sGrid->cursor;
+
+    sprite->invisible = sprite->data[0] != CURSOR_CLOSED && sprite->data[0] >= sGrid->visible;
+    StartSpriteAnimIfDifferent(sprite, sprite->data[0] == cursor);
+}
+
+// the chosen button's picture goes up and down by three
+static void SpriteCB_GridIcon(struct Sprite *sprite)
+{
+    if (sprite->data[0] != sGrid->cursor)
+    {
+        sprite->y = sprite->data[2];
+        StartSpriteAnimIfDifferent(sprite, 0);
+        return;
+    }
+    StartSpriteAnimIfDifferent(sprite, 1);
+    if (sprite->data[4]++ % 5 == 0)
+    {
+        if (sprite->data[1] == 0)
+            sprite->data[3] = 1;
+        else if (sprite->data[1] == 3)
+            sprite->data[3] = -1;
+        sprite->data[1] += sprite->data[3];
+        sprite->y = sprite->data[2] + sprite->data[1];
+    }
+}
+
+static void SpriteCB_GridBar(struct Sprite *sprite)
+{
+    s32 below = Rows() - 3;
+
+    if (below <= 0)
+        sprite->invisible = TRUE;
+    else
+        sprite->y = 48 + 62 / below * sGrid->scroll + (sGrid->scroll == below ? 62 % below : 0);
+}
+
+static void PutIcons(void)
+{
+    for (u32 i = 0; i < sGrid->visible; i++)
+    {
+        const struct GridItem *item = &sGridItems[sGrid->items[2 * sGrid->scroll + i]];
+        struct SpriteSheet sheet = { item->icon, 0x400, TAG_ICON + i };
+        struct SpritePalette pal = { item->pal, TAG_ICON + i };
+        s32 y = 38 + 38 * (i / 2);
+        u32 spriteId;
+
+        LoadSpriteSheet(&sheet);
+        LoadSpritePalette(&pal);
+        spriteId = ButtonAt(0, &sOam_32x32, sAnims_Icon, TAG_ICON + i, 23 + 114 * (i % 2), y, SpriteCB_GridIcon, i);
+        gSprites[spriteId].data[1] = 3;
+        gSprites[spriteId].data[2] = y;
+        gSprites[spriteId].data[3] = -1;
+        sGrid->iconSprites[i] = spriteId;
+    }
+}
+
+static void PutNames(void)
+{
+    FillWindowPixelBuffer(0, PIXEL_FILL(0));
+    for (u32 i = 0; i < sGrid->visible; i++)
+        AddTextPrinterParameterized3(0, FONT_NORMAL, i % 2 ? 158 : 42, 1 + 38 * (i / 2), sGridTextColor, TEXT_SKIP_DRAW, sGridItems[sGrid->items[2 * sGrid->scroll + i]].name);
+    PutWindowTilemap(0);
+    CopyWindowToVram(0, COPYWIN_FULL);
+}
+
+static void Scroll(s32 by)
+{
+    for (u32 i = 0; i < sGrid->visible; i++)
+    {
+        DestroySprite(&gSprites[sGrid->iconSprites[i]]);
+        FreeSpriteTilesByTag(TAG_ICON + i);
+        FreeSpritePaletteByTag(TAG_ICON + i);
+    }
+    sGrid->scroll += by;
+    SetVisible();
+    PutIcons();
+    PutNames();
+}
+
+static void CB2_InitGrid(void)
+{
+    static const struct SpriteSheet sheets[] = { { sGridButton_Gfx, 0x2000, TAG_BUTTON }, { sGridClose_Gfx, 0x100, TAG_CLOSE }, { sGridBar_Gfx, 0x200, TAG_BAR } };
+    static const struct SpritePalette pals[] = { { sGridButton_Pal, TAG_BUTTON }, { sGridClose_Pal, TAG_CLOSE }, { sGridBar_Pal, TAG_BAR } };
+    u32 i;
+
+    switch (gMain.state)
+    {
+    case 0:
+        SetVBlankCallback(NULL);
+        SetHBlankCallback(NULL);
+        SetGpuReg(REG_OFFSET_DISPCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_MOSAIC, 0);
+        SetGpuReg(REG_OFFSET_WININ, 0);
+        SetGpuReg(REG_OFFSET_WINOUT, 0);
+        ResetVramOamAndBgCntRegs();
+        ScanlineEffect_Stop();
+        ResetTasks();
+        ResetSpriteData();
+        ResetPaletteFade();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 0;
+        sGrid = AllocZeroed(sizeof(*sGrid));
+        gMain.state++;
+        break;
+    case 1:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sGridBgs, ARRAY_COUNT(sGridBgs));
+        SetBgTilemapBuffer(3, sGrid->tilemap);
+        ChangeBgX(0, 0, BG_COORD_SET);
+        ChangeBgY(0, 0, BG_COORD_SET);
+        ChangeBgX(3, 0, BG_COORD_SET);
+        ChangeBgY(3, 0, BG_COORD_SET);
+        InitWindows(sGridWindows);
+        DeactivateAllTextPrinters();
+        for (i = 0; i < ARRAY_COUNT(sGridItems); i++)
+        {
+            if (sGridItems[i].flag == 0 || FlagGet(sGridItems[i].flag))
+                sGrid->items[sGrid->count++] = i;
+        }
+        sGrid->scroll = 2 * sGridScroll < sGrid->count ? sGridScroll : 0;
+        SetVisible();
+        sGrid->cursor = sGridCursor < sGrid->visible ? sGridCursor : 0;
+        DecompressAndCopyTileDataToVram(3, sGridBg_Gfx, 0, 0, 0);
+        DecompressDataWithHeaderWram(sGridBg_Map, sGrid->tilemap);
+        LoadPalette(sGridBg_Pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+        LoadPalette(sGridText_Pal, BG_PLTT_ID(14), PLTT_SIZE_4BPP);
+        gMain.state++;
+        break;
+    case 2:
+        if (FreeTempTileDataBuffersIfPossible())
+            break;
+        CopyBgTilemapBufferToVram(3);
+        for (i = 0; i < ARRAY_COUNT(pals); i++)
+        {
+            LoadSpriteSheet(&sheets[i]);
+            LoadSpritePalette(&pals[i]);
+        }
+        for (i = 0; i < SHOWN; i++)
+        {
+            ButtonAt(1, &sOam_64x64, sAnims_Left, TAG_BUTTON, 34 + 114 * (i % 2), 41 + 38 * (i / 2), SpriteCB_GridButton, i);
+            ButtonAt(1, &sOam_64x64, sAnims_Right, TAG_BUTTON, 98 + 114 * (i % 2), 41 + 38 * (i / 2), SpriteCB_GridButton, i);
+        }
+        ButtonAt(0, &sOam_16x16, sAnims_Close, TAG_CLOSE, 224, 149, SpriteCB_GridButton, CURSOR_CLOSED);
+        ButtonAt(0, &sOam_32x32, gDummySpriteAnimTable, TAG_BAR, 235, 48, SpriteCB_GridBar, 0);
+        PutIcons();
+        PutNames();
+        GetMapNameGeneric(gStringVar4, gMapHeader.regionMapSectionId);
+        FillWindowPixelBuffer(1, PIXEL_FILL(0));
+        AddTextPrinterParameterized3(1, FONT_SMALL, 2, 13, sGridTextColor, TEXT_SKIP_DRAW, gStringVar4);
+        PutWindowTilemap(1);
+        CopyWindowToVram(1, COPYWIN_FULL);
+        gMain.state++;
+        break;
+    case 3:
+        if (IsDma3ManagerBusyWithBgCopy())
+            break;
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+        ShowBg(0);
+        ShowBg(3);
+        BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        SetVBlankCallback(VBlankCB_Grid);
+        CreateTask(Task_GridInput, 0);
+        SetMainCallback2(CB2_Grid);
+        break;
+    }
+}
+
+static void Task_GridInput(u8 taskId)
+{
+    u32 cursor = sGrid->cursor;
+
+    if (gPaletteFade.active)
+        return;
+    if (JOY_NEW(B_BUTTON | START_BUTTON))
+    {
+        PlaySE(SE_PC_OFF);
+        sGrid->cursor = CURSOR_CLOSED;
+        sGrid->open = BackToField;
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        sGridCursor = cursor;
+        sGridScroll = sGrid->scroll;
+        sGrid->open = sGridItems[sGrid->items[2 * sGrid->scroll + cursor]].open;
+    }
+    else if (JOY_REPEAT(DPAD_RIGHT) && !(cursor & 1) && cursor + 1 < sGrid->visible)
+    {
+        sGrid->cursor++;
+    }
+    else if (JOY_REPEAT(DPAD_LEFT) && (cursor & 1))
+    {
+        sGrid->cursor--;
+    }
+    else if (JOY_REPEAT(DPAD_UP))
+    {
+        if (cursor / 2 == 1 && sGrid->scroll > 0)
+            Scroll(-1);
+        else if (cursor >= 2)
+            sGrid->cursor -= 2;
+        else
+            return;
+    }
+    else if (JOY_REPEAT(DPAD_DOWN))
+    {
+        if (cursor / 2 == 1 && sGrid->scroll + 3 < Rows())
+        {
+            Scroll(1);
+            if (sGrid->cursor >= sGrid->visible)
+                sGrid->cursor = sGrid->visible - 1;
+        }
+        else if (cursor + 2 < sGrid->visible)
+            sGrid->cursor += 2;
+        else
+            return;
+    }
+    else
+    {
+        return;
+    }
+    if (sGrid->open != NULL)
+    {
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].func = Task_GridLeave;
+    }
+    else
+    {
+        PlaySE(SE_SELECT);
+    }
+}
+
+static void Task_GridLeave(u8 taskId)
+{
+    void (*open)(void) = sGrid->open;
+
+    if (gPaletteFade.active)
+        return;
+    SetVBlankCallback(NULL);
+    DestroyTask(taskId);
+    FreeAllWindowBuffers();
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    Free(sGrid);
+    sGrid = NULL;
+    open();
+}
+
+void UpcGrid_Open(void)
+{
+    SetMainCallback2(CB2_InitGrid);
+}
+
+static void Task_GridFromField(u8 taskId)
+{
+    if (gPaletteFade.active)
+        return;
+    DestroyTask(taskId);
+    PlayRainStoppingSoundEffect();
+    CleanupOverworldWindowsAndTilemaps();
+    UpcGrid_Open();
+}
+
+void UpcGrid_FromField(void)
+{
+    FreezeObjectEvents();
+    PlayerFreeze();
+    StopPlayerAvatar();
+    LockPlayerFieldControls();
+    sGridCursor = 0;
+    sGridScroll = 0;
+    FadeScreen(FADE_TO_BLACK, 0);
+    CreateTask(Task_GridFromField, 0x50);
+}

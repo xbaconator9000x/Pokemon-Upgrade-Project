@@ -1,0 +1,300 @@
+// Made by upc.own_main_menu: this hack's own first menu, three panels over a picture. Pictures, words and places are the hack's.
+#include "global.h"
+#include "bg.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "event_object_movement.h"
+#include "field_player_avatar.h"
+#include "gpu_regs.h"
+#include "main.h"
+#include "menu.h"
+#include "oak_speech.h"
+#include "option_menu.h"
+#include "overworld.h"
+#include "palette.h"
+#include "pokedex.h"
+#include "pokemon.h"
+#include "pokemon_icon.h"
+#include "quest_log.h"
+#include "region_map.h"
+#include "save.h"
+#include "scanline_effect.h"
+#include "sound.h"
+#include "sprite.h"
+#include "string_util.h"
+#include "strings.h"
+#include "task.h"
+#include "text.h"
+#include "text_window.h"
+#include "title_screen.h"
+#include "window.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
+#include "upc_own_main_menu.h"
+
+#if IS_FRLG
+
+#define tHasSave data[0]
+#define tCursor  data[1]
+#define tMessage data[2]
+#define tAvatar  data[3]
+#define tIcons(i) data[4 + (i)]
+
+static const u32 sPanels_Gfx[] = INCBIN_U32("@DIR@/panels.4bpp.lz");
+static const u32 sPanels_Map[] = INCBIN_U32("@DIR@/panels.bin.lz");
+static const u32 sPanelsNew_Map[] = INCBIN_U32("@DIR@/panels_new.bin.lz");
+static const u32 sPicture_Gfx[] = INCBIN_U32("@DIR@/picture.4bpp.lz");
+static const u32 sPicture_Map[] = INCBIN_U32("@DIR@/picture.bin.lz");
+static const u16 sPicture_Pal[] = INCBIN_U16("@DIR@/picture.gbapal");
+static const u16 sChosen_Pal[] = INCBIN_U16("@DIR@/chosen.gbapal");
+static const u16 sPanel_Pal[] = INCBIN_U16("@DIR@/panel.gbapal");
+static const u16 sText_Pal[] = INCBIN_U16("@DIR@/text.gbapal");
+
+static const u8 sWhite[] = { 0, 1, 2 };
+static const u8 sBlue[] = { 0, 3, 4 };
+
+static const struct BgTemplate sBgs[] =
+{
+    { .bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .priority = 0 },
+    { .bg = 1, .charBaseIndex = 0, .mapBaseIndex = 29, .priority = 1 },
+    { .bg = 2, .charBaseIndex = 1, .mapBaseIndex = 30, .priority = 2 },
+};
+
+static const struct WindowTemplate sWindows[] =
+{
+    { .bg = 0, .tilemapLeft = 0, .tilemapTop = 0, .width = 30, .height = 20, .paletteNum = 15, .baseBlock = 0 },
+    DUMMY_WIN_TEMPLATE
+};
+
+static void Task_Start(u8 taskId);
+static void Task_Input(u8 taskId);
+static void Task_Leave(u8 taskId);
+
+static void CB2_Menu(void)
+{
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    RunTextPrinters();
+    UpdatePaletteFade();
+}
+
+static void VBlankCB_Menu(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+static void Print(s32 x, s32 y, const u8 *color, const u8 *text)
+{
+    AddTextPrinterParameterized3(0, FONT_NORMAL, x, y, color, TEXT_SKIP_DRAW, text);
+}
+
+static void PrintCount(s32 y, const u8 *label, u32 n)
+{
+    u8 text[40];
+
+    ConvertIntToDecimalStringN(StringCopy(text, label), n, STR_CONV_MODE_LEFT_ALIGN, 3);
+    Print(128, y, sWhite, text);
+}
+
+// the panel under the cursor in its own colours; the player and the team move while it is theirs
+static void ShowCursor(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+
+    for (u32 i = 0; i < 3; i++)
+        LoadPalette(i == task->tCursor ? sChosen_Pal : sPanel_Pal, BG_PLTT_ID(1 + i), PLTT_SIZE_4BPP);
+    if (!task->tHasSave)
+        return;
+    StartSpriteAnim(&gSprites[task->tAvatar], task->tCursor == 0 ? ANIM_STD_GO_SOUTH : ANIM_STD_FACE_SOUTH);
+    for (u32 i = 0; i < gPartiesCount[B_TRAINER_PLAYER]; i++)
+        gSprites[task->tIcons(i)].callback = task->tCursor == 0 ? SpriteCB_MonIcon : SpriteCallbackDummy;
+}
+
+static void PrintSave(u8 taskId)
+{
+    u8 text[40], *end;
+    u32 badges = 0;
+    u32 i;
+
+    Print(24, 9, sWhite, COMPOUND_STRING("@CONTINUE@"));
+    Print(24, 113, sWhite, COMPOUND_STRING("@NEW@"));
+    Print(24, 137, sWhite, COMPOUND_STRING("@OPTION@"));
+    Print(24, 57, sWhite, COMPOUND_STRING("@TEAM@"));
+    Print(72, 41, sBlue, gSaveBlock2Ptr->playerName);
+    GetMapNameGeneric(gStringVar1, Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum)->regionMapSectionId);
+    Print(128, 9, sWhite, gStringVar1);
+    if (FlagGet(FLAG_SYS_POKEDEX_GET))
+        PrintCount(41, COMPOUND_STRING("@DEX@"), IsNationalPokedexEnabled() ? GetNationalPokedexCount(FLAG_GET_CAUGHT) : GetKantoPokedexCount(FLAG_GET_CAUGHT));
+    end = ConvertIntToDecimalStringN(StringCopy(text, COMPOUND_STRING("@TIME@")), gSaveBlock2Ptr->playTimeHours, STR_CONV_MODE_LEFT_ALIGN, 3);
+    *end++ = CHAR_COLON;
+    ConvertIntToDecimalStringN(end, gSaveBlock2Ptr->playTimeMinutes, STR_CONV_MODE_LEADING_ZEROS, 2);
+    Print(128, 57, sWhite, text);
+    for (i = FLAG_BADGE01_GET; i < FLAG_BADGE01_GET + NUM_BADGES; i++)
+        badges += FlagGet(i) != FALSE;
+    if (badges != 0)
+        PrintCount(25, COMPOUND_STRING("@BADGES@"), badges);
+
+    gTasks[taskId].tAvatar = CreateObjectGraphicsSprite(GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_NORMAL), SpriteCallbackDummy, 40, 40, 0);
+    gSprites[gTasks[taskId].tAvatar].oam.priority = 0;
+    LoadMonIconPalettes();
+    for (i = 0; i < gPartiesCount[B_TRAINER_PLAYER]; i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][i];
+
+        gTasks[taskId].tIcons(i) = CreateMonIcon(GetMonData(mon, MON_DATA_SPECIES_OR_EGG), SpriteCB_MonIcon, 40 + 32 * i, 88, 1, GetMonData(mon, MON_DATA_PERSONALITY));
+    }
+}
+
+void UpcOwnMainMenu_Init(void)
+{
+    u8 taskId;
+
+    SetVBlankCallback(NULL);
+    SetHBlankCallback(NULL);
+    SetGpuReg(REG_OFFSET_DISPCNT, 0);
+    DmaFill16(3, 0, (void *)VRAM, VRAM_SIZE);
+    DmaFill32(3, 0, (void *)OAM, OAM_SIZE);
+    DmaFill16(3, 0, (void *)(PLTT + 2), PLTT_SIZE - 2);
+    ScanlineEffect_Stop();
+    ResetTasks();
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    ResetPaletteFade();
+    ResetBgsAndClearDma3BusyFlags(FALSE);
+    InitBgsFromTemplates(0, sBgs, ARRAY_COUNT(sBgs));
+    for (u32 i = 0; i < ARRAY_COUNT(sBgs); i++)
+    {
+        ChangeBgX(i, 0, BG_COORD_SET);
+        ChangeBgY(i, 0, BG_COORD_SET);
+    }
+    InitWindows(sWindows);
+    DeactivateAllTextPrinters();
+    LoadPalette(sPicture_Pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+    LoadPalette(sText_Pal, BG_PLTT_ID(15), sizeof(sText_Pal));
+    DecompressDataWithHeaderVram(sPanels_Gfx, (void *)BG_CHAR_ADDR(0));
+    DecompressDataWithHeaderVram(sPicture_Gfx, (void *)BG_CHAR_ADDR(1));
+    DecompressDataWithHeaderVram(sPicture_Map, (void *)BG_SCREEN_ADDR(30));
+    SetGpuReg(REG_OFFSET_WININ, 0);
+    SetGpuReg(REG_OFFSET_WINOUT, 0);
+    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG1 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG2);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 7));
+    SetGpuReg(REG_OFFSET_BLDY, 0);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+    SetMainCallback2(CB2_Menu);
+    taskId = CreateTask(Task_Start, 0);
+    gTasks[taskId].tMessage = gSaveFileStatus == SAVE_STATUS_CORRUPT || gSaveFileStatus == SAVE_STATUS_ERROR || gSaveFileStatus == SAVE_STATUS_NO_FLASH;
+    gTasks[taskId].tHasSave = gSaveFileStatus == SAVE_STATUS_OK || gSaveFileStatus == SAVE_STATUS_ERROR;
+}
+
+static void Task_Start(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+
+    if (task->tMessage == 1)
+    {
+        static const u8 deleted[] = _("The save file has been deleted...");
+        static const u8 damaged[] = _("The save file is corrupted. The\nprevious save file will be loaded.");
+        static const u8 noFlash[] = _("The 1M sub-circuit board is\nnot installed.");
+
+        FillWindowPixelBuffer(0, PIXEL_FILL(0));
+        Print(24, 113, sWhite, gSaveFileStatus == SAVE_STATUS_ERROR ? damaged : gSaveFileStatus == SAVE_STATUS_CORRUPT ? deleted : noFlash);
+        PutWindowTilemap(0);
+        CopyWindowToVram(0, COPYWIN_FULL);
+        ShowBg(0);
+        ShowBg(2);
+        SetVBlankCallback(VBlankCB_Menu);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        task->tMessage = 2;
+        return;
+    }
+    if (task->tMessage == 2 && (gPaletteFade.active || !JOY_NEW(A_BUTTON)))
+        return;
+    DecompressDataWithHeaderVram(task->tHasSave ? sPanels_Map : sPanelsNew_Map, (void *)BG_SCREEN_ADDR(29));
+    FillWindowPixelBuffer(0, PIXEL_FILL(0));
+    if (task->tHasSave)
+    {
+        PrintSave(taskId);
+    }
+    else
+    {
+        Print(24, 17, sWhite, COMPOUND_STRING("@NEW@"));
+        Print(24, 41, sWhite, COMPOUND_STRING("@OPTION@"));
+    }
+    ShowCursor(taskId);
+    PutWindowTilemap(0);
+    CopyWindowToVram(0, COPYWIN_FULL);
+    ShowBg(0);
+    ShowBg(1);
+    ShowBg(2);
+    SetVBlankCallback(VBlankCB_Menu);
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+    task->func = Task_Input;
+}
+
+static void Task_Input(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+
+    if (gPaletteFade.active)
+        return;
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        if (JOY_NEW(B_BUTTON))
+            task->tCursor = -1;
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        task->func = Task_Leave;
+    }
+    else if (JOY_NEW(DPAD_UP) && task->tCursor > 0)
+    {
+        task->tCursor--;
+        ShowCursor(taskId);
+    }
+    else if (JOY_NEW(DPAD_DOWN) && task->tCursor < 1 + task->tHasSave)
+    {
+        task->tCursor++;
+        ShowCursor(taskId);
+    }
+}
+
+static void Task_Leave(u8 taskId)
+{
+    s32 choice = gTasks[taskId].tCursor;
+
+    if (gPaletteFade.active)
+        return;
+    if (choice >= 0 && !gTasks[taskId].tHasSave)
+        choice++;
+    FreeAllWindowBuffers();
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    switch (choice)
+    {
+    case 0:
+        gPlttBufferUnfaded[0] = RGB_BLACK;
+        gPlttBufferFaded[0] = RGB_BLACK;
+        gExitStairsMovementDisabled = FALSE;
+        TryStartQuestLogPlayback(taskId);
+        break;
+    case 1:
+        gExitStairsMovementDisabled = FALSE;
+        DestroyTask(taskId);
+        StartNewGameSceneFrlg();
+        break;
+    case 2:
+        gMain.savedCallback = UpcOwnMainMenu_Init;
+        SetMainCallback2(CB2_InitOptionMenu);
+        DestroyTask(taskId);
+        break;
+    default:
+        SetMainCallback2(CB2_InitTitleScreen);
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+#endif // IS_FRLG

@@ -20,5 +20,5 @@ packages = ["upc", "upc.data", "upc_packs"]
 upc_packs = "packs"
 
 [tool.setuptools.package-data]
-upc = ["data/*"]
+upc = ["data/*", "*.c.txt"]
 upc_packs = ["**/*"]

@@ -1,0 +1,338 @@
+// Made by upc.own_start_menu: this hack's own START menu, a bar of pictures along the bottom with the name and the time over it. The expansion's
+// is still used in the Safari Zone, on link and in the Battle Frontier. Pictures, words and places on the screen are the hack's.
+#include "global.h"
+#include "bg.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "event_object_lock.h"
+#include "event_object_movement.h"
+#include "field_player_avatar.h"
+#include "field_screen_effect.h"
+#include "field_weather.h"
+#include "gpu_regs.h"
+#include "item_menu.h"
+#include "main.h"
+#include "menu.h"
+#include "option_menu.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
+#include "pokedex.h"
+#include "rtc.h"
+#include "script.h"
+#include "sound.h"
+#include "sprite.h"
+#include "string_util.h"
+#include "task.h"
+#include "text.h"
+#include "trainer_card.h"
+#include "window.h"
+#include "constants/game_stat.h"
+#include "constants/songs.h"
+#include "upc_start_menu_bar.h"
+
+#define MAX_SHOWN  7
+#define TAG_BAR    0x5120      // + 0, 1: the pictures' sheets and colours; + 2: the black shapes of those not chosen
+#define ARROW      8           // its picture in the first sheet
+#define BAR_TOP    8           // the first row the bar's map uses
+
+struct BarItem
+{
+    const u8 *name;
+    u8 sheet;
+    u8 frame;
+    u16 flag;
+    void (*open)(void);
+};
+
+static EWRAM_DATA u8 sItems[MAX_SHOWN] = {};
+static EWRAM_DATA u8 sSprites[MAX_SHOWN] = {};
+static EWRAM_DATA u8 sCount = 0;
+static EWRAM_DATA u8 sCursor = 0;
+static EWRAM_DATA u8 sChosen = 0;      // the entry, kept for when the menu opens again
+static EWRAM_DATA u8 sArrow = 0;
+static EWRAM_DATA u8 sNameWindow = 0;
+static EWRAM_DATA u8 sTimeWindow = 0;
+static EWRAM_DATA u8 sMinute = 0;
+static EWRAM_DATA u16 sBldCnt = 0;
+static EWRAM_DATA u16 sBldAlpha = 0;
+static EWRAM_DATA u16 sWinIn = 0;
+static EWRAM_DATA u16 sWinOut = 0;
+
+extern const u8 UpcEventScript_SaveFromMenu[];
+
+static const u32 sBar_Gfx[] = INCBIN_U32("@DIR@/bar.4bpp.lz");
+static const u16 sBar_Map[] = INCBIN_U16("@DIR@/bar.bin");
+static const u16 sBar_Pal[] = INCBIN_U16("@DIR@/bar.gbapal");
+static const u32 sIcons0_Gfx[] = INCBIN_U32("@DIR@/icons_0.4bpp.lz");
+static const u32 sIcons1_Gfx[] = INCBIN_U32("@DIR@/icons_1.4bpp.lz");
+static const u16 sIcons0_Pal[] = INCBIN_U16("@DIR@/icons_0.gbapal");
+static const u16 sIcons1_Pal[] = INCBIN_U16("@DIR@/icons_1.gbapal");
+static const u16 sShape_Pal[16] = {};
+
+static void OpenDex(void)
+{
+    IncrementGameStat(GAME_STAT_CHECKED_POKEDEX);
+    SetMainCallback2(CB2_OpenPokedex);
+}
+
+static void OpenParty(void)
+{
+    SetMainCallback2(CB2_PartyMenuFromStartMenu);
+}
+
+static void OpenBag(void)
+{
+    SetMainCallback2(CB2_BagMenuFromStartMenu);
+}
+
+static void OpenCard(void)
+{
+    ShowPlayerTrainerCard(CB2_ReturnToFieldWithOpenMenu);
+}
+
+static void OpenOptions(void)
+{
+    gMain.savedCallback = CB2_ReturnToFieldWithOpenMenu;
+    SetMainCallback2(CB2_InitOptionMenu);
+}
+
+static const struct BarItem sBarItems[] =
+{
+@ITEMS@};
+
+static const struct WindowTemplate sNameTemplate = { .bg = 0, .tilemapLeft = 1, .tilemapTop = 11, .width = 10, .height = 2, .paletteNum = 13, .baseBlock = 0x14 };
+static const struct WindowTemplate sTimeTemplate = { .bg = 0, .tilemapLeft = 19, .tilemapTop = 11, .width = 10, .height = 2, .paletteNum = 13, .baseBlock = 0x28 };
+static const u8 sTextColor[] = { 1, 14, 15 };
+
+static const struct OamData sOam_Icon = { .affineMode = ST_OAM_AFFINE_OFF, .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32), .priority = 0 };
+static const struct OamData sOam_Chosen = { .affineMode = ST_OAM_AFFINE_NORMAL, .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32), .priority = 0 };
+
+// a little larger at first, then from side to side
+static const union AffineAnimCmd sWobble[] =
+{
+    AFFINEANIMCMD_FRAME(0x20, 0x20, 0, 2),
+    AFFINEANIMCMD_FRAME(-8, -8, 0, 8),
+    AFFINEANIMCMD_FRAME(0, 0, -1, 8),
+    AFFINEANIMCMD_FRAME(0, 0, 1, 16),
+    AFFINEANIMCMD_FRAME(0, 0, -1, 16),
+    AFFINEANIMCMD_JUMP(3)
+};
+static const union AffineAnimCmd *const sWobbles[] = { sWobble };
+
+static void Task_BarInput(u8 taskId);
+static void Task_BarLeave(u8 taskId);
+
+static u32 Picture(u32 sheet, u32 frame, u32 at, s32 y, bool32 chosen)
+{
+    struct SpriteTemplate t = { .tileTag = TAG_BAR + sheet, .paletteTag = chosen ? TAG_BAR + sheet : TAG_BAR + 2, .oam = &sOam_Icon, .anims = gDummySpriteAnimTable,
+                                .images = NULL, .affineAnims = chosen && frame != ARROW ? sWobbles : gDummySpriteAffineAnimTable, .callback = SpriteCallbackDummy };
+    u32 spriteId;
+
+    if (chosen && frame != ARROW)
+        t.oam = &sOam_Chosen;
+    spriteId = CreateSprite(&t, 40 + 32 * at, y, 0);
+    if (spriteId == MAX_SPRITES)
+        return spriteId;
+    gSprites[spriteId].oam.tileNum += 16 * frame;
+    return spriteId;
+}
+
+static void RemovePicture(u32 spriteId)
+{
+    if (spriteId >= MAX_SPRITES)
+        return;
+    if (gSprites[spriteId].oam.affineMode != ST_OAM_AFFINE_OFF)
+        FreeSpriteOamMatrix(&gSprites[spriteId]);
+    DestroySprite(&gSprites[spriteId]);
+}
+
+static void PutPicture(u32 i)
+{
+    const struct BarItem *item = &sBarItems[sItems[i]];
+
+    sSprites[i] = Picture(item->sheet, item->frame, i, 139, i == sCursor);
+}
+
+static void PrintName(void)
+{
+    StringExpandPlaceholders(gStringVar4, sBarItems[sItems[sCursor]].name);
+    FillWindowPixelBuffer(sNameWindow, PIXEL_FILL(1));
+    AddTextPrinterParameterized3(sNameWindow, FONT_NORMAL, 3, 1, sTextColor, TEXT_SKIP_DRAW, gStringVar4);
+    CopyWindowToVram(sNameWindow, COPYWIN_GFX);
+}
+
+static void PrintTime(void)
+{
+    static const u8 *const days[] = { COMPOUND_STRING("Sun"), COMPOUND_STRING("Mon"), COMPOUND_STRING("Tue"), COMPOUND_STRING("Wed"), COMPOUND_STRING("Thu"), COMPOUND_STRING("Fri"), COMPOUND_STRING("Sat") };
+    u8 text[24], *end;
+    u32 hour;
+
+    RtcCalcLocalTime();
+    sMinute = gLocalTime.minutes;
+    hour = gLocalTime.hours % 12 == 0 ? 12 : gLocalTime.hours % 12;
+    FillWindowPixelBuffer(sTimeWindow, PIXEL_FILL(1));
+    end = StringCopy(text, days[GetDayOfWeek() % 7]);
+    *end++ = CHAR_PERIOD;
+    *end = EOS;
+    AddTextPrinterParameterized3(sTimeWindow, FONT_NORMAL, 2, 1, sTextColor, TEXT_SKIP_DRAW, text);
+    end = ConvertIntToDecimalStringN(text, hour, STR_CONV_MODE_LEFT_ALIGN, 2);
+    *end++ = CHAR_COLON;
+    end = ConvertIntToDecimalStringN(end, gLocalTime.minutes, STR_CONV_MODE_LEADING_ZEROS, 2);
+    *end++ = CHAR_SPACE;
+    StringCopy(end, gLocalTime.hours < 12 ? COMPOUND_STRING("AM") : COMPOUND_STRING("PM"));
+    AddTextPrinterParameterized3(sTimeWindow, FONT_NORMAL, hour < 10 ? 35 : 29, 1, sTextColor, TEXT_SKIP_DRAW, text);
+    CopyWindowToVram(sTimeWindow, COPYWIN_GFX);
+}
+
+static void MoveTo(u32 cursor)
+{
+    u32 was = sCursor;
+
+    sCursor = cursor;
+    RemovePicture(sSprites[was]);
+    PutPicture(was);
+    RemovePicture(sSprites[cursor]);
+    PutPicture(cursor);
+    if (sArrow < MAX_SPRITES)
+        gSprites[sArrow].x = 40 + 32 * cursor;
+    PrintName();
+    PlaySE(SE_SELECT);
+}
+
+static void ShowBar(void)
+{
+    static const struct CompressedSpriteSheet sheets[] = { { sIcons0_Gfx, 0x1400, TAG_BAR }, { sIcons1_Gfx, 0x400, TAG_BAR + 1 } };
+    static const struct SpritePalette pals[] = { { sIcons0_Pal, TAG_BAR }, { sIcons1_Pal, TAG_BAR + 1 }, { sShape_Pal, TAG_BAR + 2 } };
+    u32 i;
+
+    sCount = 0;
+    sCursor = 0;
+    for (i = 0; i < ARRAY_COUNT(sBarItems); i++)
+    {
+        if (sBarItems[i].flag != 0 && !FlagGet(sBarItems[i].flag))
+            continue;
+        if (i == sChosen)
+            sCursor = sCount;
+        sItems[sCount++] = i;
+    }
+    DecompressDataWithHeaderVram(sBar_Gfx, (void *)BG_CHAR_ADDR(2));
+    LoadPalette(sBar_Pal, BG_PLTT_ID(13), PLTT_SIZE_4BPP);
+    CopyToBgTilemapBufferRect(0, sBar_Map, 0, BAR_TOP, 32, 20 - BAR_TOP);
+    sNameWindow = AddWindow(&sNameTemplate);
+    sTimeWindow = AddWindow(&sTimeTemplate);
+    PutWindowTilemap(sNameWindow);
+    PutWindowTilemap(sTimeWindow);
+    for (i = 0; i < ARRAY_COUNT(sheets); i++)
+        LoadCompressedSpriteSheet(&sheets[i]);
+    for (i = 0; i < ARRAY_COUNT(pals); i++)
+        LoadSpritePalette(&pals[i]);
+    for (i = 0; i < sCount; i++)
+        PutPicture(i);
+    sArrow = Picture(0, ARROW, sCursor, 117, TRUE);
+    PrintName();
+    PrintTime();
+    CopyBgTilemapBufferToVram(0);
+    sBldCnt = GetGpuReg(REG_OFFSET_BLDCNT);
+    sBldAlpha = GetGpuReg(REG_OFFSET_BLDALPHA);
+    sWinIn = GetGpuReg(REG_OFFSET_WININ);
+    sWinOut = GetGpuReg(REG_OFFSET_WINOUT);
+    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG0 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(15, 10));
+    SetGpuReg(REG_OFFSET_WININ, sWinIn | WININ_WIN0_CLR | WININ_WIN1_CLR);
+    SetGpuReg(REG_OFFSET_WINOUT, sWinOut | WINOUT_WIN01_CLR);
+}
+
+static void HideBar(void)
+{
+    u32 i;
+
+    for (i = 0; i < sCount; i++)
+        RemovePicture(sSprites[i]);
+    RemovePicture(sArrow);
+    for (i = 0; i < 3; i++)
+    {
+        FreeSpriteTilesByTag(TAG_BAR + i);
+        FreeSpritePaletteByTag(TAG_BAR + i);
+    }
+    RemoveWindow(sNameWindow);
+    RemoveWindow(sTimeWindow);
+    FillBgTilemapBufferRect_Palette0(0, 0, 0, BAR_TOP, 32, 20 - BAR_TOP);
+    CopyBgTilemapBufferToVram(0);
+    SetGpuReg(REG_OFFSET_BLDCNT, sBldCnt);
+    SetGpuReg(REG_OFFSET_BLDALPHA, sBldAlpha);
+    SetGpuReg(REG_OFFSET_WININ, sWinIn);
+    SetGpuReg(REG_OFFSET_WINOUT, sWinOut);
+}
+
+static void Task_BarInput(u8 taskId)
+{
+    if (gPaletteFade.active)
+        return;
+    if (sMinute != gLocalTime.minutes)
+        PrintTime();
+    RtcCalcLocalTime();
+    if (JOY_NEW(B_BUTTON | START_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        HideBar();
+        DestroyTask(taskId);
+        ScriptUnfreezeObjectEvents();
+        UnlockPlayerFieldControls();
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        sChosen = sItems[sCursor];
+        if (sBarItems[sChosen].open == NULL)
+        {
+            HideBar();
+            DestroyTask(taskId);
+            ScriptContext_SetupScript(UpcEventScript_SaveFromMenu);
+        }
+        else
+        {
+            FadeScreen(FADE_TO_BLACK, 0);
+            gTasks[taskId].func = Task_BarLeave;
+        }
+    }
+    else if (JOY_REPEAT(DPAD_LEFT | DPAD_UP))
+    {
+        MoveTo(sCursor == 0 ? sCount - 1 : sCursor - 1);
+    }
+    else if (JOY_REPEAT(DPAD_RIGHT | DPAD_DOWN))
+    {
+        MoveTo(sCursor + 1 == sCount ? 0 : sCursor + 1);
+    }
+}
+
+static void Task_BarLeave(u8 taskId)
+{
+    if (gPaletteFade.active)
+        return;
+    HideBar();
+    DestroyTask(taskId);
+    PlayRainStoppingSoundEffect();
+    CleanupOverworldWindowsAndTilemaps();
+    sBarItems[sChosen].open();
+}
+
+// back from one of its screens
+void UpcBar_Again(void)
+{
+    ShowBar();
+    FadeInFromBlack();
+    CreateTask(Task_BarInput, 0x50);
+    LockPlayerFieldControls();
+}
+
+void UpcBar_FromField(void)
+{
+    FreezeObjectEvents();
+    PlayerFreeze();
+    StopPlayerAvatar();
+    LockPlayerFieldControls();
+    sChosen = 0;
+    ShowBar();
+    CreateTask(Task_BarInput, 0x50);
+}

@@ -141,6 +141,12 @@ int main(int argc, char **argv)
             if (only == 'P' && i % 24 < 3) { static const int seq[] = {0, 0, 1, 0, 0, 1, 0, 0, 8, 0, 0, 1, 0}; static int from; if (!screen) from = i / 24; int n = i / 24 - from - 6; k = !screen || n > 12 ? 1 : n >= 0 ? seq[n] : 0; }   /* P: fill the team screen that opens, otherwise A */
             if (seq) { k = 0; for (const char *q = seq; q; q = strchr(q, ' ')) { int at, key; while (*q == ' ') q++; if (sscanf(q, "%d:%d", &at, &key) == 2 && i >= at && i < at + 4) k = key; } }   /* SEQ="frame:keys ...": exactly these presses */
             core->setKeys(core, k); frame();
+            if (getenv("DUMP") && i == atoi(getenv("DUMP"))) {     /* DUMP=n: what the screen is made of at frame n: registers, palettes, video memory, sprites */
+                char p[600]; snprintf(p, sizeof p, "%s/%s_dump.bin", shots, name); FILE *d = fopen(p, "wb");
+                static const uint32_t part[4][2] = {{0x04000000, 0x60}, {0x05000000, 0x400}, {0x06000000, 0x18000}, {0x07000000, 0x400}};
+                for (int k = 0; k < 4; k++) for (uint32_t x = 0; x < part[k][1]; x += 2) { uint16_t v = core->busRead16(core, part[k][0] + x); fwrite(&v, 2, 1, d); }
+                fclose(d);
+            }
             if (film && i % film == film - 1) { char p[300]; snprintf(p, sizeof p, "%s_%05d", name, i + 1); shot(p); }     /* FILM=n: a picture every n frames */
             if (rd(gmain + 4) != overworld) screen = 1;
             uint32_t c = rd(gmain + 0x24); still = c == vb ? still + 1 : 0; vb = c;

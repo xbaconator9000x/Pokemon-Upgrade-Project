@@ -177,12 +177,49 @@ def summary(o: Original, tree: Path, dry_run: bool = False) -> str:
               "    if (UPC_OWN_SUMMARY_SCREEN)\n    {\n        UpcOwnSummaryScreen_Show(SUMMARY_MODE_SELECT_MOVE, mons, monIndex, gPartiesCount[B_TRAINER_PLAYER] - 1, callback, newMove);\n"
               "        return;\n    }\n\n", what)
     t = _once(t, "    return sMoveSlotToReplace;\n", "    return UPC_OWN_SUMMARY_SCREEN ? UpcOwnSummaryScreen_GetMoveSlot() : sMoveSlotToReplace;\n", what)
-    src = _fill(own_summary.layout(o, own_summary.convert(o.source("src/pokemon_summary_screen.c"))), o, tree, "summary", "upc_own_summary_text.h", dry_run)
+    src, more = own_summary.extras(o, own_summary.layout(o, own_summary.convert(o.source("src/pokemon_summary_screen.c"))), tree)
+    if not dry_run:
+        for n, raw in more.items():
+            (tree / FOLDER / "summary").mkdir(parents=True, exist_ok=True)
+            (tree / FOLDER / "summary" / n).write_bytes(raw)
+    # (_fill looks for the pictures of the original; these are written already)
+    mine = {n: f"//own:{i}//" for i, n in enumerate(more)}
+    for n, k in mine.items():
+        src = src.replace(f'"@DIR@/{n}"', k)
+    src = _fill(src, o, tree, "summary", "upc_own_summary_text.h", dry_run)
+    for n, k in mine.items():
+        src = src.replace(k, f'"{FOLDER}/summary/{n}"')
     if not dry_run:
         (tree / "src/upc_own_summary_screen.c").write_text(src)
         (tree / "include/upc_own_summary_screen.h").write_text(own_summary.HEADER)
         f.write_text(t)
     return "summary screen: the game's own three pages, with its pictures and words"
+
+
+def main_menu(o: Original, tree: Path, dry_run: bool = False) -> str:
+    from . import own_main_menu as own
+    f, what = tree / "src/main_menu.c", "main menu"
+    t = _once(f.read_text(), '#include "main_menu.h"\n', '#include "main_menu.h"\n#include "upc_own_main_menu.h"\n', what)
+    t = _once(t, "void CB2_InitMainMenu(void)\n{\n", "void CB2_InitMainMenu(void)\n{\n    if (UPC_OWN_MAIN_MENU)\n    {\n        UpcOwnMainMenu_Init();\n        return;\n    }\n", what)
+    panels = own.find_panels(o)
+    if panels:
+        folder = f"{FOLDER}/main_menu"
+        src = (Path(__file__).parent / "main_menu_panels.c.txt").read_text().replace("@DIR@", folder)
+        for k, w in panels["words"].items():
+            src = src.replace(f"@{k}@", _esc(w))
+        if not dry_run:
+            (tree / folder).mkdir(parents=True, exist_ok=True)
+            for n, (a, size) in panels["art"].items():
+                (tree / folder / n).write_bytes(o.hack[a:a + (size or lz77_length(o.hack, a))])
+    else:
+        src = _fill(own.layout(o, own.convert(o.source("src/main_menu.c"))), o, tree, "main_menu", "upc_own_main_menu_text.h", dry_run)
+    if not dry_run:
+        (tree / "src/upc_own_main_menu.c").write_text(src)
+        (tree / "include/upc_own_main_menu.h").write_text(own.HEADER)
+        f.write_text(t)
+    if panels:
+        return "main menu: the hack's own panels, with the team and the place"
+    return "main menu: the game's own, straight to a new game when nothing is saved"
 
 
 SIGN = """
@@ -499,11 +536,11 @@ def bar_colours(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: b
     at, was, n = o.follow(o.symbols["gTextWindowPalettes"][0]), o.symbols["gTextWindowPalettes"][0] - 0x08000000, 0
     for i in range(1, 5):
         f, raw = Path(tree) / f"graphics/text_window/text_pal{i}.pal", hack[at + 32 * i:at + 32 * i + 32]
-        if not f.exists() or raw == base[was + 32 * i:was + 32 * i + 32] or len(raw) < 32 or any(b & 0x80 for b in raw[1::2]):
-            continue
-        n += 1
+        if not f.exists() or len(raw) < 32 or any(b & 0x80 for b in raw[1::2]) or f.read_bytes() == (pal := gba_pal_to_jasc(raw).encode()):
+            continue                          # (one the hack left alone can still differ from the expansion's, which are Emerald's)
+        n += raw != base[was + 32 * i:was + 32 * i + 32]
         if not dry_run:
-            f.write_bytes(gba_pal_to_jasc(raw).encode())
+            f.write_bytes(pal)
     return [f"help bar and text windows: {n} sets of the game's own colours"] if n else []
 
 
@@ -642,7 +679,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys) + ((summary, pokedex, map_sign) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys) + ((summary, pokedex, map_sign, main_menu) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)
