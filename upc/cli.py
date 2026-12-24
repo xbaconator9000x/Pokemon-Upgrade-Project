@@ -340,9 +340,15 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"new game: the hack starts on map group {w['group']} number {w['num']} at ({w['x']}, {w['y']})")
     for d in res["failed"]:
         print(f"new game: could not apply {d} (the expansion source did not match what the resolver expects)")
-    for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run, keep=tuple(getattr(a, "keep", None) or ()) + (("EXPANSION_INTRO",) if getattr(a, "keep_intro", False) else ())):
+    for c in resolve.resolve_engine_defaults(Path(a.tree), a.dry_run, keep=tuple(getattr(a, "keep", None) or ()) + (("EXPANSION_INTRO",) if getattr(a, "keep_intro", False) else ()), hack=hack):
         print(f"engine default: {c}")
-    from . import resolve_strings
+    from . import battle_text, resolve_strings
+    look = getattr(a, "look", None) or "auto"
+    if look != "expansion":
+        bt = battle_text.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
+        print(f"text: {len(bt['written'])} battle messages in the game's own words" + (f", {len(bt['kept'])} keep the expansion's ({', '.join(bt['kept'])})" if bt["kept"] else ""))
+        nw = resolve_strings.native_wording(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
+        print(f"text: {len(nw)} interface texts in the game's own words")
     sres = resolve_strings.apply(Path(a.tree), resolve_strings.changed_strings(hack, base, Path(a.map).read_text()), a.dry_run)
     print(f"text: {len(sres['written'])} strings the hack rewrote {'would be' if a.dry_run else 'are'} carried over, "
           f"{len(sres['kept'])} kept (the expansion words them differently), {len(sres['missing'])} have no matching string in the expansion "
@@ -368,6 +374,12 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     from . import battle_look, speech, surf_blob
     for q_ in battle_look.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run) + surf_blob.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run) + speech.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
+    from . import own_menus
+    if own_menus.wanted(look, hack):
+        for q_ in own_menus.apply(hack, base, Path(a.map), Path(a.tree), a.dry_run):
+            print(f"menus: {q_}")
+    else:
+        print("menus: the expansion's summary screen, Pokedex and map name sign" + (" (this hack's own engine has a bigger summary than FireRed's; --look own forces FireRed's)" if look == "auto" else ""))
     for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_ash_obedience(Path(a.tree), hack, a.dry_run):
@@ -515,7 +527,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_settings(a: argparse.Namespace) -> int:
     from . import settings
     cur = settings.load(a.settings)
-    if a.show or not any([a.modernise is not None, a.keep, a.keep_intro is not None, a.shiny_odds is not None]):
+    if a.show or not any([a.modernise is not None, a.keep, a.keep_intro is not None, a.look, a.shiny_odds is not None]):
         print(f"settings file: {Path(a.settings) if a.settings else settings.default_path()}")
         for k, v in cur.items():
             print(f"  {k}: {v}")
@@ -524,6 +536,8 @@ def cmd_settings(a: argparse.Namespace) -> int:
         cur["modernise"] = a.modernise == "on"
     if a.keep:
         cur["keep"] = sorted(set(cur["keep"]) | set(a.keep))
+    if a.look:
+        cur["look"] = a.look
     if a.keep_intro is not None:
         cur["keep_intro"] = a.keep_intro == "on"
     if a.shiny_odds is not None:
@@ -539,12 +553,12 @@ def cmd_upgrade(a: argparse.Namespace) -> int:
     rom = Path(a.rom)
     out = Path(a.out_dir) if a.out_dir else rom.with_name(rom.stem + "-upgrade-tree")
     ns = argparse.Namespace(**{k: getattr(a, k, None) for k in ("base", "map", "decomp", "reports")})
-    ns.modernise = False; ns.keep = []; ns.keep_intro = False; ns.shiny_odds = 16
+    ns.modernise = False; ns.keep = []; ns.keep_intro = False; ns.look = "auto"; ns.shiny_odds = 16
     ns.keep_cries = ns.keep_all_species = ns.dev = False
     settings.apply_to_port_args(ns, s)
     rc = port.run_easy(str(rom), str(out), ns.base, ns.map, ns.decomp, ns.reports, no_build=False, dev=ns.dev,
                        keep_cries=ns.keep_cries, keep_all_species=ns.keep_all_species, modernise=ns.modernise,
-                       keep_intro=ns.keep_intro, keep=tuple(ns.keep), shiny_odds=ns.shiny_odds)
+                       keep_intro=ns.keep_intro, look=ns.look, keep=tuple(ns.keep), shiny_odds=ns.shiny_odds)
     if rc == 0:
         for name in ("pokefirered-release.gba", "pokeleafgreen-release.gba", "pokefirered.gba", "pokeleafgreen.gba"):
             built = out / name
@@ -565,7 +579,7 @@ def cmd_port(a: argparse.Namespace) -> int:
     from . import port, settings
     settings.apply_to_port_args(a, settings.load(getattr(a, "settings", None)))
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False), keep=tuple(getattr(a, "keep", None) or ()), shiny_odds=getattr(a, "shiny_odds", 16))
+                         look=a.look, keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False), keep=tuple(getattr(a, "keep", None) or ()), shiny_odds=getattr(a, "shiny_odds", 16))
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -584,6 +598,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("port", help="do the whole job: make the expansion tree, get a vanilla base, export, resolve, build")
     p.add_argument("--keep", action="append", metavar="SWITCH", help="leave an expansion switch at its modern value instead of the retail one (repeatable), e.g. --keep P_SUMMARY_SCREEN_NATURE_COLORS")
     p.add_argument("--shiny-odds", type=int, default=16, metavar="N", help="shiny chance N/65536 (default 16 = 1 in 4096 like Gen 6+; 8 = 1 in 8192 like Gen 3). Left alone if the hack changed its own odds")
+    p.add_argument("--look", choices=["auto", "own", "expansion"], default="auto", help="whose menus and wording the port has: auto (default) keeps the game's own battle messages and texts, and its own menu screens unless the hack runs on the Complete FireRed Upgrade; own keeps both; expansion uses the new engine's for both")
     p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("rom", help="the FireRed or LeafGreen game or hack (.gba)")
     p.add_argument("out_dir", help="a new or empty folder for the result (an existing expansion tree made earlier also works)")
@@ -613,6 +628,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--modernise", choices=["on", "off"])
     p.add_argument("--keep", action="append", metavar="SWITCH")
     p.add_argument("--keep-intro", dest="keep_intro", choices=["on", "off"])
+    p.add_argument("--look", choices=["auto", "own", "expansion"], help="whose menus and wording the port has: auto (default) keeps the game's own battle messages and texts, and its own menu screens unless the hack runs on the Complete FireRed Upgrade; own keeps both; expansion uses the new engine's for both")
     p.add_argument("--shiny-odds", dest="shiny_odds", type=int)
     p.set_defaults(fn=cmd_settings)
     p = sub.add_parser("gui", help="a small local web page for upgrading a ROM")
@@ -706,6 +722,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen, interface graphics, new game) into the converted tree")
     p.add_argument("--keep", action="append", metavar="SWITCH", help="leave an expansion switch at its modern value instead of the retail one (repeatable), e.g. --keep P_SUMMARY_SCREEN_NATURE_COLORS")
     p.add_argument("--shiny-odds", type=int, default=16, metavar="N", help="shiny chance N/65536 (default 16 = 1 in 4096 like Gen 6+; 8 = 1 in 8192 like Gen 3). Left alone if the hack changed its own odds")
+    p.add_argument("--look", choices=["auto", "own", "expansion"], default="auto", help="whose menus and wording the port has: auto (default) keeps the game's own battle messages and texts, and its own menu screens unless the hack runs on the Complete FireRed Upgrade; own keeps both; expansion uses the new engine's for both")
     p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("rom", help="the hack ROM")

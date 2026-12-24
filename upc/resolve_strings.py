@@ -301,3 +301,51 @@ def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
                 f.write_text(t)
     _apply_inc(tree, changed, rep, dry_run)
     return rep
+
+
+_CODES = re.compile(r"\{[^}]*\}")
+_LEAD = re.compile(r"^(?:\{(?:COLOR|SHADOW|HIGHLIGHT|BACKGROUND|ACCENT|TEXT_COLORS|COLOR_HIGHLIGHT_SHADOW)[^}]*\})*")
+
+
+def native_wording(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    """Interface text both games have under one name but word differently ("Here you are!", "No SURFING here!"): the hack's words are put
+    in, changed from FireRed's or not. Only where the blanks are the same, and the port's own colours stay. The names it wrote."""
+    words = {}
+    syms = string_symbols(map_text)
+    refs = _references(base, {o for o, _ in syms})
+    for off, name in syms:
+        b = _bytes_at(base, off)
+        h = b and (_followed(base, hack, off, refs.get(off, []), name) or _bytes_at(hack, off))
+        if not b or not h:
+            continue
+        (was, bad), (new, bad2) = text.to_source(b), text.to_source(h)
+        plain = _CODES.sub("", new)
+        if bad or bad2 or _KANA.search(was + new) or not re.search("[A-Za-z]{2}", plain) or re.search(r"[^\x20-\x7eéÉ’‘“”…¥♂♀×]", plain) or "?" in was and re.search(r"^\?|\? {2}|\?[^\s\\!?.”]", was):
+            continue
+        if any(c.split()[0] not in ("{STR_VAR_1}", "{STR_VAR_2}", "{STR_VAR_3}", "{PAUSE_UNTIL_PRESS}") and not _LEAD.fullmatch(c) for c in _CODES.findall(new)):
+            continue
+        if not other_use(was, new):
+            words[name] = (was, _LEAD.sub("", new))
+    done = []
+    decl = re.compile(r"(\b(gText_\w+)\s*\[\]\s*=\s*_\(\s*)\"((?:[^\"\\]|\\.)*)\"")
+    for f in sorted(list((tree / "src").rglob("*.c")) + list((tree / "src").rglob("*.h"))):
+        if f.name == "battle_message.c":
+            continue                      # battle_text.py knows how its blanks are filled
+        t = f.read_text()
+
+        def put(m):
+            was, new = words.get(m.group(2), ("", ""))
+            old = m.group(3)
+            lead = _LEAD.match(old).group(0)
+            rest = old[len(lead):]
+            if not new or _loose(rest) == _loose(new) or sorted(_CODES.findall(rest)) != sorted(_CODES.findall(new)) or len(rest) <= 14 and len(new) > len(rest) + 6 \
+                    or new.count(r"\n") > max(1, rest.count(r"\n")) or m.group(2).endswith("badge"):
+                return m.group(0)
+            if new.endswith("{PAUSE_UNTIL_PRESS}") != rest.endswith("{PAUSE_UNTIL_PRESS}"):
+                return m.group(0)
+            done.append(m.group(2))
+            return m.group(1) + '"' + lead + _esc(new) + '"'
+        n = decl.sub(put, t)
+        if n != t and not dry_run:
+            f.write_text(n)
+    return done

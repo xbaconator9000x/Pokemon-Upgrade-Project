@@ -474,12 +474,27 @@ def default_extras() -> list[str]:
     return [l.strip() for l in f.read_text().splitlines() if l.strip() and not l.startswith("#")]
 
 
-def resolve_engine_defaults(tree: Path, dry_run: bool = False, keep: tuple = ()) -> list[str]:
+def has_clock(rom: bytes) -> bool:
+    """Whether the game can read a real-time clock. The chip hangs off the cartridge's GPIO port, whose control register no FireRed
+    routine touches, so a hack that tells the time has its address in the code and one without a clock does not."""
+    i = rom.find(b"\xc8\x00\x00\x08")
+    while i >= 0:
+        if not i & 3:
+            return True
+        i = rom.find(b"\xc8\x00\x00\x08", i + 1)
+    return False
+
+
+def resolve_engine_defaults(tree: Path, dry_run: bool = False, keep: tuple = (), hack: bytes | None = None) -> list[str]:
     """Set RETAIL_DEFAULTS in the tree's config headers. Returns 'SWITCH VALUE (why)' for each switch it changed; a switch
-    the tree does not have is skipped (older or newer expansions)."""
+    the tree does not have is skipped (older or newer expansions). The day and night tint is only kept for a `hack` with a clock (or
+    when asked for by name): a game that never tells the time was drawn to look the same all day."""
     import re
     out = []
-    keep = tuple(keep) + tuple(default_extras())
+    extras = tuple(default_extras())
+    if hack is not None and not has_clock(hack):
+        extras = tuple(x for x in extras if x != "OW_ENABLE_DNS")
+    keep = tuple(keep) + extras
     for fn, name, value, why in RETAIL_DEFAULTS:
         if name in keep:
             continue

@@ -1,7 +1,7 @@
 """Saved upgrade defaults, so the same choices apply to every ROM without retyping options.
 
 The file is JSON (default `~/.config/upc/settings.json`, or `--settings PATH`). Anything given on the command line wins.
-Keys: modernise (bool), keep (list of expansion switch names), keep_intro (bool), shiny_odds (int, of 65536),
+Keys: modernise (bool), keep (list of expansion switch names), keep_intro (bool), look (auto, own or expansion: whose menus and wording), shiny_odds (int, of 65536),
 keep_cries, keep_all_species, dev (bool)."""
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ DEFAULTS = {
     "modernise": True,
     "keep": [],
     "keep_intro": False,
+    "look": "auto",
     "shiny_odds": 16,
     "keep_cries": False,
     "keep_all_species": False,
@@ -35,6 +36,8 @@ def load(path: str | Path | None = None) -> dict:
         if bad:
             raise ValueError(f"unknown setting(s) in {p}: {', '.join(bad)}")
         out.update(data)
+    if out["look"] not in ("auto", "own", "expansion"):
+        raise ValueError(f"look in {p} must be auto, own or expansion")
     out["keep"] = list(out["keep"])
     out["shiny_odds"] = int(out["shiny_odds"])
     return out
@@ -56,5 +59,7 @@ def apply_to_port_args(a, s: dict) -> None:
     for k in ("keep_intro", "keep_cries", "keep_all_species", "dev"):
         if s[k] and not getattr(a, k, False):
             setattr(a, k, True)
+    if s["look"] != "auto" and getattr(a, "look", "auto") == "auto":
+        a.look = s["look"]
     if getattr(a, "shiny_odds", 16) == 16 and s["shiny_odds"] != 16:
         a.shiny_odds = s["shiny_odds"]
