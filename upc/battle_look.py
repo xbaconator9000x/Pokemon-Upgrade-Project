@@ -1,0 +1,133 @@
+"""Battle scenery: the hack's backgrounds (with the grass or water that slides past at the start) and its text box.
+
+FireRed keeps twenty backgrounds in one table, in the same order as the expansion's first twenty environments; the six that Emerald gives to
+Team Magma, Team Aqua and the Elite Four are FireRed's two indoor ones and its own Elite Four, so those places are used for them, and a map's
+battle scene is pointed there. The text box has the same tiles and layout in both games and is a straight copy.
+"""
+from __future__ import annotations
+
+import re
+import struct
+from pathlib import Path
+
+from .bag_skin import _follow
+from .export_tilesets import gba_pal_to_jasc, lz77_decompress, tiles_to_png
+from .speech import _symbol
+
+ORDER = ("GRASS", "LONG_GRASS", "SAND", "UNDERWATER", "WATER", "POND", "MOUNTAIN", "CAVE", "BUILDING", "PLAIN", "FRONTIER", "GYM", "LEADER",
+         "MAGMA", "AQUA", "SIDNEY", "PHOEBE", "GLACIA", "DRAKE", "CHAMPION")
+SCENES = {"INDOOR_1": "AQUA", "INDOOR_2": "MAGMA", "LORELEI": "SIDNEY", "BRUNO": "PHOEBE", "AGATHA": "GLACIA", "LANCE": "DRAKE", "LINK": "FRONTIER"}
+FOLDER = "graphics/battle_environment/upc"
+MARK = "// UPC: the hack's own battle backgrounds"
+
+
+def lz77_length(data: bytes, off: int) -> int:
+    """Bytes a packed block takes up, padded to a word."""
+    size, p, out = int.from_bytes(data[off + 1:off + 4], "little"), off + 4, 0
+    if data[off] != 0x10 or not size:
+        raise ValueError("not an LZ77 stream")
+    while out < size:
+        flags, p = data[p], p + 1
+        for bit in range(8):
+            if out >= size:
+                break
+            if flags & (0x80 >> bit):
+                out, p = out + (data[p] >> 4) + 3, p + 2
+            else:
+                out, p = out + 1, p + 1
+    return (p - off + 3) & ~3
+
+
+def _table(hack: bytes, map_text: str) -> int | None:
+    """The table's place in the hack: GetBattleTerrainGfxPtrs loads its address."""
+    at = _symbol(map_text, "GetBattleTerrainGfxPtrs")
+    if at is None:
+        return None
+    at -= 0x08000000
+    for o in range((at + 3) & ~3, at + 0x40, 4):
+        t = int.from_bytes(hack[o:o + 4], "little") - 0x08000000
+        if 0 < t < len(hack) - 400 and not t & 3 and all(0 < p - 0x08000000 < len(hack) for p in struct.unpack_from("<5I", hack, t)):
+            return t
+    return None
+
+
+def backgrounds(hack: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    tree = Path(tree)
+    info, types = tree / "src/data/battle_environment.h", tree / "include/constants/map_types.h"
+    if not (info.exists() and types.exists()):
+        return []
+    t, m, table = info.read_text(), types.read_text(), _table(hack, map_text)
+    if MARK in t:
+        return []
+    if table is None:
+        return ["battle backgrounds: table not found in the ROM, left as the expansion's"]
+    files: dict[str, bytes] = {}
+    decl, left = [], []
+    for i, name in enumerate(ORDER):
+        ptrs = [p - 0x08000000 for p in struct.unpack_from("<5I", hack, table + 20 * i)]
+        entry = re.search(r"\[BATTLE_ENVIRONMENT_" + name + r"\] =\n    \{.*?\n    \},", t, re.S)
+        try:
+            if not entry or any(not 0 < p < len(hack) - 8 for p in ptrs):
+                raise ValueError("no such place")
+            blobs = [hack[p:p + lz77_length(hack, p)] for p in ptrs[:4]]
+            for p in ptrs[:4]:
+                lz77_decompress(hack, p)
+            pal = lz77_decompress(hack, ptrs[4])[:96].ljust(96, b"\0")
+        except (ValueError, IndexError):
+            left.append(name.replace("_", " ").lower())
+            continue
+        names = []
+        for p, b, ext in [*zip(ptrs, blobs, ("tiles", "map", "entry_tiles", "entry_map")), (ptrs[4], pal, "pal")]:
+            sym = f"sUpcBattle_{p:x}"
+            names.append(sym)
+            if sym not in files:
+                files[sym] = b
+                decl.append(f'static const {"u16" if ext == "pal" else "u32"} {sym}[] = INCBIN_{"U16" if ext == "pal" else "U32"}("{FOLDER}/{p:x}.bin");\n')
+        body = entry[0]
+        for field, val in (("background", f"{{.tileset = {names[0]}, .tilemap = {names[1]}}}"), ("entry", f"{{.tileset = {names[2]}, .tilemap = {names[3]}}}"), ("palette", names[4])):
+            body = re.sub(rf"(\.{field}\s*=\s*)[^\n]*,\n", lambda k: f"{k[1]}{val},\n", body, count=1)
+        t = t.replace(entry[0], body, 1)
+    if len(left) == len(ORDER):
+        return ["battle backgrounds: could not be read, left as the expansion's"]
+    k = t.index("const struct BattleEnvironment gBattleEnvironmentInfo")
+    t = t[:k] + MARK + "\n" + "".join(decl) + "\n" + t[k:]
+    scenes = 0
+    for fr, em in SCENES.items():
+        m, n = re.subn(rf"(#define MAP_BATTLE_SCENE_{fr}\s+)MAP_BATTLE_SCENE_NORMAL\b", rf"\g<1>MAP_BATTLE_SCENE_{em}", m)
+        scenes += n
+    if not dry_run:
+        (tree / FOLDER).mkdir(parents=True, exist_ok=True)
+        for sym, b in files.items():
+            (tree / FOLDER / f"{sym[11:]}.bin").write_bytes(b)
+        info.write_text(t)
+        types.write_text(m)
+    return [f"battle backgrounds: the hack's own, {len(ORDER) - len(left)} places, {scenes} map scenes" + (f" (left as the expansion's: {', '.join(left)})" if left else "")]
+
+
+def text_box(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    d = Path(tree) / "graphics/battle_interface"
+    got = []
+    for s in ("Gfx", "Pal", "Tilemap"):
+        a = _symbol(map_text, f"gBattleInterface_Textbox_{s}")
+        a = _follow(hack, base, a) if a else None
+        if a is None or not (d / "textbox_map.bin").exists():
+            return []
+        try:
+            got.append(lz77_decompress(hack, a))
+        except ValueError:
+            return ["battle text box: could not be read, left as the expansion's"]
+    tiles, pal, tmap = got
+    if len(tmap) != (d / "textbox_map.bin").stat().st_size or len(pal) < 32 or not tiles:
+        return ["battle text box: not the usual shape, left as the expansion's"]
+    if not dry_run:
+        (d / "textbox.png").write_bytes(tiles_to_png(tiles, pal[:32], 16))
+        (d / "textbox_map.bin").write_bytes(tmap)
+        for i in range(2):
+            if len(pal) >= 32 * i + 32:
+                with open(d / f"textbox_{i}.pal", "w", newline="") as f:
+                    f.write(gba_pal_to_jasc(pal[32 * i:32 * i + 32]))
+    return ["battle text box: the hack's own"]
+
+
+def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    return backgrounds(hack, map_text, tree, dry_run) + text_box(hack, base, map_text, tree, dry_run)
