@@ -63,10 +63,38 @@ def _lines(text: str, indent: str) -> str:
     return ("\n" + indent).join(lits)
 
 
+def _whole_field(body: str, field: str) -> tuple[int, int] | None:
+    """Where a field stands whose text the expansion picks with #if or a macro, from its dot to the end of its last line."""
+    m = re.search(r"\." + field + r"\s*=", body)
+    if not m:
+        return None
+    depth, closed, at = 0, False, m.start()
+    for line in body[m.start():].splitlines(keepends=True):
+        s = line.strip()
+        at += len(line)
+        if s.startswith("#if"):
+            depth += 1
+        elif s.startswith("#endif"):
+            depth -= 1
+        elif not s.startswith("#"):
+            closed = closed or re.sub(LIT, "", s).split("//")[0].rstrip().endswith((")", "),"))
+        if depth < 0:
+            return None
+        if closed and depth == 0:
+            return m.start(), at
+    return None
+
+
 def text_field(body: str, field: str, wrap: str, want: str, rep: dict, name: str, dry: bool, multiline: bool) -> str:
     """Set `.field = WRAP("...")` in a block body to the ROM text unless the words already agree."""
     pat = re.compile(r"(\." + field + r"\s*=\s*" + re.escape(wrap) + r"\()\s*((?:" + LIT + r"\s*)+)\)")
     m = pat.search(body)
+    if not m and OWN_SPELLING and multiline and (span := _whole_field(body, field)):
+        _diff(rep, field, name)
+        if dry:
+            return body
+        a, b = span
+        return body[:a] + f".{field} = {wrap}(\n" + " " * 12 + _lines(want, " " * 12) + "),\n" + body[b:]
     if not m:
         if re.search(r"\." + field + r"\s*=", body):
             rep["unparsed"] = rep.get("unparsed", 0) + 1

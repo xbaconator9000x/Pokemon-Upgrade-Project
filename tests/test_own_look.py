@@ -162,3 +162,12 @@ def test_credits_name_the_hacks_people(tmp_path):
     rom[at:at + 4] = (0x08F00000).to_bytes(4, "little")
     assert own_credits.apply(_o(bytes(rom)), tmp_path).startswith("credits: the hack's own")
     assert 'COMPOUND_STRING("Wade\\n"), FALSE' in f.read_text() and "sUpcCreditsScene" not in f.read_text()
+
+
+def test_a_text_the_expansion_picks_with_if_is_replaced_whole(monkeypatch):
+    body = ('    {\n        .description = COMPOUND_STRING(\n            "a (b),\\n"\n        #if A >= B\n            "c"),\n        #else\n            "d"),\n        #endif\n'
+            '    #if Q\n        .power = 3,\n    #endif\n')
+    args = ("description", "COMPOUND_STRING", "Powers up.", {}, "n", False, True)
+    assert export_text.text_field(body, *args) == body
+    monkeypatch.setattr(export_text, "OWN_SPELLING", True)
+    assert export_text.text_field(body, *args) == '    {\n        .description = COMPOUND_STRING(\n            "Powers up."),\n    #if Q\n        .power = 3,\n    #endif\n'
