@@ -11,6 +11,7 @@ Messages only the expansion has (newer moves and abilities) keep theirs; they pi
 """
 from __future__ import annotations
 
+import difflib
 import json
 import re
 import struct
@@ -20,6 +21,7 @@ from pathlib import Path
 from . import text
 from .resolve_strings import _KANA, _esc, _followed, _references
 
+RETAIL_END = 0x71A000        # FireRed uses the ROM up to about here
 DATA = Path(__file__).parent / "data" / "fr_battle_text.json"
 FILE = "src/battle_message.c"
 MARK = "UpcRewrapWideLines"
@@ -182,10 +184,39 @@ def collect(hack: bytes, base: bytes, map_text: str) -> dict:
         if empty:
             h = b"\xff"
         out["texts"][name] = pair(_bytes(base, off), h, gone=empty)     # some hacks blank "Foe " and "Wild "
+    _own_loader(hack, base, offs, out["texts"])
     return out
 
 
 # the expansion says "rose sharply", FireRed "sharply rose!": the adverb is a string of its own in both
+def _own_loader(hack: bytes, base: bytes, offs: dict[str, int], texts: dict) -> None:
+    """A hack that wrote its own version of the routine for the start of a battle (the Complete FireRed Upgrade does) keeps its messages
+    beside that routine, and FireRed's lie there unused. Its pool of addresses still names some of FireRed's, which is how it is found."""
+    pool: dict[int, bytes] = {}
+    for off in offs.values():
+        key = struct.pack("<I", off + 0x08000000)
+        i = hack.find(key, RETAIL_END)
+        while i >= 0:
+            if not i & 3:
+                pool.update((v, b"") for v in struct.unpack_from("<128I", hack, max(i - 256, 0)) if i + 256 <= len(hack) and 0x08000000 < v < 0x08000000 + len(hack))
+            i = hack.find(key, i + 1)
+    used = {v - 0x08000000 for v in pool}
+    if sum(o in used for o in offs.values()) < 4:
+        return
+    snd = json.loads(DATA.read_text())["sounds"]
+    there = {w for v in used if v >= RETAIL_END and (b := _bytes(hack, v)) and 6 < len(b) < 200 and (w := decode(b, snd))}
+    tail = lambda w: re.search(r"(?:\\p|\{PAUSE \d+\})?$", w).group(0)
+    plain = lambda w: _BLANK.sub("#", w)
+    for name, off in offs.items():
+        was, words = texts[name]
+        if off in used or was != words or not was or not _BLANK.search(was):
+            continue
+        near = [(difflib.SequenceMatcher(None, plain(was).lower(), plain(w).lower()).ratio(), w) for w in there
+                if _BLANK.findall(w) == _BLANK.findall(was) and tail(w) == tail(was)]
+        if near and max(near)[0] > (0.2 if len(near) == 1 else 0.45):
+            texts[name] = (was, max(near)[1])
+
+
 _STATS = [("[STRINGID_STATROSE]", "ATTACKERSSTATROSE", "STATROSE"), ("[STRINGID_STATFELL]", "ATTACKERSSTATFELL", "STATFELL")]
 
 REWRAP = """// A message in the game's own words keeps its own line breaks, unless a longer name than the old games had pushes a line out of the box.

@@ -171,3 +171,13 @@ def test_a_text_the_expansion_picks_with_if_is_replaced_whole(monkeypatch):
     assert export_text.text_field(body, *args) == body
     monkeypatch.setattr(export_text, "OWN_SPELLING", True)
     assert export_text.text_field(body, *args) == '    {\n        .description = COMPOUND_STRING(\n            "Powers up."),\n    #if Q\n        .power = 3,\n    #endif\n'
+
+
+@real
+def test_messages_beside_a_routine_the_hack_wrote_itself():
+    f = Path("/home/claude/rom/radicalred.gba")
+    if not f.exists():
+        pytest.skip("no Radical Red here")
+    from upc import battle_text
+    t = battle_text.collect(f.read_bytes(), BASE.read_bytes(), MAP.read_text())["texts"]
+    assert t["sText_WildPkmnAppeared"][1].startswith("A wild {") and t["sText_Trainer1WantsToBattle"][1].startswith("You are challenged by")
