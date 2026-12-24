@@ -195,3 +195,22 @@ def test_new_game_settings(tmp_path):
     rom[0x5496C:0x5496E] = b"\x12\x20"        # text speed 2, border 2, as Rocket Edition has it
     assert resolve.resolve_default_options(tmp_path, bytes(rom), BASE.read_bytes(), m)
     assert "optionsTextSpeed = 2;" in f.read_text() and "optionsWindowFrameType = 2;" in f.read_text()
+
+
+@real
+def test_space_inside_a_name_is_as_wide_as_a_space(tmp_path):
+    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/"))), None)
+    if not tree:
+        pytest.skip("no expansion here")
+    import shutil
+    shutil.copytree(tree / "graphics/fonts", tmp_path / "graphics/fonts")
+    for f in ("src/fonts.c", "src/text.c", "include/text.h"):
+        (tmp_path / f).parent.mkdir(exist_ok=True)
+        shutil.copy(tree / f, tmp_path / f)
+    assert re.search(r"CHAR_NBSP\s+0x%02X\b" % own_menus.NBSP, (tree / "include/constants/characters.h").read_text())
+    rom = bytearray(BASE.read_bytes())
+    rom[_o(bytes(rom)).symbols["sFontNormalLatinGlyphWidths"][0] - 0x08000000 + own_menus.NBSP] = 0
+    assert own_menus.fonts(_o(bytes(rom)), tmp_path).startswith("letters: the game's own")
+    widths = re.search(r"gFontNormalLatinGlyphWidths\[\] = \{([^}]*)\}", (tmp_path / "src/fonts.c").read_text())[1]
+    widths = [int(v) for v in re.findall(r"\d+", widths)]
+    assert widths[own_menus.NBSP] == widths[0] > 0

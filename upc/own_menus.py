@@ -281,6 +281,7 @@ def type_signs(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bo
     return ["type signs: the hack's own" + (", Fairy too" if len(icons) > 24 else "")]
 
 
+NBSP = 0x39
 FONT = "FONT_OWN"          # FireRed's own spacing: lines 14 apart where Emerald's are 16
 
 
@@ -342,6 +343,8 @@ def fonts(o: Original, tree: Path, dry_run: bool = False) -> str:
             sheet[64 * i:64 * i + 64] = new
             widths[i] = o.hack[w + i]
             count += 1
+        # the space inside a name, where no line may break, is a character only the expansion has
+        sheet[64 * NBSP:64 * NBSP + 64], widths[NBSP] = sheet[:64], widths[0]
         t = t[:m.start(2)] + "\n" + "".join("    " + ", ".join(map(str, widths[k:k + 16])) + ",\n" for k in range(0, 512, 16)) + t[m.end(2):]
         t = _once(t, f'INCGFX_U16("graphics/fonts/{name}.png", ".latfont")', f'INCBIN_U16("graphics/fonts/upc_{name}.bin")', what)
         if not dry_run:
