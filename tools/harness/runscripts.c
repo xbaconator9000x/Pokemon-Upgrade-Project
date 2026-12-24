@@ -116,8 +116,8 @@ int main(int argc, char **argv)
         fatal = 0; why[0] = 0; low = ~0u; trace = getenv("TRACE") != NULL; watch = getenv("WATCH") ? strtoul(getenv("WATCH"), NULL, 16) : 0; watching = 0;
         if (!strncmp(name, "SHOT:", 5)) {   /* just a picture of the place, with nothing pressed */
             core->loadState(core, base); inject(hex); core->setKeys(core, 0);
-            for (int i = 0; i < frames && !fatal; i++) core->runFrame(core);
-            shot(name + 5); printf("%s\t%s\tcb2=%08x\t%s\n", fatal ? "CRASH" : rd(gmain + 4) == overworld ? "shot" : "OTHER", name, rd(gmain + 4), why);
+            for (int i = 0; i < frames && !fatal; i++) frame();
+            shot(name + 5); peek(); printf("%s\t%s\tcb2=%08x\t%s\n", fatal ? "CRASH" : rd(gmain + 4) == overworld ? "shot" : "OTHER", name, rd(gmain + 4), why);
             continue;
         }
         if (!strncmp(name, "WARP:", 5)) {   /* the tests after this one start on that map */

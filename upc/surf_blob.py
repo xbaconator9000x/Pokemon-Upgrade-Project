@@ -23,13 +23,13 @@ def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = F
     if not m or not all(p.exists() for p in (png, fx, helpers)):
         return []
     at = _follow(hack, base, int(m[1], 16))
-    art = hack[at:at + SIZE] if at is not None else b""
+    art = hack[at:at + SIZE] if at is not None else b""      # all blank in some hacks: the player is drawn on a boat
     t, h = fx.read_text(), helpers.read_text()
     new = t
     for way, frames, flip in (("South", (0, 1), ""), ("North", (2, 3), ""), ("West", (4, 5), ""), ("East", (4, 5), ", .hFlip = TRUE")):
         new = re.sub(rf"(sSurfBlobAnim_Face{way}\[\] =\s*\{{\n)\s*ANIMCMD_FRAME\([^\n]*\n",
                      lambda k: k[1] + "".join(f"    ANIMCMD_FRAME({f}, 48{flip}),\n" for f in frames), new, count=1)
-    if len(art) != SIZE or not any(art) or new.count("48") - t.count("48") != 8 or PALETTE not in h:
+    if len(art) != SIZE or new.count("48") - t.count("48") != 8 or PALETTE not in h:
         return ["surfing: not in the expected shape, left as the expansion's"]
     if not dry_run:
         png.write_bytes(tiles_to_png(art, None, 4))

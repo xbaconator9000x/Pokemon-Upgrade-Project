@@ -380,6 +380,35 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     return plan, srep
 
 
+def _clones_without_target(tree: Path) -> list[str]:
+    """A person at the edge of a map can stand in for one of the next map's, by number. Where the hack took that person away the number is 0
+    or past the end; the game reads whatever lies there, and the port crashed on it. Such a stand-in is left out (moved out of reach when
+    others come after it, so that they keep their numbers)."""
+    maps, gone = {}, []
+    for f in sorted((Path(tree) / "data/maps").glob("*/map.json")):
+        d = json.loads(f.read_text())
+        maps[d["id"]] = (f, d)
+    for f, d in maps.values():
+        lst, changed = d.get("object_events") or [], False
+        for i in range(len(lst) - 1, -1, -1):
+            o = lst[i]
+            k = str(o.get("target_local_id", ""))
+            if o.get("type") != "clone" or not k.isdigit() or o["target_map"] not in maps:
+                continue
+            there = maps[o["target_map"]][1].get("object_events") or []
+            if 0 < int(k) <= len(there) and there[int(k) - 1].get("type") != "clone":
+                continue
+            gone.append(f"{d['name']}: number {k} of {o['target_map']}")
+            changed = True
+            if i == len(lst) - 1:
+                lst.pop()
+            else:
+                o["x"], o["y"] = -200, -200
+        if changed:
+            f.write_text(json.dumps(d, indent=2) + "\n")
+    return gone
+
+
 def _drop_missing_localids(tree: Path) -> list[str]:
     """LOCALID_* names are defined by the objects of a map. heal_locations.json names each Pokemon Center's nurse and a clone
     object names the object it copies. A hack that removed or renumbered such an object leaves a name nothing defines, so it is
@@ -519,6 +548,9 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
         tile_rep = export_tilesets(rom, tile_pairs, tree, [l for l, _ in tile_pairs], remap_behaviors=remap_behaviors)
     _t0.VALID_MAPS = None
     _text.KNOWN_NAMES = None
+    lost = _clones_without_target(tree)
+    if lost:
+        rep["stand_ins_without_a_person"] = lost
     gone = _drop_missing_localids(tree)
     if gone:
         rep["dropped_localids"] = gone

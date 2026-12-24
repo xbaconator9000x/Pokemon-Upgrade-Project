@@ -57,7 +57,7 @@ def test_memory_by_address():
     assert cmd("compare_ptr_to_value", ptr=0x0203F3A9, value=81) == ["\tspecial UpcRefreshRam", "\tcompare_ptr_to_value gUpcFrRam+1, 81"]
     assert cmd("setptr", value=8, ptr=0x020242D4) == ["\tsetptr 8, gParties+80"]
     assert cmd("setptr", value=0, ptr=0x0203B7D4)[0].startswith("\tnop")
-    assert cmd("loadword", destIndex=0, value=0x02021D18) == ["\tloadword 0, gStringVar1+72"]
+    assert cmd("loadword", destIndex=0, value=0x02021D18) == ["\tloadword 0, gStringVar4"]
     assert cmd("loadword", destIndex=0, value=0x08123456) is None
 
 
