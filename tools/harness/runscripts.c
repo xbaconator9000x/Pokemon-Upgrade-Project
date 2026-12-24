@@ -30,7 +30,8 @@ static void onlog(struct mLogger *l, int cat, enum mLogLevel lev, const char *fm
 static struct mLogger logger = { .log = onlog };
 
 /* TRACE=1 in the environment: step instruction by instruction, keep the deepest stack and the last jumps before a crash */
-static int trace; static uint32_t low, lowpc, ring[64]; static int rp;
+static int trace, watching; static uint32_t watch, seen; /* with TRACE, WATCH=address reports every change of a word */
+static uint32_t low, lowpc, ring[64]; static int rp;
 static void frame(void)
 {
     if (!trace) { core->runFrame(core); return; }
@@ -40,6 +41,7 @@ static void frame(void)
         if (cpu->privilegeMode == MODE_SYSTEM && sp < low) { low = sp; lowpc = pc; }
         if (pc - last > 8 && pc > 0x4000) ring[rp++ & 63] = pc;
         last = pc; core->step(core);
+        if (watch) { uint32_t v = core->busRead32(core, watch); if (v != seen) { if (watching) { printf("  %08x: %08x -> %08x at pc %08x lr %08x, jumps:", watch, seen, v, pc, cpu->gprs[14]); for (int i = 0; i < 64; i++) printf(" %x", ring[(rp + i) & 63]); puts(""); } seen = v; } watching = 1; }
     }
     if (fatal) { printf("  deepest stack %08x at pc %08x, jumps:", low, lowpc); for (int i = 0; i < 64; i++) printf(" %x", ring[(rp + i) & 63]); puts(""); }
 }
@@ -63,11 +65,12 @@ static void inject(const char *hex)
 }
 static uint32_t rd(uint32_t a) { return core->busRead32(core, a); }
 
-/* PEEK=address: eight words of memory after each map and each script */
+/* PEEK=address: eight words of memory (or PEEKN) after each map and each script */
 static void peek(void) {
     if (!getenv("PEEK")) return;
     uint32_t a = strtoul(getenv("PEEK"), NULL, 16);
-    printf("  %08x:", a); for (int i = 0; i < 8; i++) printf(" %08x", rd(a + 4 * i)); puts("");
+    printf("  %08x:", a); int n = getenv("PEEKN") ? atoi(getenv("PEEKN")) : 8;
+    for (int i = 0; i < n; i++) printf(" %08x", rd(a + 4 * i)); puts("");
 }
 
 int main(int argc, char **argv)
@@ -109,7 +112,7 @@ int main(int argc, char **argv)
     while (fgets(line, sizeof line, f)) {
         int frames = 300; char only = 0;                                      /* a last column A: press nothing but A */
         if (sscanf(line, "%255s %32767s %d %c", name, hex, &frames, &only) < 2) continue;
-        fatal = 0; why[0] = 0; low = ~0u; trace = getenv("TRACE") != NULL;
+        fatal = 0; why[0] = 0; low = ~0u; trace = getenv("TRACE") != NULL; watch = getenv("WATCH") ? strtoul(getenv("WATCH"), NULL, 16) : 0; watching = 0;
         if (!strncmp(name, "WARP:", 5)) {   /* the tests after this one start on that map */
             core->loadState(core, base); inject(hex);
             for (int i = 0; i < 700; i++) { core->setKeys(core, i > 200 && i % 24 < 3 ? 1 : i > 200 && i % 24 >= 12 && i % 24 < 15 ? 2 : 0); frame(); if (fatal) break; }

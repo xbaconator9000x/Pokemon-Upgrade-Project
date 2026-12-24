@@ -37,3 +37,26 @@ def apply_layout_fixes(tree: Path, dry_run: bool = False) -> list[str]:
                 f.write_bytes(bytes(data))
             done.append(f"{fx['hack']}: {d.name} ({fx['x']},{fx['y']}): {fx['why']}")
     return done
+
+
+# Faults of the expansion itself, in FireRed mode, that every port would carry
+ENGINE = [
+    # FireRed's nurse asks for the name of a Union Room visitor. Before anyone has been in the Union Room the buffer is all zeros and has
+    # no end, so the copy runs on through memory until it meets an FF byte: healing at a Pokemon Center wiped the heap and crashed
+    # (found in Ghost Grey's Six Island). A name never starts with a space, so a zero there is an empty buffer.
+    ("src/union_room.c", "    if (sUnionRoomPlayerName[0] != EOS)\n    {\n        StringCopy(gStringVar1, sUnionRoomPlayerName);",
+     "    if (sUnionRoomPlayerName[0] != EOS && sUnionRoomPlayerName[0] != 0) // UPC: nobody yet\n    {\n        StringCopy(gStringVar1, sUnionRoomPlayerName);",
+     "healing before anyone has used the Union Room no longer writes over memory"),
+]
+
+
+def apply_engine_fixes(tree: Path, dry_run: bool = False) -> list[str]:
+    done = []
+    for name, old, new, why in ENGINE:
+        f = Path(tree) / name
+        t = f.read_text() if f.exists() else ""
+        if old in t:
+            if not dry_run:
+                f.write_text(t.replace(old, new, 1))
+            done.append(why)
+    return done

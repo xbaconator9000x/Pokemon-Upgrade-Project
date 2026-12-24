@@ -44,3 +44,12 @@ def test_faceplayer_never_turns_the_player(tmp_path):
     f.write_text("    if (gObjectEvents[gSelectedObjectEvent].active)\n        ObjectEventFaceOppositeDirection(&gObjectEvents[gSelectedObjectEvent], GetPlayerFacingDirection());\n")
     assert resolve.resolve_faceplayer(tmp_path)
     assert "gPlayerAvatar.objectEventId" in f.read_text()
+
+
+def test_the_union_room_name_is_checked(tmp_path):
+    from upc import hack_fixes
+    name, old, new, _ = hack_fixes.ENGINE[0]
+    (tmp_path / "src").mkdir()
+    (tmp_path / name).write_text(old)
+    assert len(hack_fixes.apply_engine_fixes(tmp_path)) == 1 and (tmp_path / name).read_text() == new
+    assert hack_fixes.apply_engine_fixes(tmp_path) == []
