@@ -181,3 +181,17 @@ def test_messages_beside_a_routine_the_hack_wrote_itself():
     from upc import battle_text
     t = battle_text.collect(f.read_bytes(), BASE.read_bytes(), MAP.read_text())["texts"]
     assert t["sText_WildPkmnAppeared"][1].startswith("A wild {") and t["sText_Trainer1WantsToBattle"][1].startswith("You are challenged by")
+
+
+@real
+def test_new_game_settings(tmp_path):
+    rom = bytearray(BASE.read_bytes())
+    f = tmp_path / "src/new_game.c"
+    f.parent.mkdir()
+    was = "static void SetDefaultOptions(void)\n{\n    gSaveBlock2Ptr->optionsTextSpeed = OPTIONS_TEXT_SPEED_MID;\n    gSaveBlock2Ptr->optionsWindowFrameType = 0;\n}\n"
+    f.write_text(was)
+    m = MAP.read_text()
+    assert resolve.resolve_default_options(tmp_path, bytes(rom), bytes(rom), m) == [] and f.read_text() == was
+    rom[0x5496C:0x5496E] = b"\x12\x20"        # text speed 2, border 2, as Rocket Edition has it
+    assert resolve.resolve_default_options(tmp_path, bytes(rom), BASE.read_bytes(), m)
+    assert "optionsTextSpeed = 2;" in f.read_text() and "optionsWindowFrameType = 2;" in f.read_text()

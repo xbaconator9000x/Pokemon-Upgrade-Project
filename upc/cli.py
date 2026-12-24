@@ -374,6 +374,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     rres = reflow.reflow_item_descriptions(Path(a.tree), a.dry_run, maxw=25 * 8 - 3 if wide else reflow.BAG_DESCRIPTION_WIDTH)
     if rres["reflowed"]:
         print(f"bag: {rres['reflowed']} item descriptions re-broken to fit the description box" + (f", {len(rres['too_long'])} still need more than 3 lines" if rres["too_long"] else ""))
+    for g_ in resolve.resolve_default_options(Path(a.tree), hack, base, Path(a.map).read_text(), a.dry_run):
+        print(g_)
     for g_ in resolve.resolve_intro_gender(Path(a.tree), a.dry_run):
         print(f"new game: {g_}")
     for q_ in resolve.resolve_shiny_odds(Path(a.tree), hack, base, Path(a.map).read_text(), getattr(a, 'shiny_odds', 16) or 16, a.dry_run):

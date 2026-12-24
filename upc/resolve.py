@@ -522,6 +522,64 @@ def resolve_tile_alloc(tree: Path, dry_run: bool = False) -> list[str]:
     return ["credits: no longer stop on the crash screen (window tiles are handed out from 0 up)"]
 
 
+def _default_options(rom: bytes, at: int) -> tuple[int, int, int] | None:
+    """Bytes 0x13 to 0x15 of the settings after FireRed's SetDefaultOptions has run on zeroes. None when the code is not of that kind."""
+    r, m = [0] * 8, {0x13: 0, 0x14: 0, 0x15: 0}
+    for x in range(at, at + 0x60, 2):
+        op = rom[x] | rom[x + 1] << 8
+        if op == 0x4770:                                    # bx lr
+            return m[0x13], m[0x14], m[0x15]
+        d, s, off = op & 7, op >> 3 & 7, op >> 6 & 31
+        if op >> 11 == 0b00100:                             # movs rd, #n
+            r[op >> 8 & 7] = op & 0xFF
+        elif op >> 11 == 0b01111 and off in m:              # ldrb
+            r[d] = m[off]
+        elif op >> 11 == 0b01110 and off in m:              # strb
+            m[off] = r[d] & 0xFF
+        elif op >> 6 == 0b0100001001:                       # negs
+            r[d] = -r[s] & 0xFFFFFFFF
+        elif op >> 6 == 0b0100000000:                       # ands
+            r[d] &= r[s]
+        elif op >> 6 == 0b0100001100:                       # orrs
+            r[d] |= r[s]
+        elif op >> 11 not in (0b01001, 0b01101):            # ldr
+            return None
+    return None
+
+
+def resolve_default_options(tree: Path, hack: bytes, base: bytes, map_text: str, dry_run: bool = False) -> list[str]:
+    """The settings a new game starts with: text speed, window border, sound, battle style, battle animations, what L and R do."""
+    import re
+    m = re.search(r"0x0*([0-9a-f]{8})\s+SetDefaultOptions\b", map_text)
+    f = Path(tree) / "src/new_game.c"
+    if m:
+        at = (int(m.group(1), 16) & ~1) - 0x08000000
+    else:                                                   # a static routine, not in the map: found by its code
+        at = base.find(bytes.fromhex("144b1a68117d0820404208400121084310751a68117d07200840"))
+    if at < 0 or not f.exists():
+        return []
+    was, new = _default_options(base, at), _default_options(hack, at)
+    if not was or not new or was == new:
+        return []
+    t = f.read_text()
+    out = []
+    speed = new[1] & 7
+    for name, value, before, limit in (("optionsTextSpeed", 2 if speed > 3 else speed, was[1] & 7, 3), ("optionsWindowFrameType", new[1] >> 3, was[1] >> 3, 19),
+                                       ("optionsSound", new[2] & 1, was[2] & 1, 1), ("optionsBattleStyle", new[2] >> 1 & 1, was[2] >> 1 & 1, 1),
+                                       ("optionsBattleSceneOff", new[2] >> 2 & 1, was[2] >> 2 & 1, 1), ("optionsButtonMode", new[0], was[0], 2)):
+        if value == before or value > limit:
+            continue
+        n, k = re.subn(rf"(gSaveBlock2Ptr->{name} = )[^;]+;", rf"\g<1>{value};", t, count=1)
+        if not k:
+            n, k = re.subn(r"(static void SetDefaultOptions\(void\)\n\{\n)", rf"\g<1>    gSaveBlock2Ptr->{name} = {value};\n", t, count=1)
+        if k:
+            t = n
+            out.append(f"{name[7:]} {value}")
+    if out and not dry_run:
+        f.write_text(t)
+    return ["new game: starts with the hack's settings: " + ", ".join(out)] if out else []
+
+
 def resolve_intro_gender(tree: Path, dry_run: bool = False) -> list[str]:
     """A hack with no boy/girl question (Ash Gray: you are always Ash) has some other string where the retail game asks it.
     Showing that string in front of a boy/girl menu is wrong, so the step is skipped and the player is the male avatar."""
