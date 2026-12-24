@@ -139,6 +139,8 @@ WINDOWS = {
     "WIN_ITEM_LIST": (11, 1, 18, 12, 11, 0x260),
     "WIN_DESCRIPTION": (5, 14, 25, 6, 11, 0x338),
     "WIN_POCKET_NAME": (1, 1, 8, 2, 11, 0x3CE),   # 8 wide: the pocket name is copied in as an 8-tile strip
+    "WIN_TMHM_INFO_ICONS": (5, 14, 5, 6, 12, 0x16B),      # a TM's type and power in place of the description, beside its picture
+    "WIN_TMHM_INFO": (10, 14, 4, 6, 12, 0x189),
 }
 
 EDITS_ICONS = [

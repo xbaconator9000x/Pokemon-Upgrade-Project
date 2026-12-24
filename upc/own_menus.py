@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import own_pokedex, own_summary, text
 from .battle_look import lz77_length
-from .export_tilesets import gba_pal_to_jasc, lz77_decompress
+from .export_tilesets import gba_pal_to_jasc, lz77_decompress, tiles_to_png
 from .resolve_strings import _KANA, _bytes_at, _esc, _followed, _references
 
 FOLDER = "graphics/upc_own"
@@ -512,11 +512,30 @@ def bag_letters(o: Original, tree: Path, dry_run: bool = False) -> str:
     t, n = re.subn(r"(PrependFontIdToFit\(\w+, end, )FONT_NARROW,", r"\1FONT_NORMAL,", t)
     t = _once(t, "GetStringRightAlignXOffset(FONT_NARROW, gStringVar4, 119)", "GetStringRightAlignXOffset(FONT_SMALL, gStringVar4, 119)", what)
     t = _once(t, "BagMenu_Print(windowId, FONT_NARROW, gStringVar4, offset, y,", "BagMenu_Print(windowId, FONT_SMALL, gStringVar4, offset, y,", what)
-    if n != 3:
+    t, k = re.subn(r"(BagMenu_Print\(WIN_DESCRIPTION, )FONT_NORMAL(, \w+, )3, 1, ", r"\1" + FONT + r"\g<2>0, 3, ", t)      # three lines fit the box that way
+    if n != 3 or not k:
         raise ValueError(f"{what}: the expansion's source is not what this expects")
     if not dry_run:
         f.write_text(t)
-    return "bag: the list in the game's normal letters"
+        _close_icon(o, tree)
+    return "bag: the list and descriptions in the game's letters and place"
+
+
+def _close_icon(o: Original, tree: Path) -> None:
+    """The arrow shown for Cancel in the bag, when the hack drew its own."""
+    spots, png = [o.symbols.get(f"gItemIcon{x}_ReturnToFieldArrow") for x in ("", "Palette")], tree / "graphics/items/icons/return_to_field_arrow.png"
+    if not all(spots) or not png.exists():
+        return
+    a, b = (o.follow(s[0]) for s in spots)
+    if a == spots[0][0] - 0x08000000 and b == spots[1][0] - 0x08000000 and o.hack[a:a + 0x100] == o.base[a:a + 0x100]:
+        return
+    try:
+        pic, pal = lz77_decompress(o.hack, a), lz77_decompress(o.hack, b)
+    except (ValueError, IndexError):
+        return
+    if len(pic) == 0x120 and len(pal) >= 32:
+        png.write_bytes(tiles_to_png(pic, pal[:32], 3))
+        (tree / "graphics/items/icon_palettes/return_to_field_arrow.pal").write_bytes(gba_pal_to_jasc(pal[:32]).encode())
 
 
 def natures(o: Original, tree: Path, dry_run: bool = False) -> str | None:

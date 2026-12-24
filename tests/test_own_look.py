@@ -123,3 +123,23 @@ def test_battle_messages_come_from_the_rom(tmp_path):
     assert len(r["written"]) > 380 and len(r["kept"]) <= 5
     t = (tmp_path / "src/battle_message.c").read_text()
     assert t.count("UpcRewrapWideLines") == 2 and battle_text.apply(rom, rom, MAP.read_text(), tmp_path) == {"written": [], "kept": []}
+
+
+@real
+def test_message_box_bag_and_colours(tmp_path):
+    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/"))), None)
+    if not tree:
+        pytest.skip("no expansion here")
+    for f in ("src/battle_bg.c", "src/battle_message.c", "src/item_menu.c", "src/pokemon.c", "include/battle_message.h", "graphics/text_window/text_pal2.pal"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_bytes((tree / f).read_bytes())
+    rom = bytearray(BASE.read_bytes())
+    at = _o(bytes(rom)).symbols["gTextWindowPalettes"][0] - 0x08000000
+    assert own_menus.bar_colours(bytes(rom), bytes(rom), MAP, tmp_path) == []
+    rom[at + 64 + 30:at + 64 + 32] = b"\x1f\x00"
+    assert own_menus.bar_colours(bytes(rom), BASE.read_bytes(), MAP, tmp_path)
+    assert (tmp_path / "graphics/text_window/text_pal2.pal").read_text().splitlines()[-1] == "255 0 0"
+    o = _o(bytes(rom))
+    assert own_menus.message_box(o, tmp_path) and own_menus.bag_letters(o, tmp_path) and "25 names" in own_menus.natures(o, tmp_path)
+    assert 'COMPOUND_STRING("HARDY")' in (tmp_path / "src/pokemon.c").read_text() and own_menus.greys(o, tmp_path) is None
+    assert ".fontId = FONT_NORMAL," in (tmp_path / "src/item_menu.c").read_text()
