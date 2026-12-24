@@ -121,6 +121,13 @@ def main():
         with o.out.open("w") as f:
             subprocess.run([str(build()), o.rom, o.keys, str(t / "syms"), str(t / "tests"), str(shots)], stdout=f)
     rows = [l.split("\t") for l in o.out.read_text().splitlines()]
+    # back at the title or the main menu: the script restarted the game, which only an ending should do
+    front = {f"cb2={sym[k][0] | 1:08x}" for k in ("CB2_MainMenu", "MainCB2_Intro", "CB2_InitCopyrightScreenAfterBootup") if k in sym}
+    front |= {f"cb2={v[0] | 1:08x}" for k, v in sym.items() if "TitleScreen" in k and k.startswith(("CB2", "MainCB2"))}
+    for r in rows:
+        if r[0] in ("SCREEN", "MAPSCREEN") and front & set(r):
+            r[0] = "RESTART"
+    o.out.write_text("".join("\t".join(r) + "\n" for r in rows))
     from collections import Counter
     print(len(rows), Counter(r[0] for r in rows))
 

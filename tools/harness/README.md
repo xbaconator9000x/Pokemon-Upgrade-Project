@@ -39,7 +39,7 @@ python3 tools/harness/runscripts.py PORT_TREE build.elf build.gba keys.txt scrip
 - `battles` fights a wild battle with every move and species the hack added.
 
 Each line of the output is `ok`, `SCREEN` (it opened a battle or a menu, which most trainers do), `WAITS` (still in the field when
-the time ran out: a long scene, or someone who was not there), `CRASH` or `FROZEN`, with a picture for everything but `ok`.
+the time ran out: a long scene, or someone who was not there), `CRASH`, `FROZEN` or `RESTART` (the game went back to its title), with a picture for everything but `ok`.
 `TRACE=1` in the environment steps instruction by instruction and prints the last jumps before a crash.
 
 `FILM=n` saves a picture every n frames, which is the way to watch a whole battle. In a list of your own tests the mode `P` fills a team
