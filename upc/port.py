@@ -253,7 +253,7 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
     if cr.get("left_out"):
         out.append("your hack's cries (they would not fit in 32 MB, so the expansion's stay)")
     if not resolved:
-        out.append("title screen, interface graphics, new game changes and rewritten engine text (resolve was skipped: no vanilla base)")
+        out.append("title screen, interface graphics, new game changes and rewritten engine text (the resolve step did not finish: see resolve.log in the reports folder)")
     out.append("custom code: new battle mechanics, engine features, inserted routines. See docs/limits.md and docs/gaps.md")
     return out
 
