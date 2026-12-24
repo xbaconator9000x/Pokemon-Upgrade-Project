@@ -81,3 +81,14 @@ added move and species and every map script was run in the built port (`tools/ha
 
 Every script and routine of the ports is also run in an emulator (`tools/harness/runscripts.py`). See [cfru-features.md](cfru-features.md) for the
 Unbound and Radical Red features read and carried since the counts above.
+
+Last full run, on builds of 24 December 2026: every routine and script of Unbound, Radical Red, Ghost Grey, J&J v1.2 and the J&J QoL build,
+with no crash, freeze or unwanted restart. Odyssey, Rocket Edition and Ash Gray had the same run on the builds just before the last fixes; their
+final builds were only started up. Nobody has played any of them from start to finish.
+
+Found by that run and fixed for every hack:
+
+- healing at a Pokemon Center before using the Union Room could write over memory and crash (a fault of the expansion's FireRed mode);
+- texts over 1,000 letters ran past the message buffer; they are now shown in parts;
+- some of a hack's own routines were taken for a restart of the game (entering one of Unbound's cities, a service in Radical Red);
+- a partner battle's spare Pokemon were kept where the start of a battle wipes memory (never in a finished release).
