@@ -545,7 +545,7 @@ def party_options(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     if not m or not f.exists() or "sCursorOptions" not in o.symbols:
         return None
     at, t, n = o.follow(o.symbols["sCursorOptions"][0]), f.read_text(), 0
-    was = o.symbols["sCursorOptions"][0] - 0x08000000
+    was, small = o.symbols["sCursorOptions"][0] - 0x08000000, False
     for i, name in enumerate(re.findall(r"CURSOR_OPTION_(\w+)", m.group(0))):
         if o.hack[at + 8 * i + 4:at + 8 * i + 8] != o.base[was + 8 * i + 4:was + 8 * i + 8]:
             continue                      # the hack made something else of it (Radical Red: Nickname instead of Mail)
@@ -556,8 +556,9 @@ def party_options(o: Original, tree: Path, dry_run: bool = False) -> str | None:
             continue
         new = re.sub(r"(\[MENU_" + name + r"\]\s*=\s*\{COMPOUND_STRING\(\")[^\"]*", lambda x: x.group(1) + word, t, count=1)
         n, t = n + (new != t), new
-        if name == "SWITCH" and not word.isupper():
-            t = t.replace('COMPOUND_STRING("MOVE")', 'COMPOUND_STRING("Move")')      # the expansion's own
+        small = small or name == "SWITCH" and not word.isupper()
+    if small:                             # the choices only the expansion has, spelled like the rest
+        t = re.sub(r'(\[MENU_\w+\]\s*=\s*\{COMPOUND_STRING\(")([A-Z ]+)"', lambda x: x.group(1) + x.group(2).title() + '"', t)
     if n and not dry_run:
         f.write_text(t)
     return f"party menu: {n} choices in the game's own words" if n else None
