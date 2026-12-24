@@ -462,7 +462,14 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
             e["width"], e["height"] = w, h
             # the hack's layout decides which tileset a map uses, whatever the vanilla layout id said
             for rk, ek in (("primary_tileset_offset", "primary_tileset"), ("secondary_tileset_offset", "secondary_tileset")):
-                nm = ts_names.get(lay[rk])
+                off = lay[rk]
+                if tilesets and off is not None and off not in ts_names and export_newmaps._is_tileset(rom, off):
+                    # a tileset of the hack's own on one of FireRed's layouts: under the old name it would share files with FireRed's
+                    from .export_tilesets import add_new_tileset
+                    add_new_tileset(tree, f"Upc_{off:x}", ek == "secondary_tileset")
+                    ts_names[off] = f"gTileset_Upc_{off:x}"
+                    rep.setdefault("own_tileset_on_known_layout", []).append(f"{e['id']}: {ts_names[off]}")
+                nm = ts_names.get(off)
                 if nm and nm != e.get(ek):
                     rep.setdefault("tileset_follows_hack", set()).add(f"{e['id']}: {e.get(ek)} -> {nm}")
                     e[ek] = nm

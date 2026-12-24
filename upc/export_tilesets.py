@@ -7,8 +7,7 @@ LZ77 (or raw) 4bpp tiles, sixteen 16-colour palettes, metatile definitions (16 b
 tileset is exported by overwriting those files. Which expansion tileset a ROM tileset corresponds to comes from the
 layouts: the expansion's layout entry (already chosen by the map export) names its two tilesets.
 
-What is not read: animation frames (the callback is machine code), so the expansion's own animation callbacks and
-frames stay. Tilesets that no exported layout reaches are not touched. A tileset that has no expansion counterpart
+Moving tiles come from running the hack's animation code (upc.tileset_anims). Tilesets that no exported layout reaches are not touched. A tileset that has no expansion counterpart
 is reported, not invented.
 """
 
@@ -61,6 +60,28 @@ def lz77_decompress(data: bytes, off: int = 0) -> bytes:
     return bytes(out[:size])
 
 
+def lz77_lenient(data: bytes, off: int, cap: int) -> bytes:
+    """What the BIOS makes of a stream whose header is damaged: it never looks at the type, and a size that is too big only writes on past
+    the tiles. At most `cap` bytes, as far as the stream makes sense (Jessie & James's harbour starts with C7 C9 FF 00)."""
+    out, p = bytearray(), off + 4
+    while len(out) < cap and p < len(data):
+        flags, p = data[p], p + 1
+        for bit in range(8):
+            if flags & (0x80 >> bit):
+                if p + 2 > len(data):
+                    return bytes(out[:cap])
+                n, disp = (data[p] >> 4) + 3, ((data[p] & 15) << 8 | data[p + 1]) + 1
+                p += 2
+                if disp > len(out):
+                    return bytes(out[:cap])
+                for _ in range(n):
+                    out.append(out[-disp])
+            elif p < len(data):
+                out.append(data[p])
+                p += 1
+    return bytes(out[:cap])
+
+
 def lz77_compress(data: bytes) -> bytes:
     """Literal-only LZ77 stream (valid, not small). Used by tests to make fixtures."""
     out = bytearray([0x10, len(data) & 255, len(data) >> 8 & 255, len(data) >> 16 & 255])
@@ -90,7 +111,14 @@ def read_tileset(rom: Rom, off: int) -> dict | None:
 
 def decode_tiles(rom: Rom, t: dict) -> bytes:
     if t["compressed"]:
-        return lz77_decompress(rom.data, t["tiles"])
+        try:
+            return lz77_decompress(rom.data, t["tiles"])
+        except ValueError:
+            cap = 32 * (PRIMARY_METATILES if not t["secondary"] else MAX_TILES - PRIMARY_METATILES)
+            tiles = lz77_lenient(rom.data, t["tiles"], cap)
+            if len(tiles) < 32 * 64:      # nothing the game could have drawn either
+                raise
+            return tiles[:len(tiles) // 32 * 32]
     return rom.raw(t["tiles"], 32 * (PRIMARY_METATILES if not t["secondary"] else MAX_TILES - PRIMARY_METATILES))
 
 
@@ -373,10 +401,13 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
         attrs = rom.raw(t["attributes"], 4 * n)
         (tree / files["attributes"]).write_bytes(remap_attributes(attrs, table) if remap_behaviors else attrs)
         written.append({"tileset": name, "tiles": len(tiles) // 32, "metatiles": n, "rom_offset": hex(off)})
+    from . import tileset_anims
+    ok = {w["tileset"] for w in written}
+    moving = tileset_anims.export(rom, tree, {n: o for n, o in plan.items() if n in ok}, {n: bool(read_tileset(rom, plan[n])["secondary"]) for n in ok})
     return {"tilesets_written": len(written), "tilesets": written, "conflicts": conflicts,
             "layout_tilesets_unknown_to_tree": sorted(unnamed), "errors": errors,
             "metatile_count_from_tree": hints, "tile_behaviours": behave,
-            "animations": "not exported: the expansion's own animation callbacks and frames are kept"}
+            "animations": moving}
 
 
 def _pal_block(rel_dir: str, name: str) -> str:

@@ -619,5 +619,21 @@ def read_maps(rom: Rom) -> dict:
             if ev_off is not None:
                 entry["events"] = _read_events(rom, ev_off)
             maps.append(entry)
-    return {"group_table_offset": groups_off, "group_table_key": key, "groups": len(arrays),
-            "maps": maps, "layouts": sorted(layouts.values(), key=lambda x: x["offset"])}
+    out = {"group_table_offset": groups_off, "group_table_key": key, "groups": len(arrays), "maps": maps}
+    _follow_layout_numbers(rom, out, layouts)
+    out["layouts"] = sorted(layouts.values(), key=lambda x: x["offset"])
+    return out
+
+
+def _follow_layout_numbers(rom: Rom, maps: dict, layouts: dict) -> None:
+    """A map header holds a layout pointer and a layout number. The game replaces the pointer with gMapLayouts[number - 1] when the map
+    loads, so where a hack changed only one of them the number is what the player sees (32 maps of Ash Gray)."""
+    lst = maps["maps"]
+    found = {n: layout_by_id(rom, maps, n) for n in {m["layout_id"] for m in lst if m.get("layout_id")}}
+    differ = [m for m in lst if (l := found.get(m["layout_id"])) and m["layout_offset"] is not None and l["offset"] != m["layout_offset"]]
+    if 5 * len(differ) > len(lst):       # not the table the game uses
+        return
+    for m in differ:
+        l = found[m["layout_id"]]
+        m["header_layout_offset"], m["layout_offset"] = m["layout_offset"], l["offset"]
+        layouts.setdefault(l["offset"], l)
