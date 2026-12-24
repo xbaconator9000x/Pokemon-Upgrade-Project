@@ -82,9 +82,9 @@ added move and species and every map script was run in the built port (`tools/ha
 Every script and routine of the ports is also run in an emulator (`tools/harness/runscripts.py`). See [cfru-features.md](cfru-features.md) for the
 Unbound and Radical Red features read and carried since the counts above.
 
-Last full run, on builds of 24 December 2026: every routine and script of Unbound, Radical Red, Ghost Grey, J&J v1.2 and the J&J QoL build,
-with no crash, freeze or unwanted restart. Odyssey, Rocket Edition and Ash Gray had the same run on the builds just before the last fixes; their
-final builds were only started up. Nobody has played any of them from start to finish.
+Last full run, on the final builds of 24 December 2026: every routine and script of all eight ports (Unbound, Radical Red, Ghost Grey, Odyssey,
+Rocket Edition, Ash Gray, J&J v1.2 and the J&J QoL build), with no crash, freeze or unwanted restart. Nobody has played any of them from start to
+finish.
 
 Found by that run and fixed for every hack:
 
