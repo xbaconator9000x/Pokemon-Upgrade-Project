@@ -23,6 +23,7 @@ def test_takes_the_hacks_table(tmp_path):
     assert r == ["battle backgrounds: the hack's own, 20 places, 1 map scenes"]
     t = (tmp_path / "src/data/battle_environment.h").read_text()
     assert "ENVIRONMENT_BACKGROUND(X)" not in t and t.count(".palette = sUpcBattle_400") == 20
+    assert (tmp_path / "src/data/upc_battle_backgrounds.h").read_text().count("INCBIN") == 1
     assert "MAP_BATTLE_SCENE_AQUA" in (tmp_path / "include/constants/map_types.h").read_text()
     assert bl.backgrounds(hack, "                0x08000000                GetBattleTerrainGfxPtrs\n", tmp_path) == []
 

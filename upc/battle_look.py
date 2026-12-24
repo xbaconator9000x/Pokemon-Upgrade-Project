@@ -90,7 +90,8 @@ def backgrounds(hack: bytes, map_text: str, tree: Path, dry_run: bool = False) -
     if len(left) == len(ORDER):
         return ["battle backgrounds: could not be read, left as the expansion's"]
     k = t.index("const struct BattleEnvironment gBattleEnvironmentInfo")
-    t = t[:k] + MARK + "\n" + "".join(decl) + "\n" + t[k:]
+    # a file of its own, read once: the Classic/Modern choice reads battle_environment.h twice
+    t = t[:k] + MARK + '\n#include "data/upc_battle_backgrounds.h"\n\n' + t[k:]
     scenes = 0
     for fr, em in SCENES.items():
         m, n = re.subn(rf"(#define MAP_BATTLE_SCENE_{fr}\s+)MAP_BATTLE_SCENE_NORMAL\b", rf"\g<1>MAP_BATTLE_SCENE_{em}", m)
@@ -99,6 +100,7 @@ def backgrounds(hack: bytes, map_text: str, tree: Path, dry_run: bool = False) -
         (tree / FOLDER).mkdir(parents=True, exist_ok=True)
         for sym, b in files.items():
             (tree / FOLDER / f"{sym[11:]}.bin").write_bytes(b)
+        (tree / "src/data/upc_battle_backgrounds.h").write_text("#ifndef GUARD_UPC_BATTLE_BACKGROUNDS_H\n#define GUARD_UPC_BATTLE_BACKGROUNDS_H\n\n" + "".join(decl) + "\n#endif\n")
         info.write_text(t)
         types.write_text(m)
     return [f"battle backgrounds: the hack's own, {len(ORDER) - len(left)} places, {scenes} map scenes" + (f" (left as the expansion's: {', '.join(left)})" if left else "")]
