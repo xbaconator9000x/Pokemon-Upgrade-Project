@@ -361,6 +361,8 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
                 continue
             if plan.setdefault(name, off) != off:
                 conflicts.append({"tileset": name, "offsets": [hex(plan[name]), hex(off)]})
+    if _own_files(rom, tree, plan, known):
+        known = parse_tree(tree)
     written, errors, hints = [], [], 0
     table, behave = None, {}
     if remap_behaviors:
@@ -408,6 +410,37 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
             "layout_tilesets_unknown_to_tree": sorted(unnamed), "errors": errors,
             "metatile_count_from_tree": hints, "tile_behaviours": behave,
             "animations": moving}
+
+
+def _own_files(rom: Rom, tree: Path, plan: dict[str, int], known: dict) -> list[str]:
+    """FireRed draws two pairs of tilesets from the same tiles and colours (Silph Co. and the condominiums), and the expansion keeps one file
+    for both. A hack that redrew one of them needs two: the later one gets files of its own."""
+    first: dict[str, tuple] = {}
+    split = []
+    base = tree / "src/data/tilesets"
+    for name, off in sorted(plan.items()):
+        t = read_tileset(rom, off)
+        if t is None:
+            continue
+        for key, path in (("tiles", known[name]["tiles"]), ("palettes", known[name]["palettes"][0]), ("metatiles", known[name]["metatiles"]),
+                          ("attributes", known[name]["attributes"])):
+            who, where = first.setdefault(path, (name, t[key]))
+            if who == name or where == t[key]:
+                continue
+            short = name.replace("gTileset_", "") + "_Own"
+            rel = ("secondary/" if t["secondary"] else "primary/") + short.lower()
+            field, sym, file, add = {
+                "tiles": ("tiles", "gTilesetTiles_", "graphics.h", f'\nconst u32 gTilesetTiles_{short}[] = INCGFX_U32("data/tilesets/{rel}/tiles.png", "{".4bpp.fastSmol" if t["secondary"] else ".4bpp.smol"}");\n'),
+                "palettes": ("palettes", "gTilesetPalettes_", "graphics.h", _pal_block(rel, short)),
+                "metatiles": ("metatiles", "gMetatiles_", "metatiles.h", f'\nconst u16 gMetatiles_{short}[] = INCBIN_U16("data/tilesets/{rel}/metatiles.bin");\n'),
+                "attributes": ("metatileAttributes", "gMetatileAttributes_", "metatiles.h", f'\nconst u16 gMetatileAttributes_{short}[] = INCBIN_U16("data/tilesets/{rel}/metatile_attributes.bin");\n')}[key]
+            with open(base / file, "a") as f:
+                f.write(add)
+            h = (base / "headers.h").read_text()
+            m = re.search(r"const struct Tileset " + name + r"\s*=\s*\{.*?\};", h, re.S)
+            (base / "headers.h").write_text(h.replace(m[0], re.sub(r"(\." + field + r"\s*=\s*)\w+", rf"\g<1>{sym}{short}", m[0]), 1))
+            split.append(f"{name}: {key}")
+    return split
 
 
 def _pal_block(rel_dir: str, name: str) -> str:

@@ -365,6 +365,9 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"engine: {q_}")
     for q_ in resolve.resolve_npc_text_colour(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
+    from . import speech
+    for q_ in speech.message_box(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run) + speech.speaker_colours(hack, Path(a.map).read_text(), Path(a.tree), a.dry_run):
+        print(f"engine: {q_}")
     for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_ash_obedience(Path(a.tree), hack, a.dry_run):
