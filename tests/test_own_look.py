@@ -1,0 +1,125 @@
+"""The game's own words, letters and menu screens (`--look`), and the day and night tint only for games with a clock."""
+import os
+import re
+import struct
+from pathlib import Path
+
+import pytest
+
+from upc import export_text, own_menus, own_pokedex, own_summary, resolve, resolve_strings, text
+
+BASE, MAP = Path("/home/claude/rom/fr10.gba"), Path("/root/.cache/upc/pokefirered/pokefirered.map")
+real = pytest.mark.skipif(not (BASE.exists() and MAP.with_suffix(".elf").exists()), reason="needs the ROM and the built decomp")
+
+
+def test_clock_is_the_cartridge_port():
+    rom = bytearray(0x400)
+    assert not resolve.has_clock(bytes(rom))
+    rom[0x201:0x205] = struct.pack("<I", 0x080000C8)
+    assert not resolve.has_clock(bytes(rom))          # not a pointer: it is not on a word
+    rom[0x300:0x304] = struct.pack("<I", 0x080000C8)
+    assert resolve.has_clock(bytes(rom))
+
+
+def test_tint_goes_off_without_a_clock(tmp_path):
+    f = tmp_path / "include/config/overworld.h"
+    f.parent.mkdir(parents=True)
+    for hack, keep, on in ((bytes(16), (), False), (bytes(16), ("OW_ENABLE_DNS",), True), (struct.pack("<4I", 0, 0x080000C8, 0, 0), (), True)):
+        f.write_text("#define OW_ENABLE_DNS                   TRUE\n")
+        resolve.resolve_engine_defaults(tmp_path, keep=keep, hack=hack)
+        assert ("TRUE" in f.read_text()) == on
+
+
+def test_window_tiles_from_nought(tmp_path):
+    f = tmp_path / "src/bg.c"
+    f.parent.mkdir()
+    f.write_text("x\n    fatal_assertf(result > 0);\ny\n")
+    assert resolve.resolve_tile_alloc(tmp_path) and "result >= 0" in f.read_text() and resolve.resolve_tile_alloc(tmp_path) == []
+
+
+def test_spelling(monkeypatch):
+    assert export_text.same("Pikachu", "PIKACHU")
+    monkeypatch.setattr(export_text, "OWN_SPELLING", True)
+    assert not export_text.same("Pikachu", "PIKACHU") and export_text.title("FAINT ATTACK") == "FAINT ATTACK"
+
+
+def test_native_wording_keeps_blanks_and_outer_spaces(tmp_path):
+    ours = {"gText_Yes": ("YES", "Yep"), "gText_Has": ("{STR_VAR_1} is here", "{STR_VAR_1} came"), "gText_Min": ("min. ", "mins"), "gText_Bad": ("One {STR_VAR_1}", "None")}
+    base, hack, rows = bytearray(0x1000), bytearray(0x1000), []
+    for i, (k, (a, b)) in enumerate(ours.items()):
+        for rom, s in ((base, a), (hack, b)):
+            raw = b"\xfd\x02".join(text.encode(x, False) for x in s.split("{STR_VAR_1}")) + b"\xff"
+            rom[0x100 + 0x40 * i:0x100 + 0x40 * i + len(raw)] = raw
+        rows.append(f"                0x{0x08000100 + 0x40 * i:08x}                {k}\n")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/strings.c").write_text("".join(f'const u8 {k}[] = _("{" " if k == "gText_Min" else ""}{a}");\n' for k, (a, _) in ours.items()))
+    done = resolve_strings.native_wording(bytes(hack), bytes(base), "".join(rows), tmp_path)
+    t = (tmp_path / "src/strings.c").read_text()
+    assert '_("Yep")' in t and '_("{STR_VAR_1} came")' in t and '_(" mins ")' in t and '_("One {STR_VAR_1}")' in t and len(done) == 3
+
+
+def test_look_choice():
+    assert own_menus.wanted("own", b"") and not own_menus.wanted("expansion", b"")
+
+
+def _o(rom: bytes) -> own_menus.Original:
+    return own_menus.Original(rom, BASE.read_bytes(), MAP)
+
+
+@real
+def test_follows_a_moved_thing():
+    base = BASE.read_bytes()
+    o = _o(base)
+    a = o.symbols["gMonPaletteTable"][0]
+    assert o.follow(a) == a - 0x08000000
+    hack, i = bytearray(base), base.find(a.to_bytes(4, "little"))
+    while i & 3:
+        i = base.find(a.to_bytes(4, "little"), i + 1)
+    hack[i:i + 4] = (0x08F00000).to_bytes(4, "little")
+    assert _o(bytes(hack)).follow(a) == 0xF00000
+
+
+@real
+def test_plain_game_is_not_grey_and_not_mirrored():
+    o = _o(BASE.read_bytes())
+    src = own_summary.convert(o.source("src/pokemon_summary_screen.c"))
+    assert not own_menus.grey_game(o) and not own_summary.moved(o) and own_summary.layout(o, src) == src and not own_pokedex.shows_stats(o)
+
+
+@real
+def test_mirrored_summary():
+    base = bytearray(BASE.read_bytes())
+    at = _o(bytes(base)).symbols["PrintInfoPage"][0] - 0x08000000 + 0x20
+    assert base[at:at + 2] == b"\x2f\x22"
+    base[at:at + 2] = b"\x44\x22"
+    o = _o(bytes(base))
+    t = own_summary.layout(o, own_summary.convert(o.source("src/pokemon_summary_screen.c")))
+    assert "OwnStatColour(STAT_SPEED)" in t and "TRUE, 204, 76," in t and re.search(r"FONT_NORMAL, 68, 20,|68, 20,", t)
+    base[at:at + 2] = b"\x45\x22"         # moved to somewhere this does not know: say so rather than draw it wrong
+    o = _o(bytes(base))
+    with pytest.raises(ValueError):
+        own_summary.layout(o, own_summary.convert(o.source("src/pokemon_summary_screen.c")))
+
+
+@real
+def test_ghost_grey_is_grey():
+    f = Path("/home/claude/rom/ghostgrey.gba")
+    if not f.exists():
+        pytest.skip("no Ghost Grey here")
+    o = _o(f.read_bytes())
+    assert own_menus.grey_game(o) and own_pokedex.shows_stats(o) and o.words("gText_PokeSum_PageName_PokemonInfo") == "Pokémon Info"
+
+
+@real
+def test_battle_messages_come_from_the_rom(tmp_path):
+    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/src/battle_message.c"))), None)
+    if not tree:
+        pytest.skip("no expansion here")
+    from upc import battle_text
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/battle_message.c").write_text(tree.read_text())
+    rom = BASE.read_bytes()
+    r = battle_text.apply(rom, rom, MAP.read_text(), tmp_path)
+    assert len(r["written"]) > 380 and len(r["kept"]) <= 5
+    t = (tmp_path / "src/battle_message.c").read_text()
+    assert t.count("UpcRewrapWideLines") == 2 and battle_text.apply(rom, rom, MAP.read_text(), tmp_path) == {"written": [], "kept": []}

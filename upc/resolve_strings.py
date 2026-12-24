@@ -368,6 +368,8 @@ def native_wording(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run:
             old = m.group(3)
             lead = _LEAD.match(old).group(0)
             rest = old[len(lead):]
+            if new.strip(" "):            # what goes before or after it is put together the port's way
+                new = re.match(" *", rest).group(0) + new.strip(" ") + (re.search(" *$", rest).group(0) if rest.strip(" ") else "")
             if not new or rest == _esc(new) or sorted(_CODES.findall(rest)) != sorted(_CODES.findall(new)) or len(rest) <= 14 and len(new) > len(rest) + 6 \
                     or new.count(r"\n") > max(1, rest.count(r"\n")) or m.group(2).endswith("badge"):
                 return m.group(0)

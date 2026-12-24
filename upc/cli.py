@@ -103,8 +103,16 @@ def cmd_extract(a: argparse.Namespace) -> int:
 
 
 def cmd_export(a: argparse.Namespace) -> int:
-    from . import export, export_text
+    from . import export_text
     export_text.OWN_SPELLING = getattr(a, "look", "auto") != "expansion"
+    try:
+        return _export(a)
+    finally:
+        export_text.OWN_SPELLING = False
+
+
+def _export(a: argparse.Namespace) -> int:
+    from . import export
     if getattr(a, "native_results", None):
         from . import translate
         translate.NATIVE_RESULTS.update({int(k, 16): int(v) for k, v in json.loads(Path(a.native_results).read_text()).items()})
@@ -376,7 +384,7 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     for q_ in battle_look.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run) + surf_blob.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run) + speech.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     from . import own_menus
-    for q_ in own_menus.type_signs(hack, base, Path(a.map), Path(a.tree), a.dry_run):
+    for q_ in own_menus.type_signs(hack, base, Path(a.map), Path(a.tree), a.dry_run) + own_menus.bar_colours(hack, base, Path(a.map), Path(a.tree), a.dry_run):
         print(f"menus: {q_}")
     own_screens = own_menus.wanted(look, hack)
     if look != "expansion":

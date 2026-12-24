@@ -130,3 +130,14 @@ accuracy and flags, evolutions. Where the hack changed something, its value wins
 fields written: species types 15 -> 1, abilities 104 -> 1, move accuracy 47 -> 4 (and none of the move flags), level-up
 learnsets 382 -> 194, evolutions 46 -> 14.
 
+## Whose menus and wording (`--look`)
+
+`port`, `resolve`, `export --text`, the settings and the window all have this choice:
+
+| | battle messages, texts, names, letters | summary screen, Pokedex, map name sign |
+|---|---|---|
+| `auto` (default) | the hack's | the hack's, unless it runs on the Complete FireRed Upgrade |
+| `own` | the hack's | FireRed's with the hack's art, always |
+| `expansion` | the expansion's, except what the hack rewrote | the expansion's |
+
+`python3 -m upc settings --look own` remembers it.

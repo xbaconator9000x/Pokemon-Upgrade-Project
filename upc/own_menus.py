@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import own_pokedex, own_summary, text
 from .battle_look import lz77_length
-from .export_tilesets import lz77_decompress
+from .export_tilesets import gba_pal_to_jasc, lz77_decompress
 from .resolve_strings import _KANA, _bytes_at, _esc, _followed, _references
 
 FOLDER = "graphics/upc_own"
@@ -488,6 +488,37 @@ def message_box(o: Original, tree: Path, dry_run: bool = False) -> str:
     return "battle messages: in the game's own place"
 
 
+def bar_colours(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = False) -> list[str]:
+    """The colours of the bars with help under the menus, of signs and of the other text windows. (The message box has its own step.)"""
+    o = Original(hack, base, map_file)
+    if "gTextWindowPalettes" not in o.symbols:
+        return []
+    at, was, n = o.follow(o.symbols["gTextWindowPalettes"][0]), o.symbols["gTextWindowPalettes"][0] - 0x08000000, 0
+    for i in range(1, 5):
+        f, raw = Path(tree) / f"graphics/text_window/text_pal{i}.pal", hack[at + 32 * i:at + 32 * i + 32]
+        if not f.exists() or raw == base[was + 32 * i:was + 32 * i + 32] or len(raw) < 32 or any(b & 0x80 for b in raw[1::2]):
+            continue
+        n += 1
+        if not dry_run:
+            f.write_bytes(gba_pal_to_jasc(raw).encode())
+    return [f"help bar and text windows: {n} sets of the game's own colours"] if n else []
+
+
+def bag_letters(o: Original, tree: Path, dry_run: bool = False) -> str:
+    """The list in the bag in the normal letters, as FireRed has it; only a name too long for its line gets narrow ones."""
+    f, what = tree / "src/item_menu.c", "bag"
+    t = f.read_text()
+    t = _once(t, "    .fontId = FONT_NARROW,\n", "    .fontId = FONT_NORMAL,\n", what)
+    t, n = re.subn(r"(PrependFontIdToFit\(\w+, end, )FONT_NARROW,", r"\1FONT_NORMAL,", t)
+    t = _once(t, "GetStringRightAlignXOffset(FONT_NARROW, gStringVar4, 119)", "GetStringRightAlignXOffset(FONT_SMALL, gStringVar4, 119)", what)
+    t = _once(t, "BagMenu_Print(windowId, FONT_NARROW, gStringVar4, offset, y,", "BagMenu_Print(windowId, FONT_SMALL, gStringVar4, offset, y,", what)
+    if n != 3:
+        raise ValueError(f"{what}: the expansion's source is not what this expects")
+    if not dry_run:
+        f.write_text(t)
+    return "bag: the list in the game's normal letters"
+
+
 def natures(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     """The names of the natures as the game spells them."""
     f = tree / "src/pokemon.c"
@@ -563,7 +594,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, natures, greys) + ((summary, pokedex, map_sign) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, natures, greys) + ((summary, pokedex, map_sign) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)
