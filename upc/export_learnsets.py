@@ -276,11 +276,26 @@ OWN_CONDITIONS = """        case IF_UPC_HOURS: // UPC: from arg1 o'clock until a
 """
 
 
+DEX_WORDS = """                case IF_UPC_HOURS:
+                    ConvertIntToDecimalStringN(gStringVar2, evolutions[i].params[j].arg1, STR_CONV_MODE_LEFT_ALIGN, 2);
+                    StringAppend(gStringVar4, COMPOUND_STRING("from "));
+                    StringAppend(gStringVar4, gStringVar2);
+                    ConvertIntToDecimalStringN(gStringVar2, evolutions[i].params[j].arg2, STR_CONV_MODE_LEFT_ALIGN, 2);
+                    StringAppend(gStringVar4, COMPOUND_STRING(" to "));
+                    StringAppend(gStringVar4, gStringVar2);
+                    StringAppend(gStringVar4, COMPOUND_STRING(" o'clock"));
+                    break;
+                case IF_UPC_ON_TILE:
+                    StringAppend(gStringVar4, COMPOUND_STRING("in a special spot"));
+                    break;
+"""
+
+
 def _own_conditions(tree: Path) -> bool:
     hdr, src = tree / "include/constants/pokemon.h", tree / "src/pokemon.c"
     h, c = (f.read_text() if f.exists() else "" for f in (hdr, src))
     if "IF_UPC_HOURS" in h:
-        return True
+        return "IF_UPC_HOURS" in c
     if not h or not c:
         return False
     enum, case = "    IF_NOT_REGION,", "        case CONDITIONS_END:\n            break;\n        }\n\n        // check if an evolution"
@@ -293,6 +308,12 @@ def _own_conditions(tree: Path) -> bool:
         if f'#include "{inc}"' not in c:
             c = c.replace('#include "global.h"\n', f'#include "global.h"\n#include "{inc}"\n', 1)
     src.write_text(c)
+    dex = tree / "src/pokedex_plus_hgss.c"          # it words every condition
+    if dex.exists() and "IF_UPC_HOURS" not in (d := dex.read_text()):
+        at = "                case IF_REGION:\n"
+        if at not in d:
+            return False
+        dex.write_text(d.replace(at, DEX_WORDS + at, 1))
     return True
 
 
