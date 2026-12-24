@@ -386,6 +386,9 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     from . import own_menus
     for q_ in own_menus.type_signs(hack, base, Path(a.map), Path(a.tree), a.dry_run) + own_menus.bar_colours(hack, base, Path(a.map), Path(a.tree), a.dry_run):
         print(f"menus: {q_}")
+    from . import own_credits
+    if said := own_credits.apply(own_menus.Original(hack, base, Path(a.map)), Path(a.tree), a.dry_run):
+        print(said)
     own_screens = own_menus.wanted(look, hack)
     if look != "expansion":
         for q_ in own_menus.apply(hack, base, Path(a.map), Path(a.tree), a.dry_run, own_screens):

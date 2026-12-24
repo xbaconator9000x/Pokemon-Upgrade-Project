@@ -143,3 +143,22 @@ def test_message_box_bag_and_colours(tmp_path):
     assert own_menus.message_box(o, tmp_path) and own_menus.bag_letters(o, tmp_path) and "25 names" in own_menus.natures(o, tmp_path)
     assert 'COMPOUND_STRING("HARDY")' in (tmp_path / "src/pokemon.c").read_text() and own_menus.greys(o, tmp_path) is None
     assert ".fontId = FONT_NORMAL," in (tmp_path / "src/item_menu.c").read_text()
+
+
+@real
+def test_credits_name_the_hacks_people(tmp_path):
+    from upc import own_credits
+    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/src/credits_frlg.c"))), None)
+    if not tree:
+        pytest.skip("no expansion here")
+    (tmp_path / "src").mkdir()
+    f = tmp_path / own_credits.FILE
+    f.write_text(tree.read_text())
+    rom = bytearray(BASE.read_bytes())
+    o = _o(bytes(rom))
+    assert own_credits.apply(o, tmp_path) is None and f.read_text() == tree.read_text()
+    at = o.symbols["sCreditsTexts"][0] - 0x08000000 + 4
+    rom[0xF00000:0xF00006] = text.encode("Wade")[:4] + b"\xfe\xff"
+    rom[at:at + 4] = (0x08F00000).to_bytes(4, "little")
+    assert own_credits.apply(_o(bytes(rom)), tmp_path).startswith("credits: the hack's own")
+    assert 'COMPOUND_STRING("Wade\\n"), FALSE' in f.read_text() and "sUpcCreditsScene" not in f.read_text()
