@@ -592,6 +592,26 @@ def read_trainer_back_pictures(rom: Rom) -> dict[int, dict]:
     return out
 
 
+BACK_ANIMS_WORD = 0x3F8A4      # FireRed 1.0: where the code keeps the address of the table of back animations
+
+
+def back_anims(rom: Rom, i: int, size: int) -> str:
+    """Which of the expansion's throws goes with back picture `i`: the hack's own animation table says which frame stands still (the first,
+    or as in Hoenn the last) and how many the throw has. By the number of frames alone when the table cannot be read."""
+    guess = "sBackAnims_Kanto" if size > 0x2000 else "sBackAnims_Hoenn"
+    if rom.game_code != "BPRE" or rom.revision or i > 63:
+        return guess
+    table = rom.ptr_at(BACK_ANIMS_WORD)
+    row = rom.ptr_at(table + 4 * i) if table else None
+    still, throw = (rom.ptr_at(row), rom.ptr_at(row + 4)) if row else (None, None)
+    if still is None or throw is None or rom.u16(still) > 4:
+        return guess
+    n = next((k for k in range(8) if rom.u16(throw + 4 * k) > 4), 8)
+    if size > 0x2000 and n >= 5:
+        return "sBackAnims_Kanto"
+    return "sBackAnims_Hoenn" if rom.u16(still) == 3 else "sBackAnims_OldManPokedude" if size <= 0x2000 else guess
+
+
 def new_back_constant(i: int) -> str:
     return f"TRAINER_PIC_UPC_BACK_{i}"
 
@@ -615,7 +635,7 @@ def register_back_pictures(rom: Rom, tree: Path, ids: list[int]) -> list[int]:
                     f'const u16 gTrainerBackPicPalette_Upc{i}[] = INCGFX_U16("{BACK_DIR}/upc_{i}.png", ".gbapal");\n\n' for i in todo)
     rows = "".join(f"    [{new_back_constant(i)}] =\n    {{\n        .frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_Red, gTrainerPalette_Red),\n"
                    f"        .backPic = TRAINER_BACK_PIC(4, gTrainerBackPic_Upc{i}, gTrainerBackPicPalette_Upc{i}, "
-                   f"{'sBackAnims_Kanto' if len(own[i]['pic']) >= 0x2800 else 'sBackAnims_Hoenn'}),\n    }},\n" for i in todo)
+                   f"{back_anims(rom, i, len(own[i]['pic']))}),\n    }},\n" for i in todo)
     consts.write_text(ct)
     gfx.write_text(gt.replace(marker, decls + marker, 1).rstrip()[:-2] + rows + "};\n")
     return sorted(own)
@@ -646,10 +666,11 @@ def export_trainer_back_pictures(rom: Rom, tree: Path, dry_run: bool = False) ->
             continue
         if pic is None:
             pic = _tiles_of(tree, rel)
-        elif len(pic) != size and not dry_run:      # four frames where FireRed has five, or the other way round: the other throw
+        elif not dry_run:      # four frames where FireRed has five, or another frame that stands still
             t = tree / "src/data/graphics/trainers.h"
             sym = "gTrainerBackPic_" + {0: "Red", 1: "Leaf", 2: "RubySapphireBrendan", 3: "RubySapphireMay", 4: "Pokedude", 5: "OldMan"}[i]
-            t.write_text(re.sub(rf"(TRAINER_BACK_PIC\(\d+, {sym}, \w+, )\w+\)", rf"\g<1>{'sBackAnims_Kanto' if len(pic) > 0x2000 else 'sBackAnims_Hoenn'})", t.read_text()))
+            if t.exists():
+                t.write_text(re.sub(rf"(TRAINER_BACK_PIC\(\d+, {sym}, \w+, )\w+\)", rf"\g<1>{back_anims(rom, i, len(pic))})", t.read_text()))
         _want(plan, rel, name, tiles=pic, cols=8, pal=pal)
     diff = _apply_plan(tree, plan, rep, "back", dry_run)
     rep["differences"] = {k.replace("back_", ""): v for k, v in diff.items()}
