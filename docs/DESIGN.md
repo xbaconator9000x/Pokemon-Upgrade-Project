@@ -75,7 +75,7 @@ How names are resolved: `tools/gen_frlg_tables.py` and `tools/gen_map_tables.py`
 Known limits of the exporter today:
 
 - Script labels and `LOCALID_` names are not stored in a ROM. Events at the same position as one in the expansion's own FRLG map reuse its names; other events get a generated label and are reported.
-- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). A tileset with no match is declared as a new one. Tileset animations are not exported.
+- Layout tileset names come from the expansion's own layout entry (a tileset struct in a ROM has no name). A tileset with no match is declared as a new one. Moving tiles are read by running the hack's animation routine and writing down what it copies (`upc/tileset_anims.py`).
 - Species, move and item numbers, learnsets, evolutions, wild encounters, names and descriptions are exported behind flags (`--data`); see [data_export.md](data_export.md). Move effects (`--effects`), graphics (`--graphics`) and music (`--music`) are exported too. Item use effects are not.
 - The expansion's stock FRLG trainer file writes `Gender: Male` for every trainer; the exporter writes the ROM's real flag (140 trainers differ, deliberately). The stock file also pins explicit moves on three rival parties that FireRed leaves to the level-up learnset.
 

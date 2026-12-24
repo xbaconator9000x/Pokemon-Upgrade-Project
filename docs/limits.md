@@ -48,8 +48,8 @@ check is mGBA pressing buttons automatically for about four minutes of game time
   that shares its animation table and size. A sprite whose first frame (in its colours) and frame count match one the
   expansion already has uses that one instead; checked against vanilla FireRed, 105 of its 152 sprites are found this
   way. Unbound: none of its 75 match (three are recolours of the Biker), so all are added.
-- Species animations, trainer back animations and overworld sprite animations are not carried. Trainer back pictures are (a picture with another frame count is left alone). Tileset animations are not
-  exported for new tilesets.
+- Species animations, trainer back animations and overworld sprite animations are not carried. Trainer back pictures are (a picture with another frame count is left alone). Moving tiles (flowers, water,
+  fountains, the hack's own) are carried for every tileset: see `upc/tileset_anims.py`.
 - Interface art that `resolve` cannot find or match is left alone; see `skipped` and `not_located` in `resolve.json`.
 - Town Map section positions and sizes, the dungeon layer and the map graphics are not carried.
 
@@ -249,10 +249,7 @@ are not carried.
 - Not decoded yet: specials 82 to 89 set up a small config block (a flag byte plus parameters) that the hack's trainer-sight
   and Unown-region code reads. They are left as no-ops, so those features do not run. Which maps use them is the next thing to check.
 
-## Ash Gray player back sprite outfits and tileset animations
+## Ash Gray player back sprite outfits
 
-Ash Gray picks the player's battle back sprite from a table indexed by
-VAR 0x4062, and animates tiles from a per-tileset record table. The port
-uses the expansion's single back sprite and its own animation callbacks, so
-outfit-specific back sprites and the hack's extra animated tiles do not
-appear.
+Ash Gray picks the player's battle back sprite from a table indexed by VAR 0x4062. The port uses the expansion's single back sprite, so
+outfit-specific back sprites do not appear. (Its moving tiles, which come from a record table, are carried.)
