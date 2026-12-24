@@ -363,6 +363,8 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["repel_prompt"] = export_rules.set_repel_prompt(rom, tree)
     srep["bad_egg_risk"] = hack_save_ids.bad_egg_report(tree)   # where they were stored in the original game
     srep["hack_save_ids"] = hack_save_ids.install(tree)  # the hack's own vars/flags get real storage
+    from . import engine_vars
+    srep["engine_vars"] = engine_vars.apply(tree, hack_save_ids.collect(tree)[0])   # the engine's Emerald variables out of FireRed's
     # a map group can hold more than 255 maps (a hack that adds hundreds): the generated count table must not be bytes
     mj = tree / "tools/mapjson/mapjson.cpp"
     if mj.exists() and "static const u8 MAP_GROUP_COUNT[]" in mj.read_text():

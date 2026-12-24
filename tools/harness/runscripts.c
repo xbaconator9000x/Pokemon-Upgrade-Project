@@ -105,6 +105,7 @@ int main(int argc, char **argv)
     core->setKeys(core, 0); for (int i = 0; i < 60; i++) core->runFrame(core);
     if (rd(gmain + 4) != overworld) { printf("not in the field: callback %08x\n", rd(gmain + 4)); shot("start"); return 1; }
     size_t sz = core->stateSize(core); void *st = malloc(sz); core->saveState(core, st);
+    const char *seq = getenv("SEQ");
     int film = getenv("FILM") ? atoi(getenv("FILM")) : 0;
     static char line[1 << 16], name[256], hex[1 << 15];
     void *base = malloc(sz); memcpy(base, st, sz);
@@ -113,6 +114,12 @@ int main(int argc, char **argv)
         int frames = 300; char only = 0;                                      /* a last column A: press nothing but A */
         if (sscanf(line, "%255s %32767s %d %c", name, hex, &frames, &only) < 2) continue;
         fatal = 0; why[0] = 0; low = ~0u; trace = getenv("TRACE") != NULL; watch = getenv("WATCH") ? strtoul(getenv("WATCH"), NULL, 16) : 0; watching = 0;
+        if (!strncmp(name, "SHOT:", 5)) {   /* just a picture of the place, with nothing pressed */
+            core->loadState(core, base); inject(hex); core->setKeys(core, 0);
+            for (int i = 0; i < frames && !fatal; i++) core->runFrame(core);
+            shot(name + 5); printf("%s\t%s\tcb2=%08x\t%s\n", fatal ? "CRASH" : rd(gmain + 4) == overworld ? "shot" : "OTHER", name, rd(gmain + 4), why);
+            continue;
+        }
         if (!strncmp(name, "WARP:", 5)) {   /* the tests after this one start on that map */
             core->loadState(core, base); inject(hex);
             for (int i = 0; i < 700; i++) { core->setKeys(core, i > 200 && i % 24 < 3 ? 1 : i > 200 && i % 24 >= 12 && i % 24 < 15 ? 2 : 0); frame(); if (fatal) break; }
@@ -130,13 +137,14 @@ int main(int argc, char **argv)
             /* A now and then, and B now and then: texts, menus, and out of any screen */
             int k = i % 24 < 3 ? 1 : only != 'A' && only != 'P' && i % 24 >= 12 && i % 24 < 15 ? 2 : 0;
             if (only == 'P' && i % 24 < 3) { static const int seq[] = {0, 0, 1, 0, 0, 1, 0, 0, 8, 0, 0, 1, 0}; static int from; if (!screen) from = i / 24; int n = i / 24 - from - 6; k = !screen || n > 12 ? 1 : n >= 0 ? seq[n] : 0; }   /* P: fill the team screen that opens, otherwise A */
+            if (seq) { k = 0; for (const char *q = seq; q; q = strchr(q, ' ')) { int at, key; while (*q == ' ') q++; if (sscanf(q, "%d:%d", &at, &key) == 2 && i >= at && i < at + 4) k = key; } }   /* SEQ="frame:keys ...": exactly these presses */
             core->setKeys(core, k); frame();
             if (film && i % film == film - 1) { char p[300]; snprintf(p, sizeof p, "%s_%05d", name, i + 1); shot(p); }     /* FILM=n: a picture every n frames */
             if (rd(gmain + 4) != overworld) screen = 1;
             uint32_t c = rd(gmain + 0x24); still = c == vb ? still + 1 : 0; vb = c;
             if (done < 0 && (core->busRead8(core, MARK) == 0x5A || (i > 2 && core->busRead8(core, status_) == 2))) done = i;
-            if (done >= 0 && i > done + 60 && rd(gmain + 4) == overworld) break;
-            if (fatal || still > 1200) break;
+            if (!seq && done >= 0 && i > done + 60 && rd(gmain + 4) == overworld) break;
+            if (fatal || (still > 1200 && !seq)) break;
         }
         peek();
         uint32_t cb = rd(gmain + 4);

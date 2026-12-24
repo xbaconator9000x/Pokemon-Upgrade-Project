@@ -90,3 +90,9 @@ def test_title_screen_assets_follow_the_game_version():
 def test_resume_music_control_code_decodes():
     src, problems = text.to_source(bytes([0xBB, 0xFC, 0x18, 0xBC, 0xFF]))
     assert problems == [] and "{RESUME_MUSIC}" in src
+
+
+def test_a_label_used_for_something_else_is_not_taken():
+    from upc.resolve_strings import other_use
+    assert other_use("NEXT LV.", " Confirm") and other_use("INFO", "4") and other_use("NORMAL", "The Fragrance of Dark Coffee")
+    assert not other_use("CLOSE BAG", "Exit") and not other_use("MONEY", "Wallet") and not other_use("Not so bad", "\u2026")

@@ -120,6 +120,14 @@ def _swapped(base: bytes, follow: dict[int, bytes], refs: dict[int, list[int]]) 
     return out | {at[k] for off in out for i in refs.get(off, []) for k in (i - 4, i + 4) if k in at}
 
 
+def other_use(was: str, new: str) -> bool:
+    """A short label the hack's own screens took over for something else, so it no longer names what the port shows with it: Unbound's
+    EXP. POINTS became a padded " Confirm", Ghost Grey's INFO a bare "4", Odyssey's NORMAL the name of a song."""
+    if len(was) > 14 or "{" in was or not re.search("[A-Za-z]{2}", was) or _loose(was) == _loose(new):
+        return False
+    return new.startswith(" ") and not was.startswith(" ") or new.isdigit() or "{" not in new and len(new) > max(20, 2 * len(was))
+
+
 def changed_strings(hack: bytes, base: bytes, map_text: str) -> list[dict]:
     """Strings the hack words differently, in place or at the new address its pointers lead to. A string that is empty or erased
     and cannot be followed is not reported."""
@@ -146,7 +154,7 @@ def changed_strings(hack: bytes, base: bytes, map_text: str) -> list[dict]:
         sh, ph = text.to_source(h)
         if pb or ph:
             continue
-        if sb != sh:
+        if sb != sh and not (name.startswith("gText_") and other_use(sb, sh)):
             out.append({"name": name, "old": sb, "new": sh})
     return out
 

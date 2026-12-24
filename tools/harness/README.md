@@ -40,6 +40,10 @@ python3 tools/harness/runscripts.py PORT_TREE build.elf build.gba keys.txt scrip
 
 Each line of the output is `ok`, `SCREEN` (it opened a battle or a menu, which most trainers do), `WAITS` (still in the field when
 the time ran out: a long scene, or someone who was not there), `CRASH`, `FROZEN` or `RESTART` (the game went back to its title), with a picture for everything but `ok`.
+
+A test line that starts with `SHOT:` presses nothing and always takes the picture (for looking at places, or comparing a port with the original
+ROM). `SEQ="30:8 60:0 90:1"` in the environment gives exact presses (`frame:keys`; A 1, B 2, SELECT 4, START 8, R 16, L 32, UP 64, DOWN 128).
+
 `TRACE=1` in the environment steps instruction by instruction and prints the last jumps before a crash.
 
 `FILM=n` saves a picture every n frames, which is the way to watch a whole battle. In a list of your own tests the mode `P` fills a team

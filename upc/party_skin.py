@@ -54,6 +54,16 @@ def to_png(gfx: bytes, pal: bytes, path: Path) -> None:
     im.save(path)
 
 
+def no_buttons(tree: Path, tilemap: bytes) -> None:
+    """The screen that shows two partners' teams has no buttons and paints FireRed's plain tile, number 14, over their place. Another
+    tile sits there in CFRU's art, which gave a striped box; the place is painted like what is beside it."""
+    cell = int.from_bytes(tilemap[2 * (17 * 32 + 22):][:2], "little")
+    f = tree / "src/party_menu.c"
+    if f.exists():
+        t = f.read_text()
+        f.write_text(re.sub(r"FillBgTilemapBufferRect\(1, \d+, 23, 17, 7, 2, \d+\)", f"FillBgTilemapBufferRect(1, {cell & 0x3FF}, 23, 17, 7, 2, {cell >> 12})", t))
+
+
 def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
     d = tree / "graphics/party_menu"
     if not (d / "bg.png").exists():
@@ -64,4 +74,5 @@ def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = F
     if not dry_run:
         to_png(e["gPartyMenuBg_Gfx"], e["gPartyMenuBg_Pal"], d / "bg.png")
         (d / "bg.bin").write_bytes(e["gPartyMenuBg_Tilemap"])
+        no_buttons(tree, e["gPartyMenuBg_Tilemap"])
     return ["party screen: the hack's own background"]
