@@ -523,6 +523,10 @@ def read_layout(rom: Rom, lay_off: int) -> dict:
         "primary_tileset_offset": rom.ptr_at(lay_off + 16),
         "secondary_tileset_offset": rom.ptr_at(lay_off + 20),
     }
+    if rom.game_code.startswith("BP"):       # FireRed and LeafGreen: the pattern outside the map has a size of its own
+        bw, bh = rom.u8(lay_off + 24), rom.u8(lay_off + 25)
+        if 0 < bw <= 8 and 0 < bh <= 8:
+            out["border_width"], out["border_height"] = bw, bh
     if out["blockdata_offset"] is not None:
         rom.ledger.claim(out["blockdata_offset"], 2 * w * ht, "map_blockdata")
     return out

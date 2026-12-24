@@ -301,6 +301,13 @@ def parse_tree(tree: Path) -> dict:
     return out
 
 
+def _to_the_attributes(t: dict, cap: int) -> int:
+    """How many metatiles lie between a tileset's two tables when one follows the other: what the tools that made it wrote out."""
+    a, m = t["attributes"], t["metatiles"]
+    gap, size = (a - m, 16) if a > m else (m - a, 4)
+    return gap // size if 0 < gap <= cap * size and gap % size == 0 else 0
+
+
 def metatile_counts(layouts: list[dict], rom: Rom) -> dict:
     """Highest metatile id used per ROM tileset offset, from the block data of every layout that uses it."""
     best: dict[int, int] = {}
@@ -309,6 +316,8 @@ def metatile_counts(layouts: list[dict], rom: Rom) -> dict:
         if bd is None or not (0 < w <= 1024 and 0 < h <= 1024):
             continue
         ids = [rom.u16(bd + 2 * i) & 0x3FF for i in range(w * h)]
+        if lay.get("border_offset") is not None:      # what is drawn outside the map
+            ids += [rom.u16(lay["border_offset"] + 2 * i) & 0x3FF for i in range(lay.get("border_width", 2) * lay.get("border_height", 2))]
         hi_p = max([i for i in ids if i < PRIMARY_METATILES], default=-1) + 1
         hi_s = max([i - PRIMARY_METATILES for i in ids if i >= PRIMARY_METATILES], default=-1) + 1
         for key, hi in (("primary_tileset_offset", hi_p), ("secondary_tileset_offset", hi_s)):
@@ -389,7 +398,7 @@ def export_tilesets(rom: Rom, pairs: list[tuple[dict, dict]], tree: Path, layout
         else:
             n = used.get(off, 0)
         cap = PRIMARY_METATILES if not t["secondary"] else TOTAL_METATILES - PRIMARY_METATILES
-        n = min(n, cap)
+        n = min(max(n, _to_the_attributes(t, cap)), cap)      # a script can put down one that no map starts with
         for rel in files["palettes"]:
             (tree / rel).parent.mkdir(parents=True, exist_ok=True)
         (tree / files["tiles"]).parent.mkdir(parents=True, exist_ok=True)

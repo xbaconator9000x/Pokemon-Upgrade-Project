@@ -457,6 +457,8 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
             w, h = lay["width"], lay["height"]
             (tree / e["blockdata_filepath"]).parent.mkdir(parents=True, exist_ok=True)
             (tree / e["blockdata_filepath"]).write_bytes(rom.raw(lay["blockdata_offset"], 2 * w * h))
+            if lay.get("border_width") and "border_width" in e:
+                e["border_width"], e["border_height"] = lay["border_width"], lay["border_height"]
             if lay["border_offset"] is not None:
                 (tree / e["border_filepath"]).write_bytes(rom.raw(lay["border_offset"], 2 * e.get("border_width", 2) * e.get("border_height", 2)))
             e["width"], e["height"] = w, h
