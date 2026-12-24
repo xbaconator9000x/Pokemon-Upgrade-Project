@@ -538,6 +538,31 @@ def _close_icon(o: Original, tree: Path) -> None:
         (tree / "graphics/items/icon_palettes/return_to_field_arrow.pal").write_bytes(gba_pal_to_jasc(pal[:32]).encode())
 
 
+def party_options(o: Original, tree: Path, dry_run: bool = False) -> str | None:
+    """What can be done with a Pokemon in the party: the list of words is written out in the expansion's table, not in named texts."""
+    f, theirs = tree / "src/data/party_menu.h", o.root / "src/data/party_menu.h"
+    m = re.search(r"enum\s*\{?\s*\n?[^}]*?CURSOR_OPTION_SUMMARY[^}]*\}", theirs.read_text(), re.S) if theirs.exists() else None
+    if not m or not f.exists() or "sCursorOptions" not in o.symbols:
+        return None
+    at, t, n = o.follow(o.symbols["sCursorOptions"][0]), f.read_text(), 0
+    was = o.symbols["sCursorOptions"][0] - 0x08000000
+    for i, name in enumerate(re.findall(r"CURSOR_OPTION_(\w+)", m.group(0))):
+        if o.hack[at + 8 * i + 4:at + 8 * i + 8] != o.base[was + 8 * i + 4:was + 8 * i + 8]:
+            continue                      # the hack made something else of it (Radical Red: Nickname instead of Mail)
+        p = int.from_bytes(o.hack[at + 8 * i:at + 8 * i + 4], "little") - 0x08000000
+        said = _bytes_at(o.hack, p) if 0 < p < len(o.hack) else None
+        word = decode(said) if said else None
+        if not word or not re.fullmatch(r"[A-Za-z .'’é-]{2,12}", word):
+            continue
+        new = re.sub(r"(\[MENU_" + name + r"\]\s*=\s*\{COMPOUND_STRING\(\")[^\"]*", lambda x: x.group(1) + word, t, count=1)
+        n, t = n + (new != t), new
+        if name == "SWITCH" and not word.isupper():
+            t = t.replace('COMPOUND_STRING("MOVE")', 'COMPOUND_STRING("Move")')      # the expansion's own
+    if n and not dry_run:
+        f.write_text(t)
+    return f"party menu: {n} choices in the game's own words" if n else None
+
+
 def natures(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     """The names of the natures as the game spells them."""
     f = tree / "src/pokemon.c"
@@ -616,7 +641,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, bag_letters, natures, greys) + ((summary, pokedex, map_sign) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys) + ((summary, pokedex, map_sign) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)
