@@ -55,6 +55,9 @@ HEAD = r"""// The game's own Pokedex: FireRed's (from pret/pokefirered), with th
 #include "data/upc_own_pokedex_text.h"
 #include "data/upc_own_pokedex_data.h"
 
+#undef FONT_NORMAL
+#define FONT_NORMAL FONT_OWN      // lines 14 apart, as the screen was drawn for
+
 #define MENU_INFO_ICON_CAUGHT 0
 #define LAND_WILD_COUNT 12
 #define WATER_WILD_COUNT 5
@@ -218,6 +221,44 @@ static u16 DexScreen_CountMonsInOrderedList(u8 order)
 
 """
 
+# Many hacks swapped the size comparison on the area page for the species' stats and Abilities (a well-known patch; the same two jumps in all)
+STATS = r"""static const struct WindowTemplate sWindowTemplate_OwnStats = {
+    .bg = 2,
+    .tilemapLeft = 1,
+    .tilemapTop = 7,
+    .width = 15,
+    .height = 10,
+    .paletteNum = 0,
+    .baseBlock = 0x02d8
+};
+
+static void OwnDexPrintStats(u32 windowId, enum Species species)
+{
+    static const u8 *const sNames[] = {COMPOUND_STRING("HP"), COMPOUND_STRING("Atk"), COMPOUND_STRING("Def"), COMPOUND_STRING("SpA"), COMPOUND_STRING("SpD"), COMPOUND_STRING("Spe")};
+    const struct SpeciesInfo *info = &gSpeciesInfo[species];
+    const u8 stats[] = {info->baseHP, info->baseAttack, info->baseDefense, info->baseSpAttack, info->baseSpDefense, info->baseSpeed};
+    u8 num[4];
+    u32 i, y = 50;
+
+    for (i = 0; i < 6; i++)
+    {
+        DexScreen_AddTextPrinterParameterized(windowId, FONT_SMALL, sNames[i], (i & 1) * 44, 8 + (i >> 1) * 14, 0);
+        ConvertIntToDecimalStringN(num, stats[i], STR_CONV_MODE_RIGHT_ALIGN, 3);
+        DexScreen_AddTextPrinterParameterized(windowId, FONT_SMALL, num, 17 + (i & 1) * 44, 8 + (i >> 1) * 14, 0);
+    }
+    for (i = 0; i < NUM_ABILITY_SLOTS; i++)
+    {
+        enum Ability ability = info->abilities[i];
+
+        if (ability == ABILITY_NONE || (i > 0 && ability == info->abilities[0]) || y > 64)
+            continue;
+        DexScreen_AddTextPrinterParameterized(windowId, FONT_SMALL, gAbilitiesInfo[ability].name, 0, y, 0);
+        y += 14;
+    }
+}
+
+"""
+
 FLAG = r"""    u32 number;
     enum Species species = indexIsSpecies ? nationalDexNo : OwnDexSpecies(nationalDexNo);
 
@@ -283,7 +324,13 @@ def _no_includes(t: str) -> str:
     return re.sub(r"^#include .*\n", "", t, flags=re.M)
 
 
-def convert(screen: str, markers: str, areas: str, pokedex_h: str) -> str:
+def shows_stats(o) -> bool:
+    """Whether the hack's area page skips the size comparison (its frame, then its pictures), the way the stats patch does."""
+    a = o.symbols["DexScreen_DrawMonAreaPage"][0] - 0x08000000
+    return o.hack[a + 0xE2:a + 0xE4] == b"\x43\xe0" and o.hack[a + 0x4F4:a + 0x4F6] == b"\xce\xe0"
+
+
+def convert(screen: str, markers: str, areas: str, pokedex_h: str, stats: bool = False) -> str:
     enum = re.search(r"enum \{\n\s*DEX_AREA_NONE,.*?\};\n", pokedex_h, re.S)
     if not enum:
         raise ValueError("own Pokedex: the area list is not in pokedex.h")
@@ -365,6 +412,19 @@ static u32 OwnRoamerMapSection(u32 species)
     t = _swap(t, "CreateMonPicSprite_HandleDeoxys(species, SHINY_ODDS, DexScreen_GetDefaultPersonality(species), TRUE, 40, 104, 0, 0xFFFF)",
               "CreateMonPicSprite(species, FALSE, DexScreen_GetDefaultPersonality(species), TRUE, 40, 104, 0, TAG_NONE)", 1)
     t = _swap(t, "PlayerGenderToFrontTrainerPicId(gSaveBlock2Ptr->playerGender, TRUE), 1,", "PlayerGenderToFrontTrainerPicId(gSaveBlock2Ptr->playerGender), TRUE,", 1)
+    if stats:
+        a = t.index("    width = 10;\n    height = 6;\n")
+        b = t.index("\n", t.index("BG_TILE_H_FLIP(31)", a)) + 1
+        t = t[:a] + t[b:]
+        a = t.index('    // Print "Size"\n')
+        b = t.index('    // Print "Area"\n')
+        t = t[:a] + "    if (monIsCaught)\n    {\n        FillWindowPixelBuffer(sPokedexScreenData->windowIds[9], PIXEL_FILL(0));\n        OwnDexPrintStats(sPokedexScreenData->windowIds[9], species);\n" \
+            "        PutWindowTilemap(sPokedexScreenData->windowIds[9]);\n        CopyWindowToVram(sPokedexScreenData->windowIds[9], COPYWIN_GFX);\n    }\n\n" + t[b:]
+        t = _swap(t, "AddWindow(&sWindowTemplate_AreaMap_Size)", "AddWindow(&sWindowTemplate_OwnStats)", 1)
+        a = t.index("    // Show size comparison\n")
+        b = t.index("    // Create the area markers\n")
+        t = t[:a] + "    ResetAllPicSprites();\n    sPokedexScreenData->windowIds[14] = 0xff;\n    sPokedexScreenData->windowIds[15] = 0xff;\n\n" + t[b:]
+        t = _swap(t, "u8 DexScreen_DrawMonAreaPage(void)\n{", STATS + "u8 DexScreen_DrawMonAreaPage(void)\n{", 1)
     # a species the habitat pages do not have goes straight to its entry
     t = _swap(t, "    DexScreen_LookUpCategoryBySpecies(species);\n", "    if (DexScreen_LookUpCategoryBySpecies(species))\n    {\n        sPokedexScreenData->pageSpecies[0] = species;\n"
               "        sPokedexScreenData->state = 20;\n    }\n", 1)
@@ -399,9 +459,7 @@ def numbers(o, species) -> tuple[str, str]:
     `species` maps its ids to constants."""
     hack, base = o.hack, o.base
     at = o.symbols["sSpeciesToNationalPokedexNum"][0] - 0x08000000
-    from .bag_skin import _follow
-    tab = _follow(hack, base, at + 0x08000000)
-    tab = at if tab is None else tab
+    tab = o.follow(at + 0x08000000)
     fn = o.symbols["DexScreen_GetDexCount"][0] - 0x08000000
     kanto = 151
     for i in range(fn, fn + 0x60, 2):
@@ -428,7 +486,7 @@ def numbers(o, species) -> tuple[str, str]:
             lines.append(f"    [{c}] = {n},")
             seen.add(c)
     lines.append("};")
-    cats = _follow(hack, base, o.symbols["gDexCategories"][0])
+    cats = o.follow(o.symbols["gDexCategories"][0])
     pages, body = [], []
     for k in range(9):
         p, n = struct.unpack_from("<IB", hack, cats + 8 * k)

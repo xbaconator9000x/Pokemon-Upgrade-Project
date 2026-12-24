@@ -146,7 +146,7 @@ def export_type_chart(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
 # ---- type names ---------------------------------------------------------------------------------------------------
 def export_type_names(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     """A type the hack renamed (not just re-cased: the retail names are upper case) gets the new name in `gTypesInfo`."""
-    from . import text
+    from . import export_text, text
     tree = Path(tree)
     rep: dict = {"changed": [], "difference_counts": {}}
     o = table_offset(rom, "gTypeNames")
@@ -159,11 +159,11 @@ def export_type_names(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         nm = text.decode(rom.raw(p, NAME_LEN).split(b"\xff")[0]).strip()
         old = VANILLA["type_names"][t]
         const = ST["types"].get(str(t))
-        if not nm or nm.lower() == old.lower() or const is None or any(c in nm for c in '"\\'):
+        if not nm or (nm.lower() == old.lower() and not export_text.OWN_SPELLING) or const is None or any(c in nm for c in '"\\'):
             continue
         # a hack's abbreviation of the expansion's own word (Fight, Electr) is not a rename
         m = re.search(r"(\[" + const + r"\]\s*=\s*\{\s*\.name\s*=\s*_\(\")([^\"]*)(\"\))", src)
-        if not m or m[2].lower().startswith(nm.lower()):
+        if not m or m[2] == nm or (m[2].lower().startswith(nm.lower()) and not export_text.OWN_SPELLING):
             continue
         rep["changed"].append(f"{const}: {m[2]} to {nm}")
         src = src[:m.start(2)] + nm + src[m.end(2):]

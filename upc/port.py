@@ -407,6 +407,8 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             argv += [flag, val]
     if native_results:
         argv += ["--native-results", native_results]
+    if look != "auto":
+        argv += ["--look", look]
     if hard_roster:
         argv += ["--hard-roster", hard_roster]
     elif hard_generate:

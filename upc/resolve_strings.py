@@ -12,11 +12,12 @@ different wording is left alone, so this never overwrites text the expansion wro
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path
 
 from . import codediff, text
 
-_SYM = re.compile(r"^\s+0x0*([0-9a-f]{8})\s+((?:gText|sText)_\w+|g\w+_Text_\w+)\s*$", re.M)
+_SYM = re.compile(r"^\s+0x0*([0-9a-f]{8})\s+((?:gText|sText)_\w+|g\w+_Text_\w+|g[A-Z][A-Za-z]*Text_\w+)\s*$", re.M)
 _MAX = 400
 
 
@@ -170,6 +171,8 @@ _STRING = re.compile(r'^\s*\.string\s+"((?:[^"\\]|\\.)*)"\s*$')
 
 # a string literal as the expansion writes it: `_("...")` or `COMPOUND_STRING("...")`, in a declaration or inside a table
 _LITERAL = re.compile(r"((?:\b_|COMPOUND_STRING)\(\s*)\"((?:[^\"\\]|\\.)*)\"(\s*\))")
+_NAMED = re.compile(r"\b(\w+)\s*\[\]\s*=\s*_\(\s*\"((?:[^\"\\]|\\.)*)\"\s*\)")
+_STATIC = re.compile(r"\bstatic\s+const\s+u8\s+\w+\s*\[\]\s*=\s*_\(\s*\"((?:[^\"\\]|\\.)*)\"\s*\)")
 # text the hack does not own the wording of: help system pages, trainer tower sets, easy chat words
 _OTHER_TEXT = re.compile(r"help_system|trainer_tower|easy_chat")
 
@@ -244,57 +247,85 @@ def _apply_inc(tree: Path, changed: list[dict], rep: dict, dry_run: bool) -> Non
         f.write_text("\n".join(lines))
 
 
+_LEAD = re.compile(r"^(?:\{(?:COLOR|SHADOW|HIGHLIGHT|BACKGROUND|ACCENT|TEXT_COLORS|COLOR_HIGHLIGHT_SHADOW|PALETTE)[^}]*\})*")
+
+
+def _quotes(s: str) -> str:
+    return s.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').replace('\\"', '"')
+
+
 def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
     """Rewrite each string in the tree's sources. Returns {"written": [...], "kept": [...], "missing": [...]}."""
     files = sorted(list((tree / "src").rglob("*.c")) + list((tree / "src").rglob("*.h")) + list((tree / "include").glob("*.h")))
     texts = {f: f.read_text() for f in files}
     rep = {"written": [], "kept": [], "missing": [], "ambiguous": []}
+    # one pass over the sources: where each name is declared, and where each wording stands
+    named: dict[str, tuple] = {}
+    worded: dict[str, list] = {}
+    loosely: dict[str, list] = {}
+    statics: dict[str, list] = {}
+    for f, t in texts.items():
+        for m in _NAMED.finditer(t):
+            named.setdefault(m.group(1), (f, m))
+        for m in _STATIC.finditer(t):
+            statics.setdefault(m.group(1), []).append((f, m.span(1)))
+        if not _OTHER_TEXT.search(str(f)):
+            for m in _LITERAL.finditer(t):
+                worded.setdefault(_norm(m.group(2)), []).append((f, m))
+                loosely.setdefault(_loose(m.group(2)), []).append((f, m))
+    news_of: dict[str, set] = {}
     for c in changed:
-        pat = re.compile(r"(\b" + re.escape(c["name"]) + r"\s*\[\]\s*=\s*_\(\s*)\"((?:[^\"\\]|\\.)*)\"(\s*\))")
-        found = False
-        for f, t in texts.items():
-            m = pat.search(t)
-            if not m:
-                continue
-            found = True
-            if m.group(2).replace("\\n", "\n") != c["old"].replace("\\n", "\n") and m.group(2) != c["old"]:
+        news_of.setdefault(c["old"], set()).add(c["new"])
+    times = Counter(c["old"] for c in changed)
+    edits: dict[Path, dict[tuple[int, int], str]] = {}
+
+    def put(f, span, words):
+        edits.setdefault(f, {}).setdefault(span, _esc(words))
+    for c in changed:
+        if c["name"] in named:
+            f, m = named[c["name"]]
+            # the port's colours at the start stay, and a straight quote is the same as a curly one
+            lead, was = _LEAD.match(m.group(2)).group(0), _LEAD.sub("", c["old"])
+            if _quotes(m.group(2)) == _quotes(c["old"]):
+                put(f, m.span(2), c["new"])
+            elif _quotes(m.group(2)[len(lead):]) != _quotes(was):
                 rep["kept"].append(c["name"])
-                break
-            texts[f] = t[:m.start(2)] + _esc(c["new"]) + t[m.end(2):]
-            rep["written"].append(c["name"])
-            break
-        if not found:
-            # the expansion may call it something else; accept a declaration with exactly the original text, if there is one
-            hits = [(f, m) for f, t in texts.items() if not _OTHER_TEXT.search(str(f)) for m in _LITERAL.finditer(t)
-                    if _norm(m.group(2)) == _norm(c["old"])]
-            if not hits and len(c["old"]) >= 12:
-                # reworded only in layout: accept one declaration whose words match
-                hits = [(f, m) for f, t in texts.items() if not _OTHER_TEXT.search(str(f)) for m in _LITERAL.finditer(t)
-                        if _loose(m.group(2)) == _loose(c["old"])]
-                if len(hits) != 1:
-                    hits = []
-            # several declarations with the same wording are fine when the hack gave every vanilla string
-            # with that wording the same new text (the expansion keeps its own static copies, e.g. the main menu)
-            same = {x["new"] for x in changed if x["old"] == c["old"]} == {c["new"]} and sum(1 for x in changed if x["old"] == c["old"]) >= 2
-            if len(hits) > 1 and not same:
-                rep.setdefault("ambiguous", []).append(c["name"])  # one change, several unrelated places with that wording: left alone
-            if hits and len(c["old"]) >= 4 and (len(hits) == 1 or same):
-                for f, m in reversed(sorted(hits, key=lambda h: (str(h[0]), h[1].start()))):
-                    t = texts[f]
-                    texts[f] = t[:m.start(0)] + m.group(1) + '"' + _esc(c["new"]) + '"' + m.group(3) + t[m.end(0):]
-                rep["written"].append(c["name"] + " (by text)")
             else:
-                rep["missing"].append(c["name"])
+                put(f, (m.start(2) + len(lead), m.end(2)), _LEAD.sub("", c["new"]))
+            if c["name"] not in rep["kept"][-1:]:
+                rep["written"].append(c["name"])
+            continue
+        # the expansion may call it something else; accept a declaration with exactly the original text, if there is one
+        hits = worded.get(_norm(c["old"]), [])
+        if not hits and len(c["old"]) >= 12:
+            # reworded only in layout: accept one declaration whose words match
+            hits = loosely.get(_loose(c["old"]), [])
+            if len(hits) != 1:
+                hits = []
+        # several declarations with the same wording are fine when the hack gave every vanilla string
+        # with that wording the same new text (the expansion keeps its own static copies, e.g. the main menu)
+        same = news_of[c["old"]] == {c["new"]} and times[c["old"]] >= 2
+        # SWITCH became Switch: the same word in another case fits wherever that word stands, unless the hack kept one of them in capitals
+        same = same or c["old"].lower() == c["new"].lower() and news_of[c["old"]] == {c["new"]}
+        if len(hits) > 1 and not same:
+            rep["ambiguous"].append(c["name"])  # one change, several unrelated places with that wording: left alone
+        if hits and len(c["old"]) >= 4 and (len(hits) == 1 or same):
+            for f, m in hits:
+                put(f, m.span(2), c["new"])
+            rep["written"].append(c["name"] + " (by text)")
+        else:
+            rep["missing"].append(c["name"])
     # the expansion keeps private copies of some strings (static in main_menu.c); when the hack gave every
     # vanilla string with a wording one new text, any leftover declaration with the old wording follows
-    for old in {c["old"] for c in changed}:
-        news = {c["new"] for c in changed if c["old"] == old}
-        if len(news) != 1 or len(old) < 4:
-            continue
-        new = news.pop()
-        decl = re.compile(r"(\bstatic\s+const\s+u8\s+\w+\s*\[\]\s*=\s*_\(\s*)\"" + re.escape(old) + r"\"(\s*\))")
-        for f, t in texts.items():
-            texts[f] = decl.sub(lambda m: m.group(1) + '"' + _esc(new) + '"' + m.group(2), t)
+    for old, news in news_of.items():
+        if len(news) == 1 and len(old) >= 4:
+            for f, span in statics.get(old, []):
+                put(f, span, next(iter(news)))
+    for f, e in edits.items():
+        t = texts[f]
+        for (a, b), words in sorted(e.items(), reverse=True):
+            t = t[:a] + words + t[b:]
+        texts[f] = t
     if not dry_run:
         for f, t in texts.items():
             if t != f.read_text():
@@ -304,7 +335,6 @@ def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
 
 
 _CODES = re.compile(r"\{[^}]*\}")
-_LEAD = re.compile(r"^(?:\{(?:COLOR|SHADOW|HIGHLIGHT|BACKGROUND|ACCENT|TEXT_COLORS|COLOR_HIGHLIGHT_SHADOW)[^}]*\})*")
 
 
 def native_wording(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
@@ -338,7 +368,7 @@ def native_wording(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run:
             old = m.group(3)
             lead = _LEAD.match(old).group(0)
             rest = old[len(lead):]
-            if not new or _loose(rest) == _loose(new) or sorted(_CODES.findall(rest)) != sorted(_CODES.findall(new)) or len(rest) <= 14 and len(new) > len(rest) + 6 \
+            if not new or rest == _esc(new) or sorted(_CODES.findall(rest)) != sorted(_CODES.findall(new)) or len(rest) <= 14 and len(new) > len(rest) + 6 \
                     or new.count(r"\n") > max(1, rest.count(r"\n")) or m.group(2).endswith("badge"):
                 return m.group(0)
             if new.endswith("{PAUSE_UNTIL_PRESS}") != rest.endswith("{PAUSE_UNTIL_PRESS}"):

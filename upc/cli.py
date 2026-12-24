@@ -103,7 +103,8 @@ def cmd_extract(a: argparse.Namespace) -> int:
 
 
 def cmd_export(a: argparse.Namespace) -> int:
-    from . import export
+    from . import export, export_text
+    export_text.OWN_SPELLING = getattr(a, "look", "auto") != "expansion"
     if getattr(a, "native_results", None):
         from . import translate
         translate.NATIVE_RESULTS.update({int(k, 16): int(v) for k, v in json.loads(Path(a.native_results).read_text()).items()})
@@ -375,11 +376,16 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     for q_ in battle_look.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run) + surf_blob.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run) + speech.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     from . import own_menus
-    if own_menus.wanted(look, hack):
-        for q_ in own_menus.apply(hack, base, Path(a.map), Path(a.tree), a.dry_run):
+    for q_ in own_menus.type_signs(hack, base, Path(a.map), Path(a.tree), a.dry_run):
+        print(f"menus: {q_}")
+    own_screens = own_menus.wanted(look, hack)
+    if look != "expansion":
+        for q_ in own_menus.apply(hack, base, Path(a.map), Path(a.tree), a.dry_run, own_screens):
             print(f"menus: {q_}")
-    else:
+    if not own_screens:
         print("menus: the expansion's summary screen, Pokedex and map name sign" + (" (this hack's own engine has a bigger summary than FireRed's; --look own forces FireRed's)" if look == "auto" else ""))
+    for q_ in resolve.resolve_tile_alloc(Path(a.tree), a.dry_run):
+        print(f"engine: {q_}")
     for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_ash_obedience(Path(a.tree), hack, a.dry_run):
@@ -690,6 +696,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (cries that would take the ROM past 32 MB are left out without this)")
     p.add_argument("--region-map", action="store_true", help="write the Town Map layout (which map section is in each square)")
     p.add_argument("--rules", action="store_true", help="write the type chart, type names and shiny odds")
+    p.add_argument("--look", choices=["auto", "own", "expansion"], default="auto", help="with --text: expansion leaves names and texts that only differ in capitals or spacing as the expansion has them; the others write the ROM's to the letter")
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")

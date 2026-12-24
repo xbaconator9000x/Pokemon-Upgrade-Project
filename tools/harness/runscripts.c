@@ -30,6 +30,7 @@ static void onlog(struct mLogger *l, int cat, enum mLogLevel lev, const char *fm
 static struct mLogger logger = { .log = onlog };
 
 /* TRACE=1 in the environment: step instruction by instruction, keep the deepest stack and the last jumps before a crash */
+static uint32_t ringstop; static int stopped;
 static int trace, watching; static uint32_t watch, seen; /* with TRACE, WATCH=address reports every change of a word */
 static uint32_t low, lowpc, ring[512]; static int rp;
 static void frame(void)
@@ -39,7 +40,8 @@ static void frame(void)
     while (core->frameCounter(core) == f && !fatal) {
         uint32_t pc = cpu->gprs[15], sp = cpu->gprs[13];
         if (cpu->privilegeMode == MODE_SYSTEM && sp < low) { low = sp; lowpc = pc; }
-        if (pc - last > 8 && pc >= 0x08000000) ring[rp++ & 511] = pc;
+        if (ringstop && pc - ringstop < 32) stopped = 1; /* RINGSTOP=address: keep the jumps that led to a routine (a crash screen) */
+        if (pc - last > 8 && pc >= 0x08000000 && !stopped) ring[rp++ & 511] = pc;
         last = pc; core->step(core);
         if (watch) { uint32_t v = core->busRead32(core, watch); if (v != seen) { if (watching) { printf("  %08x: %08x -> %08x at pc %08x lr %08x, jumps:", watch, seen, v, pc, cpu->gprs[14]); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); } seen = v; } watching = 1; }
     }
@@ -113,7 +115,7 @@ int main(int argc, char **argv)
     while (fgets(line, sizeof line, f)) {
         int frames = 300; char only = 0;                                      /* a last column A: press nothing but A */
         if (sscanf(line, "%255s %32767s %d %c", name, hex, &frames, &only) < 2) continue;
-        fatal = 0; why[0] = 0; low = ~0u; trace = getenv("TRACE") != NULL; watch = getenv("WATCH") ? strtoul(getenv("WATCH"), NULL, 16) : 0; watching = 0;
+        fatal = 0; why[0] = 0; low = ~0u; trace = getenv("TRACE") != NULL; ringstop = getenv("RINGSTOP") ? strtoul(getenv("RINGSTOP"), NULL, 16) & ~3u : 0; stopped = 0; watch = getenv("WATCH") ? strtoul(getenv("WATCH"), NULL, 16) : 0; watching = 0;
         if (!strncmp(name, "SHOT:", 5)) {   /* just a picture of the place, with nothing pressed */
             core->loadState(core, base); inject(hex); core->setKeys(core, 0);
             for (int i = 0; i < frames && !fatal; i++) frame();
@@ -149,6 +151,7 @@ int main(int argc, char **argv)
         peek();
         uint32_t cb = rd(gmain + 4);
         struct ARMCore *cpu = core->cpu;
+        if (trace && getenv("RING")) { printf("  last jumps:"); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); }
         const char *r = fatal ? "CRASH" : still > 600 ? "FROZEN" : cb != overworld ? "SCREEN" : done < 0 ? "WAITS" : "ok";
         printf("%s\t%s\tdone=%d\tscreen=%d\tcb2=%08x\tpc=%08x\tnext=%08x\t%s\n", r, name, done, screen, cb, cpu->gprs[15], rd(ctx + 8), why);
         if (strcmp(r, "ok") || !strcmp(name, "SETUP")) shot(name);

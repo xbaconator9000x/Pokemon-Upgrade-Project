@@ -10,7 +10,8 @@ compared on its letters and digits only (case, spaces, punctuation and line brea
 matches, so a vanilla ROM changes nothing but real wording differences. A text that differs is written from the ROM:
 names in title case (`BULBASAUR` becomes `Bulbasaur`, hyphen and space start a new word), descriptions as the ROM has them
 with its line breaks. Strings the expansion builds from macros (a `BINDING_TURNS` define inside a description) cannot be
-compared and are counted as `unparsed`, never overwritten.
+compared and are counted as `unparsed`, never overwritten. With OWN_SPELLING
+(the command line's --look auto, the default, and own) nothing is modernised: names and texts are the ROM's to the letter.
 """
 
 from __future__ import annotations
@@ -28,6 +29,14 @@ BODY_COLORS = ["RED", "BLUE", "YELLOW", "GREEN", "BLACK", "BROWN", "PURPLE", "GR
 LIT = r'"(?:[^"\\]|\\.)*"'
 
 
+OWN_SPELLING = False      # `--look auto` and `own`: PIKACHU stays PIKACHU, and every text is the ROM's to the letter
+
+
+def same(a: str, b: str) -> bool:
+    """Does the tree already say what the ROM says?"""
+    return a == b if OWN_SPELLING else norm(a) == norm(b)
+
+
 def norm(s: str) -> str:
     s = re.sub(r"\\[nplk]", "", s)
     return "".join(c for c in s.lower() if c.isalnum() or c in "♂♀")
@@ -35,6 +44,8 @@ def norm(s: str) -> str:
 
 def title(name: str) -> str:
     """FireRed capitals to the expansion's title case: first letter of each word, after space or hyphen."""
+    if OWN_SPELLING:
+        return name
     out, up = [], True
     for c in name:
         out.append(c.upper() if up else c.lower())
@@ -62,7 +73,7 @@ def text_field(body: str, field: str, wrap: str, want: str, rep: dict, name: str
         return body
     cur = "".join(re.findall(LIT, m[2]))
     cur = "".join(x[1:-1] for x in re.findall(LIT, m[2])).replace('\\"', '"')
-    if norm(cur) == norm(want):
+    if same(cur, want):
         return body
     _diff(rep, field, name)
     if dry:
@@ -218,7 +229,7 @@ def export_classes(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             return m[0]
         seen.add(m[1])
         name, money = m[2], m[3]
-        new_name = name if norm(name) == norm(c["name"]) else c["name"]
+        new_name = name if same(name, c["name"]) else c["name"]
         new_money = money if (c["money"] is None or (money and int(money) == c["money"])) else str(c["money"])
         if new_name != name:
             _diff(rep, "class_name", m[1])
@@ -235,7 +246,7 @@ def export_classes(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             return m[0]
         seen.add(m[1])
         name, money = m[3], m[4]
-        new_name = name if norm(name) == norm(c["name"]) else c["name"]
+        new_name = name if same(name, c["name"]) else c["name"]
         new_money = money if (c["money"] is None or (money and int(money) == c["money"])) else str(c["money"])
         if new_name != name:
             _diff(rep, "class_name", m[1])
@@ -268,7 +279,7 @@ def export_mapsec_names(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         if e is None:
             rep["unmapped"].append(f"{sid} {name}")
             continue
-        if norm(e.get("name", "")) != norm(name):
+        if not same(e.get("name", ""), name):
             _diff(rep, "mapsec_name", const)
             if not dry_run:
                 e["name"] = name

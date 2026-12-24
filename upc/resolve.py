@@ -511,6 +511,17 @@ def resolve_engine_defaults(tree: Path, dry_run: bool = False, keep: tuple = (),
     return out
 
 
+def resolve_tile_alloc(tree: Path, dry_run: bool = False) -> list[str]:
+    """The expansion's check in BgTileAllocOp takes 0 for a failure, but 0 is what reserving tiles returns (and a fine first tile), so every
+    screen that lets the engine place its windows stops on the crash screen: FireRed's credits and Pokedex. Only -1 is a failure."""
+    f = Path(tree) / "src/bg.c"
+    if not f.exists() or "    fatal_assertf(result > 0);\n" not in (t := f.read_text()):
+        return []
+    if not dry_run:
+        f.write_text(t.replace("    fatal_assertf(result > 0);\n", "    fatal_assertf(result >= 0);\n"))
+    return ["credits: no longer stop on the crash screen (window tiles are handed out from 0 up)"]
+
+
 def resolve_intro_gender(tree: Path, dry_run: bool = False) -> list[str]:
     """A hack with no boy/girl question (Ash Gray: you are always Ash) has some other string where the retail game asks it.
     Showing that string in front of a boy/girl menu is wrong, so the step is skipped and the player is the male avatar."""

@@ -65,6 +65,9 @@ HEAD = r"""// The game's own summary screen: FireRed's (from pret/pokefirered), 
 #include "upc_own_summary_screen.h"
 #include "data/upc_own_summary_text.h"
 
+#undef FONT_NORMAL
+#define FONT_NORMAL FONT_OWN      // lines 14 apart, as the screen was drawn for
+
 enum { OWN_MODE_NORMAL, OWN_MODE_UNK1, OWN_MODE_SELECT_MOVE, OWN_MODE_FORGET_MOVE, OWN_MODE_TRADE, OWN_MODE_BOX };
 enum { OWN_PAGE_INFO, OWN_PAGE_SKILLS, OWN_PAGE_MOVES, OWN_PAGE_MOVES_INFO, OWN_PAGE_UNK4, OWN_PAGE_MOVE_DELETER };
 enum { OWN_STATE_FADEIN, OWN_STATE_PLAYCRY, OWN_STATE_HANDLEINPUT, OWN_STATE_FLIPPAGES, OWN_STATE_ATEXIT_FADEOUT, OWN_STATE_ATEXIT_WAITLINKDELAY,
@@ -233,3 +236,111 @@ def convert(src: str) -> str:
         Free(desc);
 """ + t[old.end():]
     return HEAD + t.rstrip() + "\n" + TAIL
+
+
+# ---------------------------------------------------------------------------------------------------------------- the mirrored layout
+# A layout many hacks share (Odyssey, Unbound and Radical Red have it byte for byte): the picture on the right, the data on the left, and
+# stats coloured by nature. It is a patch of numbers in the original code, so here it is the same numbers in its source.
+MIRROR = {
+    "Task_PokeSum_FlipPages": [("        FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, 30, 2);\n        FillBgTilemapBufferRect_Palette0(1, 0, 0, 2, 15, 2);\n"
+                                "        FillBgTilemapBufferRect_Palette0(2, 0, 0, 0, 30, 2);\n        FillBgTilemapBufferRect_Palette0(2, 0, 0, 2, 15, 2);\n", "")],
+    "Task_FlipPages_FromInfo": [("        FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, 30, 2);\n        FillBgTilemapBufferRect_Palette0(1, 0, 0, 2, 15, 2);\n"
+                                 "        FillBgTilemapBufferRect_Palette0(2, 0, 0, 0, 30, 2);\n        FillBgTilemapBufferRect_Palette0(2, 0, 0, 2, 15, 2);\n", "")],
+    "PokeSum_SetHpExpBarCoordsFullLeft": [("+ 156", "+ 139"), ("+ 172", "+ 70")],
+    "PokeSum_FlipPages_SlideHpExpBarsIn": [("156 +", "139 +"), ("172 +", "70 +")],
+    "PokeSum_Setup_InitGpu": [("32 << 8 | 135", "0 << 8 | 160")],
+    "PrintMonLevelNickOnWindow2": [("2, 4, 2, sLevel", "2, 4, 14, sLevel"), ("FONT_NORMAL, 40, 2,", "FONT_NORMAL, 4, 2,"), ("FONT_NORMAL, 105, 2,", "FONT_NORMAL, 71, 2,")],
+    "PrintInfoPage": [("47, 19,", "68, 20,"), ("47 + sMonSkillsPrinterXpos->unk00, 5,", "68, 8,"), ("47, 49,", "68, 44,"), ("47, 64,", "68, 56,"), ("47, 79,", "68, 68,"), ("7, 45,", "4, 36,")],
+    "PrintSkillsPage": [("14 + sMonSkillsPrinterXpos->curHpStr, 4,", "36 + sMonSkillsPrinterXpos->curHpStr, 0,"), ("atkStr, 22, sLevelNickTextColors[0]", "atkStr, 20, OwnStatColour(STAT_ATK)"),
+                        ("defStr, 35, sLevelNickTextColors[0]", "defStr, 32, OwnStatColour(STAT_DEF)"), ("spAStr, 48, sLevelNickTextColors[0]", "spAStr, 44, OwnStatColour(STAT_SPATK)"),
+                        ("spDStr, 61, sLevelNickTextColors[0]", "spDStr, 56, OwnStatColour(STAT_SPDEF)"), ("speStr, 74, sLevelNickTextColors[0]", "speStr, 68, OwnStatColour(STAT_SPEED)"),
+                        ("15 + sMonSkillsPrinterXpos->expStr, 87,", "sMonSkillsPrinterXpos->expStr, 92,"), ("15 + sMonSkillsPrinterXpos->toNextLevel, 100,", "40 + sMonSkillsPrinterXpos->toNextLevel, 92,")],
+    "PokeSum_PrintMoveName": [("FONT_NORMAL, 36, GetMovePp", "FONT_NORMAL, 26, GetMovePp"), ("46 + sMon", "38 + sMon"), ("FONT_NORMAL, 58, GetMovePp", "FONT_NORMAL, 50, GetMovePp"), ("64 + sMon", "56 + sMon")],
+    "PokeSum_PrintTrainerMemo_Mon_HeldByOT": [("FONT_NORMAL, 0, 3, 0, 0,", "FONT_NORMAL, 4, 4, 0, 254,")],
+    "PokeSum_PrintTrainerMemo_Mon_NotHeldByOT": [("FONT_NORMAL, 0, 3, 0, 0,", "FONT_NORMAL, 4, 4, 0, 254,")],
+    "PokeSum_PrintTrainerMemo_Egg": [("FONT_NORMAL, 0, 3, 0, 0,", "FONT_NORMAL, 4, 4, 0, 254,")],
+    "PokeSum_PrintBottomPaneText": [("        PokeSum_PrintExpPoints_NextLv();\n", "")],
+    "PokeSum_PrintSelectedMoveStats": [("57, 1,", "66, 12,"), ("57, 15,", "66, 24,"), ("7, 42, 0, 0,", "2, 38, 0, 254,")],
+    "PokeSum_PrintAbilityNameAndDesc": [("windowIds[5], FONT_NORMAL,\n                                 66, 1,", "windowIds[POKESUM_WIN_TRAINER_MEMO], FONT_NORMAL,\n                                 4, 2,"), ("2, 15,", "4, 4,")],
+    "PokeSum_DrawMoveTypeIcons": [("+ 1, 3, GetMove", "+ 1, 8, GetMove")],
+    "PokeSum_PrintMonTypeIcons": [("47, 35)", "67, 33)"), ("83, 35)", "101, 33)"), ("+ 1, 0, 3)", "+ 1, 16, 0)"), ("+ 1, 36, 3)", "+ 1, 48, 0)")],
+    "PokeSum_CreateMonPicSprite": [("TRUE, 60, 65,", "TRUE, 204, 76,")],
+    "CreateBallIconObj": [("106, 88, 0)", "233, 38, 0)")],
+    "PokeSum_CreateMonIconSprite": [("24, 32, 0,", "140, 28, 0,")],
+    "CreateMoveSelectionCursorObjs": [("* (i % 2) + 152,", "* (i % 2) + 32,")],
+    "ShowOrHideStatusIcon": [("sprite->x = 16;\n            sStatusIcon->sprite->y = 45;", "sprite->x = 131;\n            sStatusIcon->sprite->y = 40;"), ("y != 45", "y != 40"), ("sprite->x = 16;", "sprite->x = 217;")],
+    "CreateHpBarObjs": [("* 8 + 172", "* 8 + 70"), ("xpos[i], 36, 0)", "xpos[i], 33, 0)")],
+    "CreateExpBarObjs": [("* 8 + 156", "* 8 + 139"), ("xpos[i], 132, 0)", "xpos[i], 124, 0)")],
+    "CreatePokerusIconObj": [("114, 92, 0)", "238, 30, 0)")],
+    "HideShowPokerusIcon": [("x = 114;", "x = 238;"), ("y = 92;", "y = 30;")],
+    "CreateShinyStarObj": [("106, 40, 0)", "166, 48, 0)")],
+    "HideShowShinyStar": [("x = 8;", "x = 126;"), ("y = 24;", "y = 20;"), ("x = 106;", "x = 166;"), ("y = 40;", "y = 48;")],
+    "PokeSum_CreateMonMarkingsSprite": [("x = 20;", "x = 208;"), ("y = 91;", "y = 114;")],
+}
+
+STAT_COLOUR = r"""// Red for the stat its nature raises, blue for the one it lowers
+static const u8 *OwnStatColour(u32 stat)
+{
+    const struct NatureInfo *nature = &gNaturesInfo[GetNature(&sMonSummaryScreen->currentMon)];
+
+    if (nature->statUp == nature->statDown || (nature->statUp != stat && nature->statDown != stat))
+        return sLevelNickTextColors[0];
+    return sLevelNickTextColors[nature->statUp == stat ? 3 : 2];
+}
+
+"""
+
+_WINDOWS = ("sWindowTemplates_Permanent_Bg1", "sWindowTemplates_Permanent_Bg2", "sWindowTemplates_Info", "sWindowTemplates_Skills", "sWindowTemplates_Moves")
+
+
+def _in(t: str, name: str, edits: list[tuple[str, str]]) -> str:
+    m = re.search(r"^static [^\n;]*\b" + name + r"\([^;{]*\)\n\{\n.*?^\}\n", t, re.M | re.S)
+    if not m:
+        raise ValueError(f"own summary screen: {name} not found")
+    body = m.group(0)
+    for old, new in edits:
+        if old not in body:
+            raise ValueError(f"own summary screen: {old!r} is not in {name}")
+        body = body.replace(old, new)
+    return t[:m.start()] + body + t[m.end():]
+
+
+def layout(o, t: str) -> str:
+    """Where things stand on the screen, as the hack has it: its text windows, and the mirrored layout when it uses that."""
+    at = lambda name: o.symbols[name][0] - 0x08000000
+    for name in _WINDOWS:
+        a = at(name)
+        n = 3 if "Permanent" in name else 4
+        raw = o.hack[a:a + 8 * n]
+        if raw == o.base[a:a + 8 * n]:
+            continue
+        rows = [(*raw[8 * i:8 * i + 6], int.from_bytes(raw[8 * i + 6:8 * i + 8], "little")) for i in range(n)]
+        if not all(r[0] in (0, 1, 2) and r[1] + r[3] <= 32 and r[2] + r[4] <= 20 and r[5] < 16 and r[6] < 0x400 for r in rows):
+            raise ValueError("own summary screen: the hack's text windows cannot be read")
+        new = "".join("    {.bg = %d, .tilemapLeft = %d, .tilemapTop = %d, .width = %d, .height = %d, .paletteNum = %d, .baseBlock = 0x%03x},\n" % r for r in rows)
+        t, k = re.subn(r"(static const struct WindowTemplate " + name + r"\[\] = *\n\{\n).*?(\n\};\n)", lambda m: m.group(1) + new.rstrip("\n") + m.group(2), t, count=1, flags=re.S)
+        if not k:
+            raise ValueError(f"own summary screen: {name} not found")
+    a = at("PrintInfoPage") + 0x20
+    if o.hack[a:a + 2] == b"\x44\x22" and o.base[a:a + 2] == b"\x2f\x22":
+        for name, edits in MIRROR.items():
+            t = _in(t, name, edits)
+        t = t.replace("static void PrintSkillsPage(void)\n{", STAT_COLOUR + "static void PrintSkillsPage(void)\n{", 1)
+    elif moved(o):
+        raise ValueError("own summary screen: the hack moved things about on this screen in a way this does not know")
+    return t
+
+
+_PLACES = {"PrintInfoPage": 0x120, "PrintSkillsPage": 0x150, "PrintMonLevelNickOnWindow2": 0xE0, "PokeSum_PrintMoveName": 0x1C0, "PokeSum_CreateMonPicSprite": 0xD0}
+
+
+def moved(o) -> bool:
+    """Did the hack change numbers in the code that places things? (Pointers to other data do not count.)"""
+    n = 0
+    for name, size in _PLACES.items():
+        a = o.symbols[name][0] - 0x08000000
+        for x in range(a, a + size, 2):
+            b, h = o.base[x:x + 2], o.hack[x:x + 2]
+            if b != h and b[1] == h[1] and b[1] >> 5 == 1:      # the same mov, cmp, add or sub with another number
+                n += 1
+    return n > 0
