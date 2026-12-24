@@ -26,6 +26,7 @@ from .export import TABLES
 from .rom import Rom
 
 ST = json.loads((Path(__file__).parent / "data" / "species_tables.json").read_text())
+ABILITIES0 = dict(ST["abilities"])       # as FireRed numbers them
 EV_FIELDS = [("evYield_HP", 0), ("evYield_Attack", 2), ("evYield_Defense", 4), ("evYield_Speed", 6),
              ("evYield_SpAttack", 8), ("evYield_SpDefense", 10)]  # (field, bit offset in the FireRed u16)
 MACROS = {"MON_MALE": 0, "MON_FEMALE": 254, "MON_GENDERLESS": 255}
@@ -216,7 +217,7 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None
                 continue
             seen.add(name)
             body = text[a:b]
-            sb = bsp.get(s["id"])
+            sb = bsp.get(species_names.before("species", s["id"]))
             def same(*keys):
                 return bool(sb) and all(sb[k] == s[k] for k in keys)
             for field, key in (("baseHP", "hp"), ("baseAttack", "attack"), ("baseDefense", "defense"), ("baseSpeed", "speed"),
@@ -253,7 +254,7 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None
             m = re.search(r"\.abilities\s*=\s*\{\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}", body)
             a1, a2 = ST["abilities"].get(str(s["ability1"])), ST["abilities"].get(str(s["ability2"]))
             a3 = ST["abilities"].get(str(s.get("hidden_ability") or "")) if hidden else None
-            if m and a1 and a2 and (not same("ability1", "ability2") or a3) and [m[1], m[2], m[3]] != [a1, a2, a3 or m[3]]:
+            if m and a1 and a2 and (not same("ability1", "ability2") or a3 or any(ST["abilities"].get(str(s[k])) != ABILITIES0.get(str(s[k])) for k in ("ability1", "ability2"))) and [m[1], m[2], m[3]] != [a1, a2, a3 or m[3]]:
                 rep.setdefault("differences", {}).setdefault("abilities", []).append(name)
                 if not dry_run:
                     body = body.replace(m[0], f".abilities = {{ {a1}, {a2}, {a3 or m[3]} }}")
@@ -319,7 +320,7 @@ def _bool_field(body: str, field: str, want: bool, rep: dict, name: str, env: di
 
 
 def export_moves(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None = None) -> dict:
-    from . import firered
+    from . import firered, species_names
     tree = Path(tree)
     env = config_values(tree)
     rep: dict = {}
@@ -341,7 +342,7 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
             continue
         seen.add(name)
         body = text[a:b]
-        mb = bmv.get(m["id"])
+        mb = bmv.get(species_names.before("moves", m["id"]))
         later = m["id"] >= firered.NUM_MOVES and not name.startswith("MOVE_UPC_")   # a later generation's: numbers only, and 1 stands for "worked out"
         if later:
             mb = {**m, **{k: None for k in ("power", "accuracy", "pp", "priority", "type") if k != "power" or m["power"] > 1}}
@@ -378,7 +379,7 @@ def export_moves(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
 
 
 def export_items(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None = None) -> dict:
-    from . import firered
+    from . import firered, species_names
     tree = Path(tree)
     env = config_values(tree)
     rep: dict = {}
@@ -398,7 +399,8 @@ def export_items(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
             continue
         seen.add(name)
         body = text[a:b]
-        if not (bit.get(it["id"]) and bit[it["id"]]["price"] == it["price"]):
+        was = bit.get(species_names.before("items", it["id"]))
+        if not (was and was["price"] == it["price"]):
             body = _set(body, "price", str(it["price"]), rep, "items", name, it["price"], env, dry_run)
         out.append(text[pos:a] + body)
         pos = b

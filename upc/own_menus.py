@@ -584,10 +584,13 @@ def pokedex(o: Original, tree: Path, dry_run: bool = False) -> str:
     c += LIST_MENU
     header = header.replace("\n#endif", "\nu8 ListMenuInitInRect(struct ListMenuTemplate *template, const struct ListMenuWindowRect *rect, u16 scrollOffset, u16 selectedRow);\n"
                             "void ListMenuOverrideSetColors(u8 cursorPal, u8 fillValue, u8 cursorShadowPal);\n#endif", 1)
-    src = own_pokedex.convert(*(o.source(x) for x in ("src/pokedex_screen.c", "src/pokedex_area_markers.c", "src/wild_pokemon_area.c", "include/pokedex.h")), stats=own_pokedex.shows_stats(o))
+    src = own_pokedex.convert(*(o.source(x) for x in ("src/pokedex_screen.c", "src/pokedex_area_markers.c", "src/wild_pokemon_area.c", "include/pokedex.h")), stats=own_pokedex.shows_stats(o), metres=own_pokedex.metric(o))
     src = _fill(src, o, tree, "pokedex", "upc_own_pokedex_text.h", dry_run)
     if not dry_run:
         (tree / "src/upc_own_pokedex.c").write_text(src)
+        units = tree / "include/config/general.h"
+        if own_pokedex.metric(o) and units.exists():
+            units.write_text(re.sub(r"(#define UNITS\s+)UNITS_IMPERIAL", r"\1UNITS_METRIC", units.read_text()))
         (tree / "include/upc_own_pokedex.h").write_text(header)
         (tree / "src/data/upc_own_pokedex_data.h").write_text(data)
         (tree / "src/data/upc_own_pokedex_pages.h").write_text(pages)

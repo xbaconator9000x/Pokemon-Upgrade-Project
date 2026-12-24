@@ -184,7 +184,29 @@ def _tree_names(files: list[Path], head: str, name: str, prefix: str) -> dict[st
 
 
 LOST: dict[int, str] = {}                    # species ids without an entry of their own yet -> the species they are a form of
-TABLES0 = {"species": dict(TABLES["species"])}   # as FireRed numbers them
+TABLES0 = {k: dict(TABLES[k]) for k in ("species", "moves", "items")}   # as FireRed numbers them
+OWN: dict[str, set[int]] = {}        # ids below FireRed's count that hold something of the hack's own, filled by apply()
+
+
+def before(kind: str, i: int) -> int | None:
+    """The id in plain FireRed of what the hack has at this id, None when FireRed has no such thing. `--modernise` compares a hack with
+    FireRed, and Plusle at number 249 is to be compared with FireRed's Plusle, not with its Lugia."""
+    now, was = TABLES[kind].get(str(i)), TABLES0[kind]
+    if i in OWN.get(kind, ()):
+        return None
+    if now == was.get(str(i)):
+        return i if now else None
+    return next((int(k) for k, c in was.items() if c == now), None) if now else None
+
+
+def unmoved(kind: str, ids) -> bool:
+    """Do these ids still mean what they mean in plain FireRed?"""
+    return all(not i or before(kind, i) == i for i in ids)
+
+
+def _own(kind: str, ids: set[int], known: int) -> None:
+    """A translation names everything anew: then the names tell nothing."""
+    OWN[kind] = ids if len(ids) <= known else set()
 SHORT = json.loads((Path(__file__).parent / "data/cfru_names.json").read_text())
 ALIAS = json.loads((Path(__file__).parent / "data/name_aliases.json").read_text())
 SHORTENED: dict[str, set[int]] = {}          # kind -> ids whose name is a short form: the port keeps the full one
@@ -259,7 +281,7 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
         types = _move_types(tree) if kind == "moves" else {}
         direct = {c for nm in names.values() if (c := known.get(norm(nm)))}
         lost = UNMATCHED[kind] = {}
-        SHORTENED[kind] = set()
+        SHORTENED[kind], own = set(), set()
         for i, nm in names.items():
             const = known.get(norm(nm))
             if const is None:
@@ -285,6 +307,8 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
                 if i >= cap or table.get(str(i)) not in consts:
                     r["unmatched"].append(f"{i} {nm}")
                     lost[i] = nm
+                elif i and not set(nm) <= {"?"}:
+                    own.add(i)
                 continue
             r["matched"] += 1
             cur = table.get(str(i), "")
@@ -293,6 +317,7 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
             if table.get(str(i)) != const and norm(nm) != norm(known_name(known, cur)):
                 r["renumbered"].append(f"{i} {nm} -> {const}")
                 table[str(i)] = const
+        _own(kind, own, r["matched"])
         # an entry whose constant now belongs to another id (Ghost Grey's third room key) is one of the hack's own
         owner = {table[str(i)]: i for i in names if i not in lost and str(i) in table and (known.get(norm(names[i])) or ALIAS.get(kind, {}).get(norm(names[i]))) == table[str(i)]}
         for i, nm in names.items():
@@ -384,6 +409,8 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
     for i in sorted(names):
         if c := table.get(str(i)):
             held.setdefault(al.get(c, c), []).append(i)
+    for c, ids in held.items():           # the id FireRed gave the species comes first: it is the species, the others its forms
+        ids.sort(key=lambda i: (al.get(was := TABLES0["species"].get(str(i)), was) != c, i))
     twice = {c: ids for c, ids in held.items() if len(ids) > 1}
     for i in own:
         if i >= firered.NUM_SPECIES and norm(names[i]) not in ("badegg", "egg") and i < species_count(rom):
@@ -444,6 +471,7 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
             c = spare.pop(0)
             table[str(i)] = c
             RENUMBERED[i] = c
+            OWN.setdefault("species", set()).add(i)       # nothing of the species that had the place may stay
             rep["moved_to_free_slot"].append(f"{i} {names[i]} -> {c}")
         else:
             LOST[i] = table.pop(str(i), "")
@@ -485,6 +513,7 @@ def apply(rom: Rom, tree: Path) -> dict:
             rep["renumbered"].append(f"{i} {nm} -> {const}")
             table[str(i)] = const
             RENUMBERED[i] = const
+    _own("species", {i for i in own if i < firered.NUM_SPECIES and not re.fullmatch(r"\?*", names[i])}, rep["matched"])
     if names:
         _tell_apart(rom, tree, names, table, consts, own, rep)
     rep["unmatched"] = rep["unmatched"][:200]

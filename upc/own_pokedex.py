@@ -330,7 +330,40 @@ def shows_stats(o) -> bool:
     return o.hack[a + 0xE2:a + 0xE4] == b"\x43\xe0" and o.hack[a + 0x4F4:a + 0x4F6] == b"\xce\xe0"
 
 
-def convert(screen: str, markers: str, areas: str, pokedex_h: str, stats: bool = False) -> str:
+def metric(o) -> bool:
+    """Does the hack's Pokedex print metres and kilograms? Its weight routine then writes the letter k itself."""
+    a = o.symbols["DexScreen_PrintMonHeight"][0] - 0x08000000
+    k = lambda rom: any(rom[x] == 0xDF and rom[x + 1] >> 3 == 4 for x in range(a, a + 0x380, 2))
+    return k(o.hack) and not k(o.base)
+
+
+def _metric(t: str) -> str:
+    t = _swap(t, "        lbs = (weight * 100000) / 4536;", "        lbs = weight * 10;")
+    t = _swap(t, "    lbsText = gText_Lbs;", '    lbsText = COMPOUND_STRING("kg");')
+    i = t.index("        inches = 10000 * height / 254;")
+    j = t.index("        buffer[i++] = EOS;\n", i)
+    t = t[:i] + """        buffer[i++] = height >= 100 ? height / 100 + CHAR_0 : 0;
+        buffer[i++] = height / 10 % 10 + CHAR_0;
+        buffer[i++] = CHAR_PERIOD;
+        buffer[i++] = height % 10 + CHAR_0;
+        buffer[i++] = CHAR_SPACE;
+        buffer[i++] = CHAR_m;
+""" + t[j:]
+    i = t.index("        buffer[i++] = CHAR_QUESTION_MARK;\n", i)
+    j = t.index("    }\n", i)
+    t = t[:i] + """        buffer[i++] = CHAR_QUESTION_MARK;
+        buffer[i++] = CHAR_QUESTION_MARK;
+        buffer[i++] = CHAR_PERIOD;
+        buffer[i++] = CHAR_QUESTION_MARK;
+        buffer[i++] = CHAR_SPACE;
+        buffer[i++] = CHAR_m;
+""" + t[j:]
+    return t.replace("    u32 inches, feet;\n", "", 1)
+
+
+def convert(screen: str, markers: str, areas: str, pokedex_h: str, stats: bool = False, metres: bool = False) -> str:
+    if metres:
+        screen = _metric(screen)
     enum = re.search(r"enum \{\n\s*DEX_AREA_NONE,.*?\};\n", pokedex_h, re.S)
     if not enum:
         raise ValueError("own Pokedex: the area list is not in pokedex.h")

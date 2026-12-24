@@ -125,18 +125,24 @@ def track(rom: Rom, key: str, finder):
             raise
     else:
         # the old copy of a moved table still matches the signature: when the code reads a place past the retail game, that is the live one
-        if RECORD is None and isinstance(v, int) and v < RETAIL_END and (w := lookup(rom, key)) is not None and w >= RETAIL_END and w != v:
+        if RECORD is None and isinstance(v, int) and v < RETAIL_END and (w := lookup(rom, key)) is not None and w != v and _better(rom, w, v):
             v = w
     if RECORD is not None:
         RECORD[key] = v
     return v
 
 
+def _better(rom: Rom, said: int, found: int) -> bool:
+    """`said` is what the code reads, `found` what looks right. The code wins when it reads a place past the retail game, or when nothing
+    points at the other: FireRed keeps a second list of TM moves nobody reads, still the old one in a hack with new TMs."""
+    return said >= RETAIL_END or found not in rom.referenced()
+
+
 def _live(rom: Rom, key: str, v):
     """The same preference as in `track` for an anchor's result (an address or a pair of them)."""
     def one(k, x):
         w = lookup(rom, k) if isinstance(x, int) and x < RETAIL_END else None
-        return w if w is not None and w >= RETAIL_END else x
+        return w if w is not None and w != x and _better(rom, w, x) else x
     return tuple(one(f"{key}#{i}", x) for i, x in enumerate(v)) if isinstance(v, tuple) else one(key, v)
 
 

@@ -15,3 +15,19 @@ def test_same_as_base_per_species(monkeypatch):
 def test_no_base_skips_nothing(monkeypatch):
     monkeypatch.setattr(el, "BASE", None)
     assert el._same_as_base(lambda r: {}, {1: []}) == set()
+
+
+def test_a_species_at_another_number_is_compared_with_itself(monkeypatch):
+    from upc import export_learnsets as el, species_names as sn
+    t = dict(sn.TABLES0["species"])
+    monkeypatch.setitem(sn.TABLES, "species", t)
+    monkeypatch.setitem(sn.OWN, "species", {30})
+    t["249"] = "SPECIES_PLUSLE"
+    t["353"] = "SPECIES_ARTICUNO"
+    t["26"] = "SPECIES_KLEAVOR"
+    assert sn.before("species", 249) == 353 and sn.before("species", 25) == 25
+    assert sn.before("species", 26) is None and sn.before("species", 30) is None
+    monkeypatch.setattr(el, "BASE", object())
+    was = {25: [26], 353: [], 1: [2], 249: [9]}
+    same = el._same_as_base(lambda _: was, {25: [26], 1: [2], 249: []}, lambda v: {"species": v})
+    assert same == {1, 249}              # Pikachu's 26 is no longer Raichu; 249 has what FireRed's Plusle has

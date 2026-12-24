@@ -18,7 +18,10 @@ def test_track_falls_back_to_the_code_word(monkeypatch):
     def fail():
         raise RomError("could not anchor thing")
     assert literals.track(rom, "vote:thing", fail) == 0x200
-    assert literals.track(rom, "vote:thing", lambda: 0x300) == 0x300      # the signature search wins when it works
+    assert literals.track(rom, "vote:thing", lambda: 0x300) == 0x200      # a copy nothing points at, like FireRed's spare list of TM moves
+    data = bytearray(rom.data)
+    data[0x104:0x108] = (0x08000300).to_bytes(4, "little")
+    assert literals.track(Rom(bytes(data)), "vote:thing", lambda: 0x300) == 0x300      # the signature search wins when it works
 
 
 def test_track_reraises_without_data(monkeypatch):

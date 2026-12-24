@@ -134,6 +134,12 @@ def anchor_icons(rom: Rom) -> int:
 
 def anchor_footprints(rom: Rom) -> int:
     """gMonFootprintTable: entry 0 repeats entry 1 (Bulbasaur), then pointers ascend through the species."""
+    from . import literals
+    def table(a: int | None) -> bool:
+        return a is not None and not a & 3 and a + 1000 <= rom.size and all(rom.is_ptr(rom.u32(a + 4 * k)) for k in range(1, 250))
+    said = None if literals.RECORD is not None else literals.lookup(rom, "anchor_footprints")
+    if not table(said):
+        said = None
     mv = memoryview(rom.data[: rom.size // 4 * 4]).cast("I")
     found = [i * 4 for i in range(0, len(mv) - 260)
              if mv[i] == mv[i + 1] and rom.is_ptr(mv[i]) and _ascending_ptrs(rom, i * 4, 1, 250)]
@@ -151,7 +157,10 @@ def anchor_footprints(rom: Rom) -> int:
                         n += 1
                 return bits / n if n else 1e9
             live = sorted(live, key=density)
-        return live[0]
+        # a hack that blanked footprints has no ascending table any more, only the look-alike: then what the Pokedex code reads is meant
+        return live[0] if said is None or live[0] >= literals.RETAIL_END else said
+    if said is not None:
+        return said
     raise RomError("could not anchor the footprint table")
 
 

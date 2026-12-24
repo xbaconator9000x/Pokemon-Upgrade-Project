@@ -31,15 +31,17 @@ EVO_FRIENDSHIP = "{IF_MIN_FRIENDSHIP, FRIENDSHIP_EVO_THRESHOLD}"
 BASE: Rom | None = None
 
 
-def _same_as_base(reader, rom_value_by_sid: dict) -> set:
-    """Species ids whose value from `reader` is the same in the vanilla ROM."""
+def _same_as_base(reader, rom_value_by_sid: dict, uses=lambda v: {}) -> set:
+    """Species ids whose value from `reader` is the same in the vanilla ROM, where the same species may have another number. `uses` tells
+    which ids a value names ({"moves": [...]}): Pikachu still becoming number 26 is a change when 26 is no longer Raichu."""
     if BASE is None:
         return set()
     try:
         base = reader(BASE)
     except Exception:  # noqa: BLE001 - no delta then
         return set()
-    return {sid for sid, v in rom_value_by_sid.items() if base.get(sid) == v}
+    return {sid for sid, v in rom_value_by_sid.items() if (was := species_names.before("species", sid)) is not None and base.get(was) == v
+            and all(species_names.unmoved(kind, ids) for kind, ids in uses(v).items())}
 
 
 def _resolver(tree: Path, header: str, prefix: str, kind: str):
@@ -101,7 +103,7 @@ def export_level_up(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     sp, mv, _ = _maps(rom, tree)
     rep: dict = {"unmapped": []}
     rom_lists = fd.read_level_up(rom)
-    for sid in _same_as_base(fd.read_level_up, rom_lists):
+    for sid in _same_as_base(fd.read_level_up, rom_lists, lambda v: {"moves": [m for _, m in v]}):
         rom_lists.pop(sid)
     by_name = {}
     ids = species_names.data_ids(rom, tree, sp, rom_lists)
@@ -155,7 +157,7 @@ def export_egg_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {"unmapped": []}
     eggs = {}
     rom_eggs = fd.read_egg_moves(rom)
-    for sid in _same_as_base(fd.read_egg_moves, rom_eggs):
+    for sid in _same_as_base(fd.read_egg_moves, rom_eggs, lambda v: {"moves": v}):
         rom_eggs.pop(sid)
     ids = species_names.data_ids(rom, tree, sp, rom_eggs)
     # clear added species' egg moves only when the list read is one that covers added species
@@ -418,7 +420,7 @@ def export_evolutions(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {"unmapped": []}
     want = {}
     rom_evos = fd.read_evolutions(rom)
-    for sid in _same_as_base(fd.read_evolutions, rom_evos):
+    for sid in _same_as_base(fd.read_evolutions, rom_evos, lambda v: {"species": [e["species"] for e in v]}):
         rom_evos.pop(sid)
     ids = species_names.data_ids(rom, tree, sp, rom_evos)
     expanded = max(rom_evos, default=0) >= firered.NUM_SPECIES
@@ -507,7 +509,8 @@ def export_teachables(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     same = set()
     if BASE is not None:
         blu, btm, (_, btut) = fd.read_level_up(BASE), fd.read_tmhm_learnsets(BASE), fd.read_tutors(BASE)
-        same = {sid for sid in range(1, firered.NUM_SPECIES) if not wide and (lu.get(sid), tm[sid], tut[sid]) == (blu.get(sid), btm[sid], btut[sid])}
+        same = {sid for sid in range(1, firered.NUM_SPECIES) if not wide and (b := species_names.before("species", sid)) is not None
+                and (lu.get(sid), tm[sid], tut[sid]) == (blu.get(b), btm.get(b), btut.get(b))}
     path = tree / "src/data/pokemon/all_learnables.json"
     data = json.loads(path.read_text())
     changed = False
