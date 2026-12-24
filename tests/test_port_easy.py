@@ -78,7 +78,7 @@ def test_summary_lines():
     assert "419 maps written" in c and "7 species data changes" in c and "3 new maps your hack added" in c
     assert not any("move changes" in x for x in c)   # a failed step is not carried
     n = port.not_carried_lines(rep, resolved=False)
-    assert any("1 trainer party" in x for x in n) and any("resolve was skipped" in x for x in n) and any("custom code" in x for x in n)
+    assert any("1 trainer party" in x for x in n) and any("the resolve step did not finish" in x for x in n) and any("custom code" in x for x in n)
     assert any("cries" in x for x in n)
 
 
