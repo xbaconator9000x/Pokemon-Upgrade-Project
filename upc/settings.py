@@ -1,7 +1,7 @@
 """Saved upgrade defaults, so the same choices apply to every ROM without retyping options.
 
 The file is JSON (default `~/.config/upc/settings.json`, or `--settings PATH`). Anything given on the command line wins.
-Keys: modernise (bool), keep (list of expansion switch names), keep_intro (bool), look (auto, own or expansion: whose menus and wording), shiny_odds (int, of 65536),
+Keys: modernise (bool), keep (list of expansion switch names), keep_intro (bool), look (auto or own, words, or expansion: whose menus and wording), shiny_odds (int, of 65536),
 keep_cries, keep_all_species, dev (bool)."""
 from __future__ import annotations
 
@@ -36,8 +36,8 @@ def load(path: str | Path | None = None) -> dict:
         if bad:
             raise ValueError(f"unknown setting(s) in {p}: {', '.join(bad)}")
         out.update(data)
-    if out["look"] not in ("auto", "own", "expansion"):
-        raise ValueError(f"look in {p} must be auto, own or expansion")
+    if out["look"] not in ("auto", "own", "words", "expansion"):
+        raise ValueError(f"look in {p} must be own (or auto), words or expansion")
     out["keep"] = list(out["keep"])
     out["shiny_odds"] = int(out["shiny_odds"])
     return out

@@ -42,7 +42,7 @@ only by underscores (`MOVE_SMELLING_SALT`, `MOVE_SMELLINGSALT`) are matched too.
 
 ### Text policy
 
-This is the policy of `--look expansion`. With `--look auto` (the default) and `own`, a text is the ROM's to the letter, capitals included.
+This is the policy of `--look expansion`. With `--look own` (the default) and `words`, a text is the ROM's to the letter, capitals included.
 
 FireRed stores names in capitals and the expansion modernised capitalisation and some wording. A text is compared on its
 letters and digits only (case, spaces, punctuation and line breaks ignored) and left alone when that matches, so a vanilla

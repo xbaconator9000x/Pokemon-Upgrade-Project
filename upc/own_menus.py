@@ -1,4 +1,4 @@
-"""The game's own menu screens instead of the expansion's (`--look own`, or `auto` for games without the Complete FireRed Upgrade).
+"""The game's own menu screens instead of the expansion's (`--look own`, the default).
 
 pokeemerald-expansion draws some screens the way Emerald did, even in its FireRed mode: the summary screen, the Pokedex and the sign with
 the name of a place. A FireRed hack has FireRed's, often with pictures and words of its own. Here the original screens come back: their
@@ -628,12 +628,9 @@ def pokedex(o: Original, tree: Path, dry_run: bool = False) -> str:
     return "Pokedex: the game's own, with its numbers, habitats, pictures and words"
 
 
-def wanted(look: str, hack: bytes) -> bool:
-    """`own` always, `expansion` never, `auto` unless the hack runs on the Complete FireRed Upgrade, whose screens show more than FireRed's."""
-    if look in ("own", "expansion"):
-        return look == "own"
-    from .export_cfru import read_battle_flags
-    return not read_battle_flags(hack)
+def wanted(look: str) -> bool:
+    """The game's own screens, unless only its `words` or the `expansion`'s everything was asked for."""
+    return look not in ("words", "expansion")
 
 
 def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = False, screens: bool = True) -> list[str]:

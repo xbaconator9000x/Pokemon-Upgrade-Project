@@ -391,12 +391,12 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     from . import own_credits
     if said := own_credits.apply(own_menus.Original(hack, base, Path(a.map)), Path(a.tree), a.dry_run):
         print(said)
-    own_screens = own_menus.wanted(look, hack)
+    own_screens = own_menus.wanted(look)
     if look != "expansion":
         for q_ in own_menus.apply(hack, base, Path(a.map), Path(a.tree), a.dry_run, own_screens):
             print(f"menus: {q_}")
     if not own_screens:
-        print("menus: the expansion's summary screen, Pokedex and map name sign" + (" (this hack's own engine has a bigger summary than FireRed's; --look own forces FireRed's)" if look == "auto" else ""))
+        print("menus: the expansion's summary screen, Pokedex and map name sign (as chosen with --look)")
     for q_ in resolve.resolve_tile_alloc(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
@@ -617,7 +617,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("port", help="do the whole job: make the expansion tree, get a vanilla base, export, resolve, build")
     p.add_argument("--keep", action="append", metavar="SWITCH", help="leave an expansion switch at its modern value instead of the retail one (repeatable), e.g. --keep P_SUMMARY_SCREEN_NATURE_COLORS")
     p.add_argument("--shiny-odds", type=int, default=16, metavar="N", help="shiny chance N/65536 (default 16 = 1 in 4096 like Gen 6+; 8 = 1 in 8192 like Gen 3). Left alone if the hack changed its own odds")
-    p.add_argument("--look", choices=["auto", "own", "expansion"], default="auto", help="whose menus and wording the port has: auto (default) keeps the game's own battle messages and texts, and its own menu screens unless the hack runs on the Complete FireRed Upgrade; own keeps both; expansion uses the new engine's for both")
+    p.add_argument("--look", choices=["auto", "own", "words", "expansion"], default="auto", help="whose menus and wording the port has: own (the default, also called auto) keeps the game's battle messages, texts, letters and its own summary screen, Pokedex and map name sign; words keeps the texts but has the new engine's screens; expansion has the new engine's for both")
     p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("rom", help="the FireRed or LeafGreen game or hack (.gba)")
     p.add_argument("out_dir", help="a new or empty folder for the result (an existing expansion tree made earlier also works)")
@@ -647,7 +647,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--modernise", choices=["on", "off"])
     p.add_argument("--keep", action="append", metavar="SWITCH")
     p.add_argument("--keep-intro", dest="keep_intro", choices=["on", "off"])
-    p.add_argument("--look", choices=["auto", "own", "expansion"], help="whose menus and wording the port has: auto (default) keeps the game's own battle messages and texts, and its own menu screens unless the hack runs on the Complete FireRed Upgrade; own keeps both; expansion uses the new engine's for both")
+    p.add_argument("--look", choices=["auto", "own", "words", "expansion"], help="whose menus and wording the port has: own (the default, also called auto) keeps the game's battle messages, texts, letters and its own summary screen, Pokedex and map name sign; words keeps the texts but has the new engine's screens; expansion has the new engine's for both")
     p.add_argument("--shiny-odds", dest="shiny_odds", type=int)
     p.set_defaults(fn=cmd_settings)
     p = sub.add_parser("gui", help="a small local web page for upgrading a ROM")
@@ -709,7 +709,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-cries", action="store_true", help="keep the expansion's cries (cries that would take the ROM past 32 MB are left out without this)")
     p.add_argument("--region-map", action="store_true", help="write the Town Map layout (which map section is in each square)")
     p.add_argument("--rules", action="store_true", help="write the type chart, type names and shiny odds")
-    p.add_argument("--look", choices=["auto", "own", "expansion"], default="auto", help="with --text: expansion leaves names and texts that only differ in capitals or spacing as the expansion has them; the others write the ROM's to the letter")
+    p.add_argument("--look", choices=["auto", "own", "words", "expansion"], default="auto", help="with --text: expansion leaves names and texts that only differ in capitals or spacing as the expansion has them; the others write the ROM's to the letter")
     p.add_argument("--text", action="store_true", help="write species, move and item names and descriptions, dex text, height, weight, body colour, held items")
     p.add_argument("--evolutions", action="store_true", help="write the ROM's evolution methods")
     p.add_argument("--data-dry-run", action="store_true", help="with --species/--moves/--items: write nothing, only report where the tree differs from the ROM")
@@ -742,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("resolve", help="write a hack's changes to known parts of the game (title screen, interface graphics, new game) into the converted tree")
     p.add_argument("--keep", action="append", metavar="SWITCH", help="leave an expansion switch at its modern value instead of the retail one (repeatable), e.g. --keep P_SUMMARY_SCREEN_NATURE_COLORS")
     p.add_argument("--shiny-odds", type=int, default=16, metavar="N", help="shiny chance N/65536 (default 16 = 1 in 4096 like Gen 6+; 8 = 1 in 8192 like Gen 3). Left alone if the hack changed its own odds")
-    p.add_argument("--look", choices=["auto", "own", "expansion"], default="auto", help="whose menus and wording the port has: auto (default) keeps the game's own battle messages and texts, and its own menu screens unless the hack runs on the Complete FireRed Upgrade; own keeps both; expansion uses the new engine's for both")
+    p.add_argument("--look", choices=["auto", "own", "words", "expansion"], default="auto", help="whose menus and wording the port has: own (the default, also called auto) keeps the game's battle messages, texts, letters and its own summary screen, Pokedex and map name sign; words keeps the texts but has the new engine's screens; expansion has the new engine's for both")
     p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
     p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("rom", help="the hack ROM")

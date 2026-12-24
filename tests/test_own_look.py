@@ -59,7 +59,7 @@ def test_native_wording_keeps_blanks_and_outer_spaces(tmp_path):
 
 
 def test_look_choice():
-    assert own_menus.wanted("own", b"") and not own_menus.wanted("expansion", b"")
+    assert own_menus.wanted("own") and own_menus.wanted("auto") and not own_menus.wanted("words") and not own_menus.wanted("expansion")
 
 
 def _o(rom: bytes) -> own_menus.Original:

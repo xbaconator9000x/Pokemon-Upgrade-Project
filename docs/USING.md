@@ -136,8 +136,8 @@ learnsets 382 -> 194, evolutions 46 -> 14.
 
 | | battle messages, texts, names, letters | summary screen, Pokedex, map name sign |
 |---|---|---|
-| `auto` (default) | the hack's | the hack's, unless it runs on the Complete FireRed Upgrade |
-| `own` | the hack's | FireRed's with the hack's art, always |
+| `own` (default, also `auto`) | the hack's | the hack's |
+| `words` | the hack's | the expansion's |
 | `expansion` | the expansion's, except what the hack rewrote | the expansion's |
 
-`python3 -m upc settings --look own` remembers it.
+`python3 -m upc settings --look words` remembers it.

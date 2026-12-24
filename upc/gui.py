@@ -26,8 +26,8 @@ pre{background:#111;color:#ddd;padding:1em;height:16em;overflow:auto}button{font
 <h1>Pokemon Upgrade Project</h1>
 <form id=f><p><input type=file name=rom accept=.gba required></p>
 <label><input type=checkbox name=keep_intro %(keep_intro)s> Keep the expansion's opening splash</label>
-<label>Menus and wording: <select name=look><option value=auto %(look_auto)s>the game's own where they fit (recommended)</option>
-<option value=own %(look_own)s>always the game's own</option><option value=expansion %(look_expansion)s>the new engine's</option></select></label>
+<label>Menus and wording: <select name=look><option value=auto %(look_auto)s>the game's own (recommended)</option>
+<option value=words %(look_words)s>the game's words, the new engine's screens</option><option value=expansion %(look_expansion)s>the new engine's</option></select></label>
 <label>Shiny chance, out of 65536 (16 = 1 in 4096, 8 = 1 in 8192): <input type=number name=shiny_odds value=%(shiny_odds)s min=1 max=4096></label>
 <label>Extra switches to keep modern (one per line):<br><textarea name=keep rows=4 cols=50>%(keep)s</textarea></label>
 <p><button>Upgrade</button></p></form><pre id=log>Ready.</pre><p id=dl></p>
@@ -83,7 +83,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/":
             s = settings.load()
             self._send((PAGE % {"keep_intro": "checked" if s["keep_intro"] else "", "shiny_odds": s["shiny_odds"],
-                                **{f"look_{k}": "selected" if s["look"] == k else "" for k in ("auto", "own", "expansion")},
+                                **{f"look_{k}": "selected" if s["look"].replace("own", "auto") == k else "" for k in ("auto", "words", "expansion")},
                                 "keep": html.escape("\n".join(s["keep"]))}).encode())
         elif self.path == "/status":
             with LOCK:
@@ -123,7 +123,7 @@ class H(BaseHTTPRequestHandler):
         rom.write_bytes(data)
         s = settings.load()
         s["keep_intro"] = q.get("keep_intro", ["0"])[0] == "1"
-        s["look"] = q.get("look", ["auto"])[0] if q.get("look", ["auto"])[0] in ("auto", "own", "expansion") else "auto"
+        s["look"] = q.get("look", ["auto"])[0] if q.get("look", ["auto"])[0] in ("auto", "own", "words", "expansion") else "auto"
         s["shiny_odds"] = int(q.get("shiny_odds", ["16"])[0])
         s["keep"] = [k for k in q.get("keep", [""])[0].split(",") if k]
         with LOCK:

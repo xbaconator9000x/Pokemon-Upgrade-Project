@@ -258,12 +258,13 @@ outfit-specific back sprites do not appear. (Its moving tiles, which come from a
 
 Carried from the hack: tilesets and moving tiles, the message box, window frames and prompt arrow, blue and red speakers, battle backgrounds,
 the battle text box, the health boxes, the Pokemon under a surfing player, the battle messages and interface texts, the spelling of every
-name, the letters and list arrows, and (unless the hack runs on the Complete FireRed Upgrade) the summary screen, the Pokedex and the map
-name sign. `--look own|expansion` changes that; see docs/USING.md.
+name, the letters and list arrows, the summary screen, the Pokedex, the map name sign, the
+settings a new game starts with and the credits. `--look words|expansion` changes that; see docs/USING.md.
 
 - The three screens are FireRed's own code with the hack's pictures, words, numbers and (for the mirrored summary Odyssey, Unbound and
   Radical Red share) positions. A screen a hack programmed itself is not carried: Odyssey's grid start menu and its two by three party
-  screen, and the start menus and summary pages of the Complete FireRed Upgrade.
+  screen, and what the Complete FireRed Upgrade adds: its start menus, the EVs and IVs on the summary screen and its
+  own Pokedex pages.
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.
 - The day and night tint (`OW_ENABLE_DNS`) is only on in a port of a hack that reads the cartridge clock.
 - Messages only the expansion has (newer moves and abilities) are in the expansion's words.
