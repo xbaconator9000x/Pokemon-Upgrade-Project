@@ -116,7 +116,7 @@ def speaker_colours(hack: bytes, map_text: str, tree: Path, dry_run: bool = Fals
     rows = []
     for i, c in colours(hack, at).items():
         for n in (names.get(str(i)), f"OBJ_EVENT_GFX_UPC_{i}"):
-            if n in known:
+            if n in known and "_VAR_" not in n:         # not the slots whose look a script picks
                 rows.append(f"    [{n}] = {c + 1},\n")
     if not rows:
         return []
