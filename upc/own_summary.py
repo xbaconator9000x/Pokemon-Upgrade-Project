@@ -278,17 +278,50 @@ MIRROR = {
     "PokeSum_CreateMonMarkingsSprite": [("x = 20;", "x = 208;"), ("y = 91;", "y = 114;")],
 }
 
-STAT_COLOUR = r"""// Red for the stat its nature raises, blue for the one it lowers
+STAT_COLOUR = r"""// One colour for the stat its nature raises, another for the one it lowers
 static const u8 *OwnStatColour(u32 stat)
 {
+    static const u8 sRaised[] = {%s}, sLowered[] = {%s};
     const struct NatureInfo *nature = &gNaturesInfo[GetNature(&sMonSummaryScreen->currentMon)];
 
     if (nature->statUp == nature->statDown || (nature->statUp != stat && nature->statDown != stat))
         return sLevelNickTextColors[0];
-    return sLevelNickTextColors[nature->statUp == stat ? 3 : 2];
+    return nature->statUp == stat ? sRaised : sLowered;
 }
 
 """
+
+# The common patch that shows whether a move is physical, special or a status move: its routine copies two rows of three tiles
+_ICON_HOOK, _ICON_CODE = 0x7C, bytes.fromhex("1fb415480178490014480068114bc01840180388002b16d05800c01880000c494018847a60002418a4010e4800190c4930220bdf0b480019603009491e221201891830220bdf1fbc")
+
+
+def _pointer(rom: bytes, at: int) -> int:
+    return (int.from_bytes(rom[at:at + 4], "little") & ~1) - 0x08000000
+
+
+def category_icons(o) -> tuple[bytes, int, int] | None:
+    """(three pictures of 24 by 16, where they stand in the window with the move's power), None when the hack shows none."""
+    p = _pointer(o.hack, o.symbols["SpriteCB_MoveSelectionCursor"][0] - 0x08000000 + _ICON_HOOK)
+    if not 0 < p < len(o.hack) - 0x80 or o.hack[p:p + len(_ICON_CODE)] != _ICON_CODE:
+        return None
+    at = o.symbols["sWindowTemplates_Moves"][0] - 0x08000000 + 8
+    width, block = o.hack[at + 3], int.from_bytes(o.hack[at + 6:at + 8], "little")
+    tile = (int.from_bytes(o.hack[p + 0x60:p + 0x64], "little") - 0x06000000) // 32 - block
+    pics = _pointer(o.hack, p + 0x64)
+    if tile < 0 or not width or not 0 < pics <= len(o.hack) - 576:
+        return None
+    return o.hack[pics:pics + 576], tile % width * 8, tile // width * 8
+
+
+def _stat_colours(o) -> tuple[str, str]:
+    """The colours are in the routine the hack prints Attack with."""
+    p = _pointer(o.hack, o.symbols["PrintSkillsPage"][0] - 0x08000000 + 0x4C)
+    if 0 < p < len(o.hack) - 0x70 and o.hack[p:p + 4] == b"\x11\x68\x0a\x79":
+        a, b = _pointer(o.hack, p + 0x5C), _pointer(o.hack, p + 0x60)
+        a, b = (x + (o.hack[p + 0x5C + 4 * k] & 1) for k, x in enumerate((a, b)))
+        if all(0 < x < len(o.hack) - 3 and max(o.hack[x:x + 3]) < 16 for x in (a, b)):
+            return tuple(", ".join(map(str, o.hack[x:x + 3])) for x in (a, b))
+    return "0, 5, 4", "0, 9, 8"
 
 _WINDOWS = ("sWindowTemplates_Permanent_Bg1", "sWindowTemplates_Permanent_Bg2", "sWindowTemplates_Info", "sWindowTemplates_Skills", "sWindowTemplates_Moves")
 
@@ -325,9 +358,17 @@ def layout(o, t: str) -> str:
     if o.hack[a:a + 2] == b"\x44\x22" and o.base[a:a + 2] == b"\x2f\x22":
         for name, edits in MIRROR.items():
             t = _in(t, name, edits)
-        t = t.replace("static void PrintSkillsPage(void)\n{", STAT_COLOUR + "static void PrintSkillsPage(void)\n{", 1)
+        t = t.replace("static void PrintSkillsPage(void)\n{", STAT_COLOUR % _stat_colours(o) + "static void PrintSkillsPage(void)\n{", 1)
     elif moved(o):
         raise ValueError("own summary screen: the hack moved things about on this screen in a way this does not know")
+    if icons := category_icons(o):
+        pics, x, y = icons
+        rows = "".join("    {" + ", ".join(f"0x{b:02X}" for b in pics[192 * i:192 * i + 192]) + "},\n" for i in range(3))
+        t = _in(t, "PokeSum_PrintSelectedMoveStats", [("        u8 *desc = Alloc(256);\n",
+                "        BlitBitmapToWindow(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO], sOwnCategoryIcons[GetMoveCategory(sMonSummaryScreen->moveIds[sMoveSelectionCursorPos])],\n"
+                f"                           {x}, {y}, 24, 16);\n\n        u8 *desc = Alloc(256);\n")])
+        t = t.replace("static void PokeSum_PrintSelectedMoveStats(void)\n{", f"// physical, special, status\nstatic const ALIGNED(4) u8 sOwnCategoryIcons[][192] =\n{{\n{rows}}};\n\n"
+                      "static void PokeSum_PrintSelectedMoveStats(void)\n{", 1)
     return t
 
 
