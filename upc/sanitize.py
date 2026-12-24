@@ -21,6 +21,11 @@ WORD = re.compile(r"\b[A-Z][A-Z0-9_]{3,}\b")
 PARTY_HEADER = re.compile(r"^=== (\w+) ===", re.M)
 
 
+# An event of a person, sign or trigger that opens with a message box and never gave it a text. Printing whatever is left in the script's
+# memory crashed the port (a sign out of reach in Unbound).
+NO_TEXT = re.compile(r"^(\w+_EventScript_(?:Obj|Sign|Coord)[\d_]+::?\n(?:\t@.*\n)*)\tgotostd MSGBOX_\w+\n", re.M)
+
+
 def defined_names(tree: Path) -> set[str]:
     """Every name that appears in a constants header, an assembler `.set`, a `#define`, or as a trainer in a party file."""
     tree = Path(tree)
@@ -76,6 +81,8 @@ def sanitize(tree: Path, dry_run: bool = False, only: set[str] | None = None) ->
             return _fallback(n)
 
         new = TOKEN.sub(sub, text)
+        if not only_local_ids:
+            new = NO_TEXT.sub(r"\1\tend @ UPC: a message box without a text: the event leads to data, not to a script\n", new)
         if new != text and not dry_run:
             f.write_bytes(new.encode("utf-8", "surrogateescape"))
     out = {n: {"replaced_by": _fallback(n), "count": v["count"], "in": sorted(v["files"])[:5]} for n, v in sorted(replaced.items())}

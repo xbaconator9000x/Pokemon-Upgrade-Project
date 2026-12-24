@@ -33,3 +33,10 @@ def test_dry_run_changes_nothing(tmp_path):
     before = (t / "data/maps/Route1_Frlg/scripts.inc").read_text()
     assert sanitize.sanitize(t, dry_run=True)["names_replaced"] == 5
     assert (t / "data/maps/Route1_Frlg/scripts.inc").read_text() == before
+
+
+def test_a_message_box_without_a_text_ends():
+    from upc.sanitize import NO_TEXT
+    bad = "A_EventScript_Sign_1_1::\n\t@ skipped\n\tgotostd MSGBOX_DEFAULT\n"
+    good = "A_EventScript_Obj1::\n\tloadword 0, T\n\tgotostd MSGBOX_DEFAULT\n"
+    assert NO_TEXT.search(bad) and not NO_TEXT.search(good) and not NO_TEXT.search("A_EventScript_Obj1_S2::\n\tgotostd MSGBOX_DEFAULT\n")
