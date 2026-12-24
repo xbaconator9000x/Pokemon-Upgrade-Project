@@ -1,4 +1,4 @@
-"""How people talk: the hack's message box and FireRed's speaker colours.
+"""How people talk: the hack's message box, window frames and prompt arrow, and FireRed's speaker colours.
 
 The expansion's FRLG mode draws every message in Emerald's green box and in grey. FireRed's box has another shape (two columns of border on
 each side, and 26 tiles of text instead of 27) and hacks redraw it; and FireRed prints men in blue and women in red, by a table from the
@@ -88,6 +88,53 @@ def message_box(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bo
     return ["message box: the hack's own frame, in FireRed's shape"]
 
 
+def window_frames(hack: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    """The ten frames of the OPTIONS menu (start menu, choices, portraits), asked of the routine that hands them out."""
+    from .tileset_anims import Cpu, Lost
+    d, at = Path(tree) / "graphics/text_window", _symbol(map_text, "GetUserWindowGraphics")
+    if at is None or not (d / "1.png").exists():
+        return []
+    got = {}
+    try:
+        for i in range(10):
+            cpu = Cpu(hack)
+            r = cpu.call(at, i)
+            tiles, pal = cpu.rd(r, 4) - 0x08000000, cpu.rd(r + 4, 4) - 0x08000000
+            if not (0 < tiles <= len(hack) - 288 and 0 < pal <= len(hack) - 32):
+                return ["window frames: not found in the ROM, left as the expansion's"]
+            got[i + 1] = tiles_to_png(hack[tiles:tiles + 288], hack[pal:pal + 32], 3)
+    except Lost:
+        return ["window frames: the hack's routine could not be followed, left as the expansion's"]
+    if not dry_run:
+        for i, png in got.items():
+            (d / f"{i}.png").write_bytes(png)
+    return ["window frames: the hack's own, all ten"]
+
+
+def prompt_arrow(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    """The arrow at the end of a page: 10 by 12 dots in FireRed, each step of its bounce drawn, where Emerald slides one of 8 by 16."""
+    f, png, at = Path(tree) / "src/text.c", Path(tree) / "graphics/fonts/down_arrow.png", _symbol(map_text, "TextPrinterDrawDownArrow")
+    if at is None or not (f.exists() and png.exists()):
+        return []
+    at -= 0x08000000
+    where = next((o for o in range((at + 3) & ~3, at + 0x100, 4) if 0x081E0000 <= int.from_bytes(base[o:o + 4], "little") < 0x08F00000
+                  and not int.from_bytes(base[o:o + 4], "little") & 3), None)
+    art = int.from_bytes(hack[where:where + 4], "little") - 0x08000000 if where else -1
+    t = f.read_text()
+    n = t.replace("sDownArrowYCoords[] = { 0, 1, 2, 1 };", "sDownArrowYCoords[] = { 0, 16, 32, 16 }; // UPC: FireRed's sheet", 1)
+    n = n.replace("arrowTiles = sDarkDownArrowTiles;", "arrowTiles = &sDownArrowTiles[256];")
+    n, a = re.subn(r"(printerTemplate\.currentX,\s*textPrinter->printerTemplate\.currentY,\s*)8,(\s*)16\);", r"\g<1>10,\g<2>12);", n)
+    n, b = re.subn(r"arrowTiles,\s*0,\s*(sDownArrowYCoords\[textPrinter->downArrowYPosIdx\]),\s*8,\s*16,", r"arrowTiles,\n                \1,\n                0,\n                128,\n                16,", n)
+    n, c = re.subn(r"arrowTiles, 0, (sDownArrowYCoords\[\*yCoordIndex & 3\]), 8, 16, x, y - 2, 8, 16\)", r"arrowTiles, \1, 0, 128, 16, x, y - 2, 10, 12)", n)
+    n, d = re.subn(r"\(bgColor << 4\) \| bgColor, x, y, 0x8, 0x10\)", "(bgColor << 4) | bgColor, x, y, 10, 12)", n)
+    if not 0 < art <= len(hack) - 1024 or (a, b, c, d) != (3, 1, 1, 1) or "FireRed's sheet" not in n:
+        return ["prompt arrow: not in the expected shape, left as the expansion's"]
+    if not dry_run:
+        png.write_bytes(tiles_to_png(hack[art:art + 1024], None, 16))
+        f.write_text(n.replace("static const u8 sDarkDownArrowTiles[]", "static const u8 UNUSED sDarkDownArrowTiles[]", 1))
+    return ["prompt arrow: the hack's own"]
+
+
 def colours(hack: bytes, routine: int) -> dict[int, int]:
     """Sprite number -> 0 (blue) or 1 (red), asked of the hack's own routine."""
     from .tileset_anims import Cpu, Lost
@@ -134,3 +181,8 @@ def speaker_colours(hack: bytes, map_text: str, tree: Path, dry_run: bool = Fals
     if not dry_run:
         f.write_text(t)
     return [f"speaker text colour: {len(set(rows))} sprites speak in blue or red, from the hack's table"]
+
+
+def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    return (message_box(hack, base, map_text, tree, dry_run) + window_frames(hack, map_text, tree, dry_run)
+            + prompt_arrow(hack, base, map_text, tree, dry_run) + speaker_colours(hack, map_text, tree, dry_run))
