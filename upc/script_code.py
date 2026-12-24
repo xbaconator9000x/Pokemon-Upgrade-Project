@@ -163,10 +163,11 @@ def is_no_code(data: bytes, o: int, addr: int) -> bool:
     """A callnative into something that is not a routine: the game hangs or restarts there. Hacks end a scene that way."""
     if not addr & 1:
         return True
-    code = struct.unpack_from("<60H", data, o) if o + 120 <= len(data) else ()
-    if not code or code[0] >> 8 in (0xB4, 0xB5) or code[0] >> 11 == 9:
+    code = struct.unpack_from("<160H", data, o) if o + 320 <= len(data) else ()
+    # compilers put a constant or two before the push; taking such routines for no code restarted Unbound at the edge of a city
+    if not code or any(h >> 8 in (0xB4, 0xB5) for h in code[:6]) or code[0] >> 11 == 9:
         return False
-    ends = any(h in (0x4700, 0x4708, 0x4710, 0x4718, 0x4720, 0x4770, 0x46F7) or h >> 8 == 0xBD for h in code[:40])
+    ends = any(h in (0x4700, 0x4708, 0x4710, 0x4718, 0x4720, 0x4770, 0x46F7) or h >> 8 == 0xBD for h in code)
     return not ends
 
 

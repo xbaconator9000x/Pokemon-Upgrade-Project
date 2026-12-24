@@ -113,3 +113,15 @@ def test_ash_gray_step_specials_are_known():
     if p.exists():
         r = Rom(p.read_bytes())
         assert [native.special_helper(r, i) for i in (126, 127, 136, 151, 152)] == ["UpcTileId", "UpcTileTerrain", "UpcSafariSteps", "UpcRollGrass", "UpcRollWater"]
+
+
+def test_a_constant_before_the_push_is_still_code():
+    import struct
+    code = struct.pack("<4H", 0x2300, 0xB570, 0x4C14, 0x8023) + b"\x01\x02" * 300
+    assert not sc_module().is_no_code(code, 0, 0x08000001)
+    assert sc_module().is_no_code(b"\xff" * 700, 0, 0x08000001)
+
+
+def sc_module():
+    from upc import script_code
+    return script_code
