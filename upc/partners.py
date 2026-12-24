@@ -89,18 +89,14 @@ TEAM = """// Written by upc.partners: next to a partner the player fights with t
 // The others wait outside and everyone is back in place after the battle.
 #include "global.h"
 #include "battle.h"
-#include "malloc.h"
+#include "load_save.h"
 #include "party_menu.h"
 #include "pokemon.h"
 #include "upc_partner_team.h"
 
-struct PartnerTeam
-{
-    u8 places[MULTI_PARTY_SIZE];    // where the three belong, from 1
-    struct Pokemon others[PARTY_SIZE];
-};
-
-static EWRAM_DATA struct PartnerTeam *sTeam = NULL;
+// Where the three belong, from 1. The whole team waits in the save block's party, which the start of a battle moves but keeps; the heap
+// is wiped there.
+static EWRAM_DATA u8 sPlaces[MULTI_PARTY_SIZE] = {0};
 
 void UpcPartnerTeamIn(void)
 {
@@ -123,11 +119,11 @@ void UpcPartnerTeamIn(void)
             if (GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG && GetMonData(&party[i], MON_DATA_HP) != 0)
                 places[n++] = i + 1;
     }
-    if (n == 0 || sTeam != NULL || (sTeam = AllocZeroed(sizeof(*sTeam))) == NULL)
+    if (n == 0 || sPlaces[0] != 0)
         return;
+    SavePlayerParty();
     memset(three, 0, sizeof(three));
-    memcpy(sTeam->others, party, sizeof(sTeam->others));
-    memcpy(sTeam->places, places, sizeof(places));
+    memcpy(sPlaces, places, sizeof(places));
     for (i = 0; i < n; i++)
         three[i] = party[places[i] - 1];
     ZeroPlayerPartyMons();
@@ -138,15 +134,17 @@ void UpcPartnerTeamIn(void)
 void UpcPartnerTeamOut(void)
 {
     struct Pokemon *party = gParties[B_TRAINER_PLAYER];
+    struct Pokemon three[MULTI_PARTY_SIZE];
     u32 i;
 
-    if (sTeam == NULL)
+    if (sPlaces[0] == 0)
         return;
+    memcpy(three, party, sizeof(three));
+    LoadPlayerParty();
     for (i = 0; i < MULTI_PARTY_SIZE; i++)
-        if (sTeam->places[i] != 0)
-            sTeam->others[sTeam->places[i] - 1] = party[i];
-    memcpy(party, sTeam->others, sizeof(sTeam->others));
-    TRY_FREE_AND_SET_NULL(sTeam);
+        if (sPlaces[i] != 0)
+            party[sPlaces[i] - 1] = three[i];
+    memset(sPlaces, 0, sizeof(sPlaces));
     CalculatePlayerPartyCount();
 }
 """

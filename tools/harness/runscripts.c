@@ -63,6 +63,13 @@ static void inject(const char *hex)
 }
 static uint32_t rd(uint32_t a) { return core->busRead32(core, a); }
 
+/* PEEK=address: eight words of memory after each map and each script */
+static void peek(void) {
+    if (!getenv("PEEK")) return;
+    uint32_t a = strtoul(getenv("PEEK"), NULL, 16);
+    printf("  %08x:", a); for (int i = 0; i < 8; i++) printf(" %08x", rd(a + 4 * i)); puts("");
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 6) return 2;
@@ -107,7 +114,7 @@ int main(int argc, char **argv)
             core->loadState(core, base); inject(hex);
             for (int i = 0; i < 700; i++) { core->setKeys(core, i > 200 && i % 24 < 3 ? 1 : i > 200 && i % 24 >= 12 && i % 24 < 15 ? 2 : 0); frame(); if (fatal) break; }
             core->setKeys(core, 0); for (int i = 0; i < 40 && !fatal; i++) core->runFrame(core);
-            if (getenv("PEEK")) { uint32_t a = strtoul(getenv("PEEK"), NULL, 16); printf("  %08x:", a); for (int i = 0; i < 8; i++) printf(" %08x", rd(a + 4 * i)); puts(""); }   /* PEEK=address: eight words of memory after a map */
+            peek();
             if (trace) printf("  deepest stack %08x at pc %08x\n", low, lowpc);
             printf("%s\t%s\tcb2=%08x\tpc=%08x\t%s\n", fatal ? "CRASH" : rd(gmain + 4) == overworld ? "map" : "MAPSCREEN", name, rd(gmain + 4), ((struct ARMCore *)core->cpu)->gprs[15], why);
             if (fatal || rd(gmain + 4) != overworld) { shot(name + 5); core->loadState(core, base); }
@@ -128,6 +135,7 @@ int main(int argc, char **argv)
             if (done >= 0 && i > done + 60 && rd(gmain + 4) == overworld) break;
             if (fatal || still > 1200) break;
         }
+        peek();
         uint32_t cb = rd(gmain + 4);
         struct ARMCore *cpu = core->cpu;
         const char *r = fatal ? "CRASH" : still > 600 ? "FROZEN" : cb != overworld ? "SCREEN" : done < 0 ? "WAITS" : "ok";
