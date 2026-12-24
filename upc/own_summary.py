@@ -365,7 +365,7 @@ def layout(o, t: str) -> str:
         pics, x, y = icons
         rows = "".join("    {" + ", ".join(f"0x{b:02X}" for b in pics[192 * i:192 * i + 192]) + "},\n" for i in range(3))
         t = _in(t, "PokeSum_PrintSelectedMoveStats", [("        u8 *desc = Alloc(256);\n",
-                "        BlitBitmapToWindow(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO], sOwnCategoryIcons[GetMoveCategory(sMonSummaryScreen->moveIds[sMoveSelectionCursorPos])],\n"
+                "        BlitBitmapToWindow(sMonSummaryScreen->windowIds[POKESUM_WIN_TRAINER_MEMO], sOwnCategoryIcons[GetMoveCategory(sMonSummaryScreen->moveIds[sMoveSelectionCursorPos]) - DAMAGE_CATEGORY_PHYSICAL],\n"
                 f"                           {x}, {y}, 24, 16);\n\n        u8 *desc = Alloc(256);\n")])
         t = t.replace("static void PokeSum_PrintSelectedMoveStats(void)\n{", f"// physical, special, status\nstatic const ALIGNED(4) u8 sOwnCategoryIcons[][192] =\n{{\n{rows}}};\n\n"
                       "static void PokeSum_PrintSelectedMoveStats(void)\n{", 1)
