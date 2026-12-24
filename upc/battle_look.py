@@ -11,7 +11,7 @@ import struct
 from pathlib import Path
 
 from .bag_skin import _follow
-from .export_tilesets import gba_pal_to_jasc, lz77_decompress, tiles_to_png
+from .export_tilesets import gba_pal_to_jasc, lz77_decompress, png_to_tiles, tiles_to_png
 from .speech import _symbol
 
 ORDER = ("GRASS", "LONG_GRASS", "SAND", "UNDERWATER", "WATER", "POND", "MOUNTAIN", "CAVE", "BUILDING", "PLAIN", "FRONTIER", "GYM", "LEADER",
@@ -129,5 +129,72 @@ def text_box(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool 
     return ["battle text box: the hack's own"]
 
 
+BOXES = {"singles_player": ("SinglesPlayer", 8), "singles_opponent": ("SinglesOpponent", 4), "doubles_player": ("DoublesPlayer", 4),
+         "doubles_opponent": ("DoublesOpponent", 4), "safari": ("Safari", 8)}
+# pieces of FireRed's one sheet (gBattleInterface_Gfx): first tile and count of each of the expansion's files
+PIECES = {"hpbar": (0, 12), "expbar": (12, 9), "status": (21, 15), "misc": (36, 11), "hpbar_anim": (47, 18), "misc_frameend": (65, 1), "ball_display": (66, 4),
+          "ball_caught_indicator": (70, 1), "status2": (71, 15), "status3": (86, 15), "status4": (101, 15), "healthbox_doubles_player_frameend": (116, 1),
+          "healthbox_doubles_player_frameend_bar": (117, 1)}
+# FireRed's boxes have "Lv" and the "/" of the HP drawn in; the expansion prints both, so they are painted over: (left, top, right, bottom)
+PRINTED = ((56, 4, 80, 15), (56, 21, 76, 35))
+
+
+def _paint_over(tiles: bytes, tall: int) -> bytes:
+    """Text colours (1 and 3) inside the printed places become the colour of the box (2). `tiles`: two blocks of 8 by `tall` tiles."""
+    out = bytearray(tiles)
+    for x0, y0, x1, y1 in PRINTED if tall == 8 else PRINTED[:1]:      # only the player's box shows HP as figures
+        for y in range(y0, min(y1, 8 * tall)):
+            for x in range(x0, x1):
+                n = (x // 64) * 8 * tall + (y // 8) * 8 + x // 8 % 8
+                k, s = 32 * n + y % 8 * 4 + x % 8 // 2, 4 * (x & 1)
+                if out[k] >> s & 15 in (1, 3):
+                    out[k] = out[k] & ~(15 << s) & 255 | 2 << s
+    return bytes(out)
+
+
+def health_boxes(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    d = Path(tree) / "graphics/battle_interface"
+
+    def at(name):
+        a = _symbol(map_text, name)
+        return _follow(hack, base, a) if a else None
+    sheet, box, bar = at("gBattleInterface_Gfx"), at("gBattleInterface_Healthbox_Pal"), at("gBattleInterface_Healthbar_Pal")
+    if not (d / "healthbox_singles_player.png").exists() or None in (sheet, box, bar) or max(sheet + 118 * 32, box + 32, bar + 32) > len(hack):
+        return []
+    out: dict[str, bytes] = {}
+    try:
+        for name, (sym, tall) in BOXES.items():
+            a = at(f"gHealthbox{sym}Gfx")
+            try:
+                raw = lz77_decompress(hack, a) if a is not None else b""
+            except (ValueError, IndexError):
+                if name != "safari":      # the least seen one may be broken in the hack too
+                    raise
+                continue
+            if len(raw) != 128 * tall * 4:
+                return ["health boxes: not the usual shape, left as the expansion's"]
+            if name != "safari":
+                raw = _paint_over(raw, tall)
+            order = [(c // 8) * 8 * tall + r * 8 + c % 8 for r in range(tall) for c in range(16)]
+            out[f"healthbox_{name}"] = tiles_to_png(b"".join(raw[32 * n:32 * n + 32] for n in order), hack[box:box + 32], 16)
+    except (ValueError, IndexError):
+        return ["health boxes: could not be read, left as the expansion's"]
+    for name, (first, count) in PIECES.items():
+        f = d / f"{name}.png"
+        if not f.exists():
+            return ["health boxes: the expansion's files are not the expected ones, left alone"]
+        png = f.read_bytes()
+        was, wide = png_to_tiles(png), int.from_bytes(png[16:20], "big") // 8
+        new = hack[sheet + 32 * first:sheet + 32 * (first + count)]
+        out[name] = tiles_to_png(new + was[len(new):], hack[bar:bar + 32] if name == "ball_display" else hack[box:box + 32], wide)
+    f = d / "ball_status_bar.png"
+    png = f.read_bytes()
+    out["ball_status_bar"] = tiles_to_png(png_to_tiles(png), hack[box:box + 32], int.from_bytes(png[16:20], "big") // 8)
+    if not dry_run:
+        for name, b in out.items():
+            (d / f"{name}.png").write_bytes(b)
+    return ["health boxes: the hack's own boxes, bars, status marks and colours"]
+
+
 def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
-    return backgrounds(hack, map_text, tree, dry_run) + text_box(hack, base, map_text, tree, dry_run)
+    return backgrounds(hack, map_text, tree, dry_run) + text_box(hack, base, map_text, tree, dry_run) + health_boxes(hack, base, map_text, tree, dry_run)

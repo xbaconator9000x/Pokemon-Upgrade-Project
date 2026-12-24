@@ -253,3 +253,10 @@ are not carried.
 
 Ash Gray picks the player's battle back sprite from a table indexed by VAR 0x4062. The port uses the expansion's single back sprite, so
 outfit-specific back sprites do not appear. (Its moving tiles, which come from a record table, are carried.)
+
+## What a FireRed port looks like
+
+Carried from the hack: tilesets and moving tiles, the message box, window frames and prompt arrow, blue and red speakers, battle backgrounds,
+the battle text box, the health boxes and the Pokemon under a surfing player. The expansion's own drawing stays for the summary screen, the
+Pokedex, the map name sign and the day/night tint (`OW_ENABLE_DNS`, kept on by `upc/data/engine_extras.txt`; it also colours games that never
+had a clock, such as the black and white Ghost Grey, which turns pink in the evening).
