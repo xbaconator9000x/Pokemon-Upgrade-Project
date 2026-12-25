@@ -402,13 +402,13 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     if look != "expansion":
-        from . import own_opening, own_start_menu, party_grid
+        from . import own_bag_menu, own_opening, own_start_menu, party_grid
         hers = own_menus.Original(hack, base, Path(a.map))
         if hers.usable():
             for q_ in own_opening.apply(hers, Path(a.tree), a.dry_run):
                 print(f"start up: {q_}")
             if own_screens:
-                for step in (own_start_menu.apply, party_grid.apply):
+                for step in (own_start_menu.apply, party_grid.apply, own_bag_menu.apply):
                     try:
                         if q_ := step(hers, Path(a.tree), a.dry_run):
                             print(f"menus: {q_}")

@@ -261,10 +261,17 @@ the battle text box, the health boxes, the Pokemon under a surfing player, the b
 name, the letters and list arrows, the summary screen, the Pokedex, the map name sign, the
 settings a new game starts with and the credits. `--look words|expansion` changes that; see docs/USING.md.
 
-- The three screens are FireRed's own code with the hack's pictures, words, numbers and (for the mirrored summary Odyssey, Unbound and
-  Radical Red share) positions. A screen a hack programmed itself is not carried: Odyssey's grid start menu and its two by three party
-  screen, and what the Complete FireRed Upgrade adds: its start menus, the EVs and IVs on the summary screen and its
-  own Pokedex pages.
+- From power-on to the first step it is the hack's too: splash, company logo, film, title screen, main menu, controls guide, opening speech
+  (picture, words, line spacing, the Pokemon that comes out of the ball or none), naming screen keys and new game. The PRET and RHH picture the
+  expansion shows at start-up is off in these ports; both are named on a page of their own in the credits.
+- Unbound draws its title in layers between white flashes. `upc/own_title.py` follows the loads in its code and rebuilds it. Another hack with title
+  code of its own gets FireRed's title sequence with that hack's pictures.
+- The screens are FireRed's own code with the hack's pictures, words, numbers and positions. Screens the hacks programmed themselves that are
+  also carried: Odyssey's main menu and grid START menu, Unbound's START bar, the two-column team screen (Odyssey, Unbound, Radical Red), the
+  letters for IVs and the EV and IV page (A on the skills page), and the physical, special and status icon on the moves page.
+- Not carried: entries of those START menus that open a screen only the hack has (Quests, Mission Log, DexNav, Costume Box), changing the order
+  of Unbound's bar, Nickname in Radical Red's team menu, the level cap on the EV and IV page, and Unbound's choice of character, skin, hair and
+  jacket at the start (the port asks boy or girl; the other questions change nothing).
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.
 - The day and night tint (`OW_ENABLE_DNS`) is only on in a port of a hack that reads the cartridge clock.
 - Messages only the expansion has (newer moves and abilities) are in the expansion's words.

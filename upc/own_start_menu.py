@@ -39,7 +39,7 @@ def help_texts(o, t: str) -> tuple[str, str | None]:
         if w:
             t, c = re.subn(rf'(sUpcStartHelp_{k}\[\] = _\()"(?:[^"\\]|\\.)*"', lambda m: f'{m[1]}"{_esc(w)}"', t, count=1)
             n += c
-    if o.base[0x6F102:0x6F104] == b"\x0a\xd1" and o.hack[0x6F102:0x6F104] == b"\xc0\x46":     # no longer asks which button mode is on
+    if o.base[0x6F102:0x6F104] == b"\x09\xd1" and o.hack[0x6F102:0x6F104] == b"\xc0\x46":     # no longer asks which button mode is on
         t = t.replace(" || gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_NORMAL)\n        return;", ")\n        return;", 1)
     return t, "the hack's help texts" if n else None
 

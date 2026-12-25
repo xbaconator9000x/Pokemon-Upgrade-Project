@@ -78,8 +78,8 @@ None of the hack ports has been played through. See [How well it's been tested](
 - Music your hack added or edited, and its cries (the cries are skipped with a warning if they would push the ROM past 32 MB).
 - Title screen graphics, interface graphics your hack changed (Pokedex, type icons, menus), the start map for a new game, and
   engine text your hack rewrote where the expansion has a matching string.
-- The hack's own look: battle messages, texts, spelling of names and letters, and its summary screen, Pokedex and map name sign,
-  and the people in its credits. `--look words` keeps the texts but has the expansion's screens, `--look expansion` has the expansion's for both.
+- The hack's own look: battle messages, texts, spelling of names and letters, and its boot-up, main menu, START menu,
+  team screen, summary screen, Pokedex, map name sign and the people in its credits. `--look words` keeps the texts but has the expansion's screens, `--look expansion` has the expansion's for both.
 
 ## What doesn't
 

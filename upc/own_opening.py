@@ -181,6 +181,7 @@ def code(o, tree: Path, dry_run: bool = False) -> list[str]:
 
 def intro_mon(o, tree: Path, dry_run: bool = False) -> str | None:
     """The very picture the opening speech shows: a hack that gave its games' species a new list of pictures often left the old one here."""
+    from .export_tilesets import lz77_compress
     from .resolve import lz77_decompress
     f = Path(tree) / "src/oak_speech.c"
     if not f.exists() or "INTRO_SPECIES" not in (t := f.read_text()) or "UPC: nothing to see" in t:
@@ -191,7 +192,8 @@ def intro_mon(o, tree: Path, dry_run: bool = False) -> str | None:
         raw, colours = o.hack[pic:pic + lz77_length(o.hack, pic)], lz77_decompress(o.hack, pal)
         if _unpacked(o.hack, pic) not in (0x800, 0x1000) or len(colours) != 32:
             return None
-        raw = b"\x10\0\x08\0" + raw[4:] if _unpacked(o.hack, pic) == 0x1000 else raw       # its first picture is enough
+        if _unpacked(o.hack, pic) == 0x800:        # the expansion plays the second picture as it comes out: without one it would vanish
+            raw = lz77_compress(lz77_decompress(o.hack, pic) * 2)
     except (ValueError, IndexError):
         return None
     u, n = re.subn(r"    LoadSpecialPokePic\(MonSpritesGfxManager_GetSpritePtr\(MON_SPR_GFX_MANAGER_A, 0\), INTRO_SPECIES, 0, TRUE\);\n    LoadSpritePaletteWithTag\([^\n]*, INTRO_SPECIES\);\n",

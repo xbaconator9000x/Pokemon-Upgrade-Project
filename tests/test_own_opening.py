@@ -141,3 +141,29 @@ def test_glass_box_is_dark_after_each_load(tmp_path):
     (t / "src/upc_script_helpers.c").write_text("void UpcGlassApply(void)\n{\n}\n")
     assert script_code.hook_glass(t) and script_code.hook_glass(t)
     assert (t / "src/field_message_box.c").read_text().count("UpcGlassApply") == 2
+
+
+@real
+def test_bag_menu_is_a_column(tmp_path):
+    from upc import own_bag_menu
+    t = _tree(tmp_path, "src/item_menu.c")
+    assert own_bag_menu.apply(_o("odyssey"), t) and own_bag_menu.apply(_o("odyssey"), t) is None
+    s = (t / "src/item_menu.c").read_text()
+    assert '[ACTION_USE]               = {COMPOUND_STRING("Use"),' in s and '[ACTION_REGISTER]          = {COMPOUND_STRING("Select"),' in s
+    assert s.count("sUpcColumn = FALSE;") == 2 and "if (sUpcColumn || gBagMenu->contextMenuNumItems <= 2)" in s
+
+
+@real
+def test_intro_mon_has_both_pictures(tmp_path):
+    from upc.resolve import lz77_decompress
+    t = _tree(tmp_path, "src/oak_speech.c")
+    assert own_opening.intro_mon(_o("rocket"), t)
+    d = lz77_decompress((t / "graphics/upc_own/opening/intro_mon.4bpp.lz").read_bytes(), 0)
+    assert len(d) == 0x1000 and d[:0x800] == d[0x800:]
+
+
+@real
+def test_help_strip_does_not_ask_the_button_mode():
+    s = "upc: start menu help || gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_NORMAL)\n        return;"
+    assert "optionsButtonMode" not in own_start_menu.help_texts(_o("radicalred"), s)[0]
+    assert "optionsButtonMode" in own_start_menu.help_texts(_o("rocket"), s)[0]

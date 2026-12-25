@@ -134,10 +134,12 @@ learnsets 382 -> 194, evolutions 46 -> 14.
 
 `port`, `resolve`, `export --text`, the settings and the window all have this choice:
 
-| | battle messages, texts, names, letters | summary screen, Pokedex, map name sign |
+| | battle messages, texts, names, letters | summary screen, Pokedex, map name sign, main menu, START menu, team screen |
 |---|---|---|
 | `own` (default, also `auto`) | the hack's | the hack's |
 | `words` | the hack's | the expansion's |
 | `expansion` | the expansion's, except what the hack rewrote | the expansion's |
+
+The splash, title and opening speech are the hack's with `own` and `words`.
 
 `python3 -m upc settings --look words` remembers it.
