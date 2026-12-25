@@ -188,3 +188,30 @@ def export_region_map(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                 text = text[:start] + new + text[end:]
             path.write_text(text)
     return _finish(rep)
+
+
+# FireRed's sections 155 to 158 (unused islands) are gone from the expansion. Hacks give them names and maps: Mt. Silver, Olivine City, Crystal Peak
+DROPPED = {155: "MAPSEC_SEVII_ISLE_6", 156: "MAPSEC_SEVII_ISLE_7", 157: "MAPSEC_SEVII_ISLE_8", 158: "MAPSEC_SEVII_ISLE_9"}
+
+
+def add_sections(rom: Rom, tree: Path, used: set[int], dry_run: bool = False) -> list[str]:
+    """Put the dropped sections back when a map of the hack is in one, before the maps are written."""
+    import json
+    from .firered_data import read_mapsec_names
+    f = Path(tree) / "src/data/region_map/region_map_sections.json"
+    if not f.exists():
+        return []
+    data = json.loads(f.read_text())
+    rows = data["map_sections"]
+    have = [r["id"] for r in rows]
+    if "MAPSEC_SPECIAL_AREA" not in have or not used & set(DROPPED):
+        return []
+    names, new = read_mapsec_names(rom), []
+    for i, c in DROPPED.items():
+        if c not in have:
+            new.append({"id": c, "name": names.get(i, ""), "x": 0, "y": 0, "width": 1, "height": 1})
+    at = have.index("MAPSEC_SPECIAL_AREA")         # still between Pallet Town and the last Kanto section
+    rows[at:at] = new
+    if new and not dry_run:
+        f.write_text(json.dumps(data, indent=2) + "\n")
+    return [r["id"] for r in new]

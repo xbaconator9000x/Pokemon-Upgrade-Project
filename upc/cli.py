@@ -414,6 +414,13 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     except (ValueError, OSError) as e:
         print(f"new game: choosing your character left out: {e}")
     if look != "expansion":
+        from . import own_dns
+        try:
+            for said in (own_dns.apply(hack, Path(a.tree), a.dry_run), own_dns.weather(Path(a.tree), a.dry_run)):
+                if said:
+                    print(f"engine: {said}")
+        except (ValueError, OSError) as e:
+            print(f"engine: the hack's day and night colours left out: {e}")
         from . import own_bag_menu, own_opening, own_start_menu, party_entries, party_grid
         hers = own_menus.Original(hack, base, Path(a.map))
         if hers.usable():

@@ -422,6 +422,13 @@ def resolve_interface(hack: bytes, base: bytes, map_text: str, tree_root: Path, 
     for a, rel, layout, how in chosen:
         if rel is not None and how != "content" and str(Path(a["path"]).parent) in other:
             rel, how = None, f"goes with a tilemap that{ANOTHER}"
+        if rel is None and a["kind"] == "pal" and how.startswith("several files"):      # one palette of FireRed's that the expansion keeps in more than one file
+            for r in tree.holding(a, a["data"]):
+                if Path(r).parent == Path(a["source"] or a["path"]).parent:
+                    plans.setdefault((r, "pal"), []).append((a, (1, 1), "one of several"))
+                    how = ""
+            if not how:
+                continue
         if rel is None:
             rep["skipped"].append(f"{a['path']}: {how}")
         else:

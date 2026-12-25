@@ -84,6 +84,7 @@ int main(int argc, char **argv)
     core->baseVideoSize(core, &w, &h); buf = calloc(w * h, sizeof *buf); core->setVideoBuffer(core, buf, w); shots = argv[5];
     struct VFile *rom = VFileOpen(argv[1], O_RDONLY);
     if (!rom || !core->loadROM(core, rom)) return 2;
+    if (getenv("RTC")) { core->rtc.override = RTC_FIXED; core->rtc.value = strtoll(getenv("RTC"), NULL, 10); }     /* RTC=milliseconds since 1970: the cartridge clock stands still there */
     core->loadSave(core, VFileMemChunk(NULL, 0)); core->reset(core);
     FILE *f = fopen(argv[3], "r"); char n[128]; unsigned v;
     while (fscanf(f, "%127s %x", n, &v) == 2) {

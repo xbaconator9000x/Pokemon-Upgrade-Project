@@ -151,7 +151,7 @@ def _fill(t: str, o: Original, tree: Path, folder: str, texts: str, dry_run: boo
         w = o.words(name)
         if w is None or _KANA.search(w) and not _KANA.search(fr[name]) or bool(w) != bool(fr[name]):
             w = fr[name]
-        lines.append(f'static const u8 sOwn_{name}[] = _("{_esc(w)}");\n#define {name} sOwn_{name}\n')
+        lines.append(f'static const u8 sOwn_{name}[] = _("{_esc(w).replace("DPAD_ANY", "DPAD_NONE")}");\n#define {name} sOwn_{name}\n')
     if not dry_run:
         (tree / "src/data" / texts).write_text("// The hack's own words for this screen (made by upc.own_menus)\n" + "".join(lines))
     return t
@@ -270,6 +270,10 @@ def map_sign(o: Original, tree: Path, dry_run: bool = False) -> str:
               "    LoadMapNamePopUpWindowBg();\n\n    mapDisplayHeader[0]", what)
     t = _once(t, "\nvoid ShowMapNamePopup(void)\n{", SIGN + "void ShowMapNamePopup(void)\n{", what)
     t = _once(t, '#include "text.h"\n', '#include "text.h"\n#include "text_window.h"\n', what)
+    if o.symbols.get("sMapsecName_CELADON_DEPT_"):
+        a = o.follow(o.symbols["sMapsecName_CELADON_DEPT_"][0])
+        if name := decode(o.hack[a:o.hack.find(b"\xff", a) + 1][:24]):
+            t = t.replace('COMPOUND_STRING("CELADON DEPT.")', f'COMPOUND_STRING("{_esc(name)}")')
     if not dry_run:
         f.write_text(t)
         menu.write_text(m)
@@ -668,6 +672,87 @@ def pokedex(o: Original, tree: Path, dry_run: bool = False) -> str:
     return "Pokedex: the game's own, with its numbers, habitats, pictures and words"
 
 
+def region_map(o: Original, tree: Path, dry_run: bool = False) -> str:
+    """The Town Map (on walls and as an item) and the map Fly asks for a place on."""
+    from . import firered_data as fd
+    from . import own_region_map as own
+    from .rom import Rom
+    what = "Town Map"
+    d = own.read(o, tree)
+    names = {i: re.sub(r"\s+$", "", n) for i, n in fd.read_mapsec_names(Rom(o.hack)).items()}
+    src = _fill(own.convert(o.source("src/region_map.c"), d), o, tree, "region_map", "upc_own_region_map_text.h", dry_run)
+    head = own.data(o, d, tree, names, dry_run)
+    edits = {}
+    f = tree / "src/region_map.c"
+    edits[f] = _once(f.read_text(), "\nvoid CB2_OpenFlyMap(void)\n{\n", '\n#include "upc_own_region_map.h"\n\nvoid CB2_OpenFlyMap(void)\n{\n    if (UPC_OWN_REGION_MAP)\n    {\n        UpcOwnRegionMap_OpenFly();\n        return;\n    }\n', what)
+    f = tree / "src/field_specials.c"
+    edits[f] = _once(f.read_text(), "static void CB2_FieldShowRegionMap(void)\n{\n", '#include "upc_own_region_map.h"\n\nstatic void CB2_FieldShowRegionMap(void)\n{\n    if (UPC_OWN_REGION_MAP)\n    {\n        UpcOwnRegionMap_OpenWall(CB2_ReturnToFieldContinueScriptPlayMapMusic);\n        return;\n    }\n', what)
+    f = tree / "src/item_use.c"
+    t = _once(f.read_text(), "void ItemUseOutOfBattle_TownMap(u8 taskId)\n{\n", """#include "upc_own_region_map.h"
+
+static void CB2_OwnTownMapFromBag(void)
+{
+    UpcOwnRegionMap_OpenItem(CB2_ReturnToBagMenuPocket);
+}
+
+static void Task_OwnTownMapFromField(u8 taskId)
+{
+    if (gPaletteFade.active)
+        return;
+    CleanupOverworldWindowsAndTilemaps();
+    UpcOwnRegionMap_OpenItem(CB2_ReturnToField);
+    DestroyTask(taskId);
+}
+
+void ItemUseOutOfBattle_TownMap(u8 taskId)
+{
+    if (UPC_OWN_REGION_MAP)
+    {
+        if (!gTasks[taskId].tUsingRegisteredKeyItem)
+        {
+            gBagMenu->newScreenCallback = CB2_OwnTownMapFromBag;
+            Task_FadeAndCloseBagMenu(taskId);
+        }
+        else
+        {
+            gFieldCallback = FieldCB_ReturnToFieldNoScript;
+            FadeScreen(FADE_TO_BLACK, 0);
+            gTasks[taskId].func = Task_OwnTownMapFromField;
+        }
+        return;
+    }
+""", what)
+    edits[f] = t
+    f = tree / "src/map_preview_screen.c"
+    if "UpcMapPreviewInfo" not in f.read_text():
+        edits[f] = f.read_text().rstrip() + """
+
+// What the Town Map's guide to the caves shows of a section
+const struct MapPreviewScreen *UpcMapPreviewInfo(u32 section)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sMapPreviewScreenData); i++)
+        if (sMapPreviewScreenData[i].mapsec == section)
+            return &sMapPreviewScreenData[i];
+    return NULL;
+}
+"""
+    if not dry_run:
+        for f, t in edits.items():
+            f.write_text(t)
+        (tree / "src/upc_own_region_map.c").write_text(src)
+        (tree / "src/data/upc_own_region_map_data.h").write_text(head)
+        (tree / "include/upc_own_region_map.h").write_text(own.HEADER)
+    return "Town Map and Fly map: the game's own, with its map, names, places and guide to the caves"
+
+
+def cave_pictures(o: Original, tree: Path, dry_run: bool = False) -> str | None:
+    from . import own_region_map
+    said = own_region_map.preview_time(tree, dry_run)
+    return own_region_map.previews(o, tree, dry_run) or said
+
+
 def wanted(look: str) -> bool:
     """The game's own screens, unless only its `words` or the `expansion`'s everything was asked for."""
     return look not in ("words", "expansion")
@@ -679,7 +764,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys) + ((summary, pokedex, map_sign, main_menu) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures) + ((summary, pokedex, map_sign, region_map, main_menu) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)
