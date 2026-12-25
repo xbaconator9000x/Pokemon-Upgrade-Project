@@ -229,7 +229,8 @@ def page(o, t: str, tree: Path, dry_run: bool = False) -> tuple[str, str | None]
     if '#include "pokemon_storage_system.h"' not in u:
         u = u.replace('#include "global.h"\n', '#include "global.h"\n#include "pokemon_storage_system.h"\n', 1)
     s = once(s, "static void CB2_ExitPokeStorage(void)\n{\n", STORE)
-    h, m = re.subn(r"^(#define GUARD_POKEMON_STORAGE_SYSTEM_H\n)", r"\1\nvoid UpcOpenPcFromMenu(void);\n", h, count=1, flags=re.M)
+    named = lambda x: re.subn(r"^(#define GUARD_POKEMON_STORAGE_SYSTEM_H\n)", r"\1\nvoid UpcOpenPcFromMenu(void);\n", x, count=1, flags=re.M)
+    m = named(h)[1]
     menu = tree / "src/menu.c"
     w = once(menu.read_text(), "IS_FRLG ? (numActions * 2) - 1 :", "IS_FRLG ? (numActions * 2) - (numActions > 3) :")       # three lines of 15 need the whole of it
     if n != 1 or m != 1 or not enable(tree, flag, dry_run):
@@ -237,7 +238,7 @@ def page(o, t: str, tree: Path, dry_run: bool = False) -> tuple[str, str | None]
     if not dry_run:
         store.write_text(s)
         menu.write_text(w)
-        over.write_text(h)
+        over.write_text(named(over.read_text())[0])      # (enable has changed it since)
     return u, f"its second page ({g['nav']}" + (f", {g['pc']}" if g["pc"] else "") + ")"
 
 

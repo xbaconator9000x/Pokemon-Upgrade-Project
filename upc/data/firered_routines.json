@@ -1,0 +1,886 @@
+{
+"08000558": [
+"StartTimer1",
+"014980200880704706010004"
+],
+"08000564": [
+"SeedRngAndSetTrainerId",
+"10b506480488201c44f0bcfc"
+],
+"08000874": [
+"RestoreSerialTimer3IntrHandlers",
+"024803494160034981607047"
+],
+"080008D8": [
+"DoSoftReset",
+"10b5154900200880dcf122ff"
+],
+"08000944": [
+"ClearPokemonCrySongs",
+"00b581b06946002008800449"
+],
+"08000BFC": [
+"ClearDma3Requests",
+"00b50a4a0120107009490020"
+],
+"08000C34": [
+"ProcessDma3Requests",
+"f0b557464e464546e0b483b0"
+],
+"080013F4": [
+"SetTextModeAndHideBgs",
+"00b50020fff764fb03490140"
+],
+"08002DE8": [
+"RunTextPrinters",
+"f0b5474680b40a480026051d"
+],
+"08003ECC": [
+"FreeAllWindowBuffers",
+"70b5114c03252168002907d0"
+],
+"08006B5C": [
+"AnimateSprites",
+"f0b500260127300180198000"
+],
+"08006BA8": [
+"BuildOamBuffer",
+"30b500f023f800f083f800f0"
+],
+"080087C4": [
+"FreeSpriteTileRanges",
+"f0b500220b4f0c48061c0c4c"
+],
+"080088F0": [
+"FreeAllSpritePalettes",
+"10b50a49002008700022094c"
+],
+"08034AFC": [
+"ClearSpritesHealthboxAnimData",
+"10b5084c2068406800213022"
+],
+"080358D4": [
+"AllocateMonSpritesGfx",
+"f0b557464e464546e0b40026"
+],
+"080359AC": [
+"FreeMonSpritesGfx",
+"70b51d4e3068002833d0be21"
+],
+"0803DA14": [
+"ZeroPlayerPartyMons",
+"30b5064cfa2040002518201c"
+],
+"0803DA34": [
+"ZeroEnemyPartyMons",
+"30b5064cfa2040002518201c"
+],
+"08044348": [
+"SetMonPreventsSwitchingString",
+"30b5104a104d2968081cac30"
+],
+"080443F4": [
+"SetWildMonHeldItem",
+"30b515480068154908400028"
+],
+"08044838": [
+"CreateEnemyEventMon",
+"f0b585b01248058812480488"
+],
+"08045580": [
+"StoreSelectedPokemonInDaycare",
+"00b5daf0c3fa0006000e6421"
+],
+"08045A48": [
+"TriggerPendingDaycareEgg",
+"00b504480068be2189014018"
+],
+"08045F88": [
+"RejectEggFromDayCare",
+"00b504480068be2189014018"
+],
+"080462AC": [
+"GiveEggFromDaycare",
+"00b504480068be2189014018"
+],
+"0804649C": [
+"GetDaycareMonNicknames",
+"00b504480068be2189014018"
+],
+"08046688": [
+"SetDaycareCompatibilityString",
+"00b5fff7efff0006000e021c"
+],
+"08046AB8": [
+"ShowDaycareLevelMenu",
+"30b586b01648bdf711f9041c"
+],
+"08046B28": [
+"ChooseSendDaycareMon",
+"00b5e1f021fc024902488860"
+],
+"08046E20": [
+"ScriptHatchMon",
+"00b503480078fff79bff01bc"
+],
+"08046FD4": [
+"EggHatch",
+"00b581b022f0b2fc08480a21"
+],
+"08048A4C": [
+"SwapHpBarsWithHpText",
+"f0b557464e464546e0b481b0"
+],
+"0804BFE4": [
+"CheckForFlashMemory",
+"00b592f19bfe0004002807d1"
+],
+"0804C010": [
+"ClearSav2",
+"00b581b06946002008800449"
+],
+"0804C034": [
+"ClearSav1",
+"00b581b06946002008800449"
+],
+"0804C0A4": [
+"MoveSaveBlocks_ResetHeap",
+"f0b557464e464546e0b482b0"
+],
+"0804C198": [
+"ClearContinueGameWarpStatus",
+"03480268517afe2008405072"
+],
+"0804C1AC": [
+"SetContinueGameWarpStatus",
+"03480268517a012008435072"
+],
+"0804C1C0": [
+"SetContinueGameWarpStatusToDynamicWarp",
+"00b5002009f0d8fa03480268"
+],
+"0804C1DC": [
+"ClearContinueGameWarpStatus2",
+"03480268517afe2008405072"
+],
+"0804C1F0": [
+"SavePlayerParty",
+"10b50c4800680c4909783430"
+],
+"0804C270": [
+"SaveObjectEvents",
+"f0b5474680b40e488446d425"
+],
+"0804C440": [
+"SavePlayerBag",
+"f0b557464e464546e0b40022"
+],
+"08054814": [
+"PlayTimeCounter_Reset",
+"064900200870064a13680021"
+],
+"08054838": [
+"PlayTimeCounter_Start",
+"00b506490120087005480068"
+],
+"0805486C": [
+"PlayTimeCounter_Update",
+"00b516480078012826d1154a"
+],
+"080548D4": [
+"PlayTimeCounter_SetToMax",
+"064902200870064a13680648"
+],
+"08054A60": [
+"NewGameInitData",
+"70b5464640b482b0394e3168"
+],
+"08054CA0": [
+"Overworld_ResetStateAfterFly",
+"00b500f09ffe8320000119f0"
+],
+"08054D08": [
+"Overworld_ResetStateAfterTeleport",
+"00b500f06bfe8320000119f0"
+],
+"08054D70": [
+"Overworld_ResetStateAfterDigEscRope",
+"00b500f037fe8320000119f0"
+],
+"08055378": [
+"WarpIntoMap",
+"00b5fff70dfffff779fffff7"
+],
+"080554A4": [
+"SetWarpDestinationToLastHealLocation",
+"034a04480068016ac0691060"
+],
+"080555E0": [
+"SetWarpDestinationToEscapeWarp",
+"034a04480068816a406a1060"
+],
+"08055A08": [
+"StoreInitialPlayerAvatarState",
+"10b506f05bfe054c60700220"
+],
+"08055DB8": [
+"Overworld_ResetMapMusic",
+"00b51bf043fe01bc00470000"
+],
+"08055DC4": [
+"Overworld_PlaySpecialMapMusic",
+"30b581b003480078012805d1"
+],
+"08055E84": [
+"Overworld_ClearSavedMusic",
+"024801680020888570470000"
+],
+"08055F1C": [
+"Overworld_ChangeMusicToDefault",
+"10b51bf0a3fd041c2404240c"
+],
+"08055F88": [
+"TryFadeOutOldMapMusic",
+"10b5fff70bff0004040c0b48"
+],
+"08055FD4": [
+"Overworld_FadeOutMapMusic",
+"00b504201bf06cfd01bc0047"
+],
+"080563F0": [
+"CleanupOverworldWindowsAndTilemaps",
+"00b5a0f04bfc07480068acf7"
+],
+"08056534": [
+"CB1_Overworld",
+"10b5094c61680948814217d1"
+],
+"080590D8": [
+"SaveMapView",
+"f0b54f464646c0b418480068"
+],
+"0805A5F4": [
+"FieldUpdateBgTilemapScroll",
+"30b5154915480022855e0878"
+],
+"0805A684": [
+"DrawWholeMapView",
+"00b5064801680022885e0222"
+],
+"0805ABB0": [
+"CameraUpdate",
+"f0b5474680b43b4e31680029"
+],
+"0805ACF0": [
+"CameraUpdateNoObjectRefresh",
+"f0b5474680b4354c21680029"
+],
+"0805AE28": [
+"UpdateCameraPanning",
+"00b50b480068002801d088f1"
+],
+"0805BE08": [
+"UpcPlayerTransition",
+"30b511484478002c1ad00025"
+],
+"0805BE60": [
+"UpcPlayerOnFoot",
+"00b50020f4f006fb0020f4f0"
+],
+"0805BEB8": [
+"UpdatePlayerAvatarTransitionState",
+"10b50a4c0020e07000f05cf8"
+],
+"0805C774": [
+"CancelPlayerForcedMovement",
+"00b5fef765ff01bc00470000"
+],
+"0805C780": [
+"StopPlayerAvatar",
+"10b50f484079c4002418a400"
+],
+"0805C95C": [
+"ClearPlayerAvatarInfo",
+"00b503480021202289f1b8fa"
+],
+"0805F49C": [
+"FreeAndReserveObjectSpritePalettes",
+"00b5a9f727fa02490c200870"
+],
+"08068974": [
+"FreezeObjectEvents",
+"30b500240b4de00000198000"
+],
+"08068A5C": [
+"UnfreezeObjectEvents",
+"30b50024094de00000198000"
+],
+"080694F4": [
+"HideFieldMessageBox",
+"00b5fff793ff002001218df0"
+],
+"080695B4": [
+"FreezeObjects_WaitForPlayer",
+"00b5fff7ddf9034850210df0"
+],
+"0806966C": [
+"FreezeObjects_WaitForPlayerAndSelected",
+"30b5104c2078fff79df90f48"
+],
+"08069940": [
+"LockPlayerFieldControls",
+"01490120087070479c0f0003"
+],
+"0806994C": [
+"UnlockPlayerFieldControls",
+"01490020087070479c0f0003"
+],
+"08069A80": [
+"ScriptContext_Init",
+"00b505480549064afff790fe"
+],
+"08069B28": [
+"ScriptContext_Stop",
+"0149012008707047a80e0003"
+],
+"08069B34": [
+"ScriptContext_Enable",
+"00b5034900200870fff700ff"
+],
+"08069C38": [
+"RunOnLoadMapScript",
+"00b50120fff7c0ff01bc0047"
+],
+"08069C44": [
+"RunOnTransitionMapScript",
+"00b50320fff7baff01bc0047"
+],
+"08069C50": [
+"RunOnResumeMapScript",
+"00b50520fff7b4ff01bc0047"
+],
+"08069C5C": [
+"RunOnReturnToFieldMapScript",
+"00b50720fff7aeff01bc0047"
+],
+"08069C68": [
+"RunOnDiveWarpMapScript",
+"00b50620fff7a8ff01bc0047"
+],
+"08069C9C": [
+"TryRunOnWarpIntoMapScript",
+"00b50420fff79aff002801d0"
+],
+"08069CD4": [
+"ClearRamScript",
+"00b581b00020009005480168"
+],
+"0806D788": [
+"ClearPoisonStepCounter",
+"00b50348002100f0f9fe01bc"
+],
+"0806D7E8": [
+"RestartWildEncounterImmunitySteps",
+"00b515f073fd01bc00470000"
+],
+"0806E110": [
+"ClearTempFieldEventData",
+"00b50f480068ee2109014218"
+],
+"0806E204": [
+"DisableNationalPokedex",
+"00b5074800f024f906490a68"
+],
+"0806E22C": [
+"EnableNationalPokedex",
+"00b5084800f010f907490a68"
+],
+"0806E2D0": [
+"ClearMysteryGiftFlags",
+"00b5f620800000f0e7f91948"
+],
+"0806E370": [
+"ClearMysteryGiftVars",
+"00b51348002100f005f91248"
+],
+"0806E3E4": [
+"DisableResetRTC",
+"00b50448002100f0cbf80348"
+],
+"0806E400": [
+"EnableResetRTC",
+"00b505489221090100f0bcf8"
+],
+"0806E87C": [
+"SetUpFieldTasks",
+"30b5114d281c08f0e5fe0006"
+],
+"0806F258": [
+"ShowStartMenu",
+"00b5e7f7e7f8002805d1f9f7"
+],
+"0806FF54": [
+"TransferTilesetAnimsBuffer",
+"70b500230d4c261c20788342"
+],
+"0806FFBC": [
+"UpdateTilesetAnimations",
+"10b5fff78bff144a10880130"
+],
+"08070474": [
+"TransferPlttBuffer",
+"30b5114c217a8025281c0840"
+],
+"08071898": [
+"DestroyBlendPalettesGraduallyTask",
+"00b501e005f034fe044805f0"
+],
+"0807194C": [
+"MapMusicMain",
+"30b505480178021c07296ad8"
+],
+"08071A94": [
+"StopMapMusic",
+"044800210180044801800449"
+],
+"080721C4": [
+"StopCryAndClearCrySongs",
+"00b5044800686bf1b7fb8ef7"
+],
+"080721DC": [
+"StopCry",
+"00b5034800686bf1abfb01bc"
+],
+"08077578": [
+"RunTasks",
+"30b500f015f80006000e1028"
+],
+"08079B7C": [
+"ReloadSave",
+"30b51b4d2c88002028800120"
+],
+"08079C08": [
+"StartWeather",
+"70b53048fdf720fd0006060e"
+],
+"0807AC60": [
+"DroughtStateInit",
+"09490a4a881800220280e823"
+],
+"0807AC98": [
+"DroughtStateRun",
+"f0b5064d06482f1800217a5e"
+],
+"0807B004": [
+"PlayRainStoppingSoundEffect",
+"00b5f7f721fa0006002818d0"
+],
+"0807B05C": [
+"SetWeatherScreenFadeOut",
+"024803494018022101707047"
+],
+"0807B140": [
+"SetSavedWeatherFromCurrMapHeader",
+"30b50a4c20682e3005780948"
+],
+"0807B1A4": [
+"DoCurrentWeather",
+"00b5fff7c3ff0006000efef7"
+],
+"0807B1B8": [
+"ResumePausedWeather",
+"00b5fff7b9ff0006000efef7"
+],
+"0807DB58": [
+"WarpFadeInScreen",
+"10b5d8f721fb041c2406240e"
+],
+"0807DC00": [
+"FadeInFromBlack",
+"00b5fff799ff00200021fcf7"
+],
+"0807DC18": [
+"WarpFadeOutScreen",
+"10b5d7f719fb041c0c49207d"
+],
+"0807DD24": [
+"FieldCB_ContinueScriptHandleMusic",
+"00b5ebf70bfed8f74bf8fff7"
+],
+"0807DD44": [
+"FieldCB_ContinueScript",
+"00b5ebf7fbfdfff759ff0348"
+],
+"0807DF64": [
+"FieldCB_DefaultWarpExit",
+"00b5d7f72dff93f0c1fe0020"
+],
+"0807DF7C": [
+"FieldCB_WarpExitFadeFromBlack",
+"00b5d7f721ff93f0b5fe0120"
+],
+"0807E438": [
+"DoWarp",
+"00b5ebf781fad7f7a3fdfff7"
+],
+"0807E470": [
+"DoDiveWarp",
+"00b5ebf765fad7f787fdfff7"
+],
+"0807E4DC": [
+"DoDoorWarp",
+"00b5ebf72ffa044804490160"
+],
+"0807E548": [
+"DoFallWarp",
+"00b5fff791ff024902480860"
+],
+"0807E57C": [
+"DoLavaridgeGymB1FWarp",
+"00b5ebf7dff90a2006f0d2fc"
+],
+"0807E58C": [
+"DoLavaridgeGym1FWarp",
+"00b5ebf7d7f90a2006f01aff"
+],
+"0807E654": [
+"DoCableClubWarp",
+"00b5ebf773f9d7f795fcfff7"
+],
+"0807F5F0": [
+"FieldCB_RushInjuredPokemonToCenter",
+"00b5eaf7a5f9fef79ffa0748"
+],
+"080805D8": [
+"ShowTrainerIntroSpeech",
+"00b500f07df8e8f72dff01bc"
+],
+"08080628": [
+"PlayTrainerEncounterMusic",
+"00b50d48007802380006000e"
+],
+"080837AC": [
+"FieldEffectActiveListClear",
+"10b50022064cff2310190178"
+],
+"080842C8": [
+"ReturnToFieldFromFlyMapSelect",
+"00b504487cf73af903490448"
+],
+"08084454": [
+"FieldCB_FallWarpExit",
+"00b5d1f7b5fcf9f77dfb8df0"
+],
+"08085620": [
+"StartEscapeRopeFieldEffect",
+"00b5e4f78df9e3f7a5f90348"
+],
+"08087E64": [
+"ScanlineEffect_Stop",
+"10b50b4c002060750a494a89"
+],
+"08087EA4": [
+"ScanlineEffect_Clear",
+"10b581b06846002404800a49"
+],
+"08087F54": [
+"ScanlineEffect_InitHBlankDmaTransfer",
+"10b50b4c607d002837d00328"
+],
+"0808C6A8": [
+"ShowPokemonStorageSystemPC",
+"00b509485021eaf7b5fe0006"
+],
+"08097114": [
+"FreeMonIconPalettes",
+"30b50024064de00040198088"
+],
+"080974D8": [
+"ScriptMovement_UnfreezeObjectEvents",
+"10b500f031f80006040eff2c"
+],
+"080982EC": [
+"HideMapNamePopUpWindow",
+"00b50a48dff7caf90006010e"
+],
+"08098580": [
+"ShakeBagSprite",
+"10b50b480178080140188000"
+],
+"0809A2DC": [
+"ClearBag",
+"30b50024074de10049190868"
+],
+"0809C460": [
+"StopEscalator",
+"00b503480078dbf74ff801bc"
+],
+"0809D254": [
+"ScriptMenu_DisplayPCStartupPrompt",
+"00b584b0002001215af084fa"
+],
+"0809FE20": [
+"SubtractMoneyFromVar0x8005",
+"00b505480068a42189004018"
+],
+"080A0034": [
+"HideMoneyBox",
+"10b5074c207800216ff04cfa"
+],
+"080A0058": [
+"HealPlayerParty",
+"f0b557464e464546e0b481b0"
+],
+"080A0600": [
+"TryFieldPoisonWhiteOut",
+"00b504485021d6f709ffc9f7"
+],
+"080A0E48": [
+"FldEffPoison_Start",
+"00b54820d1f73efa02485021"
+],
+"080A0E88": [
+"FieldCB_ShowPortholeView",
+"704700007047000000b58020"
+],
+"080A0EA4": [
+"SetSafariZoneFlag",
+"00b580200001cdf7e9fb01bc"
+],
+"080A0EC4": [
+"EnterSafariMode",
+"00b51120b3f7e2fffff7eaff"
+],
+"080A0EEC": [
+"ExitSafariMode",
+"00b5fff7e1ff044900200870"
+],
+"080A0F3C": [
+"SafariZoneRetirePrompt",
+"00b50248c8f7d0fd01bc0047"
+],
+"080BD6C4": [
+"Bike_HandleBumpySlopeJump",
+"30b581b0124d297804200840"
+],
+"080BE5F0": [
+"BufferMonMarkingsMenuTiles",
+"00b5fff741fffff763ff0006"
+],
+"080BE658": [
+"FreeMonMarkingsMenu",
+"30b50024234d286800882018"
+],
+"080BF8FC": [
+"ChoosePartyMon",
+"00b581b0aaf71ef80b480a21"
+],
+"080BF93C": [
+"ChooseMonForMoveRelearner",
+"00b581b0a9f7feff0b480a21"
+],
+"080BFA08": [
+"GetNumMovesSelectedMonHas",
+"30b50e490020088000240d1c"
+],
+"080BFA50": [
+"BufferMoveDeleterNicknameAndMove",
+"30b50f48018864200d1c4543"
+],
+"080BFBA8": [
+"MoveDeleterForgetMove",
+"70b5464640b4164880460088"
+],
+"080BFC14": [
+"IsSelectedMonEgg",
+"00b508480188642048430749"
+],
+"080CA5A0": [
+"ReturnFromHallOfFamePC",
+"00b5044835f7ceff03490448"
+],
+"080CCDD0": [
+"CutMoveOpenDottedHoleDoor",
+"00b5d62292001f201f218cf7"
+],
+"080CCFBC": [
+"IncrementBirthIslandRockStepCount",
+"10b50b4c201ca1f7d1fa0004"
+],
+"080D07C8": [
+"HideCoinsWindow",
+"10b5074c207833f773fc2078"
+],
+"080D972C": [
+"ClearSaveData",
+"30b50024064d2968201c0af1"
+],
+"080D9750": [
+"Save_ResetSaveCounters",
+"034800210160034801800348"
+],
+"080E4634": [
+"TeachMoveRelearnerMove",
+"00b581b085f782f907480a21"
+],
+"080E5E70": [
+"SetEReaderTrainerGfxId",
+"00b5c820fff7f2ff01bc0047"
+],
+"080E7490": [
+"ValidateEReaderTrainer",
+"70b50b4a002010800a490868"
+],
+"080EB30C": [
+"BtlCtrl_DrawVoiceoverMessageFrame",
+"70b583b01a26072501240094"
+],
+"080EB524": [
+"BtlCtrl_RemoveVoiceoverMessageFrame",
+"70b5464640b483b000251a20"
+],
+"080EB658": [
+"NewGameInitPCItems",
+"70b50024aef722fe11490888"
+],
+"080EC500": [
+"Mailbox_ReturnToMailListAfterDeposit",
+"00b5044804490160044814f7"
+],
+"080F6790": [
+"ClearScheduledBgCopiesToVram",
+"00b5034800210422eff09efb"
+],
+"080F67B8": [
+"DoScheduledBgTilemapCopiesToVram",
+"10b5124c2078012804d10020"
+],
+"080F6C8C": [
+"FreeAllOverworldWindowBuffers",
+"00b50df71df901bc00470000"
+],
+"080F77B8": [
+"Menu_LoadStdPal",
+"00b50348e021142278f714fe"
+],
+"080F7858": [
+"DisplayYesNoMenuDefaultYes",
+"00b583b00748852189000091"
+],
+"080F7948": [
+"RemoveStartMenuWindow",
+"10b5054c2078ff2803d00cf7"
+],
+"080F79C8": [
+"SetDefaultFontsPointer",
+"00b502480bf726f901bc0047"
+],
+"080F8180": [
+"MapPreview_InitBgs",
+"00b505490020012209f766fa"
+],
+"080F9828": [
+"StartSendingKeysToRfu",
+"10b5074c2068002805d00648"
+],
+"080FA6BC": [
+"SendLeaveGroupNotice",
+"30b50c4c0c48251808202870"
+],
+"080FBA44": [
+"ClearRecvCommands",
+"00b581b0002000900349044a"
+],
+"080FBB20": [
+"CreateTask_RfuIdle",
+"10b5084c201c7bf793fd0006"
+],
+"080FBB4C": [
+"DestroyTask_RfuIdle",
+"00b507487bf77efd0006000e"
+],
+"080FEE44": [
+"ShowEasyChatScreen",
+"00b5044800880e2861d88000"
+],
+"0810B7FC": [
+"TrySetMapSaveWarpStatus",
+"00b5fff7b5fffff7cbfffff7"
+],
+"081273D8": [
+"ChooseMonToGiveMailFromMailbox",
+"00b583b00620009006480190"
+],
+"081274FC": [
+"ClearSelectedPartyOrder",
+"00b5034800210322bef0e8fc"
+],
+"0812781C": [
+"ChooseMonForMoveTutor",
+"00b583b0084800880e2813d8"
+],
+"08128370": [
+"ChooseMonForDaycare",
+"00b583b00849094808600f20"
+],
+"0812D5EC": [
+"SetFlavorTextFlagFromSpecialVars",
+"70b5124908880f281dd8114d"
+],
+"0812D650": [
+"UpdatePickStateFromSpecialVar8005",
+"10b5144908880f2821d81348"
+],
+"0813CC90": [
+"DynamicPlaceholderTextUtil_Reset",
+"00b505490022081c1c300260"
+],
+"08141DAC": [
+"UpdateLocationHistoryForRoamer",
+"074881780171c17841710178"
+],
+"081422FC": [
+"MainCB_FreeAllBuffersAndReturnToInitTitleScreen",
+"00b50f4900200870c1f6e2fd"
+],
+"081438A0": [
+"CreateEReaderTask",
+"10b50f48002133f7b9fd0006"
+],
+"08143D24": [
+"ClearMysteryGift",
+"00b581b00020009007480168"
+],
+"08143DBC": [
+"ClearSavedWonderNewsAndRelated",
+"00b500f06df801bc00470000"
+],
+"08143F38": [
+"ClearSavedWonderCardAndRelated",
+"00b500f09ff800f0b9f800f0"
+],
+"08149A18": [
+"IsPokemonJumpSpeciesInParty",
+"30b500256420291c41430a48"
+],
+"0814B504": [
+"ShowPokemonJumpRecords",
+"10b5064c201c00212bf786ff"
+],
+"081537C0": [
+"IsDodrioInParty",
+"70b500250a4e6420291c4143"
+],
+"0815C9F4": [
+"DigitObjUtil_Free",
+"30b5114a116800291ad04868"
+],
+"081DE634": [
+"DummyFunc",
+"70470000f0b557464e464546"
+],
+"081DE9EC": [
+"StopFlashTimer",
+"0b4b002119800b4a10680180"
+]
+}

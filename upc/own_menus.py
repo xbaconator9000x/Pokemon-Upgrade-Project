@@ -767,6 +767,106 @@ def relearner(o: Original, tree: Path, dry_run: bool = False) -> str:
     return "Move Relearner: the game's own screen"
 
 
+def name_box(o: Original, tree: Path, dry_run: bool = False) -> str | None:
+    """Who is speaking, in a plain window of its own above the message, where the hack (Unbound) has a routine for that."""
+    from . import native
+    sig, h, i = native.CALLNATIVE_SIGNATURES["speaker"], o.hack, -1
+    while (i := h.find(b"\x30\xb5", i + 1)) >= 0:
+        if not i & 1 and h[i + 4:i + 6] == b"\x91\xb0" and native.matches_signature(h, i, sig):
+            break
+    f = tree / "src/field_name_box.c"
+    if i < 0 or not f.exists():
+        return None
+    what = "name box"
+    t = f.read_text()
+    a = t.index("    u32 fontId = FONT_SMALL;\n")
+    b = t.index("    bool32 matchCall = IsMatchCallTaskActive();\n")
+    t = t[:a] + """    // UPC: the window the hack shows a speaker's name in
+    if (sNameboxWindowId != WINDOW_NONE)
+    {
+        DestroyNameboxFrame();
+        RedrawDialogueFrame();
+    }
+
+    struct WindowTemplate own = { .bg = 0, .tilemapLeft = 1, .tilemapTop = 11, .width = GetStringWidth(FONT_OWN, strbuf, 0) / 8 + 1, .height = 2, .paletteNum = 15, .baseBlock = 32 };
+    sNameboxWindowId = AddWindow(&own);
+    FillWindowPixelBuffer(sNameboxWindowId, PIXEL_FILL(1));
+    Free(strbuf);
+}
+
+""" + t[t.index("u32 GetNameboxWindowId(void)"):]
+    a, c = t.index("void DrawNamebox("), t.index("void SetSpeaker(")
+    t = t[:a] + """void DrawNamebox(u32 windowId, u32 tileNum, bool32 copyToVram)
+{
+    static const u8 colors[3] = { 1, 2, 3 };
+    u8 name[32];
+
+    LoadStdWindowGfx(windowId, 0x21D, BG_PLTT_ID(13));
+    DrawStdFrameWithCustomTileAndPalette(windowId, FALSE, 0x21D, 13);
+    StringExpandPlaceholders(name, gSpeakerName);
+    union TextColor saved = SaveTextColors();
+    AddTextPrinterParameterized3(windowId, FONT_OWN, 0, 0, colors, TEXT_SKIP_DRAW, name);
+    RestoreTextColors(saved);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
+}
+
+void ClearNamebox(u32 windowId, bool32 copyToVram)
+{
+    ClearStdWindowAndFrameToTransparent(windowId, copyToVram);
+}
+
+""" + t[c:]
+    t = re.sub(r"^static void WindowFunc_\w+Namebox\([^;{]*\);\n", "", t, flags=re.M)
+    t = _once(t, '#include "field_name_box.h"\n', '#include "field_name_box.h"\n#include "palette.h"\n#include "text_window.h"\n', what)
+    for x in ("static const u32 sNameBoxDefaultGfx[] = INCGFX_U32(\"graphics/text_window/name_box.png\", \".4bpp\");\n", "static const u32 sNameBoxPokenavGfx[] = INCGFX_U32(\"graphics/pokenav/name_box.png\", \".4bpp\");\n"):
+        t = _once(t, x, "", what)
+    a, c = t.index("u32 GetNameboxWidth(void)"), t.index("void DrawNamebox(")
+    t = t[:a] + "u32 GetNameboxWidth(void)\n{\n    return gWindows[sNameboxWindowId].window.width;\n}\n\n" + t[c:]
+    head = tree / "include/field_name_box.h"
+    k = _once(head.read_text(), "void FillNamebox(void);\n", "", what)
+    if not dry_run:
+        f.write_text(t)
+        head.write_text(k)
+    return "names of speakers: the game's own window"
+
+
+def emotes(o: Original, tree: Path, dry_run: bool = False) -> str | None:
+    """The marks over people's heads ("!", "?", "!!", X and the smile): FireRed's, with the hack's drawing, in the colours of the player."""
+    f, name = tree / "src/trainer_see.c", "sGfx_Emoticons"
+    if not f.exists() or name not in o.symbols:
+        return None
+    what, t = "marks over heads", f.read_text()
+    t, n = re.subn(rf"^(static const u16 {name}\[\] = )INCGFX_U16\([^\n]*\);", rf'\1INCBIN_U16("{FOLDER}/emoticons.bin");', t, count=1, flags=re.M)
+    if n != 1:
+        raise ValueError(f"{what}: the expansion's source is not what this expects")
+    for fn, effect, anim in (("ExclamationMarkIcon", "EXCLAMATION_MARK_ICON", 0), ("QuestionMarkIcon", "QUESTION_MARK_ICON", 4), ("DoubleExclMarkIcon", "DOUBLE_EXCL_MARK_ICON", 1),
+                             ("XIcon", "X_ICON", 2), ("SmileyFaceIcon", "SMILEY_FACE_ICON", 3)):
+        ask = "if (gFieldEffectArguments[7] < 0)\n    " if fn == "QuestionMarkIcon" else ""        # (else a follower's mood)
+        t = _once(t, f"u8 FldEff_{fn}(void)\n{{\n", f"u8 FldEff_{fn}(void)\n{{\n    {ask}return UpcMarkOverHead(FLDEFF_{effect}, {anim});\n\n", what)
+    t = _once(t, "u8 FldEff_ExclamationMarkIcon(void)\n{\n", """static u8 UpcMarkOverHead(u32 effect, u32 anim)
+{
+    u8 spriteId = CreateSpriteAtEndUnchecked(&sSpriteTemplate_Emoticons, 0, 0, 0x53);
+
+    if (spriteId != MAX_SPRITES)
+    {
+        SetIconSpriteData(&gSprites[spriteId], effect, anim);
+        gSprites[spriteId].oam.paletteNum = gSprites[gPlayerAvatar.spriteId].oam.paletteNum;
+    }
+    return 0;
+}
+
+u8 FldEff_ExclamationMarkIcon(void)
+{
+""", what)
+    if not dry_run:
+        a = o.follow(o.symbols[name][0])
+        (tree / FOLDER).mkdir(parents=True, exist_ok=True)
+        (tree / FOLDER / "emoticons.bin").write_bytes(o.hack[a:a + 0x780])
+        f.write_text(t)
+    return "marks over people's heads: the game's own"
+
+
 def item_words(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     from . import own_items
     said = [s for s in (own_items.words(o, tree, dry_run), own_items.easy_chat(o, tree, dry_run)) if s]
@@ -784,7 +884,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures, item_words) + ((summary, pokedex, map_sign, region_map, relearner, main_menu) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures, item_words, name_box, emotes) + ((summary, pokedex, map_sign, region_map, relearner, main_menu) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)

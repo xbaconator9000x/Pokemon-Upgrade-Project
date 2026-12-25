@@ -118,14 +118,15 @@ def memory(raw: bytes, shape: dict) -> tuple[bytearray, bool]:
     for rows, tucked in ((shape["sectors"], shape["tucked"]), (FIRERED, [])):
         slots = []
         for slot in (0, 1):
-            secs, counter = {}, -1
+            secs, counter, marks = {}, -1, set()
             for i in range(NSECT):
                 o = (slot * NSECT + i) * SECTOR
                 sid, chk, sig, cnt = struct.unpack_from("<HHII", raw, o + 0xFF4)
-                if sig == SIG and sid < NSECT and checksum(raw[o:o + rows[sid][1]]) == chk:
+                marks.add(sig)                             # some hacks have a mark of their own instead of FireRed's
+                if sid < NSECT and checksum(raw[o:o + rows[sid][1]]) == chk:
                     secs[sid] = o
                     counter = max(counter, cnt)
-            if len(secs) == NSECT:
+            if len(secs) == NSECT and len(marks) == 1:
                 slots.append((counter, secs))
         if slots:
             _, secs = max(slots, key=lambda s: s[0])
@@ -149,7 +150,7 @@ def read_hof(raw: bytes) -> bytes | None:
         if o + SECTOR > len(raw):
             return None
         i, chk, sig, _cnt = struct.unpack_from("<HHII", raw, o + 0xFF4)
-        if sig != SIG or i != sid or checksum(raw[o:o + DATA]) != chk:
+        if sig in (0, 0xFFFFFFFF) or i != sid or chk not in (checksum(raw[o:o + DATA]), checksum(raw[o:o + 0xFF0])):
             return None
         parts.append(raw[o:o + DATA])
     return b"".join(parts)

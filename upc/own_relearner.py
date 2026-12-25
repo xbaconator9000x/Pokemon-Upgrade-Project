@@ -95,6 +95,7 @@ def convert(src: str) -> str:
     t = _swap(t, "listMenuItems[25]", "listMenuItems[MAX_RELEARNER_MOVES + 1]", 1)
     t = _swap(t, "learnableMoves[25]", "learnableMoves[MAX_RELEARNER_MOVES + 1]", 1)
     t = _swap(t, "listMenuStrbufs[25][13]", "listMenuStrbufs[MAX_RELEARNER_MOVES + 1][MOVE_NAME_LENGTH + 8]", 1)
+    t = _swap(t, "u8 bg1TilemapBuffer[BG_SCREEN_SIZE];", "ALIGNED(4) u8 bg1TilemapBuffer[BG_SCREEN_SIZE];", 1)     # it stood at an even place by chance
     t = _swap(t, "i < 20;", "i < (int)ARRAY_COUNT(sMoveRelearner->learnableMoves);", 1)
     t = _swap(t, "u8 nickname[11];", "u8 nickname[POKEMON_NAME_BUFFER_SIZE];", 1)
     t = re.sub(r"GetMoveRelearnerMoves\(&gPlayerParty\[(.*?)\], ", r"UpcRelearnerMoves(&gParties[B_TRAINER_PLAYER][\1].box, ", t)

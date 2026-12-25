@@ -757,6 +757,12 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
                 i += 1
             i += 1
             continue
+        if c["name"] == "callnative" and (name := native.firered_routine(rom, c["args"].get("func", 0))):
+            res.count("callnative_firereds_own")
+            helper = name.startswith("Upc")
+            out.append(f"\tspecial {name}" if helper else f"\tcallnative {name}")
+            i += 1
+            continue
         if c["name"] == "callnative" and (own := relink.entry(c["args"].get("func", 0))):
             res.count("callnative_relinked")   # the routine itself comes along (upc/relink.py)
             cross = relink.with_numbers(own, ctx.hint.crossing.get(c["offset"], ())) if ctx and hasattr(ctx, "hint") else own

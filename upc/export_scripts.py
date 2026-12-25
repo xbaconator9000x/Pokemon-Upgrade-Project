@@ -847,6 +847,7 @@ HELPER_HEAD = """// Written by upc: small helpers the translated scripts call in
 #include "constants/items.h"
 #include "follower_npc.h"
 #include "event_object_movement.h"
+#include "field_player_avatar.h"
 #include "m4a.h"
 #include "pokemon.h"
 #include "rtc.h"
@@ -920,6 +921,20 @@ void UpcChooseItem(void)
         gSpecialVar_ItemId = ITEM_NONE;
         ScriptContext_Enable();
     }
+}
+""",
+    "UpcPlayerTransition": """
+// FireRed's DoPlayerAvatarTransition, for scripts that wrote the kind of movement into gPlayerAvatar themselves
+void UpcPlayerTransition(void)
+{
+    SetPlayerAvatarTransitionFlags(0);
+}
+""",
+    "UpcPlayerOnFoot": """
+// FireRed's PlayerAvatarTransition_Normal: the player's sprite is looked up again
+void UpcPlayerOnFoot(void)
+{
+    ObjectEventSetGraphicsId(&gObjectEvents[gPlayerAvatar.objectEventId], GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_NORMAL));
 }
 """,
     "UpcSetSavedPos": """

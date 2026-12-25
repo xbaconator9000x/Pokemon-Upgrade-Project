@@ -15,7 +15,7 @@ from . import raids
 _SPECIAL = {0x020370B8 + 2 * i: "gSpecialVar_" + n for i, n in enumerate(
     ["0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009", "0x800A", "0x800B", "Result", "LastTalked", "Facing"])}
 # address, size, symbol: byte for byte the same structure
-_SAME = ((0x020204B4, 32 * 12, "gWindows"), (0x02036E28, 1, "gGlobalFieldTintMode"), (0x02021CD0, 0x20, "gStringVar1"), (0x02021CF0, 0x14, "gStringVar2"),
+_SAME = ((0x02037078, 8, "gPlayerAvatar"), (0x020204B4, 32 * 12, "gWindows"), (0x02036E28, 1, "gGlobalFieldTintMode"), (0x02021CD0, 0x20, "gStringVar1"), (0x02021CF0, 0x14, "gStringVar2"),
          (0x02021D04, 0x14, "gStringVar3"), (0x02021D18, 1000, "gStringVar4"))
 _PARTY, _MON = 0x02024284, 100
 # address, size, offset in gUpcFrRam, which UpcRefreshRam fills with what FireRed keeps there

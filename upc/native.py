@@ -7,6 +7,9 @@ for the form of a signature), so a hack with different code at the same address 
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from . import battle_scripts, script_code
 
 # specials in the hack's own table that a small C helper can stand in for (export_scripts.HELPERS)
@@ -159,6 +162,18 @@ CALLNATIVE_SIGNATURES: dict[str, tuple] = {
 
 CALLNATIVE_HELPERS = {"facility_bp": "UpcFacilityBpAmount", "facility_style": "UpcFacilitySetStyle", "save_pos": "UpcSetSavedPos", "box_name": "UpcBufferBoxName", "game_stat": "UpcGetGameStat",
                       "enemy_best_stat": "UpcEnemyBestStat"}
+
+
+_ROUTINES: dict[str, list[str]] = {}
+
+
+def firered_routine(rom, addr: int) -> str | None:
+    """The port's routine of the same name, when a script calls straight into FireRed's own code and the hack left that code alone."""
+    if not _ROUTINES:
+        _ROUTINES.update(json.loads((Path(__file__).parent / "data/firered_routines.json").read_text()))
+    name, code = _ROUTINES.get(f"{addr & ~1:08X}", (None, ""))
+    o = addr & 0x1FFFFFE
+    return name if name and getattr(rom, "data", b"")[o:o + 12].hex() == code else None
 
 
 def callnative_kind(rom, addr: int) -> str | None:
