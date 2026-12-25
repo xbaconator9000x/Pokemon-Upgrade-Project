@@ -83,3 +83,21 @@ def apply(o, tree: Path, dry_run: bool = False) -> str | None:
     if not dry_run:
         f.write_text(u)
     return "the bag's menu for an item: FireRed's column with the hack's words"
+
+
+def team_message(o, tree: Path, dry_run: bool = False) -> str | None:
+    """The team screen's message has FireRed's plain frame, whichever frame the player picked for the other windows; the expansion gives it that one too."""
+    f = Path(tree) / "src/party_menu.c"
+    if not f.exists() or "UPC: the plain frame" in (t := f.read_text()):
+        return None
+    load = "    LoadPalette(gStandardMenuPalette, BG_PLTT_ID(15), PLTT_SIZE_4BPP);\n}\n"
+    fade = "        LoadUserWindowBorderGfx_(0, 0x58, BG_PLTT_ID(13));\n"
+    draw = "        DrawStdFrameWithCustomTileAndPalette(*windowPtr, FALSE, 0x4F, 13);\n"
+    if any(x not in t for x in (load, fade, draw)):
+        return None
+    t = t.replace(load, load[:-2] + "    if (IS_FRLG)\n        LoadStdWindowGfx(0, 0x58, BG_PLTT_ID(15)); // UPC: the plain frame, for the message\n}\n", 1)
+    t = t.replace(fade, "        if (IS_FRLG)\n            LoadStdWindowGfx(0, 0x58, BG_PLTT_ID(15));\n        else\n    " + fade, 1)
+    t = t.replace(draw, "        DrawStdFrameWithCustomTileAndPalette(*windowPtr, FALSE, IS_FRLG ? 0x58 : 0x4F, IS_FRLG ? 15 : 13);\n", 1)
+    if not dry_run:
+        f.write_text(t)
+    return "the team screen's message in the plain frame"

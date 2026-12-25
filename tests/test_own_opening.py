@@ -207,3 +207,11 @@ def test_which_variables_dress_the_player():
     ash = outfit_vars(R(data=bytes(5) + lits(*range(0x4054, 0x405A)) + bytes(8)))
     assert ash["FIELD_MOVE"] == ash["VSSEEKER"] == 0x4057 and ash["OTHER"] == 0x4059
     assert outfit_vars(R(data=bytes(64))) is None
+
+
+@real
+def test_team_message_frame(tmp_path):
+    from upc import own_bag_menu
+    t = _tree(tmp_path, "src/party_menu.c")
+    assert own_bag_menu.team_message(None, t) and own_bag_menu.team_message(None, t) is None
+    assert (t / "src/party_menu.c").read_text().count("LoadStdWindowGfx(0, 0x58, BG_PLTT_ID(15))") == 2
