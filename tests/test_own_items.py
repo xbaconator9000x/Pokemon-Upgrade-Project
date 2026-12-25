@@ -1,0 +1,42 @@
+"""The words for finding an item, the PC's first items and the house trades, read from the retail game and hacks when they are on this machine."""
+import struct
+from pathlib import Path
+
+import pytest
+
+from upc import own_items as I
+
+ROM = Path("/home/claude/rom")
+ORDER = """enum InGameTradeID
+{
+    INGAME_TRADE_SEEDOT,
+    INGAME_TRADE_MEOWTH,
+    // FRLG
+    INGAME_TRADE_MR_MIME,
+    INGAME_TRADE_JYNX,
+};
+"""
+
+
+def test_fireds_trades_come_first(tmp_path):
+    f = tmp_path / "include/constants/trade.h"
+    f.parent.mkdir(parents=True)
+    f.write_text(ORDER)
+    assert I.trade_order(tmp_path)
+    t = f.read_text()
+    assert t.index("MR_MIME") < t.index("JYNX") < t.index("SEEDOT") < t.index("MEOWTH")
+    assert not I.trade_order(tmp_path)
+
+
+@pytest.mark.skipif(not (ROM / "fr10.gba").exists(), reason="needs the ROMs")
+def test_words_of_a_find(tmp_path):
+    from tests.test_own_opening import _o
+    o = _o("fr10")
+    assert I._said(o, "Text_PutItemAway") == "{PLAYER} put the {STR_VAR_2}\\nin the {STR_VAR_3}."
+    (tmp_path / "data/text").mkdir(parents=True)
+    (tmp_path / "src/data").mkdir(parents=True)
+    (tmp_path / "data/text/obtain_item.inc").write_text('gText_PutItemInPocket::\n\t.string "{PLAYER} put away the {STR_VAR_2}\\n"\n\t.string "in the {STR_VAR_3} POCKET.$"\n')
+    (tmp_path / "src/data/script_menu.h").write_text('    [STDSTRING_ITEMS] = COMPOUND_STRING("ITEMS"),\n')
+    assert I.words(o, tmp_path)
+    assert '"{PLAYER} put the {STR_VAR_2}\\nin the {STR_VAR_3}.$"' in (tmp_path / "data/text/obtain_item.inc").read_text()
+    assert "ITEMS POCKET" in (tmp_path / "src/data/script_menu.h").read_text()

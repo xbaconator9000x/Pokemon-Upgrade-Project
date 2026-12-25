@@ -45,7 +45,7 @@ def analyse(hack: bytes, base: bytes, map_text: str) -> dict:
             b, h = int.from_bytes(base[p:p + 4], "little"), int.from_bytes(hack[p:p + 4], "little")
             if b == h:
                 continue
-            if b == 3000 and 0 < h <= 999999:
+            if b == 3000 and 0 <= h <= 999999:
                 out["starting_money"] = h
             elif codediff.ROM_BASE <= h < codediff.ROM_BASE + len(hack):
                 s = hack[h - codediff.ROM_BASE:][:12]

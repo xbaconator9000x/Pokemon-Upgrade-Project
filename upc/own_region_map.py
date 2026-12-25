@@ -240,6 +240,9 @@ static void DisplayCurrentMapName(void)
     # names the expansion has under another name
     t = t.replace("        SetUsedFlyQuestLogEvent(sOwnFlyDestinations[idx]);\n", "        QL_USED_FLY(sOwnSectionsBack[idx]);\n")
     t = re.sub(r"\bSE_(BAG_CURSOR|CARD_FLIP|CARD_FLIPPING|CARD_OPEN)\b", r"SE_RG_\1", t).replace("FLAG_SYS_CAN_LINK_WITH_RS", "FLAG_IS_CHAMPION")
+    if d["plain_frame"]:
+        t = _swap(t, "        LoadPalette(sRegionMap_Pal, 0, sizeof(sRegionMap_Pal));\n        TintMapEdgesPalette();\n", "        LoadPalette(sRegionMap_Pal, 0, sizeof(sRegionMap_Pal));\n")
+        t = _drop(t, "TintMapEdgesPalette") if t.count("TintMapEdgesPalette") < 3 else t
     # pictures
     t = re.sub(r"LZ77UnCompWram\((sDungeonMapPreview->mapPreviewInfo->\w+), ", r"DecompressDataWithHeaderWram(\1, ", t)
     t = t.replace("GetDungeonMapPreviewScreenInfo(", "UpcMapPreviewInfo(")
@@ -294,6 +297,8 @@ def read(o, tree: Path) -> dict:
     d["last_kanto"] = hack[a] if hack[a + 1] == 0x28 else 142
     a = _rom(o, "HandleRegionMapInput") + 0x38
     d["lowest"] = hack[a] if hack[a + 1] == 0x28 else H - 2
+    a = _rom(o, "LoadRegionMapGfx") + 0x6A
+    d["plain_frame"] = hack[a:a + 4] == bytes.fromhex("c046c046")        # the call that tints the frame round the map, taken out
     a, b = _rom(o, "GetMapsecType"), _rom(o, "GetDungeonMapsecType")
     a0 = a
     if hack[a:a + 2] != o.base[a:a + 2] or hack[a + 2:a + 4] != o.base[a + 2:a + 4]:

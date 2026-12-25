@@ -399,8 +399,8 @@ def export_items(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
             continue
         seen.add(name)
         body = text[a:b]
-        was = bit.get(species_names.before("items", it["id"]))
-        if not (was and was["price"] == it["price"]):
+        # always the ROM's: the expansion's own prices are of a later generation
+        if True:
             body = _set(body, "price", str(it["price"]), rep, "items", name, it["price"], env, dry_run)
         out.append(text[pos:a] + body)
         pos = b

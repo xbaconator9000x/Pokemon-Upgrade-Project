@@ -753,6 +753,12 @@ def cave_pictures(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     return own_region_map.previews(o, tree, dry_run) or said
 
 
+def item_words(o: Original, tree: Path, dry_run: bool = False) -> str | None:
+    from . import own_items
+    said = [s for s in (own_items.words(o, tree, dry_run), own_items.easy_chat(o, tree, dry_run)) if s]
+    return "; ".join(said) or None
+
+
 def wanted(look: str) -> bool:
     """The game's own screens, unless only its `words` or the `expansion`'s everything was asked for."""
     return look not in ("words", "expansion")
@@ -764,7 +770,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures) + ((summary, pokedex, map_sign, region_map, main_menu) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures, item_words) + ((summary, pokedex, map_sign, region_map, main_menu) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)

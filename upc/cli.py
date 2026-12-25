@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import struct
 import sys
 from pathlib import Path
 
@@ -413,6 +414,13 @@ def cmd_resolve(a: argparse.Namespace) -> int:
             print(f"new game: {q_}")
     except (ValueError, OSError) as e:
         print(f"new game: choosing your character left out: {e}")
+    if dressed.usable():
+        from . import own_items
+        try:
+            for said in own_items.apply(dressed, Rom(hack), Path(a.tree), a.dry_run):
+                print(f"game data: {said}")
+        except (ValueError, OSError, struct.error) as e:
+            print(f"game data: trades and starting items left as FireRed's: {e}")
     if look != "expansion":
         from . import own_dns
         try:
