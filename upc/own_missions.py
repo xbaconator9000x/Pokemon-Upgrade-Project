@@ -89,6 +89,7 @@ def apply(o, tree: Path, dry_run: bool = False) -> bool:
     place = lambda s: places.get(s) or "Borrius"
     flags, vars_, pics = set(), set(), {}
     lists = missions = ""
+    longest = COUNT
 
     def picture(i: int) -> int:
         return pics.setdefault(i, len(pics))
@@ -136,6 +137,7 @@ def apply(o, tree: Path, dry_run: bool = False) -> bool:
                 rows += (f"    {{ {name}, {text(about)}, COMPOUND_STRING(\"{_esc(place(s))}\"), {key}, {what}, {how}, {look}, WORD_{_found_word(n, bool(item), bool(mon))} }},\n")
                 e += 16
                 count += 1
+            longest = max(longest, count)
             entries = f"sThings{n}"
             lists += f"static const struct Thing {entries}[] =\n{{\n{rows}}};\n\n"
         pic_rows = ", ".join(str(picture(i)) for i in gfxs)
@@ -156,9 +158,7 @@ def apply(o, tree: Path, dry_run: bool = False) -> bool:
     src = re.sub(r"@I:(\d+)@", lambda m: const("items", int(m[1])) or "ITEM_NONE", src)
     src = re.sub(r"@S:(\d+)@", lambda m: T["mapsec"].get(m[1]) or "MAPSEC_NONE", src)
     got = _pictures(rom, set(pics))
-    std = o.follow(o.symbols["gStandardMenuPalette"][0])
-    std -= 0x08000000 if std >= 0x08000000 else 0
-    files, arts, rows = {"bg.4bpp.lz": _lz(d, g["tiles"]), "bg.bin.lz": _lz(d, g["map"]), "bg.gbapal": d[g["pal"]:g["pal"] + 32], "text.gbapal": d[std:std + 32]}, "", ""
+    files, arts, rows = {"bg.4bpp.lz": _lz(d, g["tiles"]), "bg.bin.lz": _lz(d, g["map"]), "bg.gbapal": d[g["pal"]:g["pal"] + 32], "text.gbapal": d[0x1FB4154:0x1FB4174]}, "", ""
     for i, k in sorted(pics.items(), key=lambda x: x[1]):
         if i not in got:
             rows += "    { NULL, NULL, 0 },\n"
@@ -168,7 +168,7 @@ def apply(o, tree: Path, dry_run: bool = False) -> bool:
         arts += f'static const u32 sPerson{i}_Gfx[] = INCBIN_U32("{FOLDER}/p{i}.4bpp");\nstatic const u16 sPerson{i}_Pal[] = INCBIN_U16("{FOLDER}/p{i}.gbapal");\n'
         rows += f"    {{ sPerson{i}_Gfx, sPerson{i}_Pal, SIZE_{w}x{h} }},\n"
     order = d[g["order"]:g["order"] + COUNT]
-    for k, v in (("ART", arts), ("PEOPLE", rows), ("LISTS", lists), ("MISSIONS", missions), ("ORDER", ", ".join(map(str, order))), ("DIR", FOLDER),
+    for k, v in (("ART", arts), ("PEOPLE", rows), ("LISTS", lists), ("MISSIONS", missions), ("ORDER", ", ".join(map(str, order))), ("DIR", FOLDER), ("LINES", str(longest)),
                  ("IDS", " ".join(f"{x:#x}" for x in sorted(flags | vars_)))):
         src = src.replace(f"@{k}@", v)
     if not dry_run:

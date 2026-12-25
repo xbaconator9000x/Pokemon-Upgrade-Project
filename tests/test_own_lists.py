@@ -51,3 +51,11 @@ def test_quest_picture_limits():
     # the arrays of the START bar must hold every entry it can have
     src = (Path(own_start_menu.__file__).parent / "start_menu_bar.c.txt").read_text()
     assert int(src.split("#define MAX_SHOWN")[1].split()[0]) >= 10
+
+
+def test_pseudo_maps_do_not_share_a_number():
+    from upc import export_item_scripts, export_step_scripts, relink
+    owners = [m.OWNER for m in (export_item_scripts, export_step_scripts, export_newgame_script, relink)]
+    assert len(set(owners)) == 4
+    p = export_newgame_script.pseudo_map(4)
+    assert f"{p['group']}.{p['num']}" == export_newgame_script.OWNER

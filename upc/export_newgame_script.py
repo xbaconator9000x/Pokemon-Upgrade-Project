@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .rom import Rom
 
-OWNER = "255.253"
+OWNER = "255.252"
 FUNCTION, SCRIPT, RUN = (0x54A60, 0x54B70), 0x1A6481, 0x08069B48        # NewGameInitData; EventScript_ResetAllMapFlags; RunScriptImmediately
 LABEL = "EventScript_ResetAllMapFlagsFrlg"
 
@@ -39,7 +39,7 @@ def read(rom: Rom) -> int | None:
 
 
 def pseudo_map(at: int) -> dict:
-    return {"group": 255, "num": 253, "scripts_offset": None, "events": {"objects": [], "coords": [], "warps": [],
+    return {"group": 255, "num": 252, "scripts_offset": None, "events": {"objects": [], "coords": [], "warps": [],
             "bgs": [{"kind": 0, "x": 0, "y": 0, "elevation": 0, "script_offset": at}]}}
 
 

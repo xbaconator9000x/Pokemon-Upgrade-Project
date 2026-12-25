@@ -135,7 +135,7 @@ def _bad_tree(operand: str) -> bool:
         return False
 
 
-NEW_GAME_OWNER = "255.253"   # what a new game runs first (export_newgame_script)
+NEW_GAME_OWNER = "255.252"   # what a new game runs first (export_newgame_script)
 STEP_OWNER = "255.254"   # walking scripts (export_step_scripts)
 ROUTINE_OWNER = "255.253"   # scripts one of the hack's own routines starts (relink)
 ITEM_OWNER = "255.255"   # scripts run by items, not by a map (export_item_scripts)

@@ -1077,6 +1077,23 @@ class Linker:
                 return True
         return False
 
+    def run_on(self, o: int, size: int, most: int = 0x2000) -> int:
+        """A table's end is taken from the next place something points at, and four bytes of a picture can look like a pointer into its middle. When the
+        rows before that place hold pointers in the same column and so do the rows after it, it goes on (with one row more for what ends it)."""
+        end = o + size
+        rom_ptr = lambda p: p + 4 <= len(self.d) and self.d[p + 3] in (8, 9) and 0x100000 < self._u32(p) - ROM < len(self.d)
+        for s in (8, 12, 16, 20, 24):
+            if size < 7 * s:
+                break
+            cols = [c for c in range(0, s, 4) if all(rom_ptr(end + c - s * k) for k in range(-1, 7) if end + c - s * k >= o)]
+            if not cols or len(cols) == s // 4:
+                continue
+            q = end
+            while all(rom_ptr(q + c) for c in cols) and q - o < most:
+                q += s
+            return min(q + s - o, most) if q - o < most else size
+        return size
+
     def data(self, o: int, need: list) -> dict:
         size, packed = self.text_size(o), 0
         text = bool(size)
@@ -1088,6 +1105,8 @@ class Linker:
             size = max(self.known.get(o, packed or size), self.reach.get(o, 0))
             if size > MAX_DATA and o not in self.known:
                 raise Refused(f"uses a table of unknown size at {ROM + o:#x}")
+            if not packed and o not in self.known:
+                size = self.run_on(o, size)
         syms: dict[int, str] = {}
         if not text and o not in self.known:
             # a packed picture has no addresses in it, but now and then four of its bytes look like one (Unbound's 09FC4330)

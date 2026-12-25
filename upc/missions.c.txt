@@ -40,6 +40,7 @@
 #define SHOWN 4
 #define PINS 4
 #define NAME_SIZE 48
+#define LINES @LINES@            // the longest list there is
 #define TAG_PERSON 0x5300
 #define TAG_ITEM   0x5301
 #define TAG_ARROW  110
@@ -119,8 +120,8 @@ struct Log
     u16 row;
     u16 keptScroll;
     u16 keptRow;
-    struct ListMenuItem items[@COUNT@ + 1];
-    u8 names[@COUNT@ + 1][NAME_SIZE];
+    struct ListMenuItem items[LINES + 1];
+    u8 names[LINES + 1][NAME_SIZE];
     u16 tilemap[BG_SCREEN_SIZE / 2];
 };
 
