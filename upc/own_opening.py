@@ -102,6 +102,26 @@ def art(o, tree: Path, dry_run: bool = False) -> list[str]:
     return said
 
 
+def logo_sprite_palette(o, tree: Path, dry_run: bool = False) -> str | None:
+    """FireRed colours the maker's logo and the word PRESENTS from one palette, named in two places. A hack can point only one of them elsewhere (Unbound)."""
+    f = Path(tree) / "src/intro_frlg.c"
+    at = [int.from_bytes(o.hack[a:a + 4], "little") - 0x08000000 for a in (0xEC984, 0x40BBF8)]
+    if not f.exists() or any(o.base[a:a + 4] != (0x0840270C).to_bytes(4, "little") for a in (0xEC984, 0x40BBF8)) or any(not 0 < p < len(o.hack) - 32 for p in at):
+        return None
+    pals = [o.hack[p:p + 32] for p in at]
+    t, row = f.read_text(), "    {sGameFreakLogo_Pal, PALTAG_GF},"
+    if pals[0] == pals[1] or t.count(row) != 1 or any(b & 0x80 for b in pals[1][1::2]):
+        return None
+    m = re.search(r"^static const u16 (?:ALIGNED\(4\) )?sGameFreakLogo_Pal\[\][^\n]*\n", t, re.M)
+    if not m:
+        return None
+    if not dry_run:
+        (Path(tree) / FOLDER).mkdir(parents=True, exist_ok=True)
+        (Path(tree) / FOLDER / "logo_sprites.bin").write_bytes(pals[1])
+        f.write_text(t[:m.end()] + f'static const u16 ALIGNED(4) sUpcLogoSprites_Pal[] = INCBIN_U16("{FOLDER}/logo_sprites.bin");\n' + t[m.end():].replace(row, "    {sUpcLogoSprites_Pal, PALTAG_GF},"))
+    return "the maker's sprites in colours of their own"
+
+
 def _species(o, tree: Path, number: int) -> str | None:
     """The expansion's constant for a species the hack names by number; None for an empty one."""
     from .species_names import hack_names, norm, tree_species
@@ -243,7 +263,7 @@ def words(o, tree: Path, dry_run: bool = False) -> list[str]:
 def apply(o, tree: Path, dry_run: bool = False) -> list[str]:
     """All of it, and no engine makers' picture between the splash and the film: they are named in the credits instead."""
     from . import own_credits, own_title
-    said = art(o, tree, dry_run) + code(o, tree, dry_run) + [x for x in (own_title.apply(o, tree, dry_run),) if x] + words(o, tree, dry_run) + [x for x in (intro_mon(o, tree, dry_run), naming(o, tree, dry_run)) if x]
+    said = art(o, tree, dry_run) + code(o, tree, dry_run) + [x for x in (own_title.apply(o, tree, dry_run),) if x] + words(o, tree, dry_run) + [x for x in (logo_sprite_palette(o, tree, dry_run), intro_mon(o, tree, dry_run), naming(o, tree, dry_run)) if x]
     f = Path(tree) / "include/config/general.h"
     if f.exists() and own_credits.engine(tree, dry_run):
         t = f.read_text()

@@ -223,3 +223,11 @@ def test_menu_with_nothing_saved():
     assert own_main_menu.options(_o("jj_official_v12"), src) == src
     out = own_main_menu.options(_o("jj_qol_v12_patcher"), src)
     assert 'sText_Options[] = _("OPTIONS")' in out and out.count("PrintOptions(MAIN_MENU_WINDOW_") == 2 and "CB2_InitOptionMenu" in out
+
+
+@real
+def test_logo_sprites_have_their_own_colours(tmp_path):
+    t = _tree(tmp_path, "src/intro_frlg.c")
+    assert own_opening.logo_sprite_palette(_o("rocket"), t) is None
+    assert own_opening.logo_sprite_palette(_o("unbound"), t) and own_opening.logo_sprite_palette(_o("unbound"), t) is None
+    assert (t / "graphics/upc_own/opening/logo_sprites.bin").read_bytes()[8:14].hex() == "ea0019069f5f"
