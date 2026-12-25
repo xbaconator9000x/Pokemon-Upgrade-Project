@@ -66,3 +66,6 @@ read from the vanilla pokeemerald headers and the new one from the expansion in 
 1 byte step counter, which the expansion widens to 4) is walked by sizes read from the headers, and maps keep their Emerald
 group and number. Species, items and moves are renumbered by name (Emerald's Treecko is 277, the expansion's 252).
 Not carried: Hall of Fame, secret base decorations that moved, and anything an Emerald hack stored outside Emerald's arrays.
+
+The game rebuilds the map a save stands on by the number of its layout before it warps. A converted save without that number (made before
+26 December 2026) could write over the game's memory on Continue, after which saving failed in some ports. Convert such saves again.

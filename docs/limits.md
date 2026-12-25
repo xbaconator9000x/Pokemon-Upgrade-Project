@@ -100,19 +100,22 @@ These work on `upc export` and `upc port`. Each kept species costs about 9 to 10
 
 ## Machine code inside a hack
 
-Some hacks run their own machine code from scripts (`callnative`), for example Unbound's opening, its message boxes and many other scenes. The port does not carry that code, so the call would point at nothing in the new ROM. The tool turns each such call into a `nop`, drops the `waitstate` that followed it, and counts it in the script report. If the hack's start map depends on such calls, the new game starts where the base game does instead of in the hack's custom intro. Scenes that rely on this code will run without their effects and need to be rebuilt as ordinary scripts.
+Hacks run machine code of their own from scripts (`callnative`, and `special` in slots FireRed leaves empty). `upc/relink.py` takes such a
+routine apart and carries it with everything it calls, its pictures and its texts (`docs/relinker.md`). What it cannot carry as it is, because
+the expansion keeps a Pokemon's bytes or the save in another way, is written out in C in `upc/own_routines.py`, for exactly the routine that
+was read. Since 26 December 2026 no `callnative` of Unbound, Radical Red or Odyssey is dropped any more. That brought in, among others:
 
-In Unbound, 462 different native routines are called about 3,800 times. One of them (about half of all calls) shows the speaker's name box and is now translated (see below). The rest need a look one by one. The ones that matter most are those followed by a test of the script result, because the native code decided which way the script went and the port now always takes the same branch.
+- Unbound: the notices when a mission begins, moves on or is done; the stone tile puzzle; the Safari game; Cloud Burst; the Stat Scanner; the
+  lists of banned Pokemon; the strong wild Pokemon of a place with their moves; Egg moves and hidden abilities of gift Eggs.
+- Radical Red: the EV and IV screen, the Ability Patch, the teams lent for some battles, the item that opens the Fly map.
+- Odyssey: the EV and IV screen and the EV editor. Jessie & James: the tile puzzle in the ruins.
 
-A native routine that only sets the script result to a fixed number is translated into `setvar VAR_RESULT, N` (found by reading the Thumb code). In Unbound that covers 48 calls. A few routines only ask something the expansion can answer itself, and those become the matching script commands (matched instruction for instruction): is a species caught, does the party have Pokerus, and does the party have two usable Pokemon for a double battle. In Unbound that covers 29 calls. The caught check is only translated when the species number before it has a match (all 14 do, now that scripts follow the hack's own species numbering, matched by name). Everything else stays a no-op until it is looked at by hand.
+They were each opened and compared with the original for the first screens. Nobody has played the games in them to the end.
+Two dropped calls are left: one in Ghost Grey that only disturbs the random numbers, one in Jessie & James that points at nothing.
+Some whole specials of Unbound's Battle Frontier (multi battles, Battle Circus, Ring Challenge: 107, 109, 114, 231, 233) are still not carried.
 
-Each export writes `native_calls_export.json`: every native routine the scripts call, with how many calls and how many of them feed a branch, biggest first. To settle one by hand, pass `--native-results FILE` with a JSON object of address to the number the routine should leave in `VAR_RESULT` (for example `{"0x09EC7B69": 0}`). Those calls become `setvar VAR_RESULT, N` and the script goes the way you chose.
-
-Worked example, Unbound: `0x09EC7B69` (62 calls) turned out to be the check behind the daily gift givers, such as the Cerulean Cave scientist and the Celadon Raid Den lady. The scripts give the gift when it leaves 0 and tell the player to come back later for anything else, so `docs/examples/unbound_native_results.json` sets it to 0. In the port each of those NPCs will give their gift once, because the hack's real-time clock code that resets the daily flag is not carried. The routines that pick the gift item are translated as well (see below). `0x09ECAB6D`, which an earlier version of this page called a yes/no menu, is in fact the two usable Pokemon check for double battles and is translated as such.
-
-`0x09EC7B1D` (5 calls) is Unbound's birthday check (Mom and the birthday survey in the Viridian school). It leaves 1 on the player's birthday and 0xFFFF when it has no usable date, which is the case in the port, so the example sets 65535.
-
-No other branch routine in Unbound returns a fixed answer. The rest read the party, bag, flags, clock or the hack's own menus, so a single number would force one branch whatever the player has done. Apart from those below, they stay as no-ops until each is translated or rebuilt.
+Each export writes `native_calls_export.json`: every native routine the scripts call, with how many calls and how many of them feed a branch.
+To settle one by hand, pass `--native-results FILE` with a JSON object of address to the number the routine should leave in `VAR_RESULT`.
 
 ### Routines replaced by reading their code (December 2026)
 
@@ -124,16 +127,7 @@ All are matched instruction for instruction (`upc/native.py`), so different code
 - **Money commands.** `addmoney`, `removemoney`, `checkmoney` and `showmoneybox` end in an "ignore" byte, and FireRed's `scrcmd.c` skips the whole command when it is non-zero. Unbound has 15 with a non-zero byte; the port now writes them as comments, because they do nothing.
 - **Unbound's specials.** It fills slots FireRed leaves empty. Replaced by small C helpers: 62 (add to a variable, capped), 65 (divide, returning the remainder), 173 (time of day), 217 (hour), 218 (day of week) and 43 (A or B held). The clock ones use the expansion's clock. `GetPlayerXY` (143) becomes `getplayerxy`.
 
-### Script issues left in Unbound (236, December 2026)
-
-The count went up from 76 before it came down: the translator used to name specials from FireRed 1.0's list, which
-called 140 of Unbound's real routines `NullFieldSpecial` and exported them as silent no-ops. Specials are now named
-from the ROM's own table, so those show up as issues until they are translated.
-
-| Count | What | Why it is left |
-| --- | --- | --- |
-| about 30 | Battle facility specials still open (85, 87, 103, 109, 113, 277 to 284, 300) | Multi battles, Metronome rooms, Frontier Brain details. |
-| about 90 | Other Unbound specials, 1 to 6 uses each | Not read yet. |
+### Specials of Unbound translated by reading them
 
 Translated so far, by matching the routine's code: 37 (a menu whose options the script sets, becomes `dynmultipush` and
 `dynmultistack`; 396 calls), 154 (stop sound effects), 209, 210, 211 and 225 (an NPC following the player; the
@@ -146,8 +140,7 @@ over the next message. An earlier version of this page said it only sized the te
 expansion's `setspeaker`. Unbound clears that box with `hidecoinsbox`; the expansion's `hidecoinsbox` removed the
 message window instead, so in a script that shows no coins box it is dropped. Also matched by code (with FireRed's
 symbol map): resetting the saved music, the saved player position for camera scenes, the current box name, a game
-stat, and the first enemy's highest stat. About 1,440 calls to other native routines are still dropped; most of the
-big ones are sprite and palette effects (scaling objects, screen tints).
+stat, and the first enemy's highest stat.
 
 ### Unbound's Battle Tower (playable core, December 2026)
 
@@ -276,7 +269,12 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - Radical Red's level cap is the game's: at the cap one point of experience for each battle, no Rare Candies past it. The difficulty options of the
   converter still add no cap to any game.
 - A game within a megabyte of the 32 MB limit (Unbound) has the sounds nothing uses taken out by itself (as `--prune-sound` does), and leaves out the program for Pokemon Colosseum on a GameCube that FireRed's intro carries.
-- Radical Red's move relearner is the expansion's screen, not the hack's.
+- The Move Relearner is FireRed's screen in every port, with the hack's pictures and words.
+- Items a hack added or put in place of another, songs it added and pictures it keeps in the empty places after Celebi (Ghost Grey's 25
+  portraits) have their right number in scripts since 26 December 2026. Before that a script could hand out another item than the game
+  (hundreds of places in Unbound and Radical Red). Ports made earlier should be made again.
+- Unbound and Radical Red show the picture of an item that is found, large for key items and TMs, and its description the first time.
+- Kinds of form no Pokemon of the hack uses (the newest Mega Evolutions, for one) are switched off to make room. `--include-forms` keeps them.
 - One screen is added: the Jessie and James QoL ROM holds a second set of trainer teams (Hard) that its own menus do not offer at a new game, and the port
   asks Normal or Hard after Battle Mode. `--difficulty normal` leaves the question out.
 - Unbound's character screen (boy or girl, skin, hair, jacket, trim) works and the player keeps those colours on the map, on the trainer card and in

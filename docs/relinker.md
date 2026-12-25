@@ -16,11 +16,17 @@ Anything else refuses the routine, with the reason in `maps.scripts.relinked_cod
 
 | Hack | Routines carried | Calls carried |
 |---|---|---|
-| Unbound | 275 of 424 | 1,015 of 1,495 |
-| Radical Red | 54 of 71 | 138 of 165 |
+| Unbound | all | all |
+| Radical Red | all | all |
+| Odyssey | all | all |
+
+(December 2026, with the routines written out in `upc/own_routines.py`.)
 
 The code goes to `asm/upc_relinked.s`, the wrappers to `src/upc_relinked.c`. `upc/data/relink_api.json` is made by
 `tools/gen_relink_api.py` from the two source trees.
+
+A few instructions inside a routine can be replaced by C too (`PATCHES` in `upc/own_routines.py`), and a read of a Pokemon's species from its
+bytes becomes a call by itself.
 
 What it refuses most: routines that hand the whole save on, read a Pokemon's encrypted part, draw their own lists and windows, or use the
 weather structure.
