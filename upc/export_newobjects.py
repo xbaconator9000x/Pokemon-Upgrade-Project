@@ -149,14 +149,24 @@ def _varied_ids(tree: Path) -> set[int]:
     return out
 
 
-def _install_varied(tree: Path, ids: dict[int, str]) -> bool:
-    ev, mv, box, fs = (tree / x for x in ("include/constants/event_objects.h", "src/event_object_movement.c", "src/field_message_box.c", "src/field_specials.c"))
-    fs = next((f for f in (fs, mv, tree / "src/event_data.c", *sorted((tree / "src").glob("*.c"))) if f.exists() and re.search(r"^u16 VarGetObjectEventGraphicsId\(u8 id\)\n\{", f.read_text(errors="replace"), re.M)), None)
-    t = ev.read_text()
-    if fs is None or "OBJ_EVENT_GFX_UPC_VAR_0" in t:
+def define_varied(tree: Path) -> bool:
+    """The names of those sixteen looks, right after the maps are written: what is not defined is cleaned out of the maps next."""
+    ev = Path(tree) / "include/constants/event_objects.h"
+    if not ev.exists() or not _uses_varied(Path(tree)) or "OBJ_EVENT_GFX_UPC_VAR_0" in (t := ev.read_text()):
         return False
     m = re.search(r"#define OBJ_EVENT_GFX_VAR_F .*\n", t)
+    if not m:
+        return False
     ev.write_text(t[:m.end()] + "".join(f"#define OBJ_EVENT_GFX_UPC_VAR_{i:X}  (OBJ_EVENT_GFX_VAR_F + {i + 1})\n" for i in range(16)) + t[m.end():])
+    return True
+
+
+def _install_varied(tree: Path, ids: dict[int, str]) -> bool:
+    mv, box, fs = (tree / x for x in ("src/event_object_movement.c", "src/field_message_box.c", "src/field_specials.c"))
+    fs = next((f for f in (fs, mv, tree / "src/event_data.c", *sorted((tree / "src").glob("*.c"))) if f.exists() and re.search(r"^u16 VarGetObjectEventGraphicsId\(u8 id\)\n\{", f.read_text(errors="replace"), re.M)), None)
+    if fs is None or "UpcVariedGfx" in fs.read_text():
+        return False
+    define_varied(tree)
     t = mv.read_text()
     mv.write_text(re.sub(r"(raphicsId <= )OBJ_EVENT_GFX_VAR_F\b", r"\1OBJ_EVENT_GFX_UPC_VAR_F", t))
     if box.exists():

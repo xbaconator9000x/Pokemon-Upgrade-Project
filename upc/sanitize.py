@@ -58,6 +58,9 @@ def _fallback(name: str) -> str:
 def sanitize(tree: Path, dry_run: bool = False, only: set[str] | None = None) -> dict:
     """`only`: names of the exported map directories (None = every FRLG map directory in the tree)."""
     tree = Path(tree)
+    if not dry_run:
+        from .export_newobjects import define_varied
+        define_varied(tree)          # looks the maps already name; the code behind them comes with the new sprites
     defined = defined_names(tree)
     # the exported maps and generated files, and (local ids only) the stock script files, which can name a local id the exported
     # map of a hack no longer has
