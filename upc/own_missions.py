@@ -13,6 +13,8 @@ HEADER = """#ifndef GUARD_UPC_MISSIONS_H
 
 void UpcMissions_Open(void);
 const u8 *UpcMissions_Hint(void);      // what to do next in the main story, or NULL
+void UpcMissions_Notice(u32 kind);     // a mission begins (0), is done (1), moves on (2)
+u32 UpcMissions_Count(void);
 
 #endif
 """

@@ -131,7 +131,7 @@ def apply(o, rom, tree: Path, dry_run: bool = False) -> list[str]:
     from .export_learnsets import _maps
     species, _, item = _maps(rom, Path(tree))
     trade_order(tree, dry_run)
-    return [s for s in (pc_items(o, tree, item, dry_run), trades(o, tree, species, item, dry_run)) if s]
+    return [s for s in (pc_items(o, tree, item, dry_run), trades(o, tree, species, item, dry_run), pictures(o, tree, dry_run)) if s]
 
 
 def easy_chat(o, tree: Path, dry_run: bool = False) -> str | None:
@@ -180,3 +180,109 @@ def easy_chat(o, tree: Path, dry_run: bool = False) -> str | None:
         if u != t and not dry_run:
             c.write_text(u)
     return f"easy chat: {n} words as the game spells them"
+
+
+ADD_ICON, REMOVE_WINDOW = 0x08098758, 0x08003E3C      # FireRed's AddItemIconSprite and RemoveWindow
+SPECIALS = 0x0815FD60
+
+DESCRIBE = """static u8 ReformatItemDescription(enum Item item, u8 *dest)
+{
+    bool32 big = GetItemPocket(item) == POCKET_KEY_ITEMS || GetItemPocket(item) == POCKET_TM_HM;
+    u8 *from, *to;
+
+    StringCopy(dest, GetItemDescription(item));
+    StripLineBreaks(dest);
+    for (from = to = dest; *from != EOS; from++)        // a line that ended in a space
+    {
+        if (*from != CHAR_SPACE || (to != dest && to[-1] != CHAR_SPACE))
+            *to++ = *from;
+    }
+    *to = EOS;
+    BreakStringAutomatic(dest, big ? 222 : 195, 4, FONT_SMALL, HIDE_SCROLL_PROMPT);
+    return CountLineBreaks(dest) + 1;
+}
+"""
+BIG = """    // UPC: a key item or a TM turns up large in the middle of the screen, as in the hack
+    if (iconSpriteId != MAX_SPRITES && (GetItemPocket(item) == POCKET_KEY_ITEMS || GetItemPocket(item) == POCKET_TM_HM))
+    {
+        static const union AffineAnimCmd sTurn[] =
+        {
+            AFFINEANIMCMD_FRAME(0, 0, 128, 1),
+            AFFINEANIMCMD_FRAME(16, 16, -8, 16),
+            AFFINEANIMCMD_FRAME(0, 0, -3, 8),
+            AFFINEANIMCMD_FRAME(0, 0, 3, 16),
+            AFFINEANIMCMD_FRAME(0, 0, -3, 16),
+            AFFINEANIMCMD_FRAME(0, 0, 3, 16),
+            AFFINEANIMCMD_FRAME(0, 0, -3, 8),
+            AFFINEANIMCMD_END,
+        };
+        static const union AffineAnimCmd *const sTurns[] = {sTurn};
+
+        gSprites[iconSpriteId].oam.affineMode = ST_OAM_AFFINE_DOUBLE;
+        gSprites[iconSpriteId].oam.matrixNum = AllocOamMatrix();
+        gSprites[iconSpriteId].affineAnims = sTurns;
+        StartSpriteAffineAnim(&gSprites[iconSpriteId], 0);
+        gSprites[iconSpriteId].x2 = 96 + 16;
+        gSprites[iconSpriteId].y2 = 48 + 16;
+        gSprites[iconSpriteId].oam.priority = 0;
+    }
+    else if (iconSpriteId != MAX_SPRITES)
+"""
+
+
+def _calls(rom: bytes, at: int, n: int) -> list[int]:
+    out = []
+    for i in range(at, min(at + n, len(rom) - 4), 2):
+        x, y = struct.unpack_from("<HH", rom, i)
+        if x >> 11 == 0x1E and y >> 11 == 0x1F:
+            off = (x & 0x7FF) << 12 | (y & 0x7FF) << 1
+            out.append(i + 4 + off - (1 << 23 if off & 1 << 22 else 0))
+    return out
+
+
+def picture_shown(rom: bytes) -> tuple[bool, bool]:
+    """(an item found shows its picture, its description the first time), read from CFRU's specials 0xE4 and 0xE5."""
+    def names(special: int, what: int, n: int) -> bool:
+        p = struct.unpack_from("<I", rom, SPECIALS - 0x8000000 + 4 * special)[0]
+        at = (p & ~1) - 0x8000000
+        if not (p & 1 and 0x800000 <= at < len(rom) - 0x400):       # FireRed's own: an empty routine
+            return False
+        want = struct.pack("<I", what | 1)
+        return any(0 <= f < len(rom) and want in rom[f:f + n] for f in _calls(rom, at, 0x18)[:1])
+    shown = names(0xE4, ADD_ICON, 0x240)
+    return shown, shown and names(0xE5, REMOVE_WINDOW, 0x100)
+
+
+def pictures(o, tree: Path, dry_run: bool = False) -> str | None:
+    """CFRU can show the picture of an item that is found or given, and its description the first time. The expansion can too, once
+    switched on; the sizes and places are made the hack's."""
+    shown, described = picture_shown(o.hack)
+    cfg, f = Path(tree) / "include/config/overworld.h", Path(tree) / "src/overworld.c"
+    if not shown or not cfg.exists() or not f.exists():
+        return None
+    t, c = f.read_text(), cfg.read_text()
+    if BIG in t:
+        return None
+    a, b = t.find("static u8 ReformatItemDescription("), t.find("void ScriptShowItemDescription(")
+    u = t[:a] + DESCRIBE + "\n" + t[b:] if 0 <= a < b else t
+    changes = [("u8 dst[0x100];", "u8 dst[0x140];\n    u32 lines;"),
+               ("    SetWindowTemplateFields(&template, 0, 1, 1, 28, 3, 15, 8);", "    lines = ReformatItemDescription(item, dst);\n"
+                "    SetWindowTemplateFields(&template, 0, 1, 1, 28, lines == 1 ? 3 : lines == 2 ? 4 : 5, 15, 8);"),
+               ("    if (ReformatItemDescription(item, dst) == 1)", "    if (lines == 1)"),
+               ("sHeaderBoxWindowId, 0, dst, ITEM_ICON_X + 2, textY,", "sHeaderBoxWindowId, 0, dst, GetItemPocket(item) == POCKET_KEY_ITEMS || GetItemPocket(item) == POCKET_TM_HM ? 1 : ITEM_ICON_X + 2, textY,"),
+               ("    if (iconSpriteId != MAX_SPRITES)\n    {\n        if (!firstTime)", BIG + "    {\n        if (!firstTime)")]
+    for x, y in changes:
+        if u.count(x) != 1:
+            return None
+        u = u.replace(x, y)
+    if not described:         # the picture alone: every item counts as known
+        u = u.replace("    if (GetSetItemObtained(item, FLAG_GET_ITEM_OBTAINED))\n", "    if (TRUE)\n", 1) \
+             .replace("    if (!GetSetItemObtained(gSpecialVar_0x8006, FLAG_GET_ITEM_OBTAINED))\n", "    if (FALSE)\n", 1)
+    on = "OW_ITEM_DESCRIPTIONS_FIRST_TIME" if described else "OW_ITEM_DESCRIPTIONS_ALWAYS"
+    c2, n = re.subn(r"(#define OW_SHOW_ITEM_DESCRIPTIONS\s+)\w+", rf"\g<1>{on}", c)
+    if not n:
+        return None
+    if not dry_run:
+        f.write_text(u)
+        cfg.write_text(c2)
+    return "the picture of an item found" + (", with its description the first time" if described else "")

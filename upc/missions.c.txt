@@ -6,6 +6,8 @@
 #include "data.h"
 #include "decompress.h"
 #include "event_data.h"
+#include "field_message_box.h"
+#include "script.h"
 #include "gpu_regs.h"
 #include "item.h"
 #include "item_icon.h"
@@ -548,28 +550,20 @@ static void ShowLeft(const u8 *text, s32 left)
     ConvertIntToDecimalStringN(end, max(left, 0), STR_CONV_MODE_LEFT_ALIGN, 10);
 }
 
-static void ShowMission(u32 id)
+// what a mission says now, in gStringVar4
+static void WordsNow(u32 id, u32 state)
 {
     const struct Mission *m = &sMissions[id];
-    u32 state = sLog->state[id], at = VarGet(m->var), step;
-    const u8 *place, *text = m->words[0];
-    u32 person;
+    u32 at = VarGet(m->var), step = state == LOG_DONE || at < m->start ? 0 : at - m->start + 1;
+    const u8 *text = m->words[0], *place = m->places[min(step, m->placeCount - 1)];
 
-    step = state == LOG_DONE || at < m->start ? 0 : at - m->start + 1;
-    place = m->places[min(step, m->placeCount - 1)];
-    person = m->people[min(step, m->placeCount - 1)];
     gStringVar4[0] = EOS;
     if (m->kind == KIND_STORY)
     {
         const struct Hint *hint = GetHint();
 
-        place = @T:1F0EF08@;
         if (hint != NULL)
-        {
             StringCopy(gStringVar4, hint->text);
-            place = hint->place;
-            person = hint->person;
-        }
     }
     else if (state == LOG_NONE)
     {
@@ -611,6 +605,30 @@ static void ShowMission(u32 id)
             break;
         }
     }
+}
+
+static void ShowMission(u32 id)
+{
+    const struct Mission *m = &sMissions[id];
+    u32 state = sLog->state[id], at = VarGet(m->var), step;
+    const u8 *place;
+    u32 person;
+
+    step = state == LOG_DONE || at < m->start ? 0 : at - m->start + 1;
+    place = m->places[min(step, m->placeCount - 1)];
+    person = m->people[min(step, m->placeCount - 1)];
+    if (m->kind == KIND_STORY)
+    {
+        const struct Hint *hint = GetHint();
+
+        place = @T:1F0EF08@;
+        if (hint != NULL)
+        {
+            place = hint->place;
+            person = hint->person;
+        }
+    }
+    WordsNow(id, state);
     Print(WIN_TEXT, FONT_OWN, 1, 3, sPlain, gStringVar4);
     ShowPicture(PICTURE_PERSON, person);
     ShowPlace(place);
@@ -1090,4 +1108,101 @@ static void Task_LogInput(u8 taskId)
 void UpcMissions_Open(void)
 {
     SetMainCallback2(CB2_InitLog);
+}
+
+// ---- the notice when a mission begins, moves on or is done: `loadword 0` holds its title ----
+extern struct ScriptContext sGlobalScriptContext;
+
+static u32 Lines(const u8 *text)
+{
+    u32 n = 1;
+
+    for (; *text != EOS; text++)
+        n += *text == CHAR_NEWLINE || *text == CHAR_PROMPT_SCROLL || *text == CHAR_PROMPT_CLEAR;
+    return n;
+}
+
+static void CloseNotice(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u32 i;
+
+    for (i = 0; i < 2; i++)
+    {
+        if (data[i] != WINDOW_NONE)
+        {
+            ClearStdWindowAndFrame(data[i], TRUE);
+            RemoveWindow(data[i]);
+        }
+    }
+    DestroyTask(taskId);
+}
+
+static void Task_Notice(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (data[2] == 1)               // done: it stays as long as the message under it
+    {
+        if (GetFieldMessageBoxMode() != FIELD_MESSAGE_BOX_HIDDEN)
+            data[3] = TRUE;
+        else if (data[3])
+            CloseNotice(taskId);
+    }
+    else if (JOY_NEW(A_BUTTON | B_BUTTON) && ++data[3])
+    {
+        CloseNotice(taskId);
+    }
+}
+
+static u32 NoticeWindow(u32 top, u32 width, u32 height, u32 block)
+{
+    struct WindowTemplate template = {.bg = 0, .tilemapLeft = 1, .tilemapTop = top, .width = width, .height = height, .paletteNum = 15, .baseBlock = block};
+    u32 window = AddWindow(&template);
+
+    LoadMessageBoxAndBorderGfx();
+    DrawStdFrameWithCustomTileAndPalette(window, FALSE, STD_WINDOW_BASE_TILE_NUM, STD_WINDOW_PALETTE_NUM);
+    return window;
+}
+
+void UpcMissions_Notice(u32 kind)
+{
+    static const u8 *const sHeads[] = { @T:1FB003F@, @T:1FB0073@, @T:1FB0052@ };
+    const u8 *title = (const u8 *)sGlobalScriptContext.data[0];
+    u32 i, width, taskId = CreateTask(Task_Notice, 80);
+    s16 *data = gTasks[taskId].data;
+
+    width = max(GetStringWidth(FONT_SMALL, sHeads[kind], 0), GetStringWidth(FONT_SMALL, title, 0)) / 8 + 1;
+    data[0] = NoticeWindow(1, width, 3, 0x20);
+    data[1] = WINDOW_NONE;
+    data[2] = kind;
+    AddTextPrinterParameterized(data[0], FONT_SMALL, sHeads[kind], 0, 0, TEXT_SKIP_DRAW, NULL);
+    AddTextPrinterParameterized(data[0], FONT_SMALL, title, 0, 12, TEXT_SKIP_DRAW, NULL);
+    CopyWindowToVram(data[0], COPYWIN_FULL);
+    if (kind == 1)
+        return;
+    for (i = 0; i < ARRAY_COUNT(sMissions); i++)
+    {
+        if (sMissions[i].title != NULL && StringCompare(sMissions[i].title, title) == 0)
+        {
+            u32 lines;
+
+            WordsNow(i, LOG_ACTIVE);
+            lines = Lines(gStringVar4);
+            data[1] = lines > 2 ? NoticeWindow(13, 28, 6, 0x20 + 3 * width) : NoticeWindow(15, 28, 4, 0x20 + 3 * width);
+            AddTextPrinterParameterized(data[1], FONT_NORMAL, gStringVar4, 8, lines > 2 ? 3 : 1, TEXT_SKIP_DRAW, NULL);
+            CopyWindowToVram(data[1], COPYWIN_FULL);
+            break;
+        }
+    }
+}
+
+// how many are done
+u32 UpcMissions_Count(void)
+{
+    u32 i, n = 0;
+
+    for (i = 0; i < ARRAY_COUNT(sMissions); i++)
+        n += IsDone(i);
+    return n;
 }

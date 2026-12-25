@@ -20,7 +20,7 @@ import struct
 from pathlib import Path
 
 ROM = 0x08000000
-MAX_CODE, MAX_DATA, MAX_TOTAL = 6000, 16384, 65536      # instructions a routine may reach; bytes of one data object; of all it needs
+MAX_CODE, MAX_DATA, MAX_TOTAL = 24000, 16384, 0xC0000      # instructions a routine may reach; bytes of one data object; of all it needs
 _API = None
 
 
@@ -32,7 +32,7 @@ def api() -> dict:
     global _API
     if _API is None:
         _API = json.loads((Path(__file__).parent / "data/relink_api.json").read_text())
-        _API["by_addr"] = {int(a, 16): n for n, a in _API["addr"].items()}
+        _API["by_addr"] = {int(a, 16): n for n, a in _API["addr"].items()} | EXTRA_ADDR
     return _API
 
 
@@ -72,11 +72,14 @@ RAM = {
     "sPalettesBackup": ("gUpcFrScratch+0x1F0", 4, None), "sCoinsWindowId": ("gUpcFrScratch+0x1F4", 1, None),       # the same: a pointer and a window's number
     "gBattlescriptCurrInstr": ("gUpcFrScratch+0x1E0", 4, None), "sPartyMenuInternal": ("gUpcFrScratch+0x1E4", 4, None),
     "sItemMenuIconSpriteIds": ("gUpcFrScratch+0x1A0", 0x20, None), "sWeather": ("gUpcFrWeather-0x6C0", 0x740, "WX"),
+    "gDecompressionBuffer": ("gDecompressionBuffer", 0x4000, None), "gSpriteOrder": ("gUpcFrSpriteOrder", 64, None), "gSpritePriorities": ("gUpcFrSpritePriorities", 128, None),
+    "gReceivedRemoteLinkPlayers": ("gReceivedRemoteLinkPlayers", 1, None), "gCB2_AfterEvolution": ("gCB2_AfterEvolution", 4, None), "gBattleTypeFlags": ("gBattleTypeFlags", 4, None),
     "gBattlerPartyIndexes": ("gUpcFrScratch+0x1D8", 8, None), "gMapHeader": ("gMapHeader", 0x1C, "MH"), "gMPlayInfo_BGM": ("gMPlayInfo_BGM", 0x40, None),
    
     **{f"gSpecialVar_{n}": (f"gSpecialVar_{n}", 2, None) for n in ("0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009",
                                                                "0x800A", "0x800B", "Result", "LastTalked", "Facing", "ItemId", "MonBoxId", "MonBoxPos")},
 }
+EXTRA_RAM = {"gBattleTypeFlags": 0x02022B4C, "gCB2_AfterEvolution": 0x0300537C, "gReceivedRemoteLinkPlayers": 0x03003F64, "gDecompressionBuffer": 0x0201C000, "gSpriteOrder": 0x02021800, "gSpritePriorities": 0x02021780}
 SPECIAL_VARS = (0x020370B8, ["0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009", "0x800A", "0x800B"])
 # FireRed's data under the same name and in the same form in the port
 ROM_DATA = re.compile(r"gStatNamesTable|gDummySprite(Affine)?AnimTable|gOamData_Affine\w+|gBitTable|gStandardMenuPalette|gText_EmptyString2?|gSineTable")
@@ -90,13 +93,13 @@ LAYOUT = {
     "SB1": (_R((0, 0x2C), (0x2E, 0x30)), _R()),   # a copy: position, warps and maps in FireRed's numbers, weather
     "SB2": (_R((0, 0x13)), _R((0, 9), (0xE, 0x13))),
     "PF": (_R((7, 8)), _R()),
-    "WX": (_R((0x6C6, 0x6C7), (0x6CB, 0x6CC)), _R()),      # a still picture of the weather: no fade is running
+    "WX": (_R((0x6C6, 0x6C7), (0x6CB, 0x6CC)), _R((0x6C4, 0x6CC))),      # a still picture of the weather, in the ROM: no fade is running, and none is begun
     "MH": (_R((0, 4)), _R()),                      # the layout, which starts with width and height in both
     "SC": (_R((8, 12), (0x64, 0x74)), _R((8, 12), (0x64, 0x74))),
 }
 MOVED = {("OBJ", 4): 0x23, ("PF", 7): 15}       # read there instead
 POINTER = {"SB1P": "SB1", "SB2P": "SB2"}
-HACK_RAM = ((0x0203B174, 0x0203FF00),)          # the help system's buffer and what follows it: where hacks keep variables of their own
+HACK_RAM = ((0x0203B174, 0x0203FF00), (0x03007490, 0x03007494), (0x0203AB40, 0x0203AB50), (0x02039998, 0x0203999C))          # the help system's buffer and what follows it: where hacks keep variables of their own
 
 # ---- calls ---------------------------------------------------------------------------------------------------------------------
 # FireRed name -> (C function in the port, C code for it). The wrappers take the hack's numbers.
@@ -337,12 +340,12 @@ void UpcFr_DoNamingScreen(u8 kind, u8 *dst, u16 species, u16 gender, u32 persona
 """),
     "QuestLog_CutRecording": ("UpcFr_Nothing", "\nvoid UpcFr_Nothing(void)\n{\n}\n"), "PreservePaletteInWeather": ("PreservePaletteInWeather", ""),
 }
-ALSO = {"UpcFr_AbilityOf": "UpcFrAbility", "UpcFr_GetBoxMonDataAt": "GetMonData", "UpcFr_SetBoxMonDataAt": "SetMonData", "UpcFr_SetEscapeWarp": "SetWarpDestination", "UpcFr_SetContinueGameWarp": "SetWarpDestination", "UpcFr_SetMonData": "GetMonData", "UpcFr_LoadCompressedPalette": "LoadCompressedSpritePalette"}
-MONEY = ("AddMoney", "RemoveMoney", "IsEnoughMoney", "GetMoney")      # their first argument is always the save's money
+ALSO = {"UpcFr_ObjectSprite": "UpcFrGraphics", "UpcFr_ObjectGraphics": "UpcFrGraphics", "UpcFr_AbilityOf": "UpcFrAbility", "UpcFr_GetBoxMonDataAt": "GetMonData", "UpcFr_SetBoxMonDataAt": "SetMonData", "UpcFr_SetEscapeWarp": "SetWarpDestination", "UpcFr_SetContinueGameWarp": "SetWarpDestination", "UpcFr_SetMonData": "GetMonData", "UpcFr_LoadCompressedPalette": "LoadCompressedSpritePalette"}
+MONEY = ("SetMoney", "AddMoney", "RemoveMoney", "IsEnoughMoney", "GetMoney")      # their first argument is always the save's money
 _MONEY = lambda n, ret: (f"UpcFr_{n}", f"\n{ret} UpcFr_{n}(void *unused, u32 amount)\n{{\n    {'return ' if ret != 'void' else ''}{n}(&gSaveBlock1Ptr->money, amount);\n}}\n")
 _PASS = lambda n, args, names, ret="void": (f"UpcFr_{n}", f"\n{ret} UpcFr_{n}({args})\n{{\n    {'return ' if ret != 'void' else ''}{n}({names});\n}}\n")
 WRAPPERS.update({
-    "AddMoney": _MONEY("AddMoney", "void"), "RemoveMoney": _MONEY("RemoveMoney", "void"), "IsEnoughMoney": _MONEY("IsEnoughMoney", "bool32"),
+    "AddMoney": _MONEY("AddMoney", "void"), "RemoveMoney": _MONEY("RemoveMoney", "void"), "IsEnoughMoney": _MONEY("IsEnoughMoney", "bool32"), "SetMoney": _MONEY("SetMoney", "void"),
     "GetMoney": ("UpcFr_GetMoney", "\nu32 UpcFr_GetMoney(void *unused)\n{\n    return GetMoney(&gSaveBlock1Ptr->money);\n}\n"),
     # the same function under another number type
     "ShowMapNamePopup": ("UpcFr_ShowMapNamePopup", "\nvoid UpcFr_ShowMapNamePopup(bool32 palette)\n{\n    ShowMapNamePopup();\n}\n"),
@@ -438,8 +441,8 @@ void UpcFr_DestroyItemIcon(u8 which)
 """),
     "ItemIdToBattleMoveId": ("UpcFr_MachineMove", "\nu32 UpcFr_MachineMove(u16 item)\n{\n    return UpcFrMove(ItemIdToBattleMoveId(UpcItem(item)));\n}\n"),
     "Task_WeatherMain": ("Task_WeatherMain", ""),           # only asked about; install() makes it known outside its file
-    "CreateObjectGraphicsSprite": ("UpcFr_ObjectSprite", """
-u32 UpcFr_ObjectSprite(u16 graphics, SpriteCallback callback, s16 x, s16 y, u8 priority)
+    "UpcFrGraphics": ("UpcFrGraphics", """
+static u32 UpcFrGraphics(u16 graphics)      // 0xFFFF: a picture the port does not have
 {
     static const u16 sGraphics[][2] = {/*GFX*/{0xFFFF, 0}};
     u32 i;
@@ -447,9 +450,17 @@ u32 UpcFr_ObjectSprite(u16 graphics, SpriteCallback callback, s16 x, s16 y, u8 p
     for (i = 0; i < ARRAY_COUNT(sGraphics) - 1; i++)
     {
         if (sGraphics[i][0] == graphics)
-            return CreateObjectGraphicsSprite(sGraphics[i][1], callback, x, y, priority);
+            return sGraphics[i][1];
     }
-    return MAX_SPRITES;
+    return 0xFFFF;
+}
+"""),
+    "CreateObjectGraphicsSprite": ("UpcFr_ObjectSprite", """
+u32 UpcFr_ObjectSprite(u16 graphics, SpriteCallback callback, s16 x, s16 y, u8 priority)
+{
+    u32 id = UpcFrGraphics(graphics);
+
+    return id == 0xFFFF ? MAX_SPRITES : CreateObjectGraphicsSprite(id, callback, x, y, priority);
 }
 """),
     "MapGridGetMetatileIdAt": _PASS("MapGridGetMetatileIdAt", "s32 x, s32 y", "x, y", "u32"),
@@ -493,6 +504,204 @@ u32 UpcFr_HoldEffect(u16 item)
 """),
 })
 # Functions with the same signature that were read in both sources and mean the same (no number of a kind the games count differently)
+# What the hacks' own screens and games need besides
+_SAME_ = lambda n: (n, "")
+EXTRA_ADDR = {0x0805CB70: "StartPlayerAvatarSummonMonForFieldMoveAnim", 0x0800EBC0: "LZDecompressVram", 0x0810C1CC: "CreateMonPicSprite_HandleDeoxys",
+              0x0815001C: "LoadUserWindowGfx", 0x080F6CBC: "RunTextPrinters_CheckPrinter0Active", 0x08088E38: "GetPokedexHeightWeight", 0x0806CE20: "GetPlayerPosition",
+              0x08074A70: "SetCallbackToStoredInData6", 0x08007FBC: "CopyOamMatrix", 0x080CDD28: "Task_BeginEvolutionScene", 0x0806366C: "GetCollisionInDirection",
+              0x0805642C: "IsUpdateLinkStateCBActive", 0x080568FC: "CB2_ReturnToFieldFromDiploma", 0x08138B8C: "BufferSelectedMonData", 0x0807DB38: "palette_bg_faded_fill_black",
+              0x08071F24: "PlayCry_Script", 0x08015B58: "ReturnFromBattleToOverworld", 0x081100E8: "DestroyYesNoMenu", 0x080F78A8: "GetTextSpeedSetting", 0x0810F7D8: "Menu_InitCursor",
+              0x08074A68: "StoreSpriteCallbackInData6", 0x08072214: "IsCryPlaying", 0x08000944: "ClearPokemonCrySongs", 0x08071DBC: "FadeOutBGM",
+              0x08001960: "IsDma3ManagerBusyWithBgCopy", 0x0808274C: "ChooseWildMonIndex_Land", 0x080829FC: "GenerateWildMon", 0x08040B14: "GiveMonToPlayer"}
+WRAPPERS.update({
+    "CreateYesNoMenu": ("UpcFr_CreateYesNoMenu", """
+void UpcFr_CreateYesNoMenu(const struct WindowTemplate *window, u8 font, u8 left, u8 top, u16 tile, u8 palette, u8 cursor)
+{
+    CreateYesNoMenu(window, tile, palette, cursor);
+}
+"""),
+    "DestroyYesNoMenu": ("UpcFr_DestroyYesNoMenu", "\nvoid UpcFr_DestroyYesNoMenu(void)\n{\n    EraseYesNoWindow();\n}\n"),
+    "GetTextSpeedSetting": ("UpcFr_TextSpeed", "\nu32 UpcFr_TextSpeed(void)\n{\n    return GetPlayerTextSpeedDelay();\n}\n"),
+    "LoadUserWindowGfx": ("UpcFr_UserWindowGfx", "\nvoid UpcFr_UserWindowGfx(u8 window, u16 tile, u8 palette)\n{\n    LoadUserWindowBorderGfx(window, tile, palette);\n}\n"),
+    "Menu_ProcessInput": ("UpcFr_MenuInput", "\ns32 UpcFr_MenuInput(void)\n{\n    return Menu_ProcessInput();\n}\n"),
+    "RunTextPrinters_CheckPrinter0Active": ("UpcFr_RunPrinter0", "\nu32 UpcFr_RunPrinter0(void)\n{\n    RunTextPrinters();\n    return IsTextPrinterActiveOnWindow(0);\n}\n"),
+    "AddTextPrinter": ("UpcFr_AddTextPrinter", """
+struct UpcFrTextPrinter { const u8 *text; u8 windowId, fontId, x, y, currentX, currentY, letterSpacing, lineSpacing, unk:4, fgColor:4, bgColor:4, shadowColor:4; };
+
+u32 UpcFr_AddTextPrinter(const struct UpcFrTextPrinter *from, u8 speed, TextPrinterCallback callback)
+{
+    struct TextPrinterTemplate printer = {0};
+
+    printer.currentChar = from->text;
+    printer.type = WINDOW_TEXT_PRINTER;
+    printer.windowId = from->windowId;
+    printer.fontId = from->fontId == 0 ? FONT_SMALL : FONT_NORMAL;
+    printer.x = from->x;
+    printer.y = from->y;
+    printer.currentX = from->currentX;
+    printer.currentY = from->currentY;
+    printer.letterSpacing = from->letterSpacing;
+    printer.lineSpacing = from->lineSpacing;
+    printer.color.foreground = from->fgColor;
+    printer.color.background = from->bgColor;
+    printer.color.shadow = from->shadowColor;
+    printer.color.accent = from->bgColor;
+    return AddTextPrinter(&printer, speed, callback);
+}
+"""),
+    "AddTextPrinterParameterized2": ("UpcFr_AddText2", """
+u32 UpcFr_AddText2(u8 window, u8 font, const u8 *str, u8 speed, TextPrinterCallback callback, u8 fg, u8 bg, u8 shadow)
+{
+    return AddTextPrinterParameterized2(window, font == 0 ? FONT_SMALL : FONT_NORMAL, str, speed, callback, fg, bg, shadow);
+}
+"""),
+    "BlendPalettes": ("UpcFr_BlendPalettes", "\nvoid UpcFr_BlendPalettes(u32 which, u8 coeff, u16 color)\n{\n    BlendPalettes(which, coeff, color);\n}\n"),
+    "TintPalette_GrayScale": ("UpcFr_Gray", "\nvoid UpcFr_Gray(u16 *palette, u16 count)\n{\n    TintPalette_GrayScale(palette, count);\n}\n"),
+    "ClearDialogWindowAndFrame": ("UpcFr_ClearDialog", "\nvoid UpcFr_ClearDialog(u8 window, bool8 copy)\n{\n    ClearDialogWindowAndFrame(window, copy);\n}\n"),
+    "CopyMon": ("UpcFr_CopyMon", "\nvoid UpcFr_CopyMon(void *to, const void *from, u32 size)\n{\n    memcpy(to, from, size);\n}\n"),
+    "GetFontAttribute": ("UpcFr_FontAttribute", "\nu32 UpcFr_FontAttribute(u8 font, u8 what)\n{\n    return GetFontAttribute(font == 0 ? FONT_SMALL : FONT_NORMAL, what);\n}\n"),
+    "GetMenuCursorDimensionByFont": ("UpcFr_CursorDimension", "\nu32 UpcFr_CursorDimension(u8 font, u8 which)\n{\n    return GetMenuCursorDimensionByFont(font == 0 ? FONT_SMALL : FONT_NORMAL, which);\n}\n"),
+    "Menu_InitCursor": ("UpcFr_InitCursor", """
+u32 UpcFr_InitCursor(u8 window, u8 font, u8 left, u8 top, u8 height, u8 choices, u8 cursor)
+{
+    return InitMenuNormal(window, font == 0 ? FONT_SMALL : FONT_NORMAL, left, top, height, choices, cursor);
+}
+"""),
+    "GetIconSpecies": ("UpcFr_IconSpecies", "\nu32 UpcFr_IconSpecies(u16 species, u32 personality)\n{\n    return species;\n}\n"),
+    "LoadMonIconPalette": ("UpcFr_IconPalette", "\nvoid UpcFr_IconPalette(u16 species)\n{\n    LoadMonIconPalette(UpcSpecies(species));\n}\n"),
+    "SafeFreeMonIconPalette": ("UpcFr_FreeIconPalette", "\nvoid UpcFr_FreeIconPalette(u16 species)\n{\n    SafeFreeMonIconPalette(UpcSpecies(species));\n}\n"),
+    "PlayCry_Normal": ("UpcFr_Cry", "\nvoid UpcFr_Cry(u16 species, s8 pan)\n{\n    PlayCry_Normal(UpcSpecies(species), pan);\n}\n"),
+    "GetCurrentMapMusic": ("UpcFr_MapMusic", "\nu32 UpcFr_MapMusic(void)\n{\n    return From(sSongs, ARRAY_COUNT(sSongs), GetCurrentMapMusic());\n}\n"),
+    "BlitBitmapToWindow": ("UpcFr_Blit", "\nvoid UpcFr_Blit(u8 window, const u8 *pixels, u16 x, u16 y, u16 width, u16 height)\n{\n    BlitBitmapToWindow(window, pixels, x, y, width, height);\n}\n"),
+    "CreateMonPicSprite_HandleDeoxys": ("UpcFr_MonPic", """
+u32 UpcFr_MonPic(u16 species, u32 otId, u32 personality, bool8 front, s16 x, s16 y, u8 palette, u16 tag)
+{
+    return CreateMonPicSprite(UpcSpecies(species), GET_SHINY_VALUE(otId, personality) < SHINY_ODDS, personality, front, x, y, palette, tag);
+}
+"""),
+    "LZDecompressVram": ("UpcFr_LzVram", "\nvoid UpcFr_LzVram(const u32 *from, void *to)\n{\n    DecompressDataWithHeaderVram(from, to);\n}\n"),
+    "GetPokedexHeightWeight": ("UpcFr_HeightWeight", """
+u32 UpcFr_HeightWeight(u16 national, u8 weight)
+{
+    u32 species = NationalPokedexNumToSpecies(national);
+
+    return weight ? GetSpeciesWeight(species) : GetSpeciesHeight(species);
+}
+"""),
+    "NationalPokedexNumToSpecies": ("UpcFr_DexSpecies", "\nu32 UpcFr_DexSpecies(u16 national)\n{\n    return UpcFrSpecies(NationalPokedexNumToSpecies(national));\n}\n"),
+    "GetPlayerPosition": ("UpcFr_PlayerPosition", """
+void UpcFr_PlayerPosition(struct MapPosition *position)
+{
+    PlayerGetDestCoords(&position->x, &position->y);
+    position->elevation = PlayerGetElevation();
+}
+"""),
+    "MapGridGetMetatileBehaviorAt": WRAPPERS.get("MapGridGetMetatileBehaviorAt"),
+    "GetPlayerSpeed": ("UpcFr_PlayerSpeed", "\ns32 UpcFr_PlayerSpeed(void)\n{\n    return GetPlayerSpeed();\n}\n"),
+    "SetCallbackToStoredInData6": ("SetCallbackToStoredInData6", ""),
+    "GetPlayerAvatarGraphicsIdByCurrentState": ("UpcFr_AvatarGraphics", "\nu32 UpcFr_AvatarGraphics(void)\n{\n    return GetPlayerAvatarGraphicsIdByCurrentState() | 0x4000;\n}\n"),
+    "StartPlayerAvatarSummonMonForFieldMoveAnim": ("UpcFr_SummonAnim", """
+void UpcFr_SummonAnim(void)
+{
+    ObjectEventSetGraphicsId(&gObjectEvents[gPlayerAvatar.objectEventId], GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_FIELD_MOVE));
+    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], ANIM_FIELD_MOVE);
+}
+"""),
+    "CopyOamMatrix": ("UpcFr_CopyMatrix", """
+void UpcFr_CopyMatrix(u8 matrix, const struct OamMatrix *from)
+{
+    gOamMatrices[matrix] = *from;
+}
+"""),
+    "IsTradedMon": ("UpcFr_IsTraded", "\nu32 UpcFr_IsTraded(struct Pokemon *mon)\n{\n    return IsTradedMon(mon);\n}\n"),
+    "ListMenuLoadStdPalAt": ("UpcFr_ListPal", "\nvoid UpcFr_ListPal(u8 offset, u8 id)\n{\n    ListMenuLoadStdPalAt(offset, id);\n}\n"),
+    "ObjAffineSet": ("ObjAffineSet", ""), "Sqrt": ("Sqrt", ""),
+    **{n: (n, "") for n in ("StoreSpriteCallbackInData6", "IsCryPlaying", "ClearPokemonCrySongs", "FadeOutBGM", "IsDma3ManagerBusyWithBgCopy")},
+    "GiveMonToPlayer": ("UpcFr_GiveMon", "\nu32 UpcFr_GiveMon(struct Pokemon *mon)\n{\n    return GiveCapturedMonToPlayer(mon);      // 0: in the party, 1: in the PC, 2: no room\n}\n"),
+    "Div": ("UpcFr_Div", "\ns32 UpcFr_Div(s32 a, s32 b)\n{\n    return a / b;\n}\n"), "BoxMonToMon": ("BoxMonToMon", ""),
+    "FreeResourcesAndDestroySprite": ("UpcFr_FreeSprite", "\nvoid UpcFr_FreeSprite(struct Sprite *sprite, u8 id)\n{\n    FreeResourcesAndDestroySprite(sprite, id);\n}\n"),
+    "GetTextWindowPalette": ("UpcFr_WindowPalette", "\nconst u16 *UpcFr_WindowPalette(u8 id)\n{\n    return GetTextWindowPalette(id);\n}\n"),
+    "IsMultiBattle": ("UpcFr_No", "\nu32 UpcFr_No(void)\n{\n    return FALSE;      // no battle and no link is going on where the hack's screens ask\n}\n"), "IsUpdateLinkStateCBActive": ("UpcFr_No", ""),
+    "CB2_ReturnToFieldFromDiploma": ("CB2_ReturnToField", ""),
+    **{n: (n, "") for n in ("CB1_Overworld", "DoScheduledBgTilemapCopiesToVram", "FreeSpriteTileRanges", "SetMainCallback1", "m4aMPlayVolumeControl")},
+    "ReturnFromBattleToOverworld": ("UpcFr_Nothing", ""),
+    "PlayCry_Script": ("UpcFr_CryScript", "\nvoid UpcFr_CryScript(u16 species, u8 mode)\n{\n    PlayCry_Script(UpcSpecies(species), mode);\n}\n"),
+    "UpcSpeciesOf": ("UpcFr_SpeciesOf", "\nu32 UpcFr_SpeciesOf(struct Pokemon *mon)\n{\n    return UpcFrSpecies(GetMonData(mon, MON_DATA_SPECIES));\n}\n"),
+    "BeginEvolutionScene": ("UpcFr_Evolve", "\nvoid UpcFr_Evolve(struct Pokemon *mon, u16 species, bool8 canStop, u8 which)\n{\n    BeginEvolutionScene(mon, UpcSpecies(species), canStop, which);\n}\n"),
+    "Task_BeginEvolutionScene": ("UpcFr_Nothing", ""), "RedrawListMenu": ("RedrawListMenu", ""),
+    "SetPartyHPBarSprite": ("UpcFr_IconAnim", """
+void UpcFr_IconAnim(struct Sprite *sprite, u8 anim)
+{
+    sprite->animNum = anim;
+    sprite->animDelayCounter = 0;
+    sprite->animCmdIndex = 0;
+}
+"""),
+    "BlitMenuInfoIcon": ("UpcFr_InfoIcon", """
+void UpcFr_InfoIcon(u8 window, u8 icon, u16 x, u16 y)
+{
+    static const u8 sTypes[] = {TYPE_NORMAL, TYPE_FIGHTING, TYPE_FLYING, TYPE_POISON, TYPE_GROUND, TYPE_ROCK, TYPE_BUG, TYPE_GHOST, TYPE_STEEL, TYPE_MYSTERY, TYPE_FIRE,
+                                TYPE_WATER, TYPE_GRASS, TYPE_ELECTRIC, TYPE_PSYCHIC, TYPE_ICE, TYPE_DRAGON, TYPE_DARK};
+
+    if (icon == 24)                                 // the public engine's Fairy
+        icon = TYPE_FAIRY + 1;
+    else if (icon > ARRAY_COUNT(sTypes))            // the words Type, Power, Accuracy, PP, Effect
+        icon = MENU_INFO_ICON_TYPE + icon - 19;
+    else if (icon != 0)
+        icon = sTypes[icon - 1] + 1;
+    BlitMenuInfoIcon(window, icon, x, y);
+}
+"""),
+    "InitHeap": ("UpcFr_InitHeap", "\nvoid UpcFr_InitHeap(void *at, u32 size)\n{\n    InitHeap(gHeap, HEAP_SIZE);\n}\n"),
+    "LZ77UnCompWram": ("UpcFr_LzWram", "\nvoid UpcFr_LzWram(const u32 *from, void *to)\n{\n    DecompressDataWithHeaderWram(from, to);\n}\n"),
+    "LZ77UnCompVram": ("UpcFr_LzVram", ""),
+    "palette_bg_faded_fill_black": ("UpcFr_FadedBlack", "\nvoid UpcFr_FadedBlack(void)\n{\n    CpuFastFill16(RGB_BLACK, gPlttBufferFaded, PLTT_SIZE);\n}\n"),
+    "CreateMonSprite_PicBox": ("UpcFr_MonPicBox", """
+u32 UpcFr_MonPicBox(u16 species, s16 x, s16 y, u8 unused)
+{
+    u32 id = CreateMonPicSprite(UpcSpecies(species), FALSE, 0x8000, TRUE, x, y, 0, species);
+
+    PreservePaletteInWeather(IndexOfSpritePaletteTag(species) + 0x10);
+    return id;
+}
+"""), "SpriteCB_MonIcon": ("SpriteCB_MonIcon", ""), "WaitAnimForDuration": ("WaitAnimForDuration", ""), "PlayerFaceDirection": ("UpcFr_FaceDirection", "\nvoid UpcFr_FaceDirection(u8 direction)\n{\n    PlayerFaceDirection(direction);\n}\n"),
+    "GetObjectEventIdByLocalIdAndMap": ("GetObjectEventIdByLocalIdAndMap", ""),
+    "GetCollisionInDirection": ("UpcFr_Collision", "\nu32 UpcFr_Collision(struct ObjectEvent *object, u8 direction)\n{\n    return GetCollisionInDirection(object, direction);\n}\n"),
+    "ShowSelectMovePokemonSummaryScreen": ("UpcFr_SelectMove", """
+void UpcFr_SelectMove(struct Pokemon *party, u8 which, u8 last, MainCallback after, u16 move)
+{
+    ShowSelectMovePokemonSummaryScreen(gParties[B_TRAINER_PLAYER], which, after, UpcMove(move));
+}
+"""),
+    "ObjectEventSetGraphicsId": ("UpcFr_ObjectGraphics", """
+void UpcFr_ObjectGraphics(struct ObjectEvent *object, u16 graphics)
+{
+    u32 id = graphics & 0x4000 ? graphics & 0x3FFF : UpcFrGraphics(graphics);      // 0x4000: the port's own number, from UpcFr_AvatarGraphics
+
+    if (id != 0xFFFF)
+        ObjectEventSetGraphicsId(object, id);
+}
+"""),
+    "ChooseWildMonIndex_Land": ("UpcFr_LandSlot", """
+u32 UpcFr_LandSlot(void)
+{
+    static const u8 sUpTo[] = {20, 40, 50, 60, 70, 80, 85, 90, 94, 98, 99};
+    u32 i, roll = Random() % 100;
+
+    for (i = 0; i < ARRAY_COUNT(sUpTo) && roll >= sUpTo[i]; i++)
+        ;
+    return i;
+}
+"""),
+    "GenerateWildMon": ("UpcFr_WildMon", """
+void UpcFr_WildMon(u16 species, u8 level, u8 slot)
+{
+    CreateWildMon(UpcSpecies(species), level);
+}
+"""),
+})
+WRAPPERS = {k: v for k, v in WRAPPERS.items() if v}
+
 SAFE = set("""
 AddScrollIndicatorArrowPairParameterized BoxMonAtToMon BoxMonRestorePP CalcCenterToCornerVec CalculateMonStats CalculatePlayerPartyCount CompactPartySlots
 ConvertIntToDecimalStringN CpuSet CreateTask DestroySprite DestroySpriteAndFreeResources DestroyTask DisableInterrupts DrawStdFrameWithCustomTileAndPalette EnableInterrupts FadeScreen
@@ -509,6 +718,8 @@ IsSEPlaying PrintCoinsString HideCoinsWindow ShowCoinsWindow StopMapMusic HideMa
 ProcessSpriteCopyRequests TransferPlttBuffer ClearWindowTilemap CopyWindowToVram DeactivateAllTextPrinters DecompressAndCopyTileDataToVram FreeAllWindowBuffers FreeTempTileDataBuffersIfPossible ResetTempTileDataBuffers LoadMonIconPalettes
 Menu_LoadStdPalAt ListMenu_ProcessInput TrySavingData MapGridGetMetatileIdAt GetSpritePaletteTagByPaletteNum ClearContinueGameWarpStatus
 FreeMonIconPalettes LoadSpriteSheet ScriptContext_SetupScript GetXYCoordsOneStepInFrontOfPlayer
+RunTextPrinters AnimTranslateLinear InitAnimLinearTranslation StartAnimLinearTranslation StoreSpriteCallbackInData6 IsCryPlaying ClearPokemonCrySongs UpdateMonIconFrame
+FadeOutBGM IsDma3ManagerBusyWithBgCopy SetOamMatrixRotationScaling PlayerGetDestCoords WarpFadeOutScreen ResetInitialPlayerAvatarState
 """.split())
 
 HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relinked.s) call in the port.
@@ -533,6 +744,12 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "money.h"
 #include "naming_screen.h"
 #include "battle.h"
+#include "evolution_scene.h"
+#include "wild_encounter.h"
+#include "help_system.h"
+#include "text_window.h"
+#include "pokemon_summary_screen.h"
+#include "bike.h"
 #include "coins.h"
 #include "overworld.h"
 #include "palette.h"
@@ -713,7 +930,7 @@ class Linker:
         self.d, self.base = data, base
         self.by_addr = api()["by_addr"]
         self.same = set(api()["same"]) & SAFE
-        self.ram = sorted((int(a, 16), n) for n, a in api()["ram"].items() if RAM.get(n))
+        self.ram = sorted({(int(a, 16), n) for n, a in api()["ram"].items() if RAM.get(n)} | {(a, n) for n, a in EXTRA_RAM.items()})
         self.str1 = next((a for a, n in self.ram if n == "gStringVar1"), 0)
         self.funcs: dict[int, dict] = {}          # hack routine -> its instructions, once accepted
         self.objects: dict[int, int] = {}         # hack data -> size
@@ -761,6 +978,13 @@ class Linker:
             raise Refused("reads past the end of the ROM")
         return struct.unpack_from("<I", self.d, o)[0]
 
+    def written_out(self, o: int) -> str | None:
+        """A routine of the hack's that upc/own_routines.py has in C, called by another."""
+        label = self.own_routine(ROM + o | 1)
+        if label is None and ROM + o | 1 in self.refused and "its routine" in self.refused[ROM + o | 1]:
+            raise Refused(self.refused[ROM + o | 1])
+        return label
+
     def fr_function(self, o: int) -> str | None:
         """The port's function for the FireRed function at offset o: its name, or None when the code there is the hack's own."""
         name = self.by_addr.get(ROM + self.replaced.get(o, o))
@@ -795,12 +1019,14 @@ class Linker:
     # -- code
     def routine(self, start: int, need: list[int]) -> dict:
         """The instructions of one routine. Adds the hack routines and data it uses to `need`."""
+        from . import own_routines
         ins: dict[int, tuple] = {}
         lits: dict[int, int] = {}
         lit_syms: dict[int, str] = {}
         tables: dict[int, tuple] = {}
         work = [(start, tuple([None] * 16))]
         seen: set[int] = set()
+        jumps: dict[int, list[int]] = {}
         came: dict[int, int] = {}                                    # register -> the pool word it was last loaded from
 
         def literal(v: int):
@@ -808,15 +1034,17 @@ class Linker:
             top = v >> 24
             if top in (8, 9) and v - ROM < len(self.d):
                 o = v - ROM
-                if v & 1 and (self.looks_like_code(o & ~1) or v & ~1 in fr_starts() and self.d[o - 1:o + 11] == self.base[o - 1:o + 11]):
-                    n = self.fr_function(o & ~1)
+                if v & 1 and not 0x1EA000 <= o < 0x71A000 and (self.looks_like_code(o & ~1) or v & ~1 in fr_starts() and self.d[o - 1:o + 11] == self.base[o - 1:o + 11]):
+                    n = self.written_out(o & ~1) or self.fr_function(o & ~1)
                     if n is None:
                         need.append(("code", o & ~1))
                         return f"UpcCode_{(o & ~1) + ROM:08X}", None
+                    if n.startswith("UpcOwn_"):
+                        return n, None
                     return n, ("fn", v)
                 if v in api_data() or 0x0825E45C < v < 0x0825E4DC:
                     return api_data().get(v) or f"gBitTable+{v - 0x0825E45C}", None
-                if o < 0x760000 and self.d[o:o + 16] == self.base[o:o + 16] and not self.text_size(o):
+                if o < 0x1E9000 and self.d[o:o + 16] == self.base[o:o + 16] and not self.text_size(o):
                     raise Refused(f"uses FireRed's data at {v:#x}")
                 need.append(("data", o))
                 self._reaches(v, v)
@@ -831,6 +1059,14 @@ class Linker:
             regs = list(regs)
             while o not in seen:
                 seen.add(o)
+                if (patch := own_routines.patch(self.d, o)):         # a few instructions replaced by a call to C
+                    ins[o] = ("bl", self.own_label(o, patch[1]))
+                    ins[o + 4] = ("b", patch[0])
+                    if patch[2]:                                     # what it gives goes to the register the routine wants it in
+                        ins[o + 4], ins[o + 6] = ("raw", patch[2]), ("b", patch[0])
+                    regs[0:4] = [None] * 4
+                    o = patch[0]
+                    continue
                 if len(seen) > MAX_CODE:
                     raise Refused("too long")
                 h = self._u16(o)
@@ -885,7 +1121,7 @@ class Linker:
                     if self._u16(t) >> 7 == 0x8E and not h & 0 and self._u16(t) & 7 == 0 and (self._u16(t) >> 3 & 15) < 13:     # bl to `bx rN`
                         ins[o] = ("bx", self._u16(t) >> 3 & 15)
                     else:
-                        n = self.fr_function(t)
+                        n = self.written_out(t) or self.fr_function(t)
                         if n is None:
                             need.append(("code", t))
                         ins[o] = ("bl", n or f"UpcCode_{ROM + t:08X}")
@@ -915,6 +1151,16 @@ class Linker:
                     break
                 elif h >> 10 == 0x11:                                # add/cmp/mov with high registers
                     d_, s_ = rd | h >> 4 & 8, h >> 3 & 15
+                    if d_ == 15 and h >> 8 & 3 == 2 and s_ < 8 and (rows := self.jump_table(o, came, lits)):      # `mov pc, rX`: a switch as agbcc makes it
+                        at_, dests = rows
+                        while ("data", at_) in need:
+                            need.remove(("data", at_))
+                        for l_ in [l_ for l_, v_ in lits.items() if v_ == ROM + at_]:
+                            lit_syms[l_] = f"UpcJump_{ROM + at_:08X}"
+                        jumps[at_] = dests
+                        for x in dests:
+                            work.append((x, tuple(regs)))
+                        break
                     if d_ == 15 or s_ == 15:
                         raise Refused("computes with the program counter")
                     if h >> 8 & 3 == 2:
@@ -974,7 +1220,21 @@ class Linker:
                     raise Refused("not a Thumb instruction of this processor")
                 o = nxt
         uses = {i[1] for i in ins.values() if i[0] == "bl"} | set(lit_syms.values())
-        return {"ins": ins, "lits": lits, "syms": lit_syms, "tables": tables, "uses": uses}
+        return {"ins": ins, "lits": lits, "syms": lit_syms, "tables": tables, "uses": uses, "jumps": jumps}
+
+    def jump_table(self, o: int, came: dict, lits: dict) -> tuple[int, list[int]] | None:
+        """(where the table is, where its rows go) for the `mov pc` at o: the last `cmp` with a number before it says how many rows there are."""
+        n = next((self._u16(p) & 255 for p in range(o - 2, o - 26, -2) if self._u16(p) >> 11 == 5 and self._u16(p + 2) >> 8 in (0xD8, 0xD9)), None)
+        if n is None:
+            return None
+        for l in {l for l in came.values()}:
+            t = lits.get(l, 0) - ROM
+            if not 0 < t < len(self.d) - 4 * n - 4 or t & 3 or abs(t - o) > 0x4000:
+                continue
+            dests = [(self._u32(t + 4 * k) & ~1) - ROM for k in range(n + 1)]
+            if all(abs(x - o) < 0x4000 for x in dests):
+                return t, dests
+        return None
 
     def _reaches(self, base: int, at: int) -> None:
         """A routine works from the address `base` and uses what is at `at`. Compilers put many tables behind one address, so all
@@ -1041,6 +1301,11 @@ class Linker:
             if off is None:
                 raise Refused(f"{'reads' if load else 'writes'} {kind_} at an offset worked out as it runs")
             off = off % stride if stride else off
+            if kind_ == "MON" and off == 0x20 and load and size == 2 and imm is not None:
+                ins[o] = ("species", rd, rb)                         # the port keeps it scrambled: asked for by a call that touches no other register
+                self.wrappers.add("UpcSpeciesOf")
+                regs[rd] = None
+                return
             allowed = LAYOUT[kind_][0 if load else 1]
             if any(x not in allowed for x in range(off, off + size)):
                 raise Refused(f"{'reads' if load else 'writes'} {kind_}+{off:#x}")
@@ -1109,14 +1374,17 @@ class Linker:
                 size = self.run_on(o, size)
         syms: dict[int, str] = {}
         if not text and o not in self.known:
+            # colours and tile numbers: halfwords that all begin with 08 or 09 (`08C308C3`) are no addresses
+            halves = [self._u16(p) >> 8 for p in range(o + packed + (o & 1), min(o + size, o + packed + 256) - 1, 2)]
+            numbers = len(halves) >= 8 and sum(h in (8, 9) for h in halves) > 0.8 * len(halves)
             # a packed picture has no addresses in it, but now and then four of its bytes look like one (Unbound's 09FC4330)
             for p in range((o + packed + 3) & ~3, o + size - 3, 4):
                 v = self._u32(p)
-                if not self.pointer_like(v):
+                if numbers or not self.pointer_like(v):
                     continue
                 if v >> 24 in (8, 9) and v - ROM < len(self.d) and v & 0xFFFFFF:
                     t = (v & ~1) - ROM
-                    if v & 1 and self.looks_like_code(t):
+                    if v & 1 and not 0x1EA000 <= t < 0x71A000 and self.looks_like_code(t):
                         try:
                             n = self.fr_function(t)
                         except Refused as e:
@@ -1149,6 +1417,8 @@ class Linker:
         if top in (2, 3) and not any(lo <= v < hi for lo, hi in HACK_RAM):
             i = bisect.bisect_left(api()["ram_sorted"], [v, ""])
             return i < len(api()["ram_sorted"]) and api()["ram_sorted"][i][0] == v and v >= 0x0201C000
+        if top == 8 and o < 0x15F000 and not v & 1:         # among FireRed's code, not the start of a routine
+            return False
         if top == 8 and o < 0x760000 and self.d[o:o + 16] == self.base[o:o + 16] and not self.text_size(v - ROM):
             return v & ~1 in fr_starts() if v & 1 or o < 0x15F000 else not v & 2
         return True
@@ -1211,7 +1481,7 @@ class Linker:
         if body is None:
             return None
         for a in re.findall(r"\{C:([0-9A-F]+)\}", body):
-            got = self.accept(int(a, 16) | 1)
+            got = self.own_routine(int(a, 16)) or self.accept(int(a, 16) | 1)
             if got is None:
                 self.refused[addr] = f"its routine {a} is not carried: {self.refused.get(int(a, 16) | 1)}"
                 return None
@@ -1240,10 +1510,19 @@ class Linker:
             self.scripts.add(int(a, 16))
             self.externs.add(f"extern const u8 UpcScript_{int(a, 16):08X}[];")
             body = body.replace(f"{{S:{a}}}", f"UpcScript_{int(a, 16):08X}")
+        for a in re.findall(r"\{R:([0-9A-F]+)\}", body):
+            self.private.add(int(a, 16))
+            body = body.replace(f"{{R:{a}}}", f"gUpcHackRam_{int(a, 16):08X}")
         for n, (c, code) in WRAPPERS.items():
             if re.search(rf"\b{c}\b", body) and c.startswith("UpcFr"):
                 self.wrappers.add(n)
         self.own[label] = body.replace("{N}", label)
+        return label
+
+    def own_label(self, o: int, body: str) -> str:
+        """The label of a piece of C that stands for a few instructions at o."""
+        label = f"UpcOwn_{ROM + o:08X}"
+        self.own.setdefault(label, body.replace("{N}", label))
         return label
 
     def fr_label(self, addr: int) -> str | None:
@@ -1317,7 +1596,7 @@ class Linker:
         out = ["@ Written by upc.relink from the hack's ROM: its own script routines, with the port's names.", "\t.syntax unified", "\t.thumb", ""]
         for x, f in sorted(self.funcs.items()):
             L = lambda t, x=x: f".L{x:X}_{t:X}"
-            labels = {i[2] for i in f["ins"].values() if i[0] == "bcc"} | {i[1] for i in f["ins"].values() if i[0] == "b"} | {t for _, ds in f["tables"].values() for t in ds}
+            labels = {i[2] for i in f["ins"].values() if i[0] == "bcc"} | {i[1] for i in f["ins"].values() if i[0] == "b"} | {t for _, ds in f["tables"].values() for t in ds} | {t for ds in f.get("jumps", {}).values() for t in ds}
             pools = f["lits"]
             out += ["\t.align 2", "\t.thumb_func", f"\t.global UpcCode_{ROM + x:08X}", f"UpcCode_{ROM + x:08X}:"]
             at = None
@@ -1356,6 +1635,8 @@ class Linker:
                         out.append(f"\tldrb r{rd}, [r{rb}, #{off}]")
                     else:
                         out += [f"\tadds r{rb}, #32", f"\tldrb r{rd}, [r{rb}, #{off - 32}]"] + ([] if rd == rb else [f"\tsubs r{rb}, #32"])
+                elif i[0] == "species":
+                    out.append(f"\tbl UpcSpecies_{i[2]}_{i[1]}")
                 elif i[0] == "bcc":
                     # the other way round a plain branch, which reaches further
                     out += [f"\tb{cond[i[1] ^ 1]} 1f", f"\t{go(o, i[2])} {L(i[2])}", "1:"]
@@ -1376,9 +1657,14 @@ class Linker:
                     pool()
                     out.append(f"{L(o)}n:")
             pool()
+            for t, ds in f.get("jumps", {}).items():
+                out += ["\t.align 2, 0", f"UpcJump_{ROM + t:08X}:"] + [f"\t.4byte {L(x)}" for x in ds]
             out.append("")
         used = {i[1] for f in self.funcs.values() for i in f["ins"].values() if i[0] == "bx"}
         out += ["\t.align 2"] + [f"\t.thumb_func\nUpcCallViaR{r}:\n\tbx r{r}\n" for r in sorted(used)]
+        for rd, rb in sorted({i[1:] for f in self.funcs.values() for i in f["ins"].values() if i[0] == "species"}):
+            put = f"\tstr r0, [sp, #{4 * rd}]\n\tpop {{r0-r3, pc}}\n" if rd < 4 else f"\tmovs r{rd}, r0\n\tpop {{r0-r3, pc}}\n"
+            out.append(f"\t.thumb_func\nUpcSpecies_{rb}_{rd}:\n\tpush {{r0-r3, lr}}\n\tmovs r0, r{rb}\n\tbl UpcFr_SpeciesOf\n{put}")
         sw = {i[1] for f in self.funcs.values() for i in f["ins"].values() if i[0] == "switch"}
         if "UpcSwitch1" in sw:
             out.append("\t.thumb_func\nUpcSwitch1:\n\tpush {r1}\n\tmov r1, lr\n\tlsrs r1, r1, #1\n\tlsls r1, r1, #1\n\tldrb r1, [r1, r0]\n\tlsls r1, r1, #1\n\tadd lr, r1\n\tpop {r1}\n\tbx lr\n")
@@ -1704,9 +1990,13 @@ def install(rom, tree: Path, song=None, scripts: dict[int, str] | None = None, t
                                     "        DrawMultichoiceMenuInternal(left, top, multichoiceId, ignoreBPress, cursorPos, gUpcMenuList, gUpcMenuCount);\n        gUpcMenuCount = 0;\n        return;\n    }\n", 1))
     if "gUpcFrWeather" in LINKER.assembly():
         code += "\nconst u8 gUpcFrWeather[0x80] = {[6] = 3};\n"
+    if "gUpcFrSpriteOrder" in LINKER.assembly() + code + "".join(LINKER.own.values()):
+        code = "\nEWRAM_DATA u8 gUpcFrSpriteOrder[64] = {0};\nEWRAM_DATA u16 gUpcFrSpritePriorities[64] = {0};\n" + code
     if "gUpcFrScratch" in LINKER.assembly() + code:
         code = "\nEWRAM_DATA u32 gUpcFrScratch[0x80] = {0};\n" + code
-    text = head + code + "\n" + LINKER.private_c()
+    places = {f"gUpcHackRam_{x:08X}": f"gUpcHackRam_{a:08X}_[{(x - a) // 4}]" for a, _, g in LINKER.private_groups() for x in g}
+    code = re.sub(r"\bgUpcHackRam_[0-9A-F]{8}\b", lambda m: places.get(m[0], m[0]), code)
+    text = head + "\n" + LINKER.private_c() + code + "\n"
     if CROSSING:
         text += CROSSING_C
     for n, x in sorted(ENTRIES.items()):
