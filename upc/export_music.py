@@ -492,6 +492,34 @@ def export_cries(rom: bytes, tree: Path, base: bytes | None, dry_run: bool = Fal
     return rep
 
 
+def drop_form_cries(tree: Path) -> dict:
+    """The cries of kinds of form that are switched off (prune_species): the expansion links them all the same. Their place in the table
+    gets the cry before it, so that every number stays."""
+    from . import prune_species
+    tree = Path(tree)
+    table, cfg = tree / "sound/cry_tables.inc", tree / prune_species.CONFIG
+    if not table.exists() or not cfg.exists():
+        return {}
+    text, conf = table.read_text(), cfg.read_text()
+    all_ = prune_species.kinds(tree)
+    off = {k for k in all_ if re.search(rf"^#define\s+{k}\s+FALSE\b", conf, re.M)}
+    squash = lambda n: re.sub(r"[^a-z0-9]", "", n.lower())
+    gone = {squash(x[8:]) for k in off for x in all_[k]} - {squash(x[8:]) for k in set(all_) - off for x in all_[k]}
+    dropped, last, out = set(), {}, []
+    for line in text.split("\n"):
+        m = re.match(r"^(\tcry(?:_reverse)?)(?:_uncomp)? (Cry_\w+)$", line)
+        if m and squash(m[2][4:]) in gone and m[1] in last:
+            dropped.add(m[2])
+            line = last[m[1]]
+        elif (m := re.match(r"^(\tcry(?:_reverse)?)(?:_uncomp)? \w+$", line)):
+            last[m[1]] = line
+        out.append(line)
+    if dropped:
+        table.write_text("\n".join(out))
+        _drop_samples(tree, dropped)
+    return {"cries_dropped": len(dropped)}
+
+
 def _drop_samples(tree: Path, labels: set[str]) -> None:
     """Take replaced cries out of the build: every sample in this file is linked whether or not a table names it."""
     p = tree / tree_sound.DATA

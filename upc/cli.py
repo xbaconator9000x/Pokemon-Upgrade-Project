@@ -247,6 +247,8 @@ def _export(a: argparse.Namespace) -> int:
         from . import prune_maps
         step("hoenn_pruned", lambda: prune_maps.apply(tree))
     if a.music:  # last: cries are only carried when they fit beside everything else
+        if not dry:
+            step("form_cries", lambda: export_music.drop_form_cries(tree))
         if not getattr(a, "no_cries", False):
             step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
         if not dry:
