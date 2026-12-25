@@ -246,6 +246,103 @@ def naming(o, tree: Path, dry_run: bool = False) -> str | None:
     return "the naming screen's keys"
 
 
+RIVAL_STEP, RIVAL_NAME = 0x13059A, 0x130348       # the YES branch after the player's name; where the usual edit keeps the name it gives him
+_NO_RIVAL = bytes.fromhex("014830604ee0b1011308")   # ldr r0, =the step that moved the rival's picture; str r0, [r6]; b end
+
+
+def rival(o, tree: Path, dry_run: bool = False) -> str | None:
+    """A speech that never asks for the rival's name. A much shared edit (Rocket Edition, Jessie and James, Unbound): YES to the player's own name
+    slides his picture back to the middle, writes a fixed name for the rival and goes on to the last words."""
+    from .own_menus import decode
+    f = Path(tree) / "src/oak_speech.c"
+    if not f.exists() or o.hack[RIVAL_STEP:RIVAL_STEP + len(_NO_RIVAL)] != _NO_RIVAL:
+        return None
+    at = int.from_bytes(o.hack[RIVAL_NAME:RIVAL_NAME + 4], "little") - 0x08000000
+    raw = o.hack[at:at + 8] if 0 < at < len(o.hack) - 8 else b""
+    name = decode(raw[:raw.find(b"\xff") + 1]) if 0 < raw.find(b"\xff") < 8 else None
+    t = f.read_text()
+    head = "static void Task_OakSpeech_HandleConfirmNameInput(u8 taskId)\n{"
+    was = re.compile(r"            ClearDialogWindowAndFrame\(WIN_INTRO_TEXTBOX, TRUE\);\n            CreateFadeInTask\(taskId, 2\);\n"
+                     r"            gTasks\[taskId\]\.func = Task_OakSpeech_FadeOutPlayerPic;\n")
+    if not name or head not in t or len(was.findall(t)) != 1 or "Task_UpcOakSpeech_SlidePlayerBack" in t:
+        return None
+    if not dry_run:
+        t = was.sub("            StringCopy(gSaveBlock1Ptr->rivalName, sUpcFixedRivalName); // the hack never asks for it\n"
+                    "            gTasks[taskId].func = Task_UpcOakSpeech_SlidePlayerBack;\n", t)
+        t = t.replace(head, f'''static const u8 sUpcFixedRivalName[] = _("{_esc(name)}");
+
+static void Task_UpcOakSpeech_SlidePlayerBack(u8 taskId)
+{{
+    s16 *data = gTasks[taskId].data;
+
+    if (tTrainerPicPosX < 0)
+    {{
+        tTrainerPicPosX += 2;
+        gSpriteCoordOffsetX -= 2;
+        ChangeBgX(2, 0x200, BG_COORD_ADD);
+    }}
+    else
+    {{
+        tTrainerPicPosX = 0;
+        tTrainerPicFadeState = 1; // the next step waits for a fade, and there is none here
+        gTasks[taskId].func = Task_OakSpeech_LetsGo;
+    }}
+}}
+
+''' + head, 1)
+        # nothing leads here any more
+        t = re.sub(r"^(static void Task_OakSpeech_FadeOutPlayerPic\(u8(?: taskId)?\))", r"UNUSED \1", t, flags=re.M)
+        f.write_text(t)
+    return f"the opening speech does not ask for the rival's name (he is {name})"
+
+
+KEY_HANDLER = 0x3E23D0       # sKeyboardKeyHandlers: what a letter key does
+
+
+def lowercase(o, tree: Path, dry_run: bool = False) -> str | None:
+    """FireRed's keyboard stays on capitals. The expansion turns to small letters after the first one, as the hacks built on CFRU do: they replaced what a letter key does."""
+    f = Path(tree) / "include/config/general.h"
+    if not f.exists() or o.hack[KEY_HANDLER:KEY_HANDLER + 4] != o.base[KEY_HANDLER:KEY_HANDLER + 4]:
+        return None
+    t = f.read_text()
+    u = re.sub(r"(#define AUTO_LOWERCASE_KEYBOARD\s+)GEN_LATEST", r"\1GEN_3", t)
+    if u == t:
+        return None
+    if not dry_run:
+        f.write_text(u)
+    return "the naming screen's keyboard stays on capitals"
+
+
+# the expansion's name: the original's, and the size
+NAMING_ART = {"sPCIconOff_Gfx": ("sPCIconOff_Gfx", 0xC0), "sPCIconOn_Gfx": ("sPCIconOn_Gfx", 0xC0), "sRival_Gfx": ("sRival_Gfx", 0x900), "sRival_Pal": ("gNamingScreenRival_Pal", 32)}
+
+
+def naming_icons(o, tree: Path, dry_run: bool = False) -> str | None:
+    """The rival's and the PC's picture beside the name, when the hack drew its own (Ghost Grey: a question mark)."""
+    f = Path(tree) / "src/naming_screen.c"
+    if not f.exists():
+        return None
+    t = u = f.read_text()
+    for name, (theirs, size) in NAMING_ART.items():
+        if theirs not in o.symbols:
+            continue
+        home, at = o.symbols[theirs][0] - 0x08000000, o.follow(o.symbols[theirs][0])
+        new = o.hack[at:at + size]
+        if len(new) != size or new == o.base[home:home + size]:
+            continue
+        path = f"{FOLDER}/naming_{name}.bin"
+        v = re.sub(rf"^(static )(const u(\d+)) ({name}\[\] = )INCGFX_U\d+\([^)]*\);", rf'\1\2 ALIGNED(4) \4INCBIN_U\3("{path}");', u, flags=re.M)
+        if v != u and not dry_run:
+            (Path(tree) / path).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tree) / path).write_bytes(new)
+        u = v
+    if u == t:
+        return None
+    if not dry_run:
+        f.write_text(u)
+    return "the naming screen's own icons"
+
+
 def words(o, tree: Path, dry_run: bool = False) -> list[str]:
     """The top bar's words of the controls guide, which the expansion keeps under names of its own."""
     f = Path(tree) / "src/strings.c"
@@ -263,7 +360,7 @@ def words(o, tree: Path, dry_run: bool = False) -> list[str]:
 def apply(o, tree: Path, dry_run: bool = False) -> list[str]:
     """All of it, and no engine makers' picture between the splash and the film: they are named in the credits instead."""
     from . import own_credits, own_title
-    said = art(o, tree, dry_run) + code(o, tree, dry_run) + [x for x in (own_title.apply(o, tree, dry_run),) if x] + words(o, tree, dry_run) + [x for x in (logo_sprite_palette(o, tree, dry_run), intro_mon(o, tree, dry_run), naming(o, tree, dry_run)) if x]
+    said = art(o, tree, dry_run) + code(o, tree, dry_run) + [x for x in (own_title.apply(o, tree, dry_run),) if x] + words(o, tree, dry_run) + [x for x in (logo_sprite_palette(o, tree, dry_run), intro_mon(o, tree, dry_run), naming(o, tree, dry_run), naming_icons(o, tree, dry_run), rival(o, tree, dry_run), lowercase(o, tree, dry_run)) if x]
     f = Path(tree) / "include/config/general.h"
     if f.exists() and own_credits.engine(tree, dry_run):
         t = f.read_text()

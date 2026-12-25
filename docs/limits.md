@@ -262,7 +262,7 @@ name, the letters and list arrows, the summary screen, the Pokedex, the map name
 settings a new game starts with and the credits. `--look words|expansion` changes that; see docs/USING.md.
 
 - From power-on to the first step it is the hack's too: splash, company logo, film, title screen, main menu, controls guide, opening speech
-  (picture, words, line spacing, the Pokemon that comes out of the ball or none), naming screen keys and new game. The PRET and RHH picture the
+  (picture, words, line spacing, the Pokemon that comes out of the ball or none), naming screen (keys, icon, capitals or small letters, and whether the rival is asked for at all) and new game. The PRET and RHH picture the
   expansion shows at start-up is off in these ports; both are named on a page of their own in the credits.
 - Unbound draws its title in layers between white flashes. `upc/own_title.py` follows the loads in its code and rebuilds it. Another hack with title
   code of its own gets FireRed's title sequence with that hack's pictures.

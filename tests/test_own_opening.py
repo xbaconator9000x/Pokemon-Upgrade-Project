@@ -231,3 +231,31 @@ def test_logo_sprites_have_their_own_colours(tmp_path):
     assert own_opening.logo_sprite_palette(_o("rocket"), t) is None
     assert own_opening.logo_sprite_palette(_o("unbound"), t) and own_opening.logo_sprite_palette(_o("unbound"), t) is None
     assert (t / "graphics/upc_own/opening/logo_sprites.bin").read_bytes()[8:14].hex() == "ea0019069f5f"
+
+
+@real
+def test_speech_that_never_asks_for_the_rivals_name(tmp_path):
+    t = _tree(tmp_path, "src/oak_speech.c")
+    assert own_opening.rival(_o("odyssey"), t) is None
+    assert "Green" in own_opening.rival(_o("rocket"), t) and own_opening.rival(_o("rocket"), t) is None
+    s = (t / "src/oak_speech.c").read_text()
+    assert 'sUpcFixedRivalName[] = _("Green")' in s and s.count("gTasks[taskId].func = Task_OakSpeech_FadeOutPlayerPic") == 0
+    assert "tTrainerPicFadeState = 1;" in s                            # or the last words never come
+    assert "UNUSED static void Task_OakSpeech_FadeOutPlayerPic(u8 taskId)" in s
+
+
+@real
+def test_keyboard_turns_to_small_letters_only_where_the_hack_does(tmp_path):
+    t = _tree(tmp_path, "include/config/general.h")
+    assert own_opening.lowercase(_o("unbound"), t) is None and own_opening.lowercase(_o("radicalred"), t) is None
+    assert own_opening.lowercase(_o("ghostgrey"), t) and own_opening.lowercase(_o("ghostgrey"), t) is None
+    assert "AUTO_LOWERCASE_KEYBOARD      GEN_3" in (t / "include/config/general.h").read_text()
+
+
+@real
+def test_icon_beside_the_rivals_name(tmp_path):
+    t = _tree(tmp_path, "src/naming_screen.c")
+    assert own_opening.naming_icons(_o("rocket"), t) is None
+    assert own_opening.naming_icons(_o("ghostgrey"), t) and own_opening.naming_icons(_o("ghostgrey"), t) is None
+    assert 'sRival_Gfx[] = INCBIN_U16("graphics/upc_own/opening/naming_sRival_Gfx.bin")' in (t / "src/naming_screen.c").read_text()
+    assert (t / "graphics/upc_own/opening/naming_sRival_Gfx.bin").stat().st_size == 0x900
