@@ -67,6 +67,18 @@ static void inject(const char *hex)
 }
 static uint32_t rd(uint32_t a) { return core->busRead32(core, a); }
 
+/* TEXT=address: every text that comes to stand there while a test runs (FF ends it), as hex, on a line of its own after the test's */
+static uint32_t textat; static uint8_t text[600], shown[600]; static int textn, still_;
+static void texts(FILE *o, int fresh) {
+    if (!textat) return;
+    uint8_t now[600]; int n = 0;
+    while (n < 599 && (now[n] = core->busRead8(core, textat + n)) != 0xFF) n++;
+    now[n] = 0xFF;
+    if (fresh) { memcpy(shown, now, sizeof shown); memcpy(text, now, sizeof text); textn = n; still_ = 0; return; }
+    if (n != textn || memcmp(text, now, n)) { memcpy(text, now, n + 1); textn = n; still_ = 0; }
+    else if (++still_ == 2 && n && (memcmp(shown, now, n + 1))) { memcpy(shown, now, n + 1); fprintf(o, " "); for (int i = 0; i < n; i++) fprintf(o, "%02x", now[i]); }
+}
+
 /* PEEK=address: eight words of memory (or PEEKN) after each map and each script */
 static void peek(void) {
     if (!getenv("PEEK")) return;
@@ -134,6 +146,8 @@ int main(int argc, char **argv)
             core->saveState(core, st); continue;
         }
         core->loadState(core, st);
+        char *said = NULL; size_t saidn = 0; FILE *ts = NULL;
+        if (getenv("TEXT")) { textat = strtoul(getenv("TEXT"), NULL, 16); ts = open_memstream(&said, &saidn); texts(ts, 1); }
         inject(hex);
         int done = -1, i, screen = 0; uint32_t vb = 0; int still = 0;
         for (i = 0; i < frames; i++) {
@@ -141,7 +155,7 @@ int main(int argc, char **argv)
             int k = i % 24 < 3 ? 1 : only != 'A' && only != 'P' && i % 24 >= 12 && i % 24 < 15 ? 2 : 0;
             if (only == 'P' && i % 24 < 3) { static const int seq[] = {0, 0, 1, 0, 0, 1, 0, 0, 8, 0, 0, 1, 0}; static int from; if (!screen) from = i / 24; int n = i / 24 - from - 6; k = !screen || n > 12 ? 1 : n >= 0 ? seq[n] : 0; }   /* P: fill the team screen that opens, otherwise A */
             if (seq) { k = 0; for (const char *q = seq; q; q = strchr(q, ' ')) { int at, key; while (*q == ' ') q++; if (sscanf(q, "%d:%d", &at, &key) == 2 && i >= at && i < at + 4) k = key; } }   /* SEQ="frame:keys ...": exactly these presses */
-            core->setKeys(core, k); frame();
+            core->setKeys(core, k); frame(); if (ts) texts(ts, 0);
             if (getenv("DUMP") && i == atoi(getenv("DUMP"))) {     /* DUMP=n: what the screen is made of at frame n: registers, palettes, video memory, sprites */
                 char p[600]; snprintf(p, sizeof p, "%s/%s_dump.bin", shots, name); FILE *d = fopen(p, "wb");
                 static const uint32_t part[4][2] = {{0x04000000, 0x60}, {0x05000000, 0x400}, {0x06000000, 0x18000}, {0x07000000, 0x400}};
@@ -161,6 +175,7 @@ int main(int argc, char **argv)
         if (trace && getenv("RING")) { printf("  last jumps:"); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); }
         const char *r = fatal ? "CRASH" : still > 600 ? "FROZEN" : cb != overworld ? "SCREEN" : done < 0 ? "WAITS" : "ok";
         printf("%s\t%s\tdone=%d\tscreen=%d\tcb2=%08x\tpc=%08x\tnext=%08x\t%s\n", r, name, done, screen, cb, cpu->gprs[15], rd(ctx + 8), why);
+        if (ts) { fclose(ts); printf("TEXT\t%s\t%s\n", name, said); free(said); }
         if (strcmp(r, "ok") || !strcmp(name, "SETUP")) shot(name);
         if (!strcmp(name, "SETUP")) { core->saveState(core, st); core->saveState(core, base); }
     }

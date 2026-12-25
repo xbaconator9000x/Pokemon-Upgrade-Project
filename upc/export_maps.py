@@ -461,7 +461,7 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     VALID["gfx"] = expansion_constants(tree, "event_objects.h", "OBJ_EVENT_GFX_")
     VALID["movement"] = expansion_constants(tree, "event_object_movement.h", "MOVEMENT_TYPE_")
     from .export_region_map import add_sections
-    if added := add_sections(rom, tree, {m.get("region_section") for m in maps["maps"]}, dry_run):
+    if added := add_sections(rom, tree, {m.get("region_section") for m in maps["maps"]}):
         rep["sections_put_back"] = added
     VALID["mapsec"] = _mapsec_ids(tree) or expansion_constants(tree, "region_map_sections.h", "MAPSEC_")
     ts_names = export_newmaps.tileset_names(rom.revision, rom.game_code)
