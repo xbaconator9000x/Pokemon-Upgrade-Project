@@ -628,6 +628,9 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
     for k in range(len(out) - 1):
         if out[k] == "\tspecial UpcFacilityIntroText" and out[k + 1].startswith("\tcallstd "):
             out[k + 1] = "\tmsgbox gStringVar4, " + out[k + 1].split(None, 1)[1]   # the text the helper wrote
+    for k in range(len(out) - 2):       # the public engine asks which Pokemon a partner brings; one of the port's brings its own two
+        if out[k].endswith("UnnamedSpecial #107") and out[k + 1] == "\tspecial UpcFacilityChooseParty" and out[k + 2] == "\twaitstate":
+            out[k:k + 3] = ["\tnop @ the partner brings Pokemon of their own choice", "\tsetvar VAR_RESULT, 1", "\tnop"]
     for k, line in enumerate(out):
         if line != "\t@upc-cfrulist":
             continue

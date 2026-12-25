@@ -1429,3 +1429,20 @@ def patch(data: bytes, o: int) -> tuple[int, str, int] | None:
     """(offset where the routine goes on, C) for the instructions at offset o, if they are ones to replace."""
     p = PATCHES.get(0x08000000 + o)
     return (p[1] & 0x1FFFFFF, p[2], p[3] if len(p) > 3 else 0) if p and signature(data, o) == p[0] else None
+
+# the public engine keeps box Pokemon in a shorter form; its routines for them are the port's own here
+_add(0x8A04B5C, "4bcc9c1d5f6a", """
+u32 {N}(u8 box, u8 slot, s32 field, const u8 *data)
+{
+    UpcFr_SetBoxMonDataAt(box, slot, field, data);
+    return 0;
+}
+""")
+# after a partner of the Battle Salon was asked which of their Pokemon to bring: a partner of the port's brings its own two
+_add(0x89E861C, "7102c80ae1b6", """
+u32 {N}(void)
+{
+    gSpecialVar_Result = TRUE;
+    return 0;
+}
+""")

@@ -68,18 +68,19 @@ RAM = {
     "gSpriteCoordOffsetY": ("gSpriteCoordOffsetY", 2, None), "sGlobalScriptContext": ("sGlobalScriptContext", 0x74, "SC"),
     "gHelpContextIdBackup": ("gUpcFrClock", 10, None),      # where the public real time clock routines keep the time
     "sImmediateScriptContext": ("sImmediateScriptContext", 0x74, "SC"), "gBattlerTarget": ("gBattlerTarget", 1, None), "gBattlerAttacker": ("gBattlerAttacker", 1, None),
-    "gBattleOutcome": ("gBattleOutcome", 1, None), "gBattleBufferA": ("gUpcFrScratch", 0x100, None),   # borrowed as scratch outside battles
+    "gBattleOutcome": ("gBattleOutcome", 1, None), "gBattleBufferA": ("gUpcFrScratch", 0x1A0, None),   # borrowed as scratch outside battles
     "sPalettesBackup": ("gUpcFrScratch+0x1F0", 4, None), "sCoinsWindowId": ("gUpcFrScratch+0x1F4", 1, None),       # the same: a pointer and a window's number
     "gBattlescriptCurrInstr": ("gUpcFrScratch+0x1E0", 4, None), "sPartyMenuInternal": ("gUpcFrScratch+0x1E4", 4, None),
     "sItemMenuIconSpriteIds": ("gUpcFrScratch+0x1A0", 0x20, None), "sWeather": ("gUpcFrWeather-0x6C0", 0x740, "WX"),
     "gDecompressionBuffer": ("gDecompressionBuffer", 0x4000, None), "gSpriteOrder": ("gUpcFrSpriteOrder", 64, None), "gSpritePriorities": ("gUpcFrSpritePriorities", 128, None),
     "gReceivedRemoteLinkPlayers": ("gReceivedRemoteLinkPlayers", 1, None), "gCB2_AfterEvolution": ("gCB2_AfterEvolution", 4, None), "gBattleTypeFlags": ("gBattleTypeFlags", 4, None),
     "gBattlerPartyIndexes": ("gUpcFrScratch+0x1D8", 8, None), "gMapHeader": ("gMapHeader", 0x1C, "MH"), "gMPlayInfo_BGM": ("gMPlayInfo_BGM", 0x40, None),
+    "gMPlayInfo_SE1": ("gMPlayInfo_SE1", 0x40, None), "gMPlayInfo_SE2": ("gMPlayInfo_SE2", 0x40, None),
    
     **{f"gSpecialVar_{n}": (f"gSpecialVar_{n}", 2, None) for n in ("0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009",
                                                                "0x800A", "0x800B", "Result", "LastTalked", "Facing", "ItemId", "MonBoxId", "MonBoxPos")},
 }
-EXTRA_RAM = {"gBattleTypeFlags": 0x02022B4C, "gCB2_AfterEvolution": 0x0300537C, "gReceivedRemoteLinkPlayers": 0x03003F64, "gDecompressionBuffer": 0x0201C000, "gSpriteOrder": 0x02021800, "gSpritePriorities": 0x02021780}
+EXTRA_RAM = {"gMPlayInfo_SE1": 0x03007340, "gMPlayInfo_SE2": 0x03007380, "gBattleTypeFlags": 0x02022B4C, "gCB2_AfterEvolution": 0x0300537C, "gReceivedRemoteLinkPlayers": 0x03003F64, "gDecompressionBuffer": 0x0201C000, "gSpriteOrder": 0x02021800, "gSpritePriorities": 0x02021780}
 SPECIAL_VARS = (0x020370B8, ["0x8000", "0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009", "0x800A", "0x800B"])
 # FireRed's data under the same name and in the same form in the port
 ROM_DATA = re.compile(r"gStatNamesTable|gDummySprite(Affine)?AnimTable|gOamData_Affine\w+|gBitTable|gStandardMenuPalette|gText_EmptyString2?|gSineTable")
@@ -94,12 +95,16 @@ LAYOUT = {
     "SB2": (_R((0, 0x13)), _R((0, 9), (0xE, 0x13))),
     "PF": (_R((7, 8)), _R()),
     "WX": (_R((0x6C6, 0x6C7), (0x6CB, 0x6CC), (0x6DE, 0x6DF), (0x72C, 0x72E)), _R((0x6C4, 0x6CC), (0x6DE, 0x6DF), (0x72C, 0x72E))),   # the last two: counters of rain and bubbles, borrowed      # a still picture of the weather, in the ROM: no fade is running, and none is begun
-    "MH": (_R((0, 4)), _R()),                      # the layout, which starts with width and height in both
+    "MH": (_R((0, 8), (0x16, 0x18), (0x1A, 0x1B)), _R()),                      # the layout, which starts with width and height in both
     "SC": (_R((8, 12), (0x64, 0x74)), _R((8, 12), (0x64, 0x74))),
 }
-MOVED = {("OBJ", 4): 0x23, ("PF", 7): 15}       # read there instead
+MOVED = {("OBJ", 4): 0x23, ("PF", 7): 15, ("MH", 0x16): 0x15, ("MH", 0x17): 0x16, ("MH", 0x1A): 0x17}       # read there instead
 POINTER = {"SB1P": "SB1", "SB2P": "SB2"}
 HACK_RAM = ((0x0203B174, 0x0203FF00), (0x03007490, 0x03007494), (0x0203AB40, 0x0203AB50), (0x02039998, 0x0203999C))          # the help system's buffer and what follows it: where hacks keep variables of their own
+
+# take a Pokemon first
+TAKES_MON = frozenset(("GetMonData", "GetMonData2", "GetMonData3", "GetBoxMonData", "GetBoxMonData2", "GetBoxMonData3", "SetMonData", "SetBoxMonData", "CalculateMonStats",
+                       "MonRestorePP", "BoxMonRestorePP", "GetMonGender", "GetMonAbility", "GetLevelFromMonExp", "GetLevelFromBoxMonExp", "IsMonShiny"))
 
 # ---- calls ---------------------------------------------------------------------------------------------------------------------
 # FireRed name -> (C function in the port, C code for it). The wrappers take the hack's numbers.
@@ -222,6 +227,16 @@ void UpcFr_TownMap(u8 kind, MainCallback after)       // the hack's own Town Map
         FieldInitRegionMap(after);
 }
 """),
+    "HiddenItemIsWithinRangeOfPlayer": ("UpcFr_HiddenItemNear", """
+bool8 ItemfinderCheckForHiddenItems(const struct MapEvents *events, u8 taskId);
+
+u32 UpcFr_HiddenItemNear(const struct MapEvents *events, u8 taskId)
+{
+    gTasks[taskId].data[6] = FALSE;          // FireRed's "right under your feet"
+    return ItemfinderCheckForHiddenItems(gMapHeader.events, taskId);
+}
+"""),
+    "ClearPlayerHeldMovementAndUnfreezeObjectEvents": ("UpcFr_Unfreeze", "\nvoid UpcFr_Unfreeze(void)\n{\n    ScriptUnfreezeObjectEvents();\n}\n"),
     "IsPokemonStorageFull": ("UpcFr_BoxesFull", "\nbool32 UpcFr_BoxesFull(void)\n{\n    return IsPokemonStorageFull();\n}\n"),
     "GetEggSpecies": ("UpcFr_GetEggSpecies", "\nu32 UpcFr_GetEggSpecies(u16 species)\n{\n    return UpcFrSpecies(GetEggSpecies(UpcSpecies(species)));\n}\n"),
     "LoadCompressedSpriteSheet": ("UpcFr_LoadCompressedSheet", "\nu32 UpcFr_LoadCompressedSheet(const struct CompressedSpriteSheet *src)\n{\n    return LoadCompressedSpriteSheet(src);\n}\n"),
@@ -259,7 +274,7 @@ bool32 UpcFr_SetHeldMovement(struct ObjectEvent *object, u8 action)
     "SetSpritePosToOffsetMapCoords": ("SetSpritePosToOffsetMapCoords", ""), "CB2_ReturnToFieldContinueScript": ("CB2_ReturnToFieldContinueScript", ""),
     "CB2_ReturnToField": ("CB2_ReturnToField", ""), "CB2_ReturnToFieldContinueScriptPlayMapMusic": ("CB2_ReturnToFieldContinueScriptPlayMapMusic", ""),
     "FieldCB_ContinueScriptHandleMusic": ("FieldCB_ContinueScriptHandleMusic", ""), "ScheduleBgCopyTilemapToVram": ("ScheduleBgCopyTilemapToVram", ""),
-    "SaveMapView": ("SaveMapView", ""),
+    "SaveMapView": ("SaveMapView", ""), "m4aMPlayStop": ("m4aMPlayStop", ""), "BlendPalette": ("UpcFr_BlendPalette", "\nvoid UpcFr_BlendPalette(u16 offset, u16 count, u8 coeff, u16 color)\n{\n    BlendPalette(offset, count, coeff, color);\n}\n"),
     "Random": ("UpcFr_Random", "\nu32 UpcFr_Random(void)\n{\n    return Random();\n}\n"),
     "AllocZeroed": ("UpcFr_AllocZeroed", "\nvoid *UpcFr_AllocZeroed(u32 size)\n{\n    return AllocZeroed(size);\n}\n"), "Alloc": ("UpcFr_Alloc", "\nvoid *UpcFr_Alloc(u32 size)\n{\n    return Alloc(size);\n}\n"),
     "Free": ("UpcFr_Free", "\nvoid UpcFr_Free(void *p)\n{\n    Free(p);\n}\n"),
@@ -537,7 +552,7 @@ u32 UpcFr_HoldEffect(u16 item)
 # Functions with the same signature that were read in both sources and mean the same (no number of a kind the games count differently)
 # What the hacks' own screens and games need besides
 _SAME_ = lambda n: (n, "")
-EXTRA_ADDR = {0x0805CB70: "StartPlayerAvatarSummonMonForFieldMoveAnim", 0x0800EBC0: "LZDecompressVram", 0x0810C1CC: "CreateMonPicSprite_HandleDeoxys",
+EXTRA_ADDR = {0x080696C0: "ClearPlayerHeldMovementAndUnfreezeObjectEvents", 0x0813EE14: "HiddenItemIsWithinRangeOfPlayer", 0x0805CB70: "StartPlayerAvatarSummonMonForFieldMoveAnim", 0x0800EBC0: "LZDecompressVram", 0x0810C1CC: "CreateMonPicSprite_HandleDeoxys",
               0x0815001C: "LoadUserWindowGfx", 0x080F6CBC: "RunTextPrinters_CheckPrinter0Active", 0x08088E38: "GetPokedexHeightWeight", 0x0806CE20: "GetPlayerPosition",
               0x08074A70: "SetCallbackToStoredInData6", 0x08007FBC: "CopyOamMatrix", 0x080CDD28: "Task_BeginEvolutionScene", 0x0806366C: "GetCollisionInDirection",
               0x0805642C: "IsUpdateLinkStateCBActive", 0x080568FC: "CB2_ReturnToFieldFromDiploma", 0x08138B8C: "BufferSelectedMonData", 0x0807DB38: "palette_bg_faded_fill_black",
@@ -658,7 +673,109 @@ void UpcFr_CopyMatrix(u8 matrix, const struct OamMatrix *from)
     **{n: (n, "") for n in ("CB1_Overworld", "DoScheduledBgTilemapCopiesToVram", "FreeSpriteTileRanges", "SetMainCallback1", "m4aMPlayVolumeControl")},
     "ReturnFromBattleToOverworld": ("UpcFr_Nothing", ""),
     "PlayCry_Script": ("UpcFr_CryScript", "\nvoid UpcFr_CryScript(u16 species, u8 mode)\n{\n    PlayCry_Script(UpcSpecies(species), mode);\n}\n"),
-    "UpcSpeciesOf": ("UpcFr_SpeciesOf", "\nu32 UpcFr_SpeciesOf(struct Pokemon *mon)\n{\n    return UpcFrSpecies(GetMonData(mon, MON_DATA_SPECIES));\n}\n"),
+    "UpcMonPeek": ("UpcFr_MonPeek", """
+// A Pokemon as the public engine has it in memory: nothing scrambled, the growth, attacks, condition and misc parts in that order.
+// `at` is the byte asked for, `how` its place in the Pokemon and (from bit 8) the number of bytes.
+static u8 *UpcMonBase(u8 *at, u32 *off)
+{
+    u32 in = at - (u8 *)gParties;
+
+    if (in < sizeof(gParties))           // one of the teams: where it begins is known whatever was worked out on the way
+    {
+        *off = in % sizeof(struct Pokemon);
+        return at - *off;
+    }
+    return at - *off;
+}
+
+static u32 UpcMonByte(struct Pokemon *mon, u32 off)
+{
+    u8 name[POKEMON_NAME_BUFFER_SIZE + 4];
+
+    switch (off)
+    {
+    case 0x00 ... 0x07: return ((u8 *)mon)[off];
+    case 0x08 ... 0x11: memset(name, 0xFF, sizeof(name)); UpcFr_GetMonData(mon, 2, name); return name[off - 0x08];
+    case 0x12: return UpcFr_GetMonData(mon, 3, NULL);
+    case 0x13: return UpcFr_GetMonData(mon, 4, NULL) | UpcFr_GetMonData(mon, 5, NULL) << 1 | UpcFr_GetMonData(mon, 6, NULL) << 2;
+    case 0x14 ... 0x1A: memset(name, 0xFF, sizeof(name)); UpcFr_GetMonData(mon, 7, name); return name[off - 0x14];
+    case 0x1B: return UpcFr_GetMonData(mon, 8, NULL);
+    case 0x20 ... 0x21: return UpcFr_GetMonData(mon, 11, NULL) >> 8 * (off & 1);
+    case 0x22 ... 0x23: return UpcFr_GetMonData(mon, 12, NULL) >> 8 * (off & 1);
+    case 0x24 ... 0x27: return UpcFr_GetMonData(mon, 25, NULL) >> 8 * (off & 3);
+    case 0x28: return UpcFr_GetMonData(mon, 21, NULL);
+    case 0x29: return UpcFr_GetMonData(mon, 32, NULL);
+    case 0x2A: return UpcFr_GetMonData(mon, 38, NULL);
+    case 0x2C ... 0x33: return UpcFr_GetMonData(mon, 13 + (off - 0x2C) / 2, NULL) >> 8 * (off & 1);
+    case 0x34 ... 0x37: return UpcFr_GetMonData(mon, 17 + off - 0x34, NULL);
+    case 0x38 ... 0x3D: return UpcFr_GetMonData(mon, 26 + off - 0x38, NULL);
+    case 0x44: return UpcFr_GetMonData(mon, 34, NULL);
+    case 0x45: return UpcFr_GetMonData(mon, 35, NULL);
+    case 0x46 ... 0x47:
+        return (UpcFr_GetMonData(mon, 36, NULL) | UpcFr_GetMonData(mon, 37, NULL) << 7 | UpcFr_GetMonData(mon, 38, NULL) << 11 | UpcFr_GetMonData(mon, 49, NULL) << 15) >> 8 * (off & 1);
+    case 0x48 ... 0x4B:
+        return (UpcFr_GetMonData(mon, 66, NULL) | UpcFr_GetMonData(mon, 45, NULL) << 30 | (u32)(GetMonData(mon, MON_DATA_ABILITY_NUM) > 1) << 31) >> 8 * (off & 3);
+    }
+    return off >= 0x50 ? ((u8 *)mon)[off] : 0;
+}
+
+u32 UpcFr_MonPeek(u8 *at, u32 how)
+{
+    u32 i, off = how & 0xFF, value = 0;
+    struct Pokemon *mon = (struct Pokemon *)UpcMonBase(at, &off);
+
+    for (i = 0; i < how >> 8; i++)
+        value |= (UpcMonByte(mon, off + i) & 0xFF) << 8 * i;
+    return value;
+}
+
+void UpcFr_MonPoke(u8 *at, u32 how, u32 value)
+{
+    u32 off = how & 0xFF, size = how >> 8;
+    struct Pokemon *mon = (struct Pokemon *)UpcMonBase(at, &off);
+    u8 bytes[4] = {value, value >> 8, value >> 16, value >> 24};
+
+    if (off < 8)
+        memcpy((u8 *)mon + off, bytes, size);
+    else if (off == 0x20 && size == 2)
+        UpcFr_SetMonData(mon, 11, bytes);
+    else if (off == 0x22 && size == 2)
+        UpcFr_SetMonData(mon, 12, bytes);
+    else if (off == 0x24 && size == 4)
+        UpcFr_SetMonData(mon, 25, bytes);
+    else if (off == 0x28 || off == 0x29 || off == 0x2A)
+        UpcFr_SetMonData(mon, off == 0x28 ? 21 : off == 0x29 ? 32 : 38, bytes);
+    else if (off >= 0x2C && off < 0x34 && size == 2)
+        UpcFr_SetMonData(mon, 13 + (off - 0x2C) / 2, bytes);
+    else if (off >= 0x34 && off < 0x38 && size == 1)
+        UpcFr_SetMonData(mon, 17 + off - 0x34, bytes);
+    else if (off >= 0x38 && off < 0x3E && size == 1)
+        UpcFr_SetMonData(mon, 26 + off - 0x38, bytes);
+    else if (off == 0x44 || off == 0x45)
+        UpcFr_SetMonData(mon, off == 0x44 ? 34 : 35, bytes);
+    else if (off == 0x4B && size == 1 || off == 0x48 && size == 4)       // the highest bit: the hidden Ability
+    {
+        u32 hidden = bytes[size - 1] >> 7, ability = GetMonData(mon, MON_DATA_ABILITY_NUM);
+
+        if (size == 4)
+        {
+            u32 i;
+
+            for (i = 0; i < NUM_STATS; i++)
+            {
+                u32 iv = value >> 5 * i & 31;
+
+                SetMonData(mon, MON_DATA_HP_IV + i, &iv);
+            }
+        }
+        if (hidden != (ability > 1))
+        {
+            ability = hidden ? 2 : mon->box.personality & 1;
+            SetMonData(mon, MON_DATA_ABILITY_NUM, &ability);
+        }
+    }
+}
+"""),
     "BeginEvolutionScene": ("UpcFr_Evolve", "\nvoid UpcFr_Evolve(struct Pokemon *mon, u16 species, bool8 canStop, u8 which)\n{\n    BeginEvolutionScene(mon, UpcSpecies(species), canStop, which);\n}\n"),
     "Task_BeginEvolutionScene": ("UpcFr_Nothing", ""), "RedrawListMenu": ("RedrawListMenu", ""),
     "SetPartyHPBarSprite": ("UpcFr_IconAnim", """
@@ -992,6 +1109,11 @@ def leaf(d: bytes, o: int, most: int = 80) -> bool:
     return False
 
 
+def mon_thunk(i: tuple) -> str:
+    _, load, rd, rb, ro, imm, off, size, signed = i
+    return f"UpcMon{'Get' if load else 'Set'}_r{rd}_r{rb}_{'r' + str(ro) if ro is not None else imm}_{off}_{size}{'s' if signed else ''}"
+
+
 def lz_size(d: bytes, o: int) -> int:
     """Bytes of the compressed data at o, 0 when it is not any."""
     if o & 3 or d[o] != 0x10:
@@ -1031,6 +1153,8 @@ class Linker:
         self.wrappers: set[str] = set()
         self.calls: set[str] = set()              # port functions named
         self.refused: dict[int, str] = {}
+        self.args: dict[int, dict[int, tuple]] = {}   # a routine -> which of its arguments are a Pokemon or a person on the map
+        self.stale: set[int] = set()                  # routines read before that was known
         self.reach: dict[int, int] = {}           # data a routine works from -> how far it goes from there
         self.known_scripts: set[int] = set()      # where the maps' scripts begin
         self.scripts: set[int] = set()            # the hack's scripts the routines start
@@ -1117,7 +1241,8 @@ class Linker:
         lits: dict[int, int] = {}
         lit_syms: dict[int, str] = {}
         tables: dict[int, tuple] = {}
-        work = [(start, tuple([None] * 16))]
+        given = self.args.get(start, {})                             # what those that call it hand over
+        work = [(start, tuple([given.get(r, ("arg", r)) for r in range(4)] + [None] * 12))]
         seen: set[int] = set()
         jumps: dict[int, list[int]] = {}
         came: dict[int, int] = {}                                    # register -> the pool word it was last loaded from
@@ -1184,9 +1309,12 @@ class Linker:
                     t = o + 4 + _sx((h & 0x7FF) << 12 | (l & 0x7FF) << 1, 23)
                     via = regs[self._u16(t) >> 3 & 15] if self._u16(t) >> 7 == 0x8E and (self._u16(t) >> 3 & 15) < 13 else None
                     callee = self.by_addr.get(via[1] & ~1 if via and via[0] == "fn" else ROM + t)
+                    case = next((v for k, v in CASE.items() if self.d[t:t + len(k)] == k), None)
                     for r in range(4):
-                        if regs[r] and regs[r][0] in ("SB1", "SB1P") and not (r == 0 and callee in MONEY and regs[r] == ("SB1", 0x290)):
+                        if case is None and regs[r] and regs[r][0] in ("SB1", "SB1P") and not (r == 0 and callee in MONEY and regs[r] == ("SB1", 0x290)):
                             raise Refused("passes the save data on")
+                    if callee in TAKES_MON and regs[0] and regs[0][0] == "arg" and regs[0][1] not in given:
+                        self.args.setdefault(start, {})[regs[0][1]] = ("MON", 0)     # so it was handed a Pokemon: read again with that known
                     if regs[0] and regs[0][0] == "own" and regs[0][-1] == "indexed":
                         raise Refused("fills an array of the hack's own memory")
                     if callee in ("memset", "memcpy") and regs[0] and regs[0][0] == "own" and not (regs[2] and regs[2][0] == "#" and regs[2][1] <= 64):
@@ -1197,7 +1325,6 @@ class Linker:
                         while ("data", v - ROM) in need:
                             need.remove(("data", v - ROM))
                         self.scripts.add(v)
-                    case = next((v for k, v in CASE.items() if self.d[t:t + len(k)] == k), None)
                     nxt = o + 4
                     if case:
                         fmt, size = case
@@ -1216,6 +1343,10 @@ class Linker:
                     else:
                         n = self.written_out(t) or self.fr_function(t)
                         if n is None:
+                            for r in range(4):
+                                if regs[r] and regs[r][0] in ("MON", "OBJ") and self.args.setdefault(t, {}).get(r, (0, 0))[0] != regs[r][0]:
+                                    self.args[t][r] = regs[r]
+                                    self.stale.add(t)
                             need.append(("code", t))
                         ins[o] = ("bl", n or f"UpcCode_{ROM + t:08X}")
                     regs[0:4] = [None] * 4
@@ -1394,10 +1525,12 @@ class Linker:
             if off is None:
                 raise Refused(f"{'reads' if load else 'writes'} {kind_} at an offset worked out as it runs")
             off = off % stride if stride else off
-            if kind_ == "MON" and off == 0x20 and load and size == 2 and imm is not None:
-                ins[o] = ("species", rd, rb)                         # the port keeps it scrambled: asked for by a call that touches no other register
-                self.wrappers.add("UpcSpeciesOf")
-                regs[rd] = None
+            if kind_ == "MON" and 8 <= off < 0x50 and off + size <= 0x50 and (load or imm is not None):
+                # the port keeps this part scrambled, in another order: asked for (or changed) by a call that touches no other register
+                ins[o] = ("mon", load, rd, rb, ro if imm is None else None, imm or 0, off, size, op in (0x0A, 0x0B) and h >> 9 & 7 in (3, 7))
+                self.wrappers |= {"UpcMonPeek", "GetMonData3", "SetMonData"}
+                if load:
+                    regs[rd] = None
                 return
             allowed = LAYOUT[kind_][0 if load else 1]
             if any(x not in allowed for x in range(off, off + size)):
@@ -1516,6 +1649,8 @@ class Linker:
         """Whether a word in a table is an address at all. Tables of numbers (0x0178, 0x0200) read as one now and then, but such an
         address is in the middle of a function, off its boundary or in the memory that is handed out as the game runs."""
         top, o = v >> 24, (v & ~1) - ROM
+        if top == 8 and v & 1 and o < 0x200:                # the cartridge's header is no routine
+            return False
         if top in (2, 3) and not any(lo <= v < hi for lo, hi in HACK_RAM):
             i = bisect.bisect_left(api()["ram_sorted"], [v, ""])
             return i < len(api()["ram_sorted"]) and api()["ram_sorted"][i][0] == v and v >= 0x0201C000
@@ -1546,9 +1681,14 @@ class Linker:
                     x = o
                     continue
                 if kind == "code":
-                    if x in funcs or x in self.funcs:
+                    if (x in funcs or x in self.funcs) and x not in self.stale:
                         continue
+                    self.stale.discard(x)
+                    known = len(self.args.get(x, ()))
                     funcs[x] = self.routine(x, need)
+                    if len(self.args.get(x, ())) > known:
+                        need = []
+                        funcs[x] = self.routine(x, need)
                     count += len(funcs[x]["ins"])
                     if count > MAX_CODE:
                         raise Refused("too long")
@@ -1570,7 +1710,11 @@ class Linker:
         # a routine named in a table: one that cannot be carried does nothing, the rest of the table is still good
         for obj, p, t in later:
             if self.accept(ROM + t | 1) is None:
-                self.objects[obj]["syms"][p] = self.missing(ROM + t | 1, self.refused.get(ROM + t | 1, "?"))
+                why = self.refused.get(ROM + t | 1, "?")
+                if why.startswith(("not a ", "an address relative", "uses EWRAM_END", "undefined")):       # a number that reads as an address
+                    del self.objects[obj]["syms"][p]
+                else:
+                    self.objects[obj]["syms"][p] = self.missing(ROM + t | 1, why)
         return f"UpcCode_{ROM + o:08X}"
 
     def own_routine(self, addr: int) -> str | None:
@@ -1740,8 +1884,8 @@ class Linker:
                         out.append(f"\tldrb r{rd}, [r{rb}, #{off}]")
                     else:
                         out += [f"\tadds r{rb}, #32", f"\tldrb r{rd}, [r{rb}, #{off - 32}]"] + ([] if rd == rb else [f"\tsubs r{rb}, #32"])
-                elif i[0] == "species":
-                    out.append(f"\tbl UpcSpecies_{i[2]}_{i[1]}")
+                elif i[0] == "mon":
+                    out.append(f"\tbl {mon_thunk(i)}")
                 elif i[0] == "bcc":
                     # the other way round a plain branch, which reaches further
                     out += [f"\tb{cond[i[1] ^ 1]} 1f", f"\t{go(o, i[2])} {L(i[2])}", "1:"]
@@ -1767,9 +1911,19 @@ class Linker:
             out.append("")
         used = {i[1] for f in self.funcs.values() for i in f["ins"].values() if i[0] == "bx"}
         out += ["\t.align 2"] + [f"\t.thumb_func\nUpcCallViaR{r}:\n\tbx r{r}\n" for r in sorted(used)]
-        for rd, rb in sorted({i[1:] for f in self.funcs.values() for i in f["ins"].values() if i[0] == "species"}):
-            put = f"\tstr r0, [sp, #{4 * rd}]\n\tpop {{r0-r3, pc}}\n" if rd < 4 else f"\tmovs r{rd}, r0\n\tpop {{r0-r3, pc}}\n"
-            out.append(f"\t.thumb_func\nUpcSpecies_{rb}_{rd}:\n\tpush {{r0-r3, lr}}\n\tmovs r0, r{rb}\n\tbl UpcFr_SpeciesOf\n{put}")
+        for i in sorted({i for f in self.funcs.values() for i in f["ins"].values() if i[0] == "mon"}, key=str):
+            _, load, rd, rb, ro, imm, off, size, signed = i
+            code = ["\t.align 2", "\t.thumb_func", f"{mon_thunk(i)}:", "\tpush {r0-r3, lr}"]
+            if not load:                                             # the value first: the address may be worked out over it
+                code += [f"\tldr r2, [sp, #{4 * rd}]" if rd < 4 else f"\tmovs r2, r{rd}"]
+            base = f"\tldr r0, [sp, #{4 * rb}]" if rb < 4 else f"\tmovs r0, r{rb}"
+            code += [base] + ([f"\tldr r1, [sp, #{4 * ro}]" if ro < 4 else f"\tmovs r1, r{ro}", "\tadds r0, r1"] if ro is not None else [f"\tadds r0, #{imm}"] if imm else [])
+            code += ["\tldr r1, 1f", f"\tbl UpcFr_Mon{'Peek' if load else 'Poke'}"]
+            if load and signed:
+                code += [f"\tlsls r0, r0, #{32 - 8 * size}", f"\tasrs r0, r0, #{32 - 8 * size}"]
+            if load:
+                code.append(f"\tstr r0, [sp, #{4 * rd}]" if rd < 4 else f"\tmovs r{rd}, r0")
+            out += code + ["\tpop {r0-r3, pc}", "\t.align 2", f"1:\t.4byte {off | size << 8:#x}", ""]
         sw = {i[1] for f in self.funcs.values() for i in f["ins"].values() if i[0] == "switch"}
         if "UpcSwitch1" in sw:
             out.append("\t.thumb_func\nUpcSwitch1:\n\tpush {r1}\n\tmov r1, lr\n\tlsrs r1, r1, #1\n\tlsls r1, r1, #1\n\tldrb r1, [r1, r0]\n\tlsls r1, r1, #1\n\tadd lr, r1\n\tpop {r1}\n\tbx lr\n")

@@ -88,3 +88,19 @@ def test_naming_screens_a_hack_added():
     got = naming_kinds.kinds((ROMS / "unbound.gba").read_bytes())
     assert [k["title"] for k in got][:3] == ["Enter a Number", "Enter a Phrase", "Enter Password"] and got[0]["most"] == 4 and got[0]["page"] == 1
     assert naming_kinds.kinds((ROMS / "ghostgrey.gba").read_bytes()) == []
+
+
+def test_a_routine_handed_a_pokemon_reads_it_through_the_port():
+    if not (ROMS / "unbound.gba").exists() or not (ROMS / "fr10.gba").exists():
+        pytest.skip("needs the ROMs")
+    from upc.rom import Rom
+    was, relink.BASE = relink.BASE, (ROMS / "fr10.gba").read_bytes()
+    try:
+        relink.begin(Rom((ROMS / "unbound.gba").read_bytes()))
+        assert relink.LINKER.accept(0x08A08525)                     # goes through the team, and asks another routine about each
+        reads = [i for i in relink.LINKER.funcs[0xA084D0]["ins"].values() if i[0] == "mon"]
+        assert [(i[6], i[7]) for i in reads] == [(0x20, 2)]
+        assert f"\tbl {relink.mon_thunk(reads[0])}\n" in relink.LINKER.assembly()
+    finally:
+        relink.BASE = was
+        relink.LINKER = None
