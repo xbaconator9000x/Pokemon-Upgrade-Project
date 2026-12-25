@@ -401,7 +401,12 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"engine: {q_}")
     for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
-    from . import own_character
+    from . import level_cap, own_character
+    try:
+        if q_ := level_cap.apply(hack, base, Path(a.tree), a.dry_run):
+            print(f"engine: {q_}")
+    except (ValueError, OSError) as e:
+        print(f"engine: {e}")
     dressed = own_menus.Original(hack, base, Path(a.map))
     try:
         if dressed.usable() and (q_ := own_character.apply(dressed, Path(a.tree), a.dry_run)):
@@ -409,13 +414,13 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     except (ValueError, OSError) as e:
         print(f"new game: choosing your character left out: {e}")
     if look != "expansion":
-        from . import own_bag_menu, own_opening, own_start_menu, party_grid
+        from . import own_bag_menu, own_opening, own_start_menu, party_entries, party_grid
         hers = own_menus.Original(hack, base, Path(a.map))
         if hers.usable():
             for q_ in own_opening.apply(hers, Path(a.tree), a.dry_run):
                 print(f"start up: {q_}")
             if own_screens:
-                for step in (own_start_menu.apply, party_grid.apply, own_bag_menu.apply, own_bag_menu.team_message):
+                for step in (own_start_menu.apply, party_entries.apply, party_grid.apply, own_bag_menu.apply, own_bag_menu.team_message):
                     try:
                         if q_ := step(hers, Path(a.tree), a.dry_run):
                             print(f"menus: {q_}")

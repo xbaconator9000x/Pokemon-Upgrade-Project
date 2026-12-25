@@ -422,6 +422,31 @@ def iv_letters(o) -> tuple[bytes, list[tuple[int, int]], tuple | None] | None:
     return o.hack[pics:pics + 1024], places, when
 
 
+def ot_colours(o) -> tuple[int, int] | None:
+    """The colours of the original trainer's name for a boy and a girl, where the hack writes one before the name (`movs r1, #boy; cmp r0, #0; beq; movs r1, #girl`)."""
+    a = 0x136270
+    if o.hack[a:a + 4] != b"\x00\x4b\x18\x47":
+        return None
+    p = _pointer(o.hack, a + 4) & ~1
+    m = re.search(rb"(.)\x21\x00\x28\x00\xd0(.)\x21", o.hack[p:p + 0x40], re.S) if 0 < p < len(o.hack) - 0x40 else None
+    return (m[1][0], m[2][0]) if m and m[1][0] < 16 and m[2][0] < 16 else None
+
+
+def small_things(o, t: str) -> str:
+    """The digits of the Pokedex number, and the colour of the original trainer's name."""
+    a = 0x136126                                            # movs r3, #3: how many digits
+    if o.hack[a + 1] == 0x23 and o.hack[a] in (4, 5):
+        t, n = re.subn(r"(summary\.dexNumStrBuf, dexNum, STR_CONV_MODE_LEADING_ZEROS, )3\)", rf"\g<1>{o.hack[a]})", t)
+        if n:
+            t = re.sub(r"(ALIGNED\(4\) dexNumStrBuf\[)5\]", r"\g<1>8]", t, count=1)
+    if c := ot_colours(o):
+        t = re.sub(r"sLevelNickTextColors\[0\](, TEXT_SKIP_DRAW, sMonSummaryScreen->summary\.otNameStrBuf\))", r"OwnTrainerColour()\1", t)
+        t = t.replace("static void PrintInfoPage(void)\n{", "// the original trainer's name is written in one colour for a boy and another for a girl\nstatic const u8 *OwnTrainerColour(void)\n{\n"
+                      f"    static const u8 colours[][3] = {{ {{0, {c[0]}, 10}}, {{0, {c[1]}, 10}} }};\n\n"
+                      "    return colours[GetMonData(&sMonSummaryScreen->currentMon, MON_DATA_OT_GENDER) != 0];\n}\n\nstatic void PrintInfoPage(void)\n{", 1)
+    return t
+
+
 def ev_page(o) -> dict | None:
     """The page's words are followed by its map and its tiles, with the colours in between."""
     from .own_menus import decode
@@ -459,6 +484,7 @@ def extras(o, t: str, tree: Path) -> tuple[str, dict[str, bytes]]:
     """Both of them put into the converted screen; the files go beside its other pictures."""
     files: dict[str, bytes] = {}
     letters, page = iv_letters(o), ev_page(o)
+    t = small_things(o, t)
     if letters:
         raw, places, when = letters
         ask = ""
@@ -487,6 +513,6 @@ def extras(o, t: str, tree: Path) -> tuple[str, dict[str, bytes]]:
                       "static EWRAM_DATA u8 sOwnLast = 0;\nstatic EWRAM_DATA bool8 sOwnBox = FALSE;\nstatic void EvPage_FromSummary(void);\n\nstatic void Task_InputHandler_Info(u8 taskId)\n{", 1)
         t = t.replace("    OwnShowSummaryScreen(mons, monIndex, maxMonIndex, callback, own);", "    sOwnMode = mode;\n    sOwnMons = mons;\n    sOwnLast = maxMonIndex;\n    sOwnCallback = callback;\n"
                       "    sOwnNewMove = newMove;\n    sOwnBox = boxed;\n    OwnShowSummaryScreen(mons, monIndex, maxMonIndex, callback, own);", 1)
-        t = t.replace('#include "data/upc_own_summary_text.h"\n', '#include "item.h"\n#include "constants/rgb.h"\n#include "data/upc_own_summary_text.h"\n', 1)
+        t = t.replace('#include "data/upc_own_summary_text.h"\n', '#include "caps.h"\n#include "item.h"\n#include "constants/rgb.h"\n#include "data/upc_own_summary_text.h"\n', 1)
         t = t.rstrip("\n") + "\n" + src
     return t, files

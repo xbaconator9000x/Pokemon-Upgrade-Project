@@ -46,7 +46,16 @@ static void EvPage_Evolution(u8 *dest, enum Species species)
     if (evolutions == NULL || evolutions[0].method == EVOLUTIONS_END)
         StringCopy(dest, COMPOUND_STRING("@NO_EVOLUTION@"));
     else if (evolutions[1].method != EVOLUTIONS_END)
-        StringCopy(dest, COMPOUND_STRING("@MANY@"));
+    {
+        if (evolutions[0].method == EVO_ITEM && evolutions[1].method == EVO_ITEM && evolutions[2].method == EVOLUTIONS_END && evolutions[0].param != evolutions[1].param)
+        {
+            CopyItemName(evolutions[0].param, StringCopy(dest, COMPOUND_STRING("@ITEM@")));
+            CopyItemName(evolutions[1].param, StringAppend(dest, COMPOUND_STRING(" or ")));
+            StringAppend(dest, COMPOUND_STRING("."));
+        }
+        else
+            StringCopy(dest, COMPOUND_STRING("@MANY@"));
+    }
     else if (evolutions[0].method == EVO_LEVEL && evolutions[0].param != 0)
     {
         ConvertIntToDecimalStringN(StringCopy(dest, COMPOUND_STRING("@LEVEL@")), evolutions[0].param, STR_CONV_MODE_LEFT_ALIGN, 3);
@@ -104,10 +113,12 @@ static void EvPage_Draw(void)
     EvPage_Number(85, 123, dark, base);
     EvPage_Number(110, 123, dark, effort);
     end = ConvertIntToDecimalStringN(StringCopy(text, COMPOUND_STRING("@HAPPINESS@")), GetMonData(mon, MON_DATA_FRIENDSHIP), STR_CONV_MODE_LEFT_ALIGN, 3);
-    ConvertIntToDecimalStringN(StringCopy(end, COMPOUND_STRING(" Lv")), GetMonData(mon, MON_DATA_LEVEL), STR_CONV_MODE_LEFT_ALIGN, 3);
+    end = ConvertIntToDecimalStringN(StringCopy(end, COMPOUND_STRING(" Lv")), GetMonData(mon, MON_DATA_LEVEL), STR_CONV_MODE_LEFT_ALIGN, 3);
+    if (B_LEVEL_CAP_TYPE != LEVEL_CAP_NONE)
+        ConvertIntToDecimalStringN(StringCopy(end, COMPOUND_STRING("/")), GetCurrentLevelCap(), STR_CONV_MODE_LEFT_ALIGN, 3);
     EvPage_Print(FONT_SMALL, 120, 125, dark, text);
     EvPage_Evolution(text, species);
-    EvPage_Print(FONT_SMALL, 14, 139, dark, text);
+    EvPage_Print(GetFontIdToFit(text, FONT_SMALL, 0, 220), 14, 139, dark, text);
     PutWindowTilemap(0);
     CopyWindowToVram(0, COPYWIN_FULL);
 }
