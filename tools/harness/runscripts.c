@@ -179,7 +179,7 @@ int main(int argc, char **argv)
         const char *r = fatal ? "CRASH" : still > 600 ? "FROZEN" : cb != overworld ? "SCREEN" : done < 0 ? "WAITS" : "ok";
         printf("%s\t%s\tdone=%d\tscreen=%d\tcb2=%08x\tpc=%08x\tnext=%08x\t%s\n", r, name, done, screen, cb, cpu->gprs[15], rd(ctx + 8), why);
         if (ts) { fclose(ts); printf("TEXT\t%s\t%s\n", name, said); free(said); }
-        if (strcmp(r, "ok") || !strcmp(name, "SETUP")) shot(name);
+        if (strcmp(r, "ok") || !strcmp(name, "SETUP") || getenv("SHOTALL")) shot(name);
         if (getenv("SAVEOUT") && strcmp(name, "SETUP")) {     /* SAVEOUT=file: the cartridge's save after this script (menus included), for the save converter */
             void *sv = NULL; size_t n = core->savedataClone(core, &sv); FILE *o = fopen(getenv("SAVEOUT"), "wb"); if (o) { fwrite(sv, 1, n, o); fclose(o); } free(sv);
         }

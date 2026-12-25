@@ -24,6 +24,7 @@ def le(v, n):
 def build() -> Path:
     exe = HERE / "runscripts"
     if not exe.exists() or exe.stat().st_mtime < (HERE / "runscripts.c").stat().st_mtime:
+        exe.unlink(missing_ok=True)          # one that is running keeps its own copy
         subprocess.run(["gcc", "-O2", "-D_GNU_SOURCE", "-DENABLE_VFS", "-DENABLE_VFS_FD", "-DHAVE_LOCALE", "-DUSE_PNG", "-DUSE_ZLIB", "-DM_CORE_GBA", "-DHAVE_STRDUP", "-DHAVE_STRNDUP", "-DHAVE_STRLCPY", "-DENABLE_DEBUGGERS", "-DENABLE_DIRECTORIES",
                         "-o", exe, HERE / "runscripts.c", f"-I{MGBA}/include", f"-I{MGBA}/bld/include", MGBA / "bld/libmgba.a", "-lz", "-lpng", "-lm", "-lpthread", "-lfreetype"], check=True)
     return exe

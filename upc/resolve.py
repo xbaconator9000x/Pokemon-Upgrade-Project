@@ -459,6 +459,9 @@ RETAIL_DEFAULTS = [
     ("item.h", "I_BERRY_PRICE", "GEN_3", "prices of the GBA games"),
     ("item.h", "I_KEY_ESCAPE_ROPE", "GEN_3", "an Escape Rope is an ordinary item that is used up"),
     ("item.h", "I_KEY_FOSSILS", "GEN_3", "fossils are key items"),
+    ("battle.h", "B_OVERWORLD_FOG", "GEN_3", "fog on a map does nothing in battle; the new engine starts Misty Terrain, pink background and all"),
+    ("battle.h", "B_THUNDERSTORM_TERRAIN", "FALSE", "a thunderstorm on a map is rain in battle, without Electric Terrain"),
+    ("battle.h", "B_OVERWORLD_SNOW", "GEN_3", "snow on a map is hail in battle where it is anything (see resolve_snow)"),
     ("battle.h", "B_MOVE_REARRANGEMENT_IN_BATTLE", "GEN_3", "SELECT swaps move slots in battle, as in every GBA game"),
     ("battle.h", "B_SHOW_EFFECTIVENESS", "SHOW_EFFECTIVENESS_NEVER", "a type-effectiveness label in place of the PP count"),
     ("battle.h", "B_SHOW_CATEGORY_ICON", "FALSE", "move category icons on the summary screen"),
@@ -515,6 +518,19 @@ def resolve_engine_defaults(tree: Path, dry_run: bool = False, keep: tuple = (),
             f.write_text(n)
         out.append(f"{name} {value} ({why})")
     return out
+
+
+def resolve_snow(tree: Path, hack: bytes, dry_run: bool = False) -> list[str]:
+    """FireRed's battles know nothing of snow on the map. The Complete FireRed Upgrade made it hail, and there it stays."""
+    from .battle_scripts import own_engine
+    from .rom import Rom
+    f = Path(tree) / "src/battle_util.c"
+    old = "            case WEATHER_SNOW:\n                if (!(gBattleWeather & B_WEATHER_ICY_ANY))\n"
+    if own_engine(Rom(hack)) or not f.exists() or old not in (t := f.read_text()):
+        return []
+    if not dry_run:
+        f.write_text(t.replace(old, old.replace("if (!(", "if (!IS_FRLG && !("), 1))
+    return ["snow on a map does nothing in battle, as in FireRed"]
 
 
 def resolve_tile_alloc(tree: Path, dry_run: bool = False) -> list[str]:
