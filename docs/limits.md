@@ -269,13 +269,20 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - The screens are FireRed's own code with the hack's pictures, words, numbers and positions. Screens the hacks programmed themselves that are
   also carried: Odyssey's main menu and grid START menu, Unbound's START bar, the two-column team screen (Odyssey, Unbound, Radical Red), the
   letters for IVs and the EV and IV page (A on the skills page), and the physical, special and status icon on the moves page.
-- Not carried: entries of those START menus that open a screen only the hack has (Quests, Mission Log, DexNav, Costume Box), changing the order
-  of Unbound's bar, Nickname in Radical Red's team menu and the level cap on the EV and IV page.
+- Since 26 December 2026 also: Odyssey's list of quests, Unbound's Mission Log with the lists of things to find, the hint of the main story over its
+  START bar and the order the player gives that bar (SELECT), and Radical Red's second START page (Dexnav and the PC to carry along), its Nickname and
+  Move Relearn entries in the team menu and its level cap. (Unbound's data has a Costume Box entry, but its code never puts it in the bar.)
+- The DexNav is the expansion's own, behind the hack's flag. It looks different from the hacks', lists by its own rules and does not keep search levels.
+- Radical Red's level cap is the game's: at the cap one point of experience for each battle, no Rare Candies past it. The difficulty options of the
+  converter still add no cap to any game.
+- The Mission Log's two missions whose reward depends on a list only Unbound keeps (all Pokemon of the West Borrius Pokedex, every hidden trainer) stay
+  Active until the hack's own script moves them on. Its pages change without the cross-fade.
+- A game within a megabyte of the 32 MB limit (Unbound) leaves out the program for Pokemon Colosseum on a GameCube that FireRed's intro carries.
+- Radical Red's move relearner is the expansion's screen, not the hack's.
 - One screen is added: the Jessie and James QoL ROM holds a second set of trainer teams (Hard) that its own menus do not offer at a new game, and the port
   asks Normal or Hard after Battle Mode. `--difficulty normal` leaves the question out.
-- Small differences left on Radical Red's summary: its four digit Pokedex number and the coloured OT name.
 - Unbound's character screen (boy or girl, skin, hair, jacket, trim) works and the player keeps those colours on the map, on the trainer card and in
-  battle (`upc/own_character.py`). The outfits its Costume Box sells later are not carried.
+  battle (`upc/own_character.py`). 
 - People whose sprite a script picks through variables 0x4080 to 0x408F (page 255 of a CFRU sprite table) are carried since 25 December 2026; before
   that they had the FireRed sprite of the same number, often the player's.
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.

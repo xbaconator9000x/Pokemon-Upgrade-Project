@@ -4,7 +4,10 @@
   difficulty, a third of a megabyte, and the expansion ships them empty. While they are empty one blank row serves everybody.
 - The song of Mauville's bard: a sound for every species and move, 120 KB, in a game without Mauville.
 
-Both come back by setting the switch at the top of the file to TRUE.
+- Only when the game is within a megabyte of the 32 MB a cartridge holds: the program the intro hands to a GameCube with Pokemon Colosseum on the
+  other end of the cable, 160 KB. The one the GameCube sent itself is started then.
+
+They come back by setting the switch at the top of the file to TRUE.
 """
 from __future__ import annotations
 
@@ -47,5 +50,27 @@ def bard(tree: Path) -> bool:
     return True
 
 
+def colosseum(tree: Path) -> bool:
+    data = Path(tree) / "data/multiboot_pokemon_colosseum.s"
+    if not data.exists() or '.incbin "data/mb_colosseum.gba"' not in (d := data.read_text()):
+        return False
+    done = 0
+    for n in ("src/intro.c", "src/intro_frlg.c"):
+        p = Path(tree) / n
+        if not p.exists():
+            continue
+        t, k = re.subn(r"^( +)(CpuCopy16\(&?gMultiBootProgram_PokemonColosseum_Start,[^\n]*\n)", r"\1if (UPC_COLOSSEUM)\n\1    \2", p.read_text(), flags=re.M)
+        if k:
+            i = t.index("#include")
+            t = t[:i] + "#define UPC_COLOSSEUM FALSE // the program for Pokemon Colosseum left out: 160 KB (put .incbin back in data/multiboot_pokemon_colosseum.s for it)\n" + t[i:]
+            p.write_text(t)
+            done += 1
+    if done:
+        data.write_text(d.replace('.incbin "data/mb_colosseum.gba"', ".space 4 @ upc: was .incbin \"data/mb_colosseum.gba\""))
+    return bool(done)
+
+
 def apply(tree: Path, frlg: bool = True) -> dict:
-    return {"trainer_slides": slides(tree), "bard": frlg and bard(tree)}
+    from . import romsize
+    tight = romsize.estimate(Path(tree)) > romsize.LIMIT - 1024 * 1024
+    return {"colosseum": tight and colosseum(tree), "trainer_slides": slides(tree), "bard": frlg and bard(tree)}

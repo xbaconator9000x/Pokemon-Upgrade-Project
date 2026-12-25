@@ -1,0 +1,1005 @@
+// Made by upc.own_missions: the hack's Mission Log. R chooses which missions are listed, START puts them in order of their names, SELECT keeps
+// up to four at the top, A opens the list of things to find of a mission that has one.
+// UPC ids: @IDS@
+#include "global.h"
+#include "bg.h"
+#include "data.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "gpu_regs.h"
+#include "item.h"
+#include "item_icon.h"
+#include "list_menu.h"
+#include "help_system.h"
+#include "main.h"
+#include "malloc.h"
+#include "menu.h"
+#include "menu_helpers.h"
+#include "move.h"
+#include "overworld.h"
+#include "party_menu.h"
+#include "palette.h"
+#include "pokedex.h"
+#include "pokemon.h"
+#include "pokemon_icon.h"
+#include "scanline_effect.h"
+#include "sound.h"
+#include "sprite.h"
+#include "string_util.h"
+#include "task.h"
+#include "text.h"
+#include "window.h"
+#include "constants/items.h"
+#include "constants/moves.h"
+#include "constants/region_map_sections.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
+#include "constants/species.h"
+#include "upc_missions.h"
+
+#define SHOWN 4
+#define PINS 4
+#define NAME_SIZE 48
+#define TAG_PERSON 0x5300
+#define TAG_ITEM   0x5301
+#define TAG_ARROW  110
+#define SORTED_NONE 0xFF
+
+enum { LOG_NONE, LOG_ACTIVE, LOG_REWARD, LOG_DONE, LOG_BLANK };
+enum { KIND_PLAIN, KIND_STEPS, KIND_STAT, KIND_VAR, KIND_THINGS, KIND_STORY };
+enum { THING_FLAG, THING_ITEM, THING_CAUGHT };
+enum { PICTURE_NONE, PICTURE_PERSON, PICTURE_ITEM, PICTURE_MON };
+enum { WORD_DONE, WORD_CAUGHT, WORD_FOUND, WORD_READ };
+enum { SIZE_16x16, SIZE_16x32, SIZE_32x32, SIZE_64x64 };
+
+struct Thing
+{
+    const u8 *name;             // where or who; NULL: named after its picture
+    const u8 *text;
+    const u8 *place;
+    u16 id;
+    u16 picture;
+    u8 how;                     // THING_*: what id is
+    u8 look;                    // PICTURE_*
+    u8 word;
+};
+
+struct Mission
+{
+    const u8 *title;
+    const u8 *const *words;     // one, or one for each step
+    const u8 *const *places;
+    const u8 *people;
+    const struct Thing *things;
+    u32 goal;
+    u16 var;
+    u16 counted;                // a game statistic or a variable
+    u16 least;
+    u8 count;
+    u8 start;
+    u8 ready;                   // the step on which the reward waits; 0: found out in another way
+    u8 done;
+    u8 kind;
+    u8 wordCount;
+    u8 placeCount;
+};
+
+struct Person
+{
+    const u32 *gfx;
+    const u16 *pal;
+    u8 size;
+};
+
+struct Hint
+{
+    const u8 *text;
+    const u8 *place;
+    u8 person;
+};
+
+struct Log
+{
+    u8 shown;                   // how many are in the list
+    u8 total;
+    u8 filter;                  // 0: all, otherwise the state + 1
+    bool8 sorted;
+    u8 pins[PINS];              // mission + 1
+    u8 list[@COUNT@];
+    u8 state[@COUNT@];
+    u8 labels[SHOWN];
+    u8 listTask;
+    u8 arrows;
+    u8 picture;
+    u8 pictureLook;
+    u8 mission;                 // whose things are listed
+    u8 found;
+    bool8 things;
+    u16 scroll;
+    u16 row;
+    u16 keptScroll;
+    u16 keptRow;
+    struct ListMenuItem items[@COUNT@ + 1];
+    u8 names[@COUNT@ + 1][NAME_SIZE];
+    u16 tilemap[BG_SCREEN_SIZE / 2];
+};
+
+static EWRAM_DATA struct Log *sLog = NULL;
+static EWRAM_DATA bool8 sHelpWas = FALSE;
+
+static const u32 sLogBg_Gfx[] = INCBIN_U32("@DIR@/bg.4bpp.lz");
+static const u32 sLogBg_Map[] = INCBIN_U32("@DIR@/bg.bin.lz");
+static const u16 sLogBg_Pal[] = INCBIN_U16("@DIR@/bg.gbapal");
+static const u16 sLogText_Pal[] = INCBIN_U16("@DIR@/text.gbapal");
+@ART@
+static const struct Person sPeople[] =
+{
+@PEOPLE@};
+
+@LISTS@static const struct Mission sMissions[@COUNT@] =
+{
+@MISSIONS@};
+
+static const u8 sByName[@COUNT@] = { @ORDER@ };
+
+static const struct BgTemplate sLogBgs[] =
+{
+    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 31, .priority = 0 },
+    { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 28, .priority = 3 },
+};
+
+enum { WIN_TITLE, WIN_KEYS, WIN_LIST, WIN_LABELS, WIN_PLACE, WIN_TEXT, WIN_COUNT, WIN_ALL };
+
+static const struct WindowTemplate sLogWindows[] =
+{
+    [WIN_TITLE]  = { .bg = 0, .tilemapLeft = 2, .tilemapTop = 0, .width = 19, .height = 2, .paletteNum = 15, .baseBlock = 0x1 },
+    [WIN_KEYS]   = { .bg = 0, .tilemapLeft = 24, .tilemapTop = 0, .width = 6, .height = 2, .paletteNum = 15, .baseBlock = 0x2B },
+    [WIN_LIST]   = { .bg = 0, .tilemapLeft = 1, .tilemapTop = 2, .width = 23, .height = 8, .paletteNum = 15, .baseBlock = 0x37 },
+    [WIN_LABELS] = { .bg = 0, .tilemapLeft = 25, .tilemapTop = 2, .width = 4, .height = 8, .paletteNum = 15, .baseBlock = 0xEF },
+    [WIN_PLACE]  = { .bg = 0, .tilemapLeft = 0, .tilemapTop = 12, .width = 24, .height = 2, .paletteNum = 15, .baseBlock = 0x10F },
+    [WIN_TEXT]   = { .bg = 0, .tilemapLeft = 5, .tilemapTop = 14, .width = 25, .height = 6, .paletteNum = 15, .baseBlock = 0x13F },
+    [WIN_COUNT]  = { .bg = 0, .tilemapLeft = 19, .tilemapTop = 0, .width = 5, .height = 2, .paletteNum = 15, .baseBlock = 0x1D5 },
+    [WIN_ALL]    = DUMMY_WIN_TEMPLATE
+};
+
+static const u8 sPlain[] = { 0, 1, 2 }, sGreen[] = { 0, 7, 6 }, sBlue[] = { 0, 9, 8 }, sRed[] = { 0, 5, 4 };
+
+static const u8 *const sWordsOfThings[] = { [WORD_DONE] = @T:1F5607D@, [WORD_CAUGHT] = @T:1F56082@, [WORD_FOUND] = @T:1F56089@, [WORD_READ] = @T:1F5608F@ };
+
+static void Task_LogInput(u8 taskId);
+
+// ---- what a mission says ----
+static bool32 ThingFound(const struct Thing *thing)
+{
+    switch (thing->how)
+    {
+    case THING_ITEM:
+        return CheckBagHasItem(thing->id, 1);
+    case THING_CAUGHT:
+        return GetSetPokedexFlag(SpeciesToNationalPokedexNum(thing->id), FLAG_GET_CAUGHT);
+    default:
+        return thing->id != 0 && FlagGet(thing->id);
+    }
+}
+
+static u32 CountFound(const struct Mission *m)
+{
+    u32 i, n = 0;
+
+    for (i = 0; i < m->count; i++)
+        n += ThingFound(&m->things[i]);
+    return n;
+}
+
+static u32 GetState(u32 id)
+{
+    const struct Mission *m = &sMissions[id];
+    u32 at;
+    bool32 reward;
+
+    if (m->title == NULL)
+        return LOG_NONE;
+    if (id == 0)
+        return VarGet(@V:500C@) > 85 ? LOG_DONE : LOG_ACTIVE;
+    at = VarGet(m->var);
+    if (at >= m->done)
+        return LOG_DONE;
+    if (at < m->start)
+        return LOG_NONE;
+    switch (id)     // the ones with a rule of their own
+    {
+    case 80:
+        if (@F:168A@)
+            return LOG_REWARD;
+        break;
+    case 41:
+        if (at == 2)
+            return LOG_REWARD;
+        break;
+    case 75:
+        return LOG_ACTIVE;
+    case 63:
+        if (@F:1723@)
+            return LOG_REWARD;
+        break;
+    case 2:
+        if (HasAllMons())
+            return LOG_REWARD;
+        break;
+    case 55:
+        if (at + 2 >= m->done && @F:4E7@)
+            return LOG_REWARD;
+        break;
+    }
+    switch (m->kind)
+    {
+    case KIND_STAT:
+        reward = m->goal != 0 && m->counted < NUM_GAME_STATS && GetGameStat(m->counted) >= m->goal;
+        break;
+    case KIND_VAR:
+        reward = VarGet(m->counted) >= m->goal;
+        break;
+    case KIND_THINGS:
+        reward = CountFound(m) >= m->count;
+        break;
+    default:
+        reward = m->ready != 0 && m->ready == at;
+        break;
+    }
+    return reward ? LOG_REWARD : LOG_ACTIVE;
+}
+
+static bool32 IsDone(u32 id)
+{
+    return GetState(id) == LOG_DONE;
+}
+
+// can it be begun now? Once the hack lets the log show missions not begun yet
+static bool32 CanBegin(u32 id)
+{
+    if (@F:16E4@)
+    {
+        static const u8 never[] = { 1, 2, 8, 9, 10, 12, 13, 16, 18, 19, 20, 21, 22, 23, 25, 28, 29, 33, 34, 44, 52, 58, 68, 70, 77, 82, 83 };
+
+        for (u32 i = 0; i < ARRAY_COUNT(never); i++)
+        {
+            if (never[i] == id)
+                return FALSE;
+        }
+    }
+    switch (id)
+    {
+    case 1:
+    case 2:
+    case 75:
+        return FALSE;
+    case 15:
+        return @F:152D@;
+    case 20:
+        return @F:825@ && IsDone(19);
+    case 21:
+        return @F:82C@ && IsDone(20);
+    case 24:
+    case 51:
+        return @F:15EA@;
+    case 28:
+        return VarGet(@V:501A@) > 4;
+    case 31:
+    case 46:
+    case 47:
+        return @F:82C@;
+    case 38:
+        return @F:82C@ && !@F:99E@;
+    case 39:
+        return @F:82C@ && !@F:9A0@;
+    case 53:
+    case 54:
+    case 55:
+    case 56:
+        return IsDone(14);
+    case 57:
+        return IsDone(53) && IsDone(54) && IsDone(55) && IsDone(56);
+    case 60:
+        return IsDone(59);
+    case 61:
+        return IsDone(60);
+    case 62:
+        return @F:152D@ && IsDone(27) && IsDone(41);
+    case 64:
+        return @F:82C@ || @F:16DB@;
+    case 65:
+        return @F:94D@;
+    case 66:
+        return IsDone(65);
+    case 67:
+        return IsDone(66);
+    case 70:
+        return @F:1503@;
+    case 71:
+        return IsDone(27) && IsDone(41);
+    case 72:
+        return IsDone(30);
+    case 76:
+        return IsDone(71) && IsDone(57) && @F:167E@;
+    case 78:
+        return @F:1523@;
+    case 83:
+        return @F:15C2@;
+    }
+    return TRUE;
+}
+
+// ---- the main story ----
+static const struct Hint *GetHint(void)
+{
+    struct Steps { u8 last; struct Hint hint; };
+    static const struct Steps early[] =         // by the first variable, from 12 on
+    {
+        { 12, @H:1F56117,68,89@ }, { 13, @H:1F5614A,26,101@ }, { 15, @H:1F56178,165,88@ }, { 17, @H:1F561AB,71,88@ }, { 18, @H:1F561CE,72,141@ },
+        { 20, @H:1F56201,74,90@ }, { 22, @H:1F56220,78,90@ }, { 29, @H:1F5624B,137,127@ }, { 31, @H:1F5627F,84,91@ }, { 34, @H:1F5629E,56,134@ },
+        { 36, @H:1F562D1,45,92@ }, { 39, @H:1F56313,166,92@ }, { 40, @H:1F56353,81,92@ },
+    };
+    static const struct Steps late[] =          // by the second one, from 4 on; those that ask for something more are below
+    {
+        { 4, @H:1F563ED,14,93@ }, { 6, @H:1F56417,49,93@ }, { 7, @H:1F56482,83,93@ }, { 8, @H:1F56516,83,95@ }, { 13, @H:1F56532,54,95@ }, { 14, @H:1F5658E,14,95@ },
+        { 15, @H:1F564D8,79,135@ }, { 21, @H:1F565CA,14,98@ }, { 34, @H:1F56612,89,104@ }, { 36, @H:1F5664A,188,125@ }, { 38, @H:1F5666C,180,127@ }, { 39, @H:1F566A7,0x295,127@ },
+        { 43, @H:1F566DA,89,133@ }, { 44, @H:1F56717,82,98@ }, { 45, @H:1F56736,56,98@ }, { 47, @H:1F56766,15,121@ }, { 49, @H:1F5679D,72,121@ }, { 52, @H:1F567CF,72,124@ },
+        { 55, @H:1F567F6,15,124@ }, { 56, @H:1F5683B,90,124@ }, { 66, @H:1F5684D,14,151@ }, { 67, @H:1F5686A,14,151@ }, { 68, @H:1F56883,14,121@ }, { 69, @H:1F5689C,80,120@ },
+        { 70, @H:1F568F7,62,119@ }, { 74, @H:1F56930,85,144@ }, { 75, @H:1F56986,166,158@ }, { 77, @H:1F5694A,72,158@ }, { 78, @H:1F569C7,90,158@ }, { 79, @H:1F569FB,90,158@ },
+        { 80, @H:1F56A19,72,158@ }, { 81, @H:1F56A49,86,146@ }, { 84, @H:1F56AA0,88,88@ }, { 86, @H:1F56B36,122,0@ },
+    };
+    static const struct Hint package = @H:1F563B2,136,94@, noPackage = @H:1F56374,56,92@, shadows = @H:1F5644A,49,109@, fossil = @H:1F5655B,136,138@,
+                             gym = @H:1F564B6,83,94@, here = @H:1F565EB,14,160@, sailor = @H:1F568B7,14,119@, victory = @H:1F5694A,72,158@, league = @H:1F56A64,75,137@,
+                             after = @H:1F56AF0,88,104@, before = @H:1F56AB8,63,119@;
+    const struct Steps *steps = late;
+    u32 i, sec, at = VarGet(@V:500C@), count = ARRAY_COUNT(late);
+
+    switch (at)
+    {
+    case 2:
+    case 3:
+        return CheckBagHasItem(@I:442@, 1) ? &package : &noPackage;
+    case 5:
+    case 6:
+        if (@F:662@)
+            return &shadows;
+        break;
+    case 7:
+        if (@F:823@)
+            return &fossil;
+        if (@F:8FB@)
+            return &gym;
+        break;
+    case 9 ... 13:
+        if (CheckBagHasItem(@I:440@, 1))
+            return &fossil;
+        break;
+    case 16 ... 21:
+        sec = gMapHeader.regionMapSectionId;
+        if (sec == @S:98@ || sec == @S:196@ || sec == @S:160@ || sec == @S:139@)
+            return &here;
+        break;
+    case 69:
+        if (@F:825@)
+            return &sailor;
+        break;
+    case 71 ... 74:
+        if (@F:826@)
+            return &victory;
+        break;
+    case 81:
+        if (@F:827@)
+            return &league;
+        break;
+    case 82 ... 84:
+        if (@F:168C@)
+            return @F:152D@ ? &after : &before;
+        break;
+    }
+    if (at < 2 || at > 86)
+    {
+        at = VarGet(@V:5011@);
+        if (at == 41 || at == 42)
+            return CheckBagHasItem(@I:442@, 1) ? &package : &noPackage;
+        if (at < 12 || at > 42)
+            return NULL;
+        steps = early;
+        count = ARRAY_COUNT(early);
+    }
+    for (i = 0; i < count; i++)
+    {
+        if (at <= steps[i].last)
+            return &steps[i].hint;
+    }
+    return NULL;
+}
+
+const u8 *UpcMissions_Hint(void)
+{
+    const struct Hint *hint = GetHint();
+
+    return hint == NULL || VarGet(@V:500C@) >= 85 ? NULL : hint->text; // (nothing more once the story is over)
+}
+
+// ---- the screen ----
+static void VBlankCB_Log(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+static void CB2_Log(void)
+{
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    DoScheduledBgTilemapCopiesToVram();
+    UpdatePaletteFade();
+}
+
+static void Print(u32 window, u32 font, u32 x, u32 y, const u8 *color, const u8 *text)
+{
+    AddTextPrinterParameterized3(window, font, x, y, color, TEXT_SKIP_DRAW, text);
+}
+
+static void RemovePicture(void)
+{
+    if (sLog->picture == SPRITE_NONE)
+        return;
+    if (sLog->pictureLook == PICTURE_MON)
+        FreeAndDestroyMonIconSprite(&gSprites[sLog->picture]);
+    else
+        DestroySprite(&gSprites[sLog->picture]);
+    FreeSpriteTilesByTag(TAG_PERSON);
+    FreeSpritePaletteByTag(TAG_PERSON);
+    FreeSpriteTilesByTag(TAG_ITEM);
+    FreeSpritePaletteByTag(TAG_ITEM);
+    sLog->picture = SPRITE_NONE;
+}
+
+static void ShowPicture(u32 look, u32 id)
+{
+    static const struct OamData oams[] =
+    {
+        [SIZE_16x16] = { .shape = SPRITE_SHAPE(16x16), .size = SPRITE_SIZE(16x16) },
+        [SIZE_16x32] = { .shape = SPRITE_SHAPE(16x32), .size = SPRITE_SIZE(16x32) },
+        [SIZE_32x32] = { .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32) },
+        [SIZE_64x64] = { .shape = SPRITE_SHAPE(64x64), .size = SPRITE_SIZE(64x64) },
+    };
+    static const u16 sizes[] = { 0x80, 0x100, 0x200, 0x800 };
+
+    RemovePicture();
+    sLog->pictureLook = look;
+    if (look == PICTURE_PERSON && sPeople[id].gfx != NULL)
+    {
+        const struct Person *person = &sPeople[id];
+        struct SpriteSheet sheet = { person->gfx, sizes[person->size], TAG_PERSON };
+        struct SpritePalette pal = { person->pal, TAG_PERSON };
+        struct SpriteTemplate template = gDummySpriteTemplate;
+
+        LoadSpriteSheet(&sheet);
+        LoadSpritePalette(&pal);
+        template.tileTag = template.paletteTag = TAG_PERSON;
+        template.oam = &oams[person->size];
+        sLog->picture = CreateSprite(&template, 19, 136, 0);
+    }
+    else if (look == PICTURE_ITEM)
+    {
+        sLog->picture = AddItemIconSprite(TAG_ITEM, TAG_ITEM, id);
+        if (sLog->picture != MAX_SPRITES)
+        {
+            gSprites[sLog->picture].x2 = 23;
+            gSprites[sLog->picture].y2 = 140;
+        }
+    }
+    else if (look == PICTURE_MON)
+    {
+        sLog->picture = CreateMonIcon(id, SpriteCallbackDummy, 20, 136, 0, 0);
+    }
+    if (sLog->picture >= MAX_SPRITES)
+        sLog->picture = SPRITE_NONE;
+}
+
+static void ShowPlace(const u8 *place)
+{
+    StringCopy(gStringVar1, place);
+    StringExpandPlaceholders(gStringVar4, @T:1F560B1@);
+    Print(WIN_PLACE, FONT_NORMAL, 2, 3, sPlain, gStringVar4);
+}
+
+static void ShowLeft(const u8 *text, s32 left)
+{
+    u8 *end = StringExpandPlaceholders(gStringVar4, text);
+
+    end = StringCopy(end, @T:1F560BE@);
+    ConvertIntToDecimalStringN(end, max(left, 0), STR_CONV_MODE_LEFT_ALIGN, 10);
+}
+
+static void ShowMission(u32 id)
+{
+    const struct Mission *m = &sMissions[id];
+    u32 state = sLog->state[id], at = VarGet(m->var), step;
+    const u8 *place, *text = m->words[0];
+    u32 person;
+
+    step = state == LOG_DONE || at < m->start ? 0 : at - m->start + 1;
+    place = m->places[min(step, m->placeCount - 1)];
+    person = m->people[min(step, m->placeCount - 1)];
+    gStringVar4[0] = EOS;
+    if (m->kind == KIND_STORY)
+    {
+        const struct Hint *hint = GetHint();
+
+        place = @T:1F0EF08@;
+        if (hint != NULL)
+        {
+            StringCopy(gStringVar4, hint->text);
+            place = hint->place;
+            person = hint->person;
+        }
+    }
+    else if (state == LOG_NONE)
+    {
+        StringCopy(gStringVar4, @T:1F560FF@);
+    }
+    else if (state == LOG_REWARD)
+    {
+        StringCopy(gStringVar1, place);
+        StringExpandPlaceholders(gStringVar4, @T:1F560DA@);
+    }
+    else
+    {
+        ConvertIntToDecimalStringN(gStringVar1, m->kind == KIND_THINGS ? m->count : m->goal - m->least, STR_CONV_MODE_LEFT_ALIGN, 10);
+        switch (m->kind)
+        {
+        case KIND_STEPS:
+            StringExpandPlaceholders(gStringVar4, m->words[state == LOG_DONE ? 0 : min(step, m->wordCount - 1)]);
+            break;
+        case KIND_STAT:
+            if (state == LOG_ACTIVE && m->counted < NUM_GAME_STATS)
+                ShowLeft(text, m->goal - GetGameStat(m->counted));
+            else
+                StringExpandPlaceholders(gStringVar4, text);
+            break;
+        case KIND_VAR:
+            ConvertIntToDecimalStringN(gStringVar1, state == LOG_DONE ? 0 : m->goal - min(VarGet(m->counted), m->goal), STR_CONV_MODE_LEFT_ALIGN, 10);
+            StringExpandPlaceholders(gStringVar4, text);
+            break;
+        case KIND_THINGS:
+            if (state == LOG_ACTIVE)
+                ShowLeft(text, m->count - CountFound(m));
+            else
+                StringExpandPlaceholders(gStringVar4, text);
+            break;
+        default:
+            StringExpandPlaceholders(gStringVar4, text);
+            break;
+        }
+    }
+    Print(WIN_TEXT, FONT_OWN, 1, 3, sPlain, gStringVar4);
+    ShowPicture(PICTURE_PERSON, person);
+    ShowPlace(place);
+}
+
+static void ShowThing(u32 i)
+{
+    const struct Mission *m = &sMissions[sLog->mission];
+    const struct Thing *thing = &m->things[i];
+
+    if (sLog->state[sLog->mission] == LOG_DONE || ThingFound(thing))
+    {
+        Print(WIN_TEXT, FONT_OWN, 1, 3, sPlain, thing->text);
+        ShowPicture(thing->look, thing->picture);
+        ShowPlace(thing->place);
+    }
+    else
+    {
+        RemovePicture();
+        ShowPlace(@T:1F560CB@);
+    }
+}
+
+// the words on the right, for the four lines on the screen
+static void ShowLabels(u32 scroll)
+{
+    static const u8 *const states[] = { [LOG_ACTIVE] = @T:1F5605C@, [LOG_REWARD] = @T:1F5606C@, [LOG_DONE] = @T:1F5607D@ };
+    static const u8 *const colors[] = { [LOG_ACTIVE] = sBlue, [LOG_REWARD] = sRed, [LOG_DONE] = sGreen };
+
+    FillWindowPixelBuffer(WIN_LABELS, PIXEL_FILL(0));
+    for (u32 i = 0; i < SHOWN; i++)
+    {
+        u32 n = scroll + i;
+
+        if (sLog->things)
+        {
+            const struct Mission *m = &sMissions[sLog->mission];
+
+            if (n < m->count && (sLog->state[sLog->mission] == LOG_DONE || ThingFound(&m->things[n])))
+                Print(WIN_LABELS, FONT_SMALL, 0, 3 + 16 * i, sGreen, sWordsOfThings[m->things[n].word]);
+        }
+        else if (n < sLog->shown && sLog->state[sLog->list[n]] != LOG_NONE)
+        {
+            u32 state = sLog->state[sLog->list[n]];
+
+            Print(WIN_LABELS, FONT_SMALL, 0, 3 + 16 * i, colors[state], states[state]);
+        }
+    }
+    CopyWindowToVram(WIN_LABELS, COPYWIN_GFX);
+}
+
+static void MoveLogCursor(s32 item, bool8 onInit, struct ListMenu *list)
+{
+    if (!onInit)
+        PlaySE(SE_DEX_SCROLL);
+    sLog->scroll = list->scrollOffset;
+    sLog->row = list->selectedRow;
+    FillWindowPixelBuffer(WIN_PLACE, PIXEL_FILL(0));
+    FillWindowPixelBuffer(WIN_TEXT, PIXEL_FILL(0));
+    ShowLabels(list->scrollOffset);
+    if (item == (sLog->things ? sMissions[sLog->mission].count : sLog->shown))
+        ShowPicture(PICTURE_ITEM, ITEM_LIST_END);
+    else if (sLog->things)
+        ShowThing(item);
+    else
+        ShowMission(sLog->list[item]);
+    CopyWindowToVram(WIN_PLACE, COPYWIN_GFX);
+    CopyWindowToVram(WIN_TEXT, COPYWIN_GFX);
+}
+
+static bool32 IsPinned(u32 id)
+{
+    for (u32 i = 0; i < PINS; i++)
+    {
+        if (sLog->pins[i] == id + 1)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static void AddMission(u32 id)
+{
+    u32 state = GetState(id);
+
+    if (sMissions[id].title == NULL || (state == LOG_NONE && !(@F:15E7@ && CanBegin(id))))
+        return;
+    sLog->total++;
+    if (sLog->filter != 0 && state + 1 != sLog->filter)
+        return;
+    sLog->state[id] = state;
+    sLog->list[sLog->shown++] = id;
+}
+
+static const u8 *ThingName(u32 id, const struct Thing *thing)
+{
+    if (id == 68)       // machines: the move
+        return GetMoveName(ItemIdToBattleMoveId(thing->id));
+    if (thing->look == PICTURE_ITEM)
+        return GetItemName(thing->picture);
+    if (thing->look == PICTURE_MON && id != 79)
+        return GetSpeciesName(thing->picture);
+    return thing->name != NULL ? thing->name : @T:1F560CB@;
+}
+
+static bool32 HasThings(u32 id)
+{
+    const struct Mission *m = &sMissions[id];
+
+    return m->count != 0 && sLog->state[id] != LOG_NONE && (m->kind == KIND_THINGS || VarGet(m->var) > m->start);
+}
+
+static u32 FillItems(void)
+{
+    u32 i, count;
+
+    if (sLog->things)
+    {
+        const struct Mission *m = &sMissions[sLog->mission];
+
+        count = m->count;
+        for (i = 0; i < count; i++)
+        {
+            u8 *end = ConvertIntToDecimalStringN(sLog->names[i], i + 1, STR_CONV_MODE_LEADING_ZEROS, count < 10 ? 1 : count < 100 ? 2 : 3);
+            const u8 *name = sLog->state[sLog->mission] == LOG_DONE || ThingFound(&m->things[i]) ? ThingName(sLog->mission, &m->things[i]) : @T:1F560CB@;
+
+            end = StringCopy(end, COMPOUND_STRING(". "));
+            StringCopyN(end, name, NAME_SIZE - 7);
+            sLog->names[i][NAME_SIZE - 1] = EOS;
+        }
+    }
+    else
+    {
+        sLog->shown = sLog->total = 0;
+        for (i = 0; i < PINS; i++)
+        {
+            if (sLog->pins[i] != 0 && sLog->pins[i] <= ARRAY_COUNT(sMissions))
+                AddMission(sLog->pins[i] - 1);
+        }
+        for (i = 0; i < ARRAY_COUNT(sMissions); i++)
+        {
+            u32 id = sLog->sorted ? sByName[i] : i;
+
+            if (!IsPinned(id))
+                AddMission(id);
+        }
+        count = sLog->shown;
+        for (i = 0; i < count; i++)
+        {
+            u32 id = sLog->list[i];
+            u8 *end = sLog->names[i];
+            const u8 *title = sLog->state[id] == LOG_NONE ? @T:1F560CB@ : id == 0 && gSaveBlock2Ptr->playerGender == FEMALE ? @T:1F2CBA2@ : sMissions[id].title;
+
+            if (IsPinned(id))
+                end = StringCopy(end, COMPOUND_STRING("{COLOR 7}{SHADOW 6}"));
+            end = StringCopy(end, title);
+            if (HasThings(id))
+                StringCopy(end, @T:1F560AD@);
+        }
+    }
+    StringCopy(sLog->names[count], sLog->things ? @T:1F5609A@ : @T:1F56094@);
+    for (i = 0; i <= count; i++)
+    {
+        sLog->items[i].name = sLog->names[i];
+        sLog->items[i].id = i;
+    }
+    return count;
+}
+
+static void ShowHeader(void)
+{
+    static const u8 *const filters[] = { @T:1F5609F@, @T:1F56063@, @T:1F5605C@, @T:1F5606C@, @T:1F560A3@ };
+
+    FillWindowPixelBuffer(WIN_TITLE, PIXEL_FILL(0));
+    FillWindowPixelBuffer(WIN_KEYS, PIXEL_FILL(0));
+    FillWindowPixelBuffer(WIN_COUNT, PIXEL_FILL(0));
+    if (sLog->things)
+    {
+        const struct Mission *m = &sMissions[sLog->mission];
+        u32 digits = m->count < 10 ? 1 : m->count < 100 ? 2 : 3;
+        u8 *end;
+
+        Print(WIN_TITLE, FONT_NORMAL, 3, 2, sPlain, m->title);
+        end = ConvertIntToDecimalStringN(gStringVar4, sLog->state[sLog->mission] == LOG_DONE ? m->count : CountFound(m), STR_CONV_MODE_LEADING_ZEROS, digits);
+        *end++ = CHAR_SLASH;
+        ConvertIntToDecimalStringN(end, m->count, STR_CONV_MODE_LEFT_ALIGN, 3);
+        Print(WIN_KEYS, FONT_SMALL, (48 - GetStringWidth(FONT_SMALL, gStringVar4, 0)) / 2, 2, sPlain, gStringVar4);
+    }
+    else
+    {
+        u8 *end = StringCopy(gStringVar4, filters[sLog->filter]);
+
+        if (sLog->filter != LOG_REWARD + 1)
+            end = StringCopy(end, @T:1F56040@);
+        if (sLog->sorted)
+            StringCopy(end, @T:1F5604A@);
+        Print(WIN_TITLE, FONT_SMALL, 4, 2, sPlain, gStringVar4);
+        ConvertIntToDecimalStringN(gStringVar1, sLog->shown, STR_CONV_MODE_LEFT_ALIGN, 3);
+        ConvertIntToDecimalStringN(gStringVar2, sLog->total, STR_CONV_MODE_LEFT_ALIGN, 3);
+        StringExpandPlaceholders(gStringVar4, @T:1F5604F@);
+        Print(WIN_COUNT, FONT_SMALL, 40 - GetStringWidth(FONT_SMALL, gStringVar4, 0), 2, sPlain, gStringVar4);
+        Print(WIN_KEYS, FONT_SMALL, 5, 2, sPlain, @T:1F56055@);
+    }
+    CopyWindowToVram(WIN_TITLE, COPYWIN_GFX);
+    CopyWindowToVram(WIN_KEYS, COPYWIN_GFX);
+    CopyWindowToVram(WIN_COUNT, COPYWIN_GFX);
+}
+
+static void MakeList(u32 scroll, u32 row)
+{
+    u32 count;
+
+    if (sLog->listTask != TASK_NONE)
+        DestroyListMenuTask(sLog->listTask, NULL, NULL);
+    if (sLog->arrows != TASK_NONE)
+        RemoveScrollIndicatorArrowPair(sLog->arrows);
+    FillWindowPixelBuffer(WIN_LIST, PIXEL_FILL(0));
+    count = FillItems();
+    ShowHeader();
+    gMultiuseListMenuTemplate = (struct ListMenuTemplate)
+    {
+        .items = sLog->items,
+        .moveCursorFunc = MoveLogCursor,
+        .itemPrintFunc = NULL,
+        .totalItems = count + 1,
+        .maxShowed = SHOWN,
+        .windowId = WIN_LIST,
+        .header_X = 0,
+        .item_X = 13,
+        .cursor_X = 5,
+        .upText_Y = 3,
+        .cursorPal = 1,
+        .fillValue = 0,
+        .cursorShadowPal = 2,
+        .lettersSpacing = 0,
+        .itemVerticalPadding = 0,
+        .scrollMultiple = LIST_MULTIPLE_SCROLL_DPAD,
+        .fontId = FONT_NORMAL,
+        .cursorKind = CURSOR_BLACK_ARROW,
+    };
+    if (row >= min(count + 1, SHOWN))
+        row = 0;
+    if (scroll + SHOWN > count + 1)
+        scroll = count + 1 > SHOWN ? count + 1 - SHOWN : 0;
+    sLog->scroll = scroll;
+    sLog->listTask = ListMenuInit(&gMultiuseListMenuTemplate, scroll, row);
+    sLog->arrows = AddScrollIndicatorArrowPairParameterized(SCROLL_ARROW_UP, 100, 12, 92, count + 1 > SHOWN ? count + 1 - SHOWN : 0, TAG_ARROW, TAG_ARROW, &sLog->scroll);
+    CopyWindowToVram(WIN_LIST, COPYWIN_GFX);
+}
+
+static void CB2_InitLog(void)
+{
+    u32 i;
+
+    switch (gMain.state)
+    {
+    case 0:
+        SetVBlankCallback(NULL);
+        SetHBlankCallback(NULL);
+        SetGpuReg(REG_OFFSET_DISPCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_WININ, 0);
+        SetGpuReg(REG_OFFSET_WINOUT, 0);
+        ResetVramOamAndBgCntRegs();
+        ScanlineEffect_Stop();
+        ResetTasks();
+        ResetSpriteData();
+        ResetPaletteFade();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 0;
+        sHelpWas = gHelpSystemEnabled;
+        gHelpSystemEnabled = FALSE;     // L and R are this screen's own
+        sLog = AllocZeroed(sizeof(*sLog));
+        sLog->picture = SPRITE_NONE;
+        sLog->listTask = sLog->arrows = TASK_NONE;
+        for (i = 0; i < PINS; i++)
+            sLog->pins[i] = VarGet(i < 2 ? @V:50E0@ : @V:50E1@) >> (8 * (i & 1));
+        gMain.state++;
+        break;
+    case 1:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sLogBgs, ARRAY_COUNT(sLogBgs));
+        SetBgTilemapBuffer(3, sLog->tilemap);
+        ChangeBgX(0, 0, BG_COORD_SET);
+        ChangeBgY(0, 0, BG_COORD_SET);
+        ChangeBgX(3, 0, BG_COORD_SET);
+        ChangeBgY(3, 0, BG_COORD_SET);
+        InitWindows(sLogWindows);
+        DeactivateAllTextPrinters();
+        DecompressAndCopyTileDataToVram(3, sLogBg_Gfx, 0, 0, 0);
+        DecompressDataWithHeaderWram(sLogBg_Map, sLog->tilemap);
+        LoadPalette(sLogBg_Pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+        LoadPalette(sLogText_Pal, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+        LoadMonIconPalettes();
+        gMain.state++;
+        break;
+    case 2:
+        if (FreeTempTileDataBuffersIfPossible())
+            break;
+        CopyBgTilemapBufferToVram(3);
+        for (i = 0; i < WIN_ALL; i++)
+        {
+            FillWindowPixelBuffer(i, PIXEL_FILL(0));
+            PutWindowTilemap(i);
+        }
+        MakeList(0, 0);
+        for (i = 0; i < WIN_ALL; i++)
+            CopyWindowToVram(i, COPYWIN_FULL);
+        gMain.state++;
+        break;
+    case 3:
+        if (IsDma3ManagerBusyWithBgCopy())
+            break;
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+        ShowBg(0);
+        ShowBg(3);
+        BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        SetVBlankCallback(VBlankCB_Log);
+        CreateTask(Task_LogInput, 0);
+        SetMainCallback2(CB2_Log);
+        break;
+    }
+}
+
+static void Task_LogLeave(u8 taskId)
+{
+    if (gPaletteFade.active)
+        return;
+    VarSet(@V:50E0@, sLog->pins[0] | sLog->pins[1] << 8);
+    VarSet(@V:50E1@, sLog->pins[2] | sLog->pins[3] << 8);
+    SetVBlankCallback(NULL);
+    ResetTasks();
+    FreeAllWindowBuffers();
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    TRY_FREE_AND_SET_NULL(sLog);
+    gHelpSystemEnabled = sHelpWas;
+    SetMainCallback2(CB2_ReturnToFieldWithOpenMenu);
+}
+
+static u32 PinOrUnpin(u32 id)
+{
+    u32 i;
+
+    for (i = 0; i < PINS; i++)
+    {
+        if (sLog->pins[i] == id + 1)
+        {
+            for (; i + 1 < PINS; i++)
+                sLog->pins[i] = sLog->pins[i + 1];
+            sLog->pins[PINS - 1] = 0;
+            return 0;
+        }
+    }
+    for (i = 0; i < PINS && sLog->pins[i] != 0; i++)
+        ;
+    if (i == PINS)      // the oldest makes room
+    {
+        for (i = 0; i + 1 < PINS; i++)
+            sLog->pins[i] = sLog->pins[i + 1];
+    }
+    sLog->pins[i] = id + 1;
+    return sLog->filter == 0 ? i : 0;
+}
+
+static void Task_LogInput(u8 taskId)
+{
+    s32 input;
+
+    if (gPaletteFade.active)
+        return;
+    input = ListMenu_ProcessInput(sLog->listTask);
+    if (sLog->things)
+    {
+        if (input == LIST_CANCEL || input == sMissions[sLog->mission].count)
+        {
+            PlaySE(SE_SELECT);
+            sLog->things = FALSE;
+            MakeList(sLog->keptScroll, sLog->keptRow);
+        }
+        return;
+    }
+    if (input == LIST_CANCEL || input == sLog->shown)
+    {
+        PlaySE(SE_SELECT);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].func = Task_LogLeave;
+    }
+    else if (input != LIST_NOTHING_CHOSEN)
+    {
+        if (!HasThings(sLog->list[input]))
+            return;
+        PlaySE(SE_SELECT);
+        sLog->mission = sLog->list[input];
+        sLog->keptScroll = sLog->scroll;
+        sLog->keptRow = sLog->row;
+        sLog->things = TRUE;
+        MakeList(0, 0);
+    }
+    else if (JOY_NEW(R_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        sLog->filter = (sLog->filter + 1) % 5;
+        MakeList(0, 0);
+    }
+    else if (JOY_NEW(START_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        sLog->sorted ^= TRUE;
+        MakeList(0, 0);
+    }
+    else if (JOY_NEW(SELECT_BUTTON) && sLog->scroll + sLog->row < sLog->shown)
+    {
+        u32 row = PinOrUnpin(sLog->list[sLog->scroll + sLog->row]);
+
+        PlaySE(SE_SELECT);
+        MakeList(0, row);
+    }
+}
+
+void UpcMissions_Open(void)
+{
+    SetMainCallback2(CB2_InitLog);
+}

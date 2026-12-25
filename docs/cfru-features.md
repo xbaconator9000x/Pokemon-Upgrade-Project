@@ -17,8 +17,8 @@ ROM: each part is recognised by its code or its tables, and left out when it is 
 ## Not carried
 
 - Raids: the picture shown before the battle, the shield sprites, the boss's Max Moves and the ten turn limit.
-- Outfits and the character customiser, the randomiser, New Game Plus, tier rules, the larger PC, the hack's own option screens, DexNav.
+- Outfits, the randomiser, New Game Plus, tier rules, the larger PC and the hack's own option screens. (The DexNav is the expansion's; see limits.md.)
 - What a hack's own new abilities do, and animations for its own new moves.
 - The hack's Pokedex sorting lists. The port sorts by the expansion's.
-- Level caps are left out on purpose.
+- Level caps are carried when the hack has one of its own (Radical Red). The converter's difficulty options add none.
 - Saves made in a CFRU hack: the save converter does not read that layout.

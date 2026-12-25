@@ -135,6 +135,7 @@ def _bad_tree(operand: str) -> bool:
         return False
 
 
+NEW_GAME_OWNER = "255.253"   # what a new game runs first (export_newgame_script)
 STEP_OWNER = "255.254"   # walking scripts (export_step_scripts)
 ROUTINE_OWNER = "255.253"   # scripts one of the hack's own routines starts (relink)
 ITEM_OWNER = "255.255"   # scripts run by items, not by a map (export_item_scripts)
@@ -250,7 +251,7 @@ class Plan:
         if exp:
             base = exp["name"][:-5] if exp["name"].endswith("_Frlg") else exp["name"]
         else:
-            base = "Item" if key == ITEM_OWNER else "Step" if key == STEP_OWNER else "Routine" if key == ROUTINE_OWNER else (ent or {}).get("dir") or key.replace(".", "_")
+            base = "Item" if key == ITEM_OWNER else "Step" if key == STEP_OWNER else "NewGame" if key == NEW_GAME_OWNER else "Routine" if key == ROUTINE_OWNER else (ent or {}).get("dir") or key.replace(".", "_")
         info = {"key": key, "m": m, "ent": ent, "exp": exp, "base": base, "roots": [],
                 "const": (ent or {}).get("const", key), "root_label": {}}
         self.maps[key] = info
@@ -363,7 +364,7 @@ class Plan:
             if n in self.node_label:
                 continue
             own = self.owners.get(n, set())
-            owner = next(iter(own)) if len(own) == 1 and not own & {ITEM_OWNER, STEP_OWNER, ROUTINE_OWNER} else SHARED
+            owner = next(iter(own)) if len(own) == 1 and not own & {ITEM_OWNER, STEP_OWNER, NEW_GAME_OWNER, ROUTINE_OWNER} else SHARED
             self.node_owner[n] = owner
             self.node_order.append(n)
             if owner == SHARED:

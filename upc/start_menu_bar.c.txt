@@ -1,5 +1,6 @@
 // Made by upc.own_start_menu: this hack's own START menu, a bar of pictures along the bottom with the name and the time over it. The expansion's
 // is still used in the Safari Zone, on link and in the Battle Frontier. Pictures, words and places on the screen are the hack's.
+// UPC ids: @IDS@
 #include "global.h"
 #include "bg.h"
 #include "decompress.h"
@@ -11,7 +12,9 @@
 #include "field_weather.h"
 #include "gpu_regs.h"
 #include "item_menu.h"
+#include "dexnav.h"
 #include "main.h"
+#include "wild_encounter.h"
 #include "menu.h"
 #include "option_menu.h"
 #include "overworld.h"
@@ -31,7 +34,7 @@
 #include "constants/songs.h"
 #include "upc_start_menu_bar.h"
 
-#define MAX_SHOWN  7
+#define MAX_SHOWN  10
 #define TAG_BAR    0x5120      // + 0, 1: the pictures' sheets and colours; + 2: the black shapes of those not chosen
 #define ARROW      8           // its picture in the first sheet
 #define BAR_TOP    8           // the first row the bar's map uses
@@ -41,7 +44,10 @@ struct BarItem
     const u8 *name;
     u8 sheet;
     u8 frame;
-    u16 flag;
+    u16 flag;          // shown when it is set; 0: always
+    u16 also;          // and this one
+    u16 hidden;        // not shown when it is set
+    u16 place;         // the variable that keeps where the player put it; 0: none
     void (*open)(void);
 };
 
@@ -54,6 +60,8 @@ static EWRAM_DATA u8 sArrow = 0;
 static EWRAM_DATA u8 sNameWindow = 0;
 static EWRAM_DATA u8 sTimeWindow = 0;
 static EWRAM_DATA u8 sMinute = 0;
+static EWRAM_DATA u8 sHintWindow = 0;
+static EWRAM_DATA bool8 sMoving = FALSE;
 static EWRAM_DATA u16 sBldCnt = 0;
 static EWRAM_DATA u16 sBldAlpha = 0;
 static EWRAM_DATA u16 sWinIn = 0;
@@ -123,6 +131,11 @@ static const union AffineAnimCmd *const sWobbles[] = { sWobble };
 static void Task_BarInput(u8 taskId);
 static void Task_BarLeave(u8 taskId);
 
+static s32 Across(u32 at)
+{
+    return 136 - 16 * min(sCount, 7) + 32 * at - (sCursor > 6 ? 32 * (sCursor - 6) : 0);
+}
+
 static u32 Picture(u32 sheet, u32 frame, u32 at, s32 y, bool32 chosen)
 {
     struct SpriteTemplate t = { .tileTag = TAG_BAR + sheet, .paletteTag = chosen ? TAG_BAR + sheet : TAG_BAR + 2, .oam = &sOam_Icon, .anims = gDummySpriteAnimTable,
@@ -131,7 +144,7 @@ static u32 Picture(u32 sheet, u32 frame, u32 at, s32 y, bool32 chosen)
 
     if (chosen && frame != ARROW)
         t.oam = &sOam_Chosen;
-    spriteId = CreateSprite(&t, 40 + 32 * at, y, 0);
+    spriteId = CreateSprite(&t, Across(at), y, 0);
     if (spriteId == MAX_SPRITES)
         return spriteId;
     gSprites[spriteId].oam.tileNum += 16 * frame;
@@ -152,6 +165,8 @@ static void PutPicture(u32 i)
     const struct BarItem *item = &sBarItems[sItems[i]];
 
     sSprites[i] = Picture(item->sheet, item->frame, i, 139, i == sCursor);
+    if (sMoving && i == sCursor && sSprites[i] < MAX_SPRITES && gSprites[sSprites[i]].oam.affineMode != ST_OAM_AFFINE_OFF)
+        gSprites[sSprites[i]].affineAnimPaused = TRUE;      // it stands still while it is being moved
 }
 
 static void PrintName(void)
@@ -185,6 +200,44 @@ static void PrintTime(void)
     CopyWindowToVram(sTimeWindow, COPYWIN_GFX);
 }
 
+static void PlacePictures(void)
+{
+    for (u32 i = 0; i < sCount; i++)
+    {
+        if (sSprites[i] < MAX_SPRITES)
+            gSprites[sSprites[i]].x = Across(i);
+    }
+    if (sArrow < MAX_SPRITES)
+        gSprites[sArrow].x = Across(sCursor);
+}
+
+// SELECT: the entry goes along with the cursor, and the variables keep the order
+static void MoveEntry(s32 by)
+{
+    u32 to = sCursor + by, was = sCursor;
+    const struct BarItem *mine, *other;
+    u16 place;
+
+    if (to >= sCount)
+    {
+        PlaySE(SE_FAILURE);
+        return;
+    }
+    mine = &sBarItems[sItems[was]];
+    other = &sBarItems[sItems[to]];
+    place = VarGet(mine->place);
+    VarSet(mine->place, VarGet(other->place));
+    VarSet(other->place, place);
+    SWAP(sItems[was], sItems[to], place);
+    sCursor = to;
+    RemovePicture(sSprites[was]);
+    RemovePicture(sSprites[to]);
+    PutPicture(was);
+    PutPicture(to);
+    PlacePictures();
+    PlaySE(SE_SELECT);
+}
+
 static void MoveTo(u32 cursor)
 {
     u32 was = sCursor;
@@ -194,10 +247,26 @@ static void MoveTo(u32 cursor)
     PutPicture(was);
     RemovePicture(sSprites[cursor]);
     PutPicture(cursor);
-    if (sArrow < MAX_SPRITES)
-        gSprites[sArrow].x = 40 + 32 * cursor;
+    PlacePictures();
     PrintName();
     PlaySE(SE_SELECT);
+}
+
+// what to do next in the main story, over the field
+static void ShowHint(void)
+{
+    static const struct WindowTemplate template = { .bg = 0, .tilemapLeft = 0, .tilemapTop = 1, .width = 30, .height = 4, .paletteNum = 13, .baseBlock = 0x3C };
+    const u8 *text = @HINT@;
+
+    sHintWindow = WINDOW_NONE;
+    if (text == NULL)
+        return;
+    sHintWindow = AddWindow(&template);
+    PutWindowTilemap(sHintWindow);
+    FillWindowPixelBuffer(sHintWindow, PIXEL_FILL(1));
+    StringExpandPlaceholders(gStringVar4, text);
+    AddTextPrinterParameterized3(sHintWindow, FONT_NORMAL, 4, 1, sTextColor, TEXT_SKIP_DRAW, gStringVar4);
+    CopyWindowToVram(sHintWindow, COPYWIN_GFX);
 }
 
 static void ShowBar(void)
@@ -208,13 +277,31 @@ static void ShowBar(void)
 
     sCount = 0;
     sCursor = 0;
+    sMoving = FALSE;
+    if (!FlagGet(@INIT@))       // the order it has in a new game
+    {
+        static const u16 first[] = { @PLACES@ };
+
+        for (i = 0; i < ARRAY_COUNT(first); i++)
+            VarSet(first[i], i);
+        FlagSet(@INIT@);
+    }
     for (i = 0; i < ARRAY_COUNT(sBarItems); i++)
     {
-        if (sBarItems[i].flag != 0 && !FlagGet(sBarItems[i].flag))
+        const struct BarItem *item = &sBarItems[i];
+        u32 at;
+
+        if ((item->flag != 0 && !FlagGet(item->flag)) || (item->also != 0 && !FlagGet(item->also)) || (item->hidden != 0 && FlagGet(item->hidden)))
             continue;
-        if (i == sChosen)
-            sCursor = sCount;
-        sItems[sCount++] = i;
+        for (at = sCount; at > 0 && VarGet(sBarItems[sItems[at - 1]].place) > VarGet(item->place); at--)
+            sItems[at] = sItems[at - 1];
+        sItems[at] = i;
+        sCount++;
+    }
+    for (i = 0; i < sCount; i++)
+    {
+        if (sItems[i] == sChosen)
+            sCursor = i;
     }
     DecompressDataWithHeaderVram(sBar_Gfx, (void *)BG_CHAR_ADDR(2));
     LoadPalette(sBar_Pal, BG_PLTT_ID(13), PLTT_SIZE_4BPP);
@@ -232,6 +319,7 @@ static void ShowBar(void)
     sArrow = Picture(0, ARROW, sCursor, 117, TRUE);
     PrintName();
     PrintTime();
+    ShowHint();
     CopyBgTilemapBufferToVram(0);
     sBldCnt = GetGpuReg(REG_OFFSET_BLDCNT);
     sBldAlpha = GetGpuReg(REG_OFFSET_BLDALPHA);
@@ -257,6 +345,11 @@ static void HideBar(void)
     }
     RemoveWindow(sNameWindow);
     RemoveWindow(sTimeWindow);
+    if (sHintWindow != WINDOW_NONE)
+    {
+        RemoveWindow(sHintWindow);
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 1, 30, 4);
+    }
     FillBgTilemapBufferRect_Palette0(0, 0, 0, BAR_TOP, 32, 20 - BAR_TOP);
     CopyBgTilemapBufferToVram(0);
     SetGpuReg(REG_OFFSET_BLDCNT, sBldCnt);
@@ -277,6 +370,33 @@ static void Task_BarInput(u8 taskId)
     if (sMinute != gLocalTime.minutes)
         PrintTime();
     RtcCalcLocalTime();
+    if (sMoving)
+    {
+        if (JOY_NEW(A_BUTTON | B_BUTTON | SELECT_BUTTON))
+        {
+            PlaySE(SE_SUCCESS);
+            sMoving = FALSE;
+            RemovePicture(sSprites[sCursor]);
+            PutPicture(sCursor);
+        }
+        else if (JOY_REPEAT(DPAD_LEFT | DPAD_UP))
+        {
+            MoveEntry(-1);
+        }
+        else if (JOY_REPEAT(DPAD_RIGHT | DPAD_DOWN))
+        {
+            MoveEntry(1);
+        }
+        return;
+    }
+    if (JOY_NEW(SELECT_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        sMoving = TRUE;
+        RemovePicture(sSprites[sCursor]);
+        PutPicture(sCursor);
+        return;
+    }
     if (JOY_NEW(B_BUTTON | START_BUTTON))
     {
         PlaySE(SE_SELECT);
@@ -284,6 +404,10 @@ static void Task_BarInput(u8 taskId)
         DestroyTask(taskId);
         ScriptUnfreezeObjectEvents();
         UnlockPlayerFieldControls();
+    }
+    else if (JOY_NEW(A_BUTTON) && sBarItems[sItems[sCursor]].open == UpcDexNav_Open && MapHasNoEncounterData())
+    {
+        PlaySE(SE_FAILURE);     // nothing lives here
     }
     else if (JOY_NEW(A_BUTTON))
     {

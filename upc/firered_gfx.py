@@ -395,6 +395,24 @@ def anchor_object_palettes(rom: Rom) -> int:
     raise RomError("could not anchor the object event palette table")
 
 
+def more_object_palettes(rom: Rom) -> dict[int, int]:
+    """A 16-bit sprite table outgrows the tags 0x1100 to 0x11FF: hacks with one can keep further tables, one for each high byte (Unbound: 0x12xx)."""
+    out: dict[int, int] = {}
+    d = rom.data
+    for m in re.finditer(rb"[\x00-\xff]{3}[\x08\x09][\x00-\xff][\x12-\x1f]\x00\x00", d, re.S):
+        o = m.start()
+        if o % 4 or o >= 8 and rom.ptr_at(o - 8) is not None and d[o - 3] == d[o + 5] and d[o - 2:o] == b"\0\0":
+            continue
+        row, k = {}, 0
+        while o + 8 * k + 8 <= rom.size and rom.ptr_at(o + 8 * k) is not None and d[o + 8 * k + 5] == d[o + 5] and d[o + 8 * k + 6:o + 8 * k + 8] == b"\0\0":
+            row.setdefault(rom.u16(o + 8 * k + 4), rom.ptr_at(o + 8 * k))
+            k += 1
+        if k >= 15 and len(row) > k * 0.9:
+            for tag, at in row.items():
+                out.setdefault(tag, at)
+    return out
+
+
 _ALIAS_PAGES: dict[str, set[int]] = {}
 
 
@@ -457,6 +475,8 @@ def read_object_graphics(rom: Rom, count: int = OBJ_GFX_ENTRIES, extra: dict[int
     while rom.ptr_at(po + 8 * k) is not None and rom.u16(po + 8 * k + 4) >> 8 == 0x11 and rom.u16(po + 8 * k + 6) == 0:
         pals[rom.u16(po + 8 * k + 4)] = rom.ptr_at(po + 8 * k)
         k += 1
+    if extra or any((q := rom.ptr_at(base + 4 * i)) is not None and rom.u16(q + 2) >> 8 != 0x11 for i in range(1, count)):
+        pals = {**more_object_palettes(rom), **pals}
     rom.ledger.claim(base, 4 * count, "graphics", "object event graphics table")
     rom.ledger.claim(po, 8 * k, "graphics", "object event palette table")
     infos = {i: rom.ptr_at(base + 4 * i) for i in range(count)}

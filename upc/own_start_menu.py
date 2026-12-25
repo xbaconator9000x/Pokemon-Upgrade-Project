@@ -165,7 +165,7 @@ def find_grid(o) -> dict | None:
     at = next((v for p in range(0x6F260, 0x6F274, 4) if 0 < (v := _word(o.hack, p) - 0x08000001) < len(o.hack) - 0x5000 and o.hack[v:v + 8] == _GRID_CODE), None)
     if at is None:
         return None
-    items, table, icons = [], at + 0x1C0, at + 0x45EC
+    items, scripts, table, icons = [], {}, at + 0x1C0, at + 0x45EC
     for i in range(8):
         n, name, flag, a, b = struct.unpack_from("<5I", o.hack, table + 20 * i)
         gfx, size, tag, pal, _ = struct.unpack_from("<IHHIH", o.hack, icons + 40 * i)
@@ -173,11 +173,12 @@ def find_grid(o) -> dict | None:
         if n != i or w is None or not 0 < gfx - 0x08000000 < len(o.hack) or not 0 < pal - 0x08000000 < len(o.hack):
             return None
         items.append((i, w, flag, gfx - 0x08000000, pal - 0x08000000))
+        scripts[i] = a - 0x08000000
     art = {"bg.4bpp.lz": (at + 0x2EC, 0), "bg.bin.lz": (at + 0x40C, 0), "bg.gbapal": (at + 0x570, 32), "text.gbapal": (0x41F408, 32), "button.4bpp": (at + 0xEF0, 0x2000),
            "button.gbapal": (at + 0x2EF0, 32), "close.4bpp": (at + 0x9B0, 0x100), "close.gbapal": (at + 0xAB0, 32), "bar.4bpp": (at + 0x3F90, 0x200), "bar.gbapal": (at + 0x4190, 32)}
     if any(o.hack[at + x] != 0x10 for x in (0x2EC, 0x40C)):
         return None
-    return {"items": items, "art": art}
+    return {"items": items, "art": art, "scripts": scripts}
 
 
 def grid(o, tree: Path, dry_run: bool = False) -> str | None:
@@ -190,14 +191,20 @@ def grid(o, tree: Path, dry_run: bool = False) -> str | None:
     files = {n: o.hack[a:a + (size or lz77_length(o.hack, a))] for n, (a, size) in g["art"].items()}
     icons = rows = ""
     left = []
+    from . import own_quests
+    opens = dict(_GRID_OPEN)
+    if quests := own_quests.apply(o, tree, g["scripts"][5], dry_run):
+        opens[5] = "UpcQuests_Open"
     for i, name, flag, gfx, pal in g["items"]:
-        if i not in _GRID_OPEN:
+        if i not in opens:
             left += [name.capitalize()] if i == 5 else []
             continue
         files[f"icon_{i}.4bpp"], files[f"icon_{i}.gbapal"] = o.hack[gfx:gfx + 0x400], o.hack[pal:pal + 32]
         icons += f'static const u32 sGridIcon{i}_Gfx[] = INCBIN_U32("@DIR@/icon_{i}.4bpp");\nstatic const u16 sGridIcon{i}_Pal[] = INCBIN_U16("@DIR@/icon_{i}.gbapal");\n'
-        rows += f'    {{ COMPOUND_STRING("{_esc(name)}"), {flag_const(tree, flag) if flag else 0}, sGridIcon{i}_Gfx, sGridIcon{i}_Pal, {_GRID_OPEN[i]} }},\n'
+        rows += f'    {{ COMPOUND_STRING("{_esc(name)}"), {flag_const(tree, flag) if flag else 0}, sGridIcon{i}_Gfx, sGridIcon{i}_Pal, {opens[i]} }},\n'
     src = (Path(__file__).parent / "start_menu_grid.c.txt").read_text().replace("@ICONS@", icons).replace("@ITEMS@", rows).replace("@DIR@", folder)
+    if quests:
+        src = src.replace('#include "upc_start_menu_grid.h"\n', '#include "upc_quests.h"\n#include "upc_start_menu_grid.h"\n', 1)
     menu, over, script = tree / FILE, tree / "src/overworld.c", tree / "data/scripts/std_msgbox.inc"
     t, w, s = menu.read_text(), over.read_text(), script.read_text()
     a = t.replace("void ShowStartMenu(void)\n{\n", "void ShowStartMenu(void)\n{\n    if (UPC_START_MENU_GRID && UpcPlainField())\n    {\n        UpcGrid_FromField();\n        return;\n    }\n", 1)
@@ -218,7 +225,7 @@ def grid(o, tree: Path, dry_run: bool = False) -> str | None:
         over.write_text(b)
         h.write_text(d)
         script.write_text(s.rstrip("\n") + SAVE_SCRIPT)
-    return "START menu: the hack's own page of buttons" + (f" (without {', '.join(left)})" if left else "")
+    return "START menu: the hack's own page of buttons" + (f", with its list of {quests} quests" if quests else "") + (f" (without {', '.join(left)})" if left else "")
 
 
 # ---- a bar of pictures along the bottom (Unbound) ----
@@ -234,6 +241,18 @@ void UpcBar_FromField(void);
 """
 # what the hack's routine for an entry is in FireRed, and here
 _BAR_OPEN = {0x6F410: ("OpenDex", 0x829), 0x6F44C: ("OpenParty", 0x828), 0x6F480: ("OpenBag", 0), 0x6F4E8: ("NULL", 0), 0x6F4B4: ("OpenCard", 0), 0x6F4FC: ("OpenOptions", 0)}
+
+
+_MISSION_LOG, _DEXNAV = 0x1D768, 10325780
+
+
+def _bar_gates(o) -> dict | None:
+    """The flags that show or hide entries of Unbound's bar, when the routine that fills it is the one known: DexNav, the Mission Log (shown),
+    Cube, Save and the card (hidden)."""
+    lits = {_word(o.hack, a) for a in range(0xA0BAD4, 0xA0BAF4, 4)}
+    if not {0x1503, 0x829, 0x828, 0x1502, 0x2FB, 0x1501} <= lits or _word(o.hack, 0xA0C1AC + 4) != 0x170A and 0x170A not in {_word(o.hack, a) for a in range(0xA0C1A0, 0xA0C1C0, 4)}:
+        return None
+    return {"dexnav": 0x1503, "log": 0x2FB, "OpenBag": 0x1500, "NULL": 0x1502, "OpenCard": 0x1501, "ready": 0x170A}
 
 
 def find_bar(o) -> dict | None:
@@ -259,11 +278,11 @@ def find_bar(o) -> dict | None:
         return None
     tag, rows = _word(o.hack, at + 8) & 0xFFFF, []
     for p in range(at, at + 16 * 16, 16):
-        fn, name, look, _ = struct.unpack_from("<4I", o.hack, p)
+        fn, name, look, place = struct.unpack_from("<4I", o.hack, p)
         w = _words(o, name - 0x08000000)
         if w is None:
             break
-        rows.append((fn - 0x08000001 if rows else 0x6F410, w, (look & 0xFFFF) - tag, look >> 16))
+        rows.append((fn - 0x08000001 if rows else 0x6F410, w, (look & 0xFFFF) - tag, look >> 16, place & 0xFFFF))
     sheets = {}
     for p in range(at - 0x80, at, 4):
         v, k = _word(o.hack, p) - 0x08000000, _word(o.hack, p + 4)
@@ -280,6 +299,7 @@ def find_bar(o) -> dict | None:
 
 
 def bar(o, tree: Path, dry_run: bool = False) -> str | None:
+    from . import own_missions, own_tools
     from .battle_look import lz77_length
     from .export_rules import flag_const
     b = find_bar(o)
@@ -289,7 +309,22 @@ def bar(o, tree: Path, dry_run: bool = False) -> str | None:
     raw = lambda a: o.hack[a:a + lz77_length(o.hack, a)]
     rows, seen, left = "", set(), []
     order = [r for r in b["rows"]]
-    for fn, name, sheet, frame in order:
+    places = []
+    gates = _bar_gates(o)
+    missions = own_missions.apply(o, tree, dry_run)
+    for fn, name, sheet, frame, place in order:
+        if place not in places and 0x5000 <= place < 0x5100:
+            places.append(place)
+        if fn == _MISSION_LOG and gates and missions and "UpcMissions_Open" not in seen:
+            seen.add("UpcMissions_Open")
+            rows += f'    {{ COMPOUND_STRING("{_esc(name)}"), {sheet}, {frame}, {flag_const(tree, gates["log"])}, 0, 0, {place:#x}, UpcMissions_Open }},\n'
+            continue
+        if fn == _MISSION_LOG and gates:        # the hack never puts this one (the Costume Box) in the bar
+            continue
+        if fn == _DEXNAV and gates and own_tools.enable(tree, flag_const(tree, gates["dexnav"]), dry_run):
+            seen.add("UpcDexNav_Open")
+            rows += f'    {{ COMPOUND_STRING("{_esc(name)}"), {sheet}, {frame}, {flag_const(tree, gates["dexnav"])}, FLAG_SYS_POKEDEX_GET, 0, {place:#x}, UpcDexNav_Open }},\n'
+            continue
         if fn not in _BAR_OPEN:
             left += [name] if name not in ("Exit", "Retire", "{PLAYER}") else []
             continue
@@ -297,23 +332,22 @@ def bar(o, tree: Path, dry_run: bool = False) -> str | None:
         if opens in seen:
             continue
         seen.add(opens)
-        rows += f'    {{ COMPOUND_STRING("{_esc(name)}"), {sheet}, {frame}, {flag_const(tree, flag) if flag else 0}, {opens} }},\n'
-    if len(seen) < 5:
+        rows += f'    {{ COMPOUND_STRING("{_esc(name)}"), {sheet}, {frame}, {flag_const(tree, flag) if flag else 0}, 0, {flag_const(tree, gates[opens]) if gates and opens in gates else 0}, {place:#x}, {opens} }},\n'
+    if len(seen) < 5 or len(places) < 5:
         return None
-    # the last row says "SELECT: Move": the order of the entries cannot be changed here
-    m = bytearray(b["map"])
-    for x in range(32):
-        v = int.from_bytes(m[2 * (19 * 32 + x):][:2], "little")
-        if 9 <= v & 0x3FF <= 14:
-            m[2 * (19 * 32 + x):2 * (19 * 32 + x) + 2] = (v & 0xF000 | 8).to_bytes(2, "little")
     # the menu's colours are those of the text box the player picked; a new game's are in a list of them
     pal = b["pal"]
     for p in (0x1FD9094,):
         if _word(o.hack, 0x1ED7B9C) == 0x08000000 + p:
             pal = o.hack[p:p + 32]
-    files = {"bar.4bpp.lz": raw(b["tiles"]), "bar.bin": bytes(m[16 * 32:20 * 64]), "bar.gbapal": pal,
+    files = {"bar.4bpp.lz": raw(b["tiles"]), "bar.bin": b["map"][16 * 32:20 * 64], "bar.gbapal": pal,
              **{f"icons_{i}.4bpp.lz": raw(b["sheets"][i]) for i in (0, 1)}, **{f"icons_{i}.gbapal": o.hack[b["pals"][i]:b["pals"][i] + 32] for i in (0, 1)}}
-    src = (Path(__file__).parent / "start_menu_bar.c.txt").read_text().replace("@ITEMS@", rows).replace("@DIR@", folder)
+    src = (Path(__file__).parent / "start_menu_bar.c.txt").read_text().replace("@ITEMS@", rows).replace("@INIT@", f"{gates['ready'] if gates else 0x170A:#x}")
+    src = src.replace("@PLACES@", ", ".join(f"{p:#x}" for p in places)).replace("@HINT@", "UpcMissions_Hint()" if missions else "NULL")
+    if missions:
+        src = src.replace('#include "upc_start_menu_bar.h"\n', '#include "upc_missions.h"\n#include "upc_start_menu_bar.h"\n', 1)
+    src = src.replace("@IDS@", " ".join(f"{x:#x}" for x in [*places, *((v for v in gates.values()) if gates else (0x170A,))]))
+    src = src.replace("@DIR@", folder)
     menu, script, h = tree / FILE, tree / "data/scripts/std_msgbox.inc", tree / "include/start_menu.h"
     t, s, d = menu.read_text(), script.read_text(), h.read_text()
     a = t.replace("void ShowStartMenu(void)\n{\n", "void ShowStartMenu(void)\n{\n    if (UPC_START_MENU_BAR && UpcPlainField())\n    {\n        UpcBar_FromField();\n        return;\n    }\n", 1)
@@ -421,8 +455,9 @@ def apply(o, tree: Path, dry_run: bool = False) -> str | None:
     t = f.read_text()
     if "UPC: START menu as the hack has it" in t:
         return None
+    from . import own_tools
     said = ["its words when saving"] if save_words(o, tree, dry_run) else []
-    for step in (help_texts, lambda o, t: hidden_entries(o, t, tree), clock, save_info):
+    for step in (help_texts, lambda o, t: hidden_entries(o, t, tree), clock, save_info, lambda o, t: own_tools.page(o, t, tree, dry_run)):
         t, what = step(o, t)
         if what:
             said.append(what)

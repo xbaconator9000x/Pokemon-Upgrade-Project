@@ -317,6 +317,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     from . import scripts as scr
     from . import translate
     from . import export_item_scripts as xi
+    from . import export_newgame_script as xn
     from . import export_step_scripts as xw
     items = xi.read_item_scripts(rom)
     if items:
@@ -324,6 +325,9 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     steps = xw.read_step_scripts(rom)
     if steps:
         maps = {**maps, "maps": maps["maps"] + [xw.pseudo_map(steps)]}
+    first = xn.read(rom)
+    if first:
+        maps = {**maps, "maps": maps["maps"] + [xn.pseudo_map(first)]}
     translate.specials.load_tree(tree)
     translate.specials.correct_from_rom(rom)
     translate.UNMAPPED_MAP_REFS.clear()
@@ -360,6 +364,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["shiny_counter"] = script_code.hook_shiny(tree)
     srep["glass_text"] = script_code.hook_glass(tree)
     srep["walking_scripts"] = xw.install(tree, plan, steps)
+    srep["new_game_script"] = xn.install(tree, plan, first)
     srep["ghost_battle_hook"] = xs.hook_ghost_battle(rom, tree)
     srep["wild_level_hook"] = xs.hook_wild_level(rom, tree)
     from . import export_rules, hack_save_ids
