@@ -119,7 +119,7 @@ No other branch routine in Unbound returns a fixed answer. The rest read the par
 All are matched instruction for instruction (`upc/native.py`), so different code at the same address is left alone.
 
 - **Gift pickers** (14 routines, such as `0x09EC9249` and `0x09EC91BD`). Each passes its own list of items to one shared routine. If the bag has room for none of them it leaves 0 in `VAR_RESULT` and the first item in `VAR_0x8000`. Otherwise it draws at random until it gets one there is room for, and leaves that item in `VAR_0x8000`, 1 in `VAR_0x8001` and 1 in `VAR_RESULT`. Repeats in a list make an item more likely. The port writes the same thing as a script with `checkitemspace` and `random`.
-- **Intro character select** (`0x09EBE42D`). `VAR_0x8000` holds the button just pressed and `VAR_0x8001` which of three choices is being edited. Left and right step the choice (wrapping, with a sound) and leave 2, A leaves 1 (next), B leaves 0 (back). The choices change the player pictures drawn by other routines in the same scene, and those pictures are not carried, so a menu would change nothing on screen. The port leaves 1, which confirms the default and cannot loop. A working select needs the hack's player sprites exported first.
+- **Intro character select** (`0x09EBE42D`). `VAR_0x8000` holds the button just pressed and `VAR_0x8001` which of five choices is being edited. Left and right step the choice (wrapping, with a sound) and leave 2, A leaves 1 (next), B leaves 0 (back). Written in C in `upc/character.c.txt`, with the hack's colour tables.
 - **Trainer pickers.** Before many gym and rival battles a routine puts the trainer number in a variable, chosen by Unbound's difficulty setting (variable 0x50DF). The port battles the trainer for setting 0. A picker that reads story progress (`0x09ECE581`, which reads 0x50AE and 0x5012) is left alone, and its 14 battles are still reported.
 - **Money commands.** `addmoney`, `removemoney`, `checkmoney` and `showmoneybox` end in an "ignore" byte, and FireRed's `scrcmd.c` skips the whole command when it is non-zero. Unbound has 15 with a non-zero byte; the port now writes them as comments, because they do nothing.
 - **Unbound's specials.** It fills slots FireRed leaves empty. Replaced by small C helpers: 62 (add to a variable, capped), 65 (divide, returning the remainder), 173 (time of day), 217 (hour), 218 (day of week) and 43 (A or B held). The clock ones use the expansion's clock. `GetPlayerXY` (143) becomes `getplayerxy`.
@@ -270,8 +270,11 @@ settings a new game starts with and the credits. `--look words|expansion` change
   also carried: Odyssey's main menu and grid START menu, Unbound's START bar, the two-column team screen (Odyssey, Unbound, Radical Red), the
   letters for IVs and the EV and IV page (A on the skills page), and the physical, special and status icon on the moves page.
 - Not carried: entries of those START menus that open a screen only the hack has (Quests, Mission Log, DexNav, Costume Box), changing the order
-  of Unbound's bar, Nickname in Radical Red's team menu, the level cap on the EV and IV page, and Unbound's choice of character, skin, hair and
-  jacket at the start (the port asks boy or girl; the other questions change nothing).
+  of Unbound's bar, Nickname in Radical Red's team menu and the level cap on the EV and IV page.
+- Unbound's character screen (boy or girl, skin, hair, jacket, trim) works and the player keeps those colours on the map, on the trainer card and in
+  battle (`upc/own_character.py`). The outfits its Costume Box sells later are not carried.
+- People whose sprite a script picks through variables 0x4080 to 0x408F (page 255 of a CFRU sprite table) are carried since 25 December 2026; before
+  that they had the FireRed sprite of the same number, often the player's.
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.
 - The day and night tint (`OW_ENABLE_DNS`) is only on in a port of a hack that reads the cartridge clock.
 - Messages only the expansion has (newer moves and abilities) are in the expansion's words.

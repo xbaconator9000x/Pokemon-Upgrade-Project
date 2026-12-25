@@ -167,3 +167,32 @@ def test_help_strip_does_not_ask_the_button_mode():
     s = "upc: start menu help || gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_NORMAL)\n        return;"
     assert "optionsButtonMode" not in own_start_menu.help_texts(_o("radicalred"), s)[0]
     assert "optionsButtonMode" in own_start_menu.help_texts(_o("rocket"), s)[0]
+
+
+@real
+def test_character_colours(tmp_path):
+    from upc import own_character
+    g = own_character.find(_o("unbound"))
+    assert [len(r) for r in g["looks"]] == [5, 16, 11, 18] and g["looks"][2][1].hex() == "472d6214"
+    assert own_character.find(_o("radicalred")) is None
+    was = "\twaitbuttonpress\n\tsetvar VAR_0x8001, 0\n\tdynmultipush gText_Boy, 0\n\tdynmultipush gText_Girl, 1\n\tdynmultistack 0, 0, TRUE, 2, FALSE, 0, DYN_MULTICHOICE_CB_NONE\n" \
+          "\tcopyvar VAR_0x8004, VAR_RESULT\n\tsetvar VAR_RESULT, 1 @ UPC: character select, default confirmed\n"
+    assert own_character.OLD.sub(r"\1!", was) == "\tsetvar VAR_0x8001, 0\n!"
+
+
+def test_people_whose_sprite_is_in_a_variable(tmp_path):
+    from upc import export_maps, export_newobjects
+    assert export_maps._object_gfx({"graphics_id": 2, "graphics_hi": 255}, {}) == "OBJ_EVENT_GFX_UPC_VAR_2"
+    for f, t in {"data/maps/A/map.json": '{"object_events": [{"graphics_id": "OBJ_EVENT_GFX_UPC_VAR_2"}]}',
+                 "data/maps/A/scripts.inc": "\tsetvar VAR_X, 0x255\n\tsetvar VAR_Y, 0x99\n\tsetvar 0x408F, 7\n",
+                 "include/constants/vars.h": "#define VAR_X 0x4082\n#define VAR_Y 0x4010\n",
+                 "include/constants/event_objects.h": "#define OBJ_EVENT_GFX_VAR_F  (OBJ_EVENT_GFX_VARS + 0xF)\n",
+                 "src/event_object_movement.c": "    if (graphicsId >= OBJ_EVENT_GFX_VARS && graphicsId <= OBJ_EVENT_GFX_VAR_F)\n",
+                 "src/event_data.c": '#include "global.h"\nu16 VarGetObjectEventGraphicsId(u8 id)\n{\n    return VarGet(VAR_OBJ_GFX_ID_0 + id);\n}\n'}.items():
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text(t)
+    assert export_newobjects._uses_varied(tmp_path) and export_newobjects._varied_ids(tmp_path) == {0x255, 7}
+    assert export_newobjects._install_varied(tmp_path, {7: "OBJ_EVENT_GFX_LEAF_NORMAL"})
+    s = (tmp_path / "src/event_data.c").read_text()
+    assert "{0x7, OBJ_EVENT_GFX_LEAF_NORMAL}" in s and "UpcVariedGfx(VarGet(0x4080 + id - 16))" in s
+    assert "<= OBJ_EVENT_GFX_UPC_VAR_F" in (tmp_path / "src/event_object_movement.c").read_text()

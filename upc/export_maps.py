@@ -52,6 +52,8 @@ def _object_gfx(o: dict, rep: dict) -> str:
         hi = 0
     if 0 < hi < 255:
         return str(o["graphics_id"] + 256 * hi)
+    if hi == 255 and o["graphics_id"] < 16:         # page 255: the sprite is the one named by variable 0x4080 and on
+        return f"OBJ_EVENT_GFX_UPC_VAR_{o['graphics_id']:X}"
     if o["graphics_id"] == 0 and "OBJ_EVENT_GFX_RED_NORMAL" not in VALID.get("gfx", ()):
         return "0"              # FireRed's sprite 0 is the player; the expansion's is Emerald's
     n = _name("gfx", o["graphics_id"], rep)

@@ -171,7 +171,8 @@ def speaker_colours(hack: bytes, map_text: str, tree: Path, dry_run: bool = Fals
                        "        colour = UpcSpeakerColour(gObjectEvents[gSelectedObjectEvent].graphicsId);\n"
                        "    if (colour == 1 || colour == 2)\n", 1).replace("gUpcTextColor == 1 ? TEXT_COLOR_BLUE", "colour == 1 ? TEXT_COLOR_BLUE", 1)
     fn = ("static const u8 sUpcSpeakerColours[NUM_OBJ_EVENT_GFX] = // upc: men blue, women red, from the hack's table\n{\n" + "".join(dict.fromkeys(rows)) + "};\n\n"
-          "static u32 UpcSpeakerColour(u32 gfx)\n{\n    if (gfx >= OBJ_EVENT_GFX_VARS && gfx < OBJ_EVENT_GFX_VARS + 16)\n"
+          "static u32 UpcSpeakerColour(u32 gfx)\n{\n    if (gfx >= OBJ_EVENT_GFX_VARS && gfx "
+          + ("<= OBJ_EVENT_GFX_UPC_VAR_F" if "OBJ_EVENT_GFX_UPC_VAR_F" in known else "< OBJ_EVENT_GFX_VARS + 16") + ")\n"
           "        gfx = VarGetObjectEventGraphicsId(gfx - OBJ_EVENT_GFX_VARS);\n    return gfx < NUM_OBJ_EVENT_GFX ? sUpcSpeakerColours[gfx] : 0;\n}\n\n")
     k = t.index("static void UpcAddNpcText(")
     t = t[:k] + fn + t[k:]

@@ -1,0 +1,195 @@
+// Made by upc.own_character: who the player is and in which colours, chosen at the start and kept in the hack's variables.
+#include "global.h"
+#include "data.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "event_object_movement.h"
+#include "main.h"
+#include "malloc.h"
+#include "palette.h"
+#include "script.h"
+#include "sound.h"
+#include "sprite.h"
+#include "task.h"
+#include "constants/event_objects.h"
+#include "constants/songs.h"
+#include "constants/trainers.h"
+
+#define VAR_SKIN   0x5022
+#define VAR_HAIR   0x5023
+#define VAR_JACKET 0x5024
+#define VAR_TRIM   0x5025
+#define TAG_PICTURE 0x5D20
+
+@@COLOURS@@
+static EWRAM_DATA u16 sDressed[16] = {0};
+static EWRAM_DATA u8 sPictures[2] = {0};
+
+static const u16 *Dress(const u16 *pal)
+{
+    u32 skin = VarGet(VAR_SKIN), hair = VarGet(VAR_HAIR), jacket = VarGet(VAR_JACKET), trim = VarGet(VAR_TRIM);
+
+    if ((skin | hair | jacket | trim) == 0)
+        return pal;
+    CpuCopy16(pal, sDressed, sizeof(sDressed));
+    if (skin != 0 && skin < ARRAY_COUNT(sSkin))
+        CpuCopy16(sSkin[skin], &sDressed[1], sizeof(sSkin[0]));
+    if (hair != 0 && hair < ARRAY_COUNT(sHair))
+        CpuCopy16(sHair[hair], &sDressed[4], sizeof(sHair[0]));
+    if (jacket != 0 && jacket < ARRAY_COUNT(sJacket))
+        CpuCopy16(sJacket[jacket], &sDressed[7], sizeof(sJacket[0]));
+    if (trim != 0 && trim < ARRAY_COUNT(sTrim))
+        CpuCopy16(sTrim[trim], &sDressed[9], sizeof(sTrim[0]));
+    return sDressed;
+}
+
+// the caller copies the colours at once, so one buffer does for all
+const u16 *UpcPlayerPalette(u32 tag, const u16 *pal)
+{
+    if (!IS_FRLG || (tag != OBJ_EVENT_PAL_TAG_PLAYER_RED && tag != OBJ_EVENT_PAL_TAG_PLAYER_GREEN))
+        return pal;
+    return Dress(pal);
+}
+
+const u16 *UpcTrainerPalette(u32 trainerPic, const u16 *pal)
+{
+    if (!IS_FRLG || (trainerPic != TRAINER_PIC_RED && trainerPic != TRAINER_PIC_LEAF))
+        return pal;
+    return Dress(pal);
+}
+
+static void SpriteCB_Picture(struct Sprite *sprite)
+{
+    sprite->invisible = gSpecialVar_0x8004 != sprite->data[0];
+}
+
+// a white line around the figure, as the hack draws it
+static void Outline(const u8 *from, u8 *to)
+{
+    s32 x, y, i;
+    static const s8 around[][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    #define AT(x, y) ((((y) / 8 * 8 + (x) / 8) * 32) + (y) % 8 * 4 + (x) % 8 / 2)
+    #define DOT(x, y) (from[AT(x, y)] >> ((x) & 1 ? 4 : 0) & 0xF)
+
+    CpuCopy16(from, to, 0x800);
+    for (y = 0; y < 64; y++)
+    {
+        for (x = 0; x < 64; x++)
+        {
+            if (DOT(x, y) != 0)
+                continue;
+            for (i = 0; i < (s32)ARRAY_COUNT(around); i++)
+            {
+                s32 u = x + around[i][0], v = y + around[i][1];
+
+                if (u >= 0 && u < 64 && v >= 0 && v < 64 && DOT(u, v) != 0)
+                {
+                    to[AT(x, y)] |= 11 << (x & 1 ? 4 : 0);
+                    break;
+                }
+            }
+        }
+    }
+    #undef DOT
+    #undef AT
+}
+
+void UpcCharacterPicturesOff(void)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sPictures); i++)
+    {
+        if (sPictures[i] < MAX_SPRITES && gSprites[sPictures[i]].inUse && gSprites[sPictures[i]].callback == SpriteCB_Picture)
+            DestroySprite(&gSprites[sPictures[i]]);
+        sPictures[i] = MAX_SPRITES;
+        FreeSpriteTilesByTag(TAG_PICTURE + i);
+        FreeSpritePaletteByTag(TAG_PICTURE + i);
+    }
+}
+
+void UpcCharacterPictures(void)
+{
+    static const struct OamData oam = {.shape = SPRITE_SHAPE(64x64), .size = SPRITE_SIZE(64x64), .priority = 1};
+    u8 *from = Alloc(0x1000), *to = Alloc(0x800);
+    u32 i;
+
+    UpcCharacterPicturesOff();
+    for (i = 0; i < ARRAY_COUNT(sPictures) && from != NULL && to != NULL; i++)
+    {
+        enum TrainerPicID pic = i == 0 ? TRAINER_PIC_RED : TRAINER_PIC_LEAF;
+        struct SpriteSheet sheet = {to, 0x800, TAG_PICTURE + i};
+        struct SpriteTemplate t = {.tileTag = TAG_PICTURE + i, .paletteTag = TAG_PICTURE + i, .oam = &oam, .anims = gDummySpriteAnimTable,
+                                   .affineAnims = gDummySpriteAffineAnimTable, .callback = SpriteCB_Picture};
+
+        DecompressDataWithHeaderWram(GetTrainerFrontPicData(pic), from);
+        Outline(from, to);
+        LoadSpriteSheet(&sheet);
+        LoadSpritePaletteWithTag(GetTrainerFrontPicPalette(pic), TAG_PICTURE + i);
+        sPictures[i] = CreateSprite(&t, 120, 40, 0);
+        if (sPictures[i] < MAX_SPRITES)
+        {
+            gSprites[sPictures[i]].data[0] = i;
+            gSprites[sPictures[i]].invisible = TRUE;
+        }
+    }
+    Free(from);
+    Free(to);
+    gObjectEvents[gPlayerAvatar.objectEventId].invisible = TRUE;     // only the figure under the picture is seen
+}
+
+static void Repaint(void)
+{
+    static const u16 tags[] = {OBJ_EVENT_PAL_TAG_PLAYER_RED, OBJ_EVENT_PAL_TAG_PLAYER_GREEN};
+    u32 i, slot;
+
+    for (i = 0; i < ARRAY_COUNT(sPictures); i++)
+    {
+        slot = IndexOfSpritePaletteTag(TAG_PICTURE + i);
+        if (slot < 16)
+            LoadPalette(GetTrainerFrontPicPalette(i == 0 ? TRAINER_PIC_RED : TRAINER_PIC_LEAF), OBJ_PLTT_ID(slot), PLTT_SIZE_4BPP);
+    }
+    for (i = 0; i < ARRAY_COUNT(tags); i++)
+    {
+        slot = IndexOfSpritePaletteTag(tags[i]);
+        if (slot < 16)
+            PatchObjectPalette(tags[i], slot);
+    }
+}
+
+// VAR_0x8001: what is being chosen. Left and right step it (VAR_RESULT 2), A goes on (1), B goes back (0)
+static void Task_CharacterKey(u8 taskId)
+{
+    static const u8 last[] = {1, ARRAY_COUNT(sSkin) - 1, ARRAY_COUNT(sHair) - 1, ARRAY_COUNT(sJacket) - 1, ARRAY_COUNT(sTrim) - 1};
+    u32 what = gSpecialVar_0x8001 < ARRAY_COUNT(last) ? gSpecialVar_0x8001 : 0;
+    u16 *var = what == 0 ? &gSpecialVar_0x8004 : GetVarPointer(VAR_SKIN + what - 1);
+
+    if (JOY_NEW(DPAD_LEFT))
+        *var = *var == 0 ? last[what] : *var - 1;
+    else if (JOY_NEW(DPAD_RIGHT))
+        *var = *var >= last[what] ? 0 : *var + 1;
+    else if (!JOY_NEW(A_BUTTON | B_BUTTON))
+        return;
+    if (JOY_NEW(DPAD_LEFT | DPAD_RIGHT))
+    {
+        PlaySE(SE_SELECT);
+        gSpecialVar_Result = 2;
+        Repaint();
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        gSpecialVar_Result = 1;
+    }
+    else
+    {
+        PlaySE(SE_FAILURE);
+        gSpecialVar_Result = 0;
+    }
+    DestroyTask(taskId);
+    ScriptContext_Enable();
+}
+
+void UpcCharacterKey(void)
+{
+    CreateTask(Task_CharacterKey, 80);
+}
