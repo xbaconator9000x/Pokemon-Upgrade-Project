@@ -161,9 +161,12 @@ static void Repaint(void)
 static void Task_CharacterKey(u8 taskId)
 {
     static const u8 last[] = {1, ARRAY_COUNT(sSkin) - 1, ARRAY_COUNT(sHair) - 1, ARRAY_COUNT(sJacket) - 1, ARRAY_COUNT(sTrim) - 1};
+    u16 nowhere = 0;
     u32 what = gSpecialVar_0x8001 < ARRAY_COUNT(last) ? gSpecialVar_0x8001 : 0;
     u16 *var = what == 0 ? &gSpecialVar_0x8004 : GetVarPointer(VAR_SKIN + what - 1);
 
+    if (var == NULL)
+        var = &nowhere;
     if (JOY_NEW(DPAD_LEFT))
         *var = *var == 0 ? last[what] : *var - 1;
     else if (JOY_NEW(DPAD_RIGHT))

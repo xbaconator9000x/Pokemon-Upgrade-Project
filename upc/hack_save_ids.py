@@ -55,6 +55,18 @@ def collect(tree: Path) -> tuple[list[int], list[int]]:
                             flag_bytes.add(n >> 3)
                         elif k == "var" and VAR_LO <= n <= VAR_HI:
                             vars_.add(n)
+    code = tree / "asm/upc_relinked.s"       # the hack's own routines: their numbers are in the literals of a routine that asks for a variable or a flag
+    for block in re.split(r"\n(?=\t\.global )", code.read_text()) if code.exists() else ():
+        lits = [int(x, 16) for x in re.findall(r"\.4byte\s+(0x[0-9A-Fa-f]+)\b", block)]
+        if re.search(r"\.4byte (?:VarGet|VarSet|GetVarPointer)\b", block):
+            vars_.update(n for n in lits if VAR_LO <= n <= VAR_HI)
+        if re.search(r"\.4byte (?:FlagGet|FlagSet|FlagClear|GetFlagPointer)\b", block):
+            flag_bytes.update(n >> 3 for n in lits if FLAG_LO <= n <= FLAG_HI)
+    for f in sorted((tree / "src").glob("upc_*.c")):        # and the port's own C that stands in for some of them
+        if f.name != "upc_hack_save.c":
+            t = f.read_text(errors="ignore")
+            vars_.update(n for n in (int(x, 16) for x in re.findall(r"\b(?:VarGet|VarSet|GetVarPointer)\((0x[0-9A-Fa-f]+)\b", t)) if VAR_LO <= n <= VAR_HI)
+            flag_bytes.update(n >> 3 for n in (int(x, 16) for x in re.findall(r"\bFlag(?:Get|Set|Clear)\((0x[0-9A-Fa-f]+)\b", t)) if FLAG_LO <= n <= FLAG_HI)
     raids = tree / "src/upc_raids.c"         # one flag for each raid den (upc.raids)
     m = re.search(r"UPCFLAGS|^// flags kept with the hack's own: (0x\w+) to (0x\w+)", raids.read_text(), re.M) if raids.exists() else None
     if m and m[1]:

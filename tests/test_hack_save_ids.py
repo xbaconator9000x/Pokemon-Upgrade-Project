@@ -39,3 +39,14 @@ def test_bad_egg_report_matches_the_ash_gray_audit():
     assert w(hack_save_ids.FR_SB1 + 0x1000 + 2 * (0x6000 - 0x4000)) == "Box 2 slot 28"
     assert w(hack_save_ids.FR_SB1 + 0x1000 + 2 * (0x6079 - 0x4000)) == "Box 3 slot 1"
     assert w(hack_save_ids.FR_SB1 + 0x1000 + 2 * (0x7014 - 0x4000)) == "Box 6 slot 11"
+
+
+def test_ids_only_the_hacks_own_code_uses(tmp_path):
+    tree = _tree(tmp_path)
+    was = hack_save_ids.collect(tree)
+    (tree / "asm").mkdir(exist_ok=True)
+    (tree / "asm/upc_relinked.s").write_text("\t.syntax unified\n\t.global UpcCode_1\nUpcCode_1:\n.L1: .4byte VarSet\n.L2: .4byte 0x5022\n"
+                                             "\t.global UpcCode_2\nUpcCode_2:\n.L3: .4byte 0x5044\n")
+    (tree / "src/upc_relinked.c").write_text("u32 A(void) { return VarGet(0x50C4) + FlagGet(0x1234); }\n")
+    vars_, flags = hack_save_ids.collect(tree)
+    assert set(vars_) - set(was[0]) == {0x5022, 0x50C4} and set(flags) - set(was[1]) == {0x1234 >> 3}
