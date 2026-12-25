@@ -259,3 +259,13 @@ def test_icon_beside_the_rivals_name(tmp_path):
     assert own_opening.naming_icons(_o("ghostgrey"), t) and own_opening.naming_icons(_o("ghostgrey"), t) is None
     assert 'sRival_Gfx[] = INCBIN_U16("graphics/upc_own/opening/naming_sRival_Gfx.bin")' in (t / "src/naming_screen.c").read_text()
     assert (t / "graphics/upc_own/opening/naming_sRival_Gfx.bin").stat().st_size == 0x900
+
+
+@real
+def test_ready_made_names(tmp_path):
+    t = _tree(tmp_path, "src/oak_speech.c")
+    assert own_opening.name_choices(_o("fr10"), t) is None
+    assert "rival's" in own_opening.name_choices(_o("ghostgrey"), t) and own_opening.name_choices(_o("ghostgrey"), t) is None
+    s = (t / "src/oak_speech.c").read_text()
+    s = s[s.index("*const sRivalNameChoices[] ="):][:200]
+    assert [x for x in ("Fame", "Love", "Power", "Nothing") if f'COMPOUND_STRING("{x}")' in s] == ["Fame", "Love", "Power", "Nothing"]

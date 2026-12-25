@@ -296,6 +296,45 @@ static void Task_UpcOakSpeech_SlidePlayerBack(u8 taskId)
     return f"the opening speech does not ask for the rival's name (he is {name})"
 
 
+NAMES = {"sMaleNameChoices": 19, "sFemaleNameChoices": 21, "sRivalNameChoices": 4}
+
+
+def name_choices(o, tree: Path, dry_run: bool = False) -> str | None:
+    """The ready-made names: the rival's list, and those the player's empty name is filled with (Ghost Grey asks for happiness: Fame, Love, Power, Nothing)."""
+    from .own_menus import decode
+    f = Path(tree) / "src/oak_speech.c"
+    if not f.exists():
+        return None
+    t, said = f.read_text(), []
+
+    def read(rom: bytes, at: int, n: int) -> list[bytes] | None:
+        out = []
+        for i in range(n):
+            a = int.from_bytes(rom[at + 4 * i:at + 4 * i + 4], "little") - 0x08000000
+            raw = rom[a:a + 8] if 0 < a < len(rom) - 8 else b""
+            if b"\xff" not in raw:
+                return None
+            out.append(raw[:raw.index(b"\xff") + 1])
+        return out
+    for table, n in NAMES.items():
+        m = re.search(rf"static const u8 \*const {table}\[\] =\n\{{\n.*?\n\}};\n", t, re.S)
+        if not m or table not in o.symbols or "COMPOUND_STRING" in m[0]:
+            continue
+        home, at = o.symbols[table][0] - 0x08000000, o.follow(o.symbols[table][0])
+        n = min(n, len(set(re.findall(r"gNameChoice_\w+", m[0].split("#else")[0] + m[0].split("#endif")[-1]))))
+        was, new = read(o.base, home, n), read(o.hack, at, n)
+        if not new or new == was or None in (words_ := [decode(x) for x in new]):
+            continue
+        body = "\n".join(f'    COMPOUND_STRING("{_esc(w)}"),' for w in words_)
+        t = t.replace(m[0], f"static const u8 *const {table}[] =\n{{\n{body}\n}};\n")
+        said.append("the rival's" if "Rival" in table else "the player's")
+    if not said:
+        return None
+    if not dry_run:
+        f.write_text(t)
+    return f"the ready-made names the opening speech offers ({' and '.join(dict.fromkeys(said))})"
+
+
 KEY_HANDLER = 0x3E23D0       # sKeyboardKeyHandlers: what a letter key does
 
 
@@ -360,7 +399,7 @@ def words(o, tree: Path, dry_run: bool = False) -> list[str]:
 def apply(o, tree: Path, dry_run: bool = False) -> list[str]:
     """All of it, and no engine makers' picture between the splash and the film: they are named in the credits instead."""
     from . import own_credits, own_title
-    said = art(o, tree, dry_run) + code(o, tree, dry_run) + [x for x in (own_title.apply(o, tree, dry_run),) if x] + words(o, tree, dry_run) + [x for x in (logo_sprite_palette(o, tree, dry_run), intro_mon(o, tree, dry_run), naming(o, tree, dry_run), naming_icons(o, tree, dry_run), rival(o, tree, dry_run), lowercase(o, tree, dry_run)) if x]
+    said = art(o, tree, dry_run) + code(o, tree, dry_run) + [x for x in (own_title.apply(o, tree, dry_run),) if x] + words(o, tree, dry_run) + [x for x in (logo_sprite_palette(o, tree, dry_run), intro_mon(o, tree, dry_run), naming(o, tree, dry_run), naming_icons(o, tree, dry_run), rival(o, tree, dry_run), name_choices(o, tree, dry_run), lowercase(o, tree, dry_run)) if x]
     f = Path(tree) / "include/config/general.h"
     if f.exists() and own_credits.engine(tree, dry_run):
         t = f.read_text()
