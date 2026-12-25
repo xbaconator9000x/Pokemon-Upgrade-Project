@@ -831,6 +831,37 @@ void ClearNamebox(u32 windowId, bool32 copyToVram)
     return "names of speakers: the game's own window"
 
 
+def _mark_colours(o: Original) -> tuple[int, ...] | None:
+    """A game that loads people's colours as they come (CFRU and its like) gives the marks a set of their own, by its tag. None: the player's."""
+    from . import firered_gfx as g
+    from .rom import Rom, RomError
+    h = o.hack
+    at = 0x82624 + 0x40                                        # the start of SetIconSpriteData
+    if h[at + 2:at + 4] != b"\x18\x47":
+        return None
+    p = (struct.unpack_from("<I", h, (at + 4) & ~3)[0] & 0x1FFFFFE)
+    if h[p:p + 2] != b"\x07\xb4":
+        return None
+    q = p + 2
+    if h[q + 1] >> 3 == 0x1E:                                 # a routine of its own that only names the set
+        a, b = struct.unpack_from("<2H", h, q)
+        off = ((a & 0x7FF) << 12 | (b & 0x7FF) << 1)
+        q = q + 4 + (off - 0x800000 if off & 0x400000 else off) + 2
+    if h[q + 1] != 0x48:
+        return None
+    tag = struct.unpack_from("<I", h, (q + 4 & ~3) + 4 * h[q])[0]
+    rom = Rom(h)
+    try:
+        t = g.anchor_object_palettes(rom)
+    except RomError:
+        return None
+    while rom.ptr_at(t) is not None and rom.u16(t + 4) >> 8 == 0x11:
+        if rom.u16(t + 4) == tag:
+            return struct.unpack_from("<16H", h, rom.ptr_at(t))
+        t += 8
+    return None
+
+
 def emotes(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     """The marks over people's heads ("!", "?", "!!", X and the smile): FireRed's, with the hack's drawing, in the colours of the player."""
     f, name = tree / "src/trainer_see.c", "sGfx_Emoticons"
@@ -844,21 +875,28 @@ def emotes(o: Original, tree: Path, dry_run: bool = False) -> str | None:
                              ("XIcon", "X_ICON", 2), ("SmileyFaceIcon", "SMILEY_FACE_ICON", 3)):
         ask = "if (gFieldEffectArguments[7] < 0)\n    " if fn == "QuestionMarkIcon" else ""        # (else a follower's mood)
         t = _once(t, f"u8 FldEff_{fn}(void)\n{{\n", f"u8 FldEff_{fn}(void)\n{{\n    {ask}return UpcMarkOverHead(FLDEFF_{effect}, {anim});\n\n", what)
-    t = _once(t, "u8 FldEff_ExclamationMarkIcon(void)\n{\n", """static u8 UpcMarkOverHead(u32 effect, u32 anim)
+    own = _mark_colours(o)
+    colours = ("        gSprites[spriteId].oam.paletteNum = gSprites[gPlayerAvatar.spriteId].oam.paletteNum;\n" if own is None else
+               "        if (IndexOfSpritePaletteTag(sUpcMarkPalette.tag) == 0xFF)\n            UpdateSpritePaletteWithWeather(LoadSpritePalette(&sUpcMarkPalette), FALSE);\n"
+               "        gSprites[spriteId].oam.paletteNum = IndexOfSpritePaletteTag(sUpcMarkPalette.tag);\n")
+    table = "" if own is None else ("static const u16 sUpcMarkColours[16] = { " + ", ".join(f"0x{c:04X}" for c in own) + " };\n"
+                                    "static const struct SpritePalette sUpcMarkPalette = { sUpcMarkColours, 0x1B7F };\n\n")
+    t = _once(t, "u8 FldEff_ExclamationMarkIcon(void)\n{\n", table + """static u8 UpcMarkOverHead(u32 effect, u32 anim)
 {
     u8 spriteId = CreateSpriteAtEndUnchecked(&sSpriteTemplate_Emoticons, 0, 0, 0x53);
 
     if (spriteId != MAX_SPRITES)
     {
         SetIconSpriteData(&gSprites[spriteId], effect, anim);
-        gSprites[spriteId].oam.paletteNum = gSprites[gPlayerAvatar.spriteId].oam.paletteNum;
-    }
+@COLOURS@    }
     return 0;
 }
 
 u8 FldEff_ExclamationMarkIcon(void)
 {
-""", what)
+""".replace("@COLOURS@", colours), what)
+    if own is not None and '#include "field_weather.h"' not in t:
+        t = _once(t, '#include "global.h"\n', '#include "global.h"\n#include "field_weather.h"\n', what)
     if not dry_run:
         a = o.follow(o.symbols[name][0])
         (tree / FOLDER).mkdir(parents=True, exist_ok=True)
