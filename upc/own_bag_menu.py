@@ -3,7 +3,6 @@ hack's own words for the entries. The expansion lays them out two by two, as Eme
 from __future__ import annotations
 
 import re
-import struct
 from pathlib import Path
 
 LABELS = {"ACTION_USE": 0, "ACTION_TOSS": 1, "ACTION_REGISTER": 2, "ACTION_GIVE": 3, "ACTION_CANCEL": 4, "ACTION_BATTLE_USE": 5, "ACTION_CHECK": 6, "ACTION_WALK": 9, "ACTION_DESELECT": 10}

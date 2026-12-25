@@ -109,6 +109,69 @@ def _find_palette(rom: Rom, tag: int) -> bytes | None:
 OUTFIT_SIG = b"".join(v.to_bytes(4, "little") for v in range(0x4054, 0x405A))
 
 
+VARIED_VARS = range(0x4080, 0x4090)
+VARIED_C = """// upc: the hack's page 255: the variable holds the hack's own 16-bit number of a sprite, translated here to this game's
+static u16 UpcVariedGfx(u16 id)
+{
+    static const u16 sprites[][2] = {%s};
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sprites); i++)
+    {
+        if (sprites[i][0] == id)
+            return sprites[i][1];
+    }
+    return OBJ_EVENT_GFX_BOY;
+}
+
+"""
+
+
+def _uses_varied(tree: Path) -> bool:
+    return any("OBJ_EVENT_GFX_UPC_VAR_" in f.read_text() for f in (tree / "data/maps").glob("*/map.json"))
+
+
+def _varied_ids(tree: Path) -> set[int]:
+    """Sprites the scripts name for those people."""
+    num, out = _var_numbers(tree), set()
+    for f in _scripts(tree):
+        for m in re.finditer(r"setvar\s+(\w+),\s*(0x[0-9A-Fa-f]+|\d+)\b", f.read_text(errors="surrogateescape")):
+            if (int(m[1], 16) if m[1].startswith("0x") else num.get(m[1])) in VARIED_VARS and int(m[2], 0) < 0xFF00:
+                out.add(int(m[2], 0))
+    return out
+
+
+def define_varied(tree: Path) -> bool:
+    """The names of those sixteen looks, right after the maps are written: what is not defined is cleaned out of the maps next."""
+    ev = Path(tree) / "include/constants/event_objects.h"
+    if not ev.exists() or not _uses_varied(Path(tree)) or "OBJ_EVENT_GFX_UPC_VAR_0" in (t := ev.read_text()):
+        return False
+    m = re.search(r"#define OBJ_EVENT_GFX_VAR_F .*\n", t)
+    if not m:
+        return False
+    ev.write_text(t[:m.end()] + "".join(f"#define OBJ_EVENT_GFX_UPC_VAR_{i:X}  (OBJ_EVENT_GFX_VAR_F + {i + 1})\n" for i in range(16)) + t[m.end():])
+    return True
+
+
+def _install_varied(tree: Path, ids: dict[int, str]) -> bool:
+    mv, box, fs = (tree / x for x in ("src/event_object_movement.c", "src/field_message_box.c", "src/field_specials.c"))
+    fs = next((f for f in (fs, mv, tree / "src/event_data.c", *sorted((tree / "src").glob("*.c"))) if f.exists() and re.search(r"^u16 VarGetObjectEventGraphicsId\(u8 id\)\n\{", f.read_text(errors="replace"), re.M)), None)
+    if fs is None or "UpcVariedGfx" in fs.read_text():
+        return False
+    define_varied(tree)
+    t = mv.read_text()
+    mv.write_text(re.sub(r"(raphicsId <= )OBJ_EVENT_GFX_VAR_F\b", r"\1OBJ_EVENT_GFX_UPC_VAR_F", t))
+    if box.exists():
+        box.write_text(box.read_text().replace("gfx < OBJ_EVENT_GFX_VARS + 16", "gfx <= OBJ_EVENT_GFX_UPC_VAR_F"))
+    t = fs.read_text()
+    table = ", ".join(f"{{0x{k:X}, {v}}}" for k, v in sorted(ids.items()))
+    t = t.replace("u16 VarGetObjectEventGraphicsId(u8 id)\n{\n", (VARIED_C % table) + "u16 VarGetObjectEventGraphicsId(u8 id)\n{\n    if (id >= 16)\n        return UpcVariedGfx(VarGet(0x4080 + id - 16));\n", 1)
+    if '#include "constants/event_objects.h"' not in t:
+        t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "constants/event_objects.h"\n', 1)
+    fs.write_text(t)
+    return True
+
+
 def outfit_vars(rom: Rom) -> dict[str, int] | None:
     """Which variable dresses the player in each state. The Complete FireRed Upgrade's routine reads seven, in this order in its literals after
     VarGet: walking, bike, surfing, field move, VS Seeker, fishing, diving (Unbound and Radical Red number them differently). Ash Gray's has six."""
