@@ -274,7 +274,7 @@ bool32 UpcFr_SetHeldMovement(struct ObjectEvent *object, u8 action)
     "SetSpritePosToOffsetMapCoords": ("SetSpritePosToOffsetMapCoords", ""), "CB2_ReturnToFieldContinueScript": ("CB2_ReturnToFieldContinueScript", ""),
     "CB2_ReturnToField": ("CB2_ReturnToField", ""), "CB2_ReturnToFieldContinueScriptPlayMapMusic": ("CB2_ReturnToFieldContinueScriptPlayMapMusic", ""),
     "FieldCB_ContinueScriptHandleMusic": ("FieldCB_ContinueScriptHandleMusic", ""), "ScheduleBgCopyTilemapToVram": ("ScheduleBgCopyTilemapToVram", ""),
-    "SaveMapView": ("SaveMapView", ""), "m4aMPlayStop": ("m4aMPlayStop", ""), "BlendPalette": ("UpcFr_BlendPalette", "\nvoid UpcFr_BlendPalette(u16 offset, u16 count, u8 coeff, u16 color)\n{\n    BlendPalette(offset, count, coeff, color);\n}\n"),
+    "SaveMapView": ("SaveMapView", ""), "FreezeObjectEvents": ("FreezeObjectEvents", ""), "m4aMPlayStop": ("m4aMPlayStop", ""), "BlendPalette": ("UpcFr_BlendPalette", "\nvoid UpcFr_BlendPalette(u16 offset, u16 count, u8 coeff, u16 color)\n{\n    BlendPalette(offset, count, coeff, color);\n}\n"),
     "Random": ("UpcFr_Random", "\nu32 UpcFr_Random(void)\n{\n    return Random();\n}\n"),
     "AllocZeroed": ("UpcFr_AllocZeroed", "\nvoid *UpcFr_AllocZeroed(u32 size)\n{\n    return AllocZeroed(size);\n}\n"), "Alloc": ("UpcFr_Alloc", "\nvoid *UpcFr_Alloc(u32 size)\n{\n    return Alloc(size);\n}\n"),
     "Free": ("UpcFr_Free", "\nvoid UpcFr_Free(void *p)\n{\n    Free(p);\n}\n"),
@@ -877,6 +877,8 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "decompress.h"
 #include "event_data.h"
 #include "event_object_movement.h"
+#include "event_object_lock.h"
+#include "util.h"
 #include "field_player_avatar.h"
 #include "field_screen_effect.h"
 #include "fieldmap.h"
