@@ -149,6 +149,9 @@ int main(int argc, char **argv)
         char *said = NULL; size_t saidn = 0; FILE *ts = NULL;
         if (getenv("TEXT")) { textat = strtoul(getenv("TEXT"), NULL, 16); ts = open_memstream(&said, &saidn); texts(ts, 1); }
         inject(hex);
+        if (getenv("MARKRAM")) {     /* MARKRAM=from:to: every 64th byte of that memory gets its own address with A5 on top, to find in a save what is kept where */
+            unsigned a, b; if (sscanf(getenv("MARKRAM"), "%x:%x", &a, &b) == 2) for (; a < b; a += 64) core->busWrite32(core, a, 0xA5000000 | (a & 0xFFFFFF));
+        }
         int done = -1, i, screen = 0; uint32_t vb = 0; int still = 0;
         for (i = 0; i < frames; i++) {
             /* A now and then, and B now and then: texts, menus, and out of any screen */
@@ -177,6 +180,9 @@ int main(int argc, char **argv)
         printf("%s\t%s\tdone=%d\tscreen=%d\tcb2=%08x\tpc=%08x\tnext=%08x\t%s\n", r, name, done, screen, cb, cpu->gprs[15], rd(ctx + 8), why);
         if (ts) { fclose(ts); printf("TEXT\t%s\t%s\n", name, said); free(said); }
         if (strcmp(r, "ok") || !strcmp(name, "SETUP")) shot(name);
+        if (getenv("SAVEOUT") && strcmp(name, "SETUP")) {     /* SAVEOUT=file: the cartridge's save after this script (menus included), for the save converter */
+            void *sv = NULL; size_t n = core->savedataClone(core, &sv); FILE *o = fopen(getenv("SAVEOUT"), "wb"); if (o) { fwrite(sv, 1, n, o); fclose(o); } free(sv);
+        }
         if (!strcmp(name, "SETUP")) { core->saveState(core, st); core->saveState(core, base); }
     }
     return 0;

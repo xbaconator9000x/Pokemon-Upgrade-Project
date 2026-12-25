@@ -150,7 +150,7 @@ def _fill(t: str, o: Original, tree: Path, folder: str, texts: str, dry_run: boo
     for name in (k for k in fr if re.search(r"\b" + k + r"\b", t)):
         w = o.words(name)
         if w is None or _KANA.search(w) and not _KANA.search(fr[name]) or bool(w) != bool(fr[name]):
-            w = fr[name]
+            w = fr[name].replace("‥", "…")
         lines.append(f'static const u8 sOwn_{name}[] = _("{_esc(w).replace("DPAD_ANY", "DPAD_NONE")}");\n#define {name} sOwn_{name}\n')
     if not dry_run:
         (tree / "src/data" / texts).write_text("// The hack's own words for this screen (made by upc.own_menus)\n" + "".join(lines))
@@ -753,6 +753,20 @@ def cave_pictures(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     return own_region_map.previews(o, tree, dry_run) or said
 
 
+def relearner(o: Original, tree: Path, dry_run: bool = False) -> str:
+    from . import own_relearner as own
+    what, f = "Move Relearner", tree / "src/move_relearner.c"
+    src = _fill(own.convert(o.source("src/learn_move.c")), o, tree, "relearner", "upc_own_relearner_text.h", dry_run)
+    t = _once(f.read_text(), "    if (!gPaletteFade.active)\n    {\n        SetMainCallback2(CB2_InitLearnMove);\n",
+              "    if (!gPaletteFade.active)\n    {\n        SetMainCallback2(UPC_OWN_RELEARNER ? CB2_UpcOwnRelearner : CB2_InitLearnMove);\n", what)
+    t = _once(t, '#include "move_relearner.h"\n', '#include "move_relearner.h"\n#include "upc_own_relearner.h"\n', what) + own.MOVES
+    if not dry_run:
+        (tree / "src/upc_own_relearner.c").write_text(src)
+        (tree / "include/upc_own_relearner.h").write_text(own.HEADER)
+        f.write_text(t)
+    return "Move Relearner: the game's own screen"
+
+
 def item_words(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     from . import own_items
     said = [s for s in (own_items.words(o, tree, dry_run), own_items.easy_chat(o, tree, dry_run)) if s]
@@ -770,7 +784,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures, item_words) + ((summary, pokedex, map_sign, region_map, main_menu) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures, item_words) + ((summary, pokedex, map_sign, region_map, relearner, main_menu) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)

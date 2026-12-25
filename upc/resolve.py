@@ -449,6 +449,7 @@ RETAIL_DEFAULTS = [
     ("overworld.h", "OW_POISON_DAMAGE", "GEN_3", "poison hurts in the field, as in every GBA game"),
     ("overworld.h", "OW_WHITEOUT_CUTSCENE", "GEN_3", "an extra cutscene after whiting out"),
     ("overworld.h", "OW_PC_PRESS_B", "GEN_3", "B while holding a Pokemon in the PC"),
+    ("overworld.h", "OW_CHOOSE_FROM_PC_AND_PARTY", "FALSE", "a tutor or trader is shown a Pokemon of the team, not of the boxes"),
     ("overworld.h", "OW_PC_HEAL", "GEN_3", "deposited Pokemon heal, as in every GBA game"),
     ("overworld.h", "OW_PC_MOVE_ORDER", "GEN_3", "PC menu order"),
     ("overworld.h", "OW_PC_RELEASE_ITEM", "GEN_3", "a released Pokemon's item"),

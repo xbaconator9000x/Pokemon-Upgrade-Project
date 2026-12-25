@@ -37,6 +37,43 @@ def enable(tree: Path, flag: str, dry_run: bool = False) -> bool:
         conf.write_text(t)
         src.write_text(s)
         h.write_text(d)
+        search_levels(tree)
+    return True
+
+
+def search_levels(tree: Path, dry_run: bool = False) -> bool:
+    """The search level each Pokemon has gained. The expansion can keep them, but one byte for each of its species is more than its spare save
+    block holds; here there is one for each number of the National Pokedex, as in the hacks, in the unused end of the PC's sectors. Emerald's
+    room for placing furniture, which a FireRed port never opens, gives the memory."""
+    tree = Path(tree)
+    conf, st, g, dn, ng, deco = (tree / p for p in ("include/config/dexnav.h", "include/pokemon_storage_system.h", "include/global.h", "src/dexnav.c", "src/new_game.c",
+                                                    "src/decoration.c"))
+    if not all(f.exists() for f in (conf, st, g, dn, ng, deco)):
+        return False
+    field = "#if USE_DEXNAV_SEARCH_LEVELS == TRUE\n    u8 dexNavSearchLevels[NUM_SPECIES];\n#endif\n"
+    old = "gSaveBlock3Ptr->dexNavSearchLevels"
+    steps = [(g, field, ""),
+             (st, "    /*0x8432*/ struct Pokemon fusions[MAX_FUSION_STORAGE];\n", "    /*0x8432*/ struct Pokemon fusions[MAX_FUSION_STORAGE];\n    u8 dexNavSearchLevels[NATIONAL_DEX_COUNT + 1]; // upc\n"),
+             (dn, f"{old}[species]", "gPokemonStoragePtr->dexNavSearchLevels[SpeciesToNationalPokedexNum(species)]"),
+             (dn, f"{old}[gDexNavSpecies]", "gPokemonStoragePtr->dexNavSearchLevels[SpeciesToNationalPokedexNum(gDexNavSpecies)]"),
+             (ng, old, "gPokemonStoragePtr->dexNavSearchLevels")]
+    texts = {f: f.read_text() for f in (conf, st, g, dn, ng, deco)}
+    for f, a, b in steps:
+        if a not in texts[f]:
+            return False
+        texts[f] = texts[f].replace(a, b)
+    for f, inc in ((st, "constants/pokedex.h"), (dn, "pokemon_storage_system.h"), (deco, "help_system.h"), (ng, "pokemon_storage_system.h")):
+        if f'#include "{inc}"' not in texts[f]:
+            texts[f] = re.sub(r"^(#define GUARD_\w+\n)" if f == st else r'^(#include "global.h"\n)', lambda m: m[1] + f'#include "{inc}"\n', texts[f], count=1, flags=re.M)
+    room, n = re.subn(r"^(?:static )?EWRAM_DATA (?:static )?(struct \w+) sPlaceDecorationGraphicsDataBuffer = \{(?:0)?\};",
+                      r"#define sPlaceDecorationGraphicsDataBuffer (*(\1 *)gDecompressionBuffer) // upc: never opened in a FireRed port", texts[deco], count=1, flags=re.M)
+    texts[conf], k = re.subn(r"^(#define USE_DEXNAV_SEARCH_LEVELS\s+)FALSE", r"\1TRUE", texts[conf], count=1, flags=re.M)
+    if not n or not k:
+        return False
+    texts[deco] = room
+    if not dry_run:
+        for f, t in texts.items():
+            f.write_text(t)
     return True
 
 

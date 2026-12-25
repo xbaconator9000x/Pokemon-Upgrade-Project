@@ -238,35 +238,14 @@ def probe(tree: Path, game: str) -> dict:
     return out
 
 
-EXTRA_FLAGS_SIG = bytes.fromhex("09200002" "8442" "0edb" "19200002" "8442" "12da")   # movs r0,#9<<8; cmp; blt; movs r0,#25<<8; cmp; bge
-
-
-def detect_extra_flags(rom) -> dict | None:
-    """Hacks that grow the flag array put flags 0x900 to 0x18FF in RAM past the save blocks and write that RAM to two extra save
-    sectors (30 and 31). Jessie & James v1.2 does (its GetFlagAddr sends those ids to 0x0203C000 + (id - 0x900) / 8, and the
-    save hook copies 0xFF0 bytes from 0x0203C038 and 0xFF0 from 0x0203D028). Found by that routine's first instructions; the
-    save hook is confirmed by the literal 0x0203C038 sitting close behind it. None for a hack without it."""
-    import struct
-    data = rom.data
-    i = data.find(EXTRA_FLAGS_SIG)
-    if i < 0 or i + 0x40 > len(data):
-        return None
-    base = struct.unpack_from("<I", data, i + 0x3C)[0]
-    if not 0x02000000 <= base < 0x02040000:
-        return None
-    lit = struct.pack("<I", base + 0x38)
-    j = data.find(lit, i, i + 0x400)
-    if j < 0:
-        return None
-    return {"first": 0x900, "last": 0x1900, "ram_base": base, "saved_from": 0x38, "sectors": [30, 31], "sector_bytes": 0xFF0}
-
-
 BAG_TAIL_CODE = bytes.fromhex("3120010117480268521800231649cc5cd4545b1ca82bfad1")
 
 
-def detect_bag_tail(rom) -> dict | None:
-    """The J&J item pack's 250 slot Items pocket: 42 slots where FireRed has them, the other 208 behind the PC's last piece, in a
+def detect_bag_tail(rom, shape: dict | None = None) -> dict | None:
+    """The first J&J item pack's (before it was built on the English v1.2) 250 slot Items pocket: 42 slots where FireRed has them, the other 208 behind the PC's last piece, in a
     sector saved longer than usual (0xF7C bytes)."""
+    if shape and shape["tucked"]:
+        return None              # its bag stands in memory that is saved as it is
     return {"sector": 13, "size": 0xF7C, "at": 0x7D0, "slots": 208} if BAG_TAIL_CODE in rom.data else None
 
 
@@ -294,6 +273,41 @@ def _aligned(data: bytes, word: bytes):
         i = data.find(word, i + 1)
 
 
+def _numbers(tree: Path, game: str, src: str, exprs: dict[str, str]) -> dict[str, int]:
+    """What the port's compiler makes of these expressions."""
+    asm = _run(["-S"], tree, src + "".join(f"const unsigned c_{k} = ({v}) + 1;\n" for k, v in exprs.items()), game)
+    return {x[1]: int(x[2]) - 1 for x in re.finditer(r"^c_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
+
+
+def sections(tree: Path, game: str) -> dict[str, int]:
+    """The port's number of each of the hack's map sections: where a Pokemon was met."""
+    from .export_maps import T, _mapsec_ids
+    have = _mapsec_ids(Path(tree))
+    return _numbers(tree, game, PRELUDE + '#include "constants/region_map_sections.h"\n', {k: c for k, c in T["mapsec"].items() if c in have})
+
+
+def port_pp(tree: Path, game: str) -> dict[str, int]:
+    """{the port's number of a move: its PP}. A move that has fewer in the port than in the hack must not keep more than it can have."""
+    text = (Path(tree) / "src/data/moves_info.h").read_text()
+    rows = {m[1]: m[2] for m in re.finditer(r"^    \[MOVE_(\w+)\] =\n    \{\n(?:(?!^    \}).*\n)*?\s+\.pp = ([^,\n]+),", text, re.M)}
+    src = PRELUDE + '#include "constants/moves.h"\n#include "config/battle.h"\n'
+    n, pp = _numbers(tree, game, src, {k: f"MOVE_{k}" for k in rows}), _numbers(tree, game, src, rows)
+    return {str(n[k]): pp[k] for k in rows if k in n and k in pp}
+
+
+def move_pp(rom) -> dict[str, int]:
+    from .firered import move_count, read_moves
+    return {str(x["id"]): x["pp"] for x in read_moves(rom, move_count(rom))}
+
+
+def routines(base_tree: Path) -> dict[str, int]:
+    """The original's routines by name, from the linker map of the built pokefirered checkout."""
+    out = {}
+    for m in re.finditer(r"^\s+0x0*(8[0-9a-f]{6})\s+(\w+)$", (Path(base_tree) / "pokefirered.map").read_text(errors="replace"), re.M):
+        out.setdefault(m[2], int(m[1], 16))
+    return out
+
+
 def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game: str | None = None) -> dict:
     """Everything the save converter needs for one port. `base_tree` is the vanilla source of the game the hack was built on
     (pokefirered or pokeemerald); `tree` is the expansion it is ported into."""
@@ -314,14 +328,28 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
     sb3 = lay["dst"].get("SaveBlock3", {})
     f3 = sb3.get("fields", {})
     maps = id_maps(rom, tree, dst_game)
-    return {"version": 3, "game": src_game, "target": dst_game, "maps": map_ids(tree, dst_game), "layout": lay, "counts": counts,
+    shape = None
+    if src_game == "FIRERED":
+        from . import saveshape
+        try:
+            shape = saveshape.read(rom, routines(base_tree), vars_, flag_bytes)
+        except (ValueError, OSError) as e:
+            print(f"      save converter: read as FireRed's own save ({e})")
+    more = {}
+    if src_game == "FIRERED":
+        for key, ask in (("sections", sections), ("port_pp", port_pp)):
+            try:
+                more[key] = ask(tree, dst_game)
+            except (RuntimeError, OSError, KeyError) as e:
+                print(f"      save converter: {key} left as they are ({str(e)[:200]})")
+    return {**more, "version": 4, "game": src_game, "target": dst_game, "maps": map_ids(tree, dst_game), "layout": lay, "counts": counts,
             "daycare": {"src": daycare_layout(base_tree, src_game), "dst": daycare_layout(tree, dst_game)},
             "probe": {"src": probe(base_tree, src_game), "dst": probe(tree, dst_game)},
-            "species": maps["species"], "items": maps["items"], "moves": maps["moves"],
+            "move_pp": move_pp(rom) if shape and "boxes" in shape else {}, "species": maps["species"], "items": maps["items"], "moves": maps["moves"],
             "trainers": trainer_ids(tree) if src_game == dst_game == "FIRERED" else {},
             "sb3": {"size": sb3.get("size", 0)},
-            "hack": {"vars": vars_, "flag_bytes": flag_bytes, "extra_flags": detect_extra_flags(rom),
-                     "bag_tail": detect_bag_tail(rom), "modes": detect_modes(rom, tree, dst_game),
+            "hack": {"vars": vars_, "flag_bytes": flag_bytes, "shape": shape,
+                     "bag_tail": detect_bag_tail(rom, shape), "modes": detect_modes(rom, tree, dst_game),
                      "sb3_vars_offset": f3.get("upcHackVars", [0])[0], "sb3_flags_offset": f3.get("upcHackFlags", [0])[0]}}
 
 

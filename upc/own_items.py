@@ -103,7 +103,7 @@ def trades(o, tree: Path, species, item, dry_run: bool = False) -> str | None:
     changed = []
     for i, name in enumerate(TRADES):
         r = h[at + 60 * i:at + 60 * i + 60]
-        m = re.search(rf"    \[INGAME_TRADE_{name}\] = ?\n    \{{\n.*?^    \}},\n", u, re.M | re.S)
+        m = re.search(rf"    \[INGAME_TRADE_{name}\] = ?\n    \{{\n.*?^    \}},?\n", u, re.M | re.S)
         if not m or len(r) < 60:
             return None
         sp, held, want = (struct.unpack_from("<H", r, k)[0] for k in (0x0C, 0x28, 0x38))

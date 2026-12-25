@@ -10,7 +10,7 @@ from upc import savecv
 ORD = savecv.ORDERS
 
 
-def vanilla_mon(species, level, moves, item=0, pid=0x12345678, otid=0x0A0B0C0D, ball=3, ability=1, egg=0, ivs=0x1F | 0x1F << 5):
+def vanilla_mon(species, level, moves, item=0, pid=0x12345678, otid=0x0A0B0C0D, ball=4, ability=1, egg=0, ivs=0x1F | 0x1F << 5):
     g = struct.pack("<HHIBBH", species, item, 1000, 0, 70, 0)
     a = struct.pack("<4H4B", *moves, 10, 20, 30, 40)
     e = bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
@@ -44,18 +44,18 @@ M = {"species": {"6": 6, "150": 150, "252": 73}, "items": {"13": 13, "4": 4}, "m
 
 
 def test_mon_fields_survive():
-    src = vanilla_mon(6, 36, [52, 53, 83, 0], item=13, ability=1, egg=0, ball=2)
+    src = vanilla_mon(6, 36, [52, 53, 83, 0], item=13, ability=1, egg=0, ball=3)
     d = decode(savecv.convert_box_mon(src, M))
     assert d["species"] == 6 and d["item"] == 13 and d["moves"] == [52, 53, 83, 0] and d["exp"] == 1000
     assert d["level"] == 36 and d["game"] == 3 and d["gender"] == 1
-    assert d["ball"] == 2           # gen 3 ball 2 (Great) is the expansion's BALL_GREAT = 2
+    assert d["ball"] == 2           # item 3 (Great Ball) is the expansion's BALL_GREAT = 2
     assert d["ability"] == 1        # the ability bit moved from the IV word to a two bit field
     assert d["ivs"] == 0x1F | 0x1F << 5 and d["egg"] == 0 and d["fateful"] == 1
     assert d["ribbons"] == 0b101 and d["lang"] == 2 and d["flags"] == 2
 
 
 def test_species_renumbered_and_ball_mapped():
-    d = decode(savecv.convert_box_mon(vanilla_mon(252, 5, [1, 0, 0, 0], ball=3), M))
+    d = decode(savecv.convert_box_mon(vanilla_mon(252, 5, [1, 0, 0, 0], ball=4), M))
     assert d["species"] == 73 and d["ball"] == 1
 
 
@@ -175,20 +175,6 @@ def test_ids_outside_pokemon_are_renumbered():
     assert struct.unpack_from("<H", sb1, 12)[0] == 252
     assert struct.unpack_from("<HH", sb1, 40 + 36 + 30) == (252, 28)
     assert rep["ids_renumbered_elsewhere"] == 4
-
-
-def test_extra_flag_sectors_are_read():
-    ef = {"first": 0x900, "last": 0x1900, "ram_base": 0x203C000, "saved_from": 0x38, "sectors": [30, 31], "sector_bytes": 0xFF0}
-    raw = bytearray(savecv.build_save(bytes(10), bytes(10), bytes(10), b""))
-    assert savecv.read_extra_sectors(bytes(raw), ef) is None              # a save from before the hack grew its flags
-    blob = bytes((i * 7) & 0xFF for i in range(0xFF0 * 2))
-    for k, sid in enumerate(ef["sectors"]):
-        d = blob[k * 0xFF0:(k + 1) * 0xFF0]
-        raw[sid * 4096:(sid + 1) * 4096] = d.ljust(4084, b"\0") + struct.pack("<HHII", sid, 0, savecv.SIG, 1)
-    assert savecv.read_extra_sectors(bytes(raw), ef) == blob
-    # flag 0x1234: byte 0x1234 >> 3 = 0x246, past the first 0x120, so RAM offset 0x126 from the block, saved offset 0x126 - 0x38
-    fb = 0x1234 >> 3
-    assert blob[fb - (0x900 >> 3) - 0x38] == ((fb - 0x120 - 0x38) * 7) & 0xFF
 
 
 def test_a_longer_sector_and_the_items_behind_it():

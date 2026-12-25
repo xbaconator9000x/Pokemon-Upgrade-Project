@@ -104,6 +104,9 @@ def apply(o, tree: Path, dry_run: bool = False) -> str | None:
     end = "    AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_CANCEL1);\n}\n"
     t = once(t, end, rows + "    }\n" + end)
     t = once(t, "static void CB2_ShowPokemonSummaryScreen(void)\n{", CODE.lstrip("\n") + "static void CB2_ShowPokemonSummaryScreen(void)\n{")
+    if (Path(tree) / "include/upc_own_relearner.h").exists():       # the game's own screen for it
+        t = once(t, "    SetMainCallback2(CB2_InitLearnMove);\n", "    SetMainCallback2(CB2_UpcOwnRelearner);\n")
+        t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "upc_own_relearner.h"\n', 1)
     # the table of entries stands in the header, before these
     k = t.index('#include "data/party_menu.h"')
     t = t[:k] + "static void CursorCb_UpcNickname(u8);\nstatic void CursorCb_UpcRelearn(u8);\n" + t[k:]

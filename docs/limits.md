@@ -272,11 +272,9 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - Since 26 December 2026 also: Odyssey's list of quests, Unbound's Mission Log with the lists of things to find, the hint of the main story over its
   START bar and the order the player gives that bar (SELECT), and Radical Red's second START page (Dexnav and the PC to carry along), its Nickname and
   Move Relearn entries in the team menu and its level cap. (Unbound's data has a Costume Box entry, but its code never puts it in the bar.)
-- The DexNav is the expansion's own, behind the hack's flag. It looks different from the hacks', lists by its own rules and does not keep search levels.
+- The DexNav is the expansion's own, behind the hack's flag. It looks different from the hacks' and lists by its own rules. It keeps a search level for each Pokemon (since 26 December 2026).
 - Radical Red's level cap is the game's: at the cap one point of experience for each battle, no Rare Candies past it. The difficulty options of the
   converter still add no cap to any game.
-- The Mission Log's two missions whose reward depends on a list only Unbound keeps (all Pokemon of the West Borrius Pokedex, every hidden trainer) stay
-  Active until the hack's own script moves them on. Its pages change without the cross-fade.
 - A game within a megabyte of the 32 MB limit (Unbound) has the sounds nothing uses taken out by itself (as `--prune-sound` does), and leaves out the program for Pokemon Colosseum on a GameCube that FireRed's intro carries.
 - Radical Red's move relearner is the expansion's screen, not the hack's.
 - One screen is added: the Jessie and James QoL ROM holds a second set of trainer teams (Hard) that its own menus do not offer at a new game, and the port

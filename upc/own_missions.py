@@ -73,6 +73,20 @@ def _found_word(m: int, item: bool, mon: bool) -> str:
     return "CAUGHT" if mon and m != 79 else "DONE"
 
 
+def _everyone(d: bytes, const) -> tuple[list[str], list[str]]:
+    """What the two missions about all of something count: the trainers of the 33 areas (their flags), and the Pokemon of the regional Pokedex."""
+    from .export_scripts import trainer_flag
+    areas, dex, trainers = 0x1FB78D0, 0x1A3F396, []
+    for k in range(33):
+        p = _w(d, areas + 12 * k + 8) - 0x08000000
+        while 0 < p < len(d) - 8 and (n := int.from_bytes(d[p:p + 2], "little")) != 0xFFFF:
+            if (f := trainer_flag(0x500 + n)) and f not in trainers:
+                trainers.append(f)
+            p += 8
+    ids = struct.unpack_from(f"<{int.from_bytes(d[dex:dex + 2], 'little')}H", d, dex + 2)
+    return trainers, [c for i in ids if (c := const("species", i)) and c != "SPECIES_NONE"]
+
+
 def apply(o, tree: Path, dry_run: bool = False) -> bool:
     import re
     from .export_maps import T
@@ -145,7 +159,8 @@ def apply(o, tree: Path, dry_run: bool = False) -> bool:
                  ", ".join(f'COMPOUND_STRING("{_esc(place(s))}")' for s in secs) + f" }};\nstatic const u8 sPeople{n}[] = {{ {pic_rows} }};\n\n"
         missions += (f"    {{ {text(_w(d, a))}, sWords{n}, sPlaces{n}, sPeople{n}, {entries}, {goal}, {var:#x}, {stat:#x}, {least}, {count}, {start}, {ready}, {done}, {kind}, "
                      f"ARRAY_COUNT(sWords{n}), ARRAY_COUNT(sPlaces{n}) }},\n")
-    src = (Path(__file__).parent / "missions.c.txt").read_text().replace("@COUNT@", str(COUNT))
+    trainers, west = _everyone(d, const)
+    src = (Path(__file__).parent / "missions.c.txt").read_text().replace("@COUNT@", str(COUNT)).replace("@TRAINERS@", ", ".join(trainers)).replace("@WEST@", ", ".join(west))
     # the hints of the main story: @H:text,person,place@
     src = re.sub(r"@H:([0-9A-F]+),(\w+),(\d+)@", lambda m: f'{{ {text(0x08000000 + int(m[1], 16))}, COMPOUND_STRING("{_esc(place(int(m[3])) if int(m[3]) else "Borrius")}"), {picture(int(m[2], 0))} }}', src)
     src = re.sub(r"@T:([0-9A-F]+)@", lambda m: text(0x08000000 + int(m[1], 16)), src)

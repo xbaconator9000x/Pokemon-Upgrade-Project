@@ -22,7 +22,8 @@ SB2_ID, SB1_IDS, PC_IDS = 0, range(1, 5), range(5, 14)
 ORDERS = ["GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
           "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"]
 # Gen 3 ball numbers (stored in the origins word) -> the expansion's
-BALLS = {0: 4, 1: 3, 2: 2, 3: 1, 4: 23, 5: 7, 6: 9, 7: 8, 8: 13, 9: 11, 10: 14, 11: 5}
+# the old games write down the item number of the Ball: Master 1, Ultra 2, Great 3, Poke 4, Safari 5, ...
+BALLS = {1: 4, 2: 3, 3: 2, 4: 1, 5: 23, 6: 7, 7: 9, 8: 8, 9: 13, 10: 11, 11: 14, 12: 5}
 SB1_VAR_GAP = 0x80  # RAM between the end of SaveBlock1 and the start of the PC storage in the hack (see docs/code-audit.md)
 
 
@@ -106,19 +107,38 @@ def build_save(sb2: bytes, sb1: bytes, pc: bytes, sb3: bytes, counter: int = 2, 
     return bytes(out)
 
 
-def read_extra_sectors(raw: bytes, ef: dict) -> bytes | None:
-    """The bytes a hack saved from its extra RAM block into sectors 30, 31 (see savemap.detect_extra_flags). A save from before
-    the hack grew its flags has no such sectors: None, and those flags read as clear."""
-    out = b""
-    for sid in ef["sectors"]:
-        o = sid * SECTOR
-        if o + SECTOR > len(raw):
-            return None
-        i, chk, sig, _c = struct.unpack_from("<HHII", raw, o + 0xFF4)
-        if sig != SIG or i != sid:
-            return None
-        out += raw[o:o + ef["sector_bytes"]]
-    return out
+RAM = 0x02000000
+FIRERED = [[0x02024588, 0xF24]] + [[0x0202552C + 0xF80 * k, n] for k, n in enumerate((0xF80, 0xF80, 0xF80, 0xEE8))] + \
+          [[0x02029314 + 0xF80 * k, 0xF80 if k < 8 else 0x7D0] for k in range(9)]
+
+
+def memory(raw: bytes, shape: dict) -> tuple[bytearray, bool]:
+    """The hack's work RAM as its save puts it back: the save blocks where the game has them, and whatever it tucked into the ends of sectors
+    and into sectors 30 and 31. Also whether the save is in the hack's own form (a save from before the hack changed it is in FireRed's)."""
+    for rows, tucked in ((shape["sectors"], shape["tucked"]), (FIRERED, [])):
+        slots = []
+        for slot in (0, 1):
+            secs, counter = {}, -1
+            for i in range(NSECT):
+                o = (slot * NSECT + i) * SECTOR
+                sid, chk, sig, cnt = struct.unpack_from("<HHII", raw, o + 0xFF4)
+                if sig == SIG and sid < NSECT and checksum(raw[o:o + rows[sid][1]]) == chk:
+                    secs[sid] = o
+                    counter = max(counter, cnt)
+            if len(secs) == NSECT:
+                slots.append((counter, secs))
+        if slots:
+            _, secs = max(slots, key=lambda s: s[0])
+            mem = bytearray(0x40000)
+            for sid, (a, n) in enumerate(rows):
+                mem[a - RAM:a - RAM + n] = raw[secs[sid]:secs[sid] + n]
+            for sid, at, a, n in tucked:
+                o = secs[sid] + at if sid < NSECT else sid * SECTOR
+                part = raw[o:o + n]
+                if part.count(0xFF) != len(part):
+                    mem[a - RAM:a - RAM + n] = part
+            return mem, bool(tucked) or rows is not FIRERED
+    raise SaveError("no complete, valid save slot found (is this a 128 KB .sav from the right game?)")
 
 
 def read_hof(raw: bytes) -> bytes | None:
@@ -166,7 +186,7 @@ def _rd(sub: bytes, fmt: str, o: int):
     return struct.unpack_from(fmt, sub, o)[0]
 
 
-def convert_box_mon(src: bytes, m: dict) -> bytes:
+def convert_box_mon(src: bytes, m: dict, own: dict | None = None) -> bytes:
     """One 80 byte BoxPokemon from the hack's (vanilla FireRed) layout to the expansion's bit-packed one."""
     pid, otid = struct.unpack_from("<II", src, 0)
     flags = src[0x13]
@@ -187,10 +207,15 @@ def convert_box_mon(src: bytes, m: dict) -> bytes:
     pps = list(a[8:12])
     moves = [m["moves"].get(str(x), x) if x else 0 for x in moves]
     pokerus, met_loc, origins, ivword, ribbons = struct.unpack_from("<BBHII", mi, 0)
+    met_loc = m.get("sections", {}).get(str(met_loc), met_loc)
+    if (most := m.get("port_pp")):
+        pps = [min(p, (n := most.get(str(x), 64)) + n * (ppb >> 2 * k & 3) // 5) for k, (p, x) in enumerate(zip(pps, moves))]
     met_level, met_game = origins & 0x7F, origins >> 7 & 0xF
     ball = BALLS.get(origins >> 11 & 0xF, 1)
     ot_gender = origins >> 15 & 1
     ability = ivword >> 31 & 1
+    if own:
+        ball, ability = own.get("ball", ball), own.get("ability", ability)
     ivs = ivword & 0x3FFFFFFF
     is_egg = ivword >> 30 & 1
     fateful = ribbons >> 31 & 1
@@ -199,9 +224,6 @@ def convert_box_mon(src: bytes, m: dict) -> bytes:
     a2 = struct.pack("<HHHHBBBB", moves[0] & 0x7FF, moves[1] & 0x7FF, moves[2] & 0x7FF, moves[3] & 0x7FF,
                      pps[0] & 0x7F, pps[1] & 0x7F, pps[2] & 0x7F, pps[3] & 0x7F)
     # (moves 1/2 carry an evolution tracker in their top 5 bits; the pp bytes' top bit is a hyper training flag)
-    m2 = struct.pack("<BBHI I", pokerus, met_loc, (met_level & 0x7F) | (met_game & 0xF) << 7 | ot_gender << 15,
-                     ivs | is_egg << 30,
-                     (ribbons & 0x07FFFFFF) | (ability << 29) | fateful << 31) if False else b""
     m2 = struct.pack("<BBHII", pokerus, met_loc, (met_level & 0x7F) | (met_game & 0xF) << 7 | ot_gender << 15,
                      ivs | is_egg << 30, (ribbons & 0x07FFFFFF) | (ability << 29) | (fateful << 31))
     new = {"G": g2, "A": a2, "E": e, "M": m2}
@@ -218,8 +240,43 @@ def convert_box_mon(src: bytes, m: dict) -> bytes:
     return bytes(head) + enc
 
 
+# the Complete FireRed Upgrade's numbers for Balls (one byte of their own), as the expansion's
+CFRU_BALLS = [4, 3, 2, 1, 23, 7, 9, 8, 13, 11, 14, 5, 10, 6, 12, 27, 25, 20, 15, 16, 21, 19, 18, 17, 24, 26, 22]
+
+
+def unpack_mon(src: bytes, pp: dict) -> bytes:
+    """A 58 byte Pokemon of the big PC as the 80 byte one it stands for (its data neither shuffled nor encrypted). PP is not in it: full."""
+    if not any(src):
+        return bytes(80)
+    bits = int.from_bytes(src[0x27:0x2C], "little")
+    moves = [bits >> 10 * k & 0x3FF for k in range(4)]
+    full = [min(127, (n := pp.get(str(x), 5)) + n * (src[0x24] >> 2 * k & 3) // 5) if x else 0 for k, x in enumerate(moves)]
+    return src[:0x1C] + bytes(4) + src[0x1C:0x27] + b"\0" + struct.pack("<4H4B", *moves, *full) + src[0x2C:0x32] + bytes(6) + src[0x32:0x3A] + bytes(4)
+
+
+def seal(src: bytes) -> bytes:
+    """A Pokemon with open data, shuffled and encrypted as FireRed has it, so that one routine converts both. The Ball's own byte and the
+    hidden ability, which FireRed's form has no room for, come back beside it."""
+    pid, otid = struct.unpack_from("<II", src, 0)
+    parts = dict(zip("GAEM", (src[32 + 12 * i:44 + 12 * i] for i in range(4))))
+    dec = b"".join(parts[c] for c in ORDERS[pid % 24])
+    enc = struct.pack("<12I", *[w ^ pid ^ otid for w in struct.unpack("<12I", dec)])
+    return src[:0x1C] + struct.pack("<HH", sum(struct.unpack("<24H", dec)) & 0xFFFF, 0) + enc
+
+
+def convert_open_mon(src: bytes, m: dict, cfru: bool) -> bytes:
+    if not src[0x13] & 2 or not 0 < struct.unpack_from("<H", src, 0x20)[0] < 4000:
+        return bytes(80)
+    pid = struct.unpack_from("<I", src, 0)[0]
+    own = {}
+    if cfru:
+        own = {"ball": CFRU_BALLS[src[0x2A]] if src[0x2A] < len(CFRU_BALLS) else 1, "ability": 2 if src[0x4B] >> 7 else pid & 1}
+    return convert_box_mon(seal(src[:80]), m, own)
+
+
 def convert_party_mon(src: bytes, m: dict) -> bytes:
-    box = convert_box_mon(src[:80], m)
+    shape = m["hack"].get("shape") or {}
+    box = convert_open_mon(src[:80], m, bool(shape.get("boxes"))) if shape.get("plain") else convert_box_mon(src[:80], m)
     return box + src[80:100]
 
 
@@ -345,7 +402,19 @@ def _remap_ids(sb1: bytearray, ls: dict, ld: dict, m: dict, report: dict):
 def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     ls, ld = m["layout"]["src"], m["layout"]["dst"]
     tail = m["hack"].get("bag_tail")
-    sb2s, sb1s, pcs, more_items = load_blocks(raw, ls, tail) if tail else (*load_blocks(raw, ls), b"")
+    shape, mem = m["hack"].get("shape"), None
+    if shape and not tail:
+        mem, own_form = memory(raw, shape)
+        cut = lambda st, a: bytes(mem[a - RAM:a - RAM + ls[st]["size"]])
+        sb2s, sb1s, pcs, more_items = cut("SaveBlock2", FIRERED[0][0]), cut("SaveBlock1", FIRERED[1][0]), cut("PokemonStorage", FIRERED[5][0]), b""
+        if not own_form:
+            shape = None
+    else:
+        shape = None
+        sb2s, sb1s, pcs, more_items = load_blocks(raw, ls, tail) if tail else (*load_blocks(raw, ls), b"")
+    if not shape:
+        m = m | {"hack": m["hack"] | {"shape": None}}
+    at = lambda a, n: int.from_bytes(mem[a - RAM:a - RAM + n], "little")
     report: dict = {"dropped": {}}
     sb2 = bytearray(ld["SaveBlock2"]["size"])
     sb1 = bytearray(ld["SaveBlock1"]["size"])
@@ -366,7 +435,12 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     sb2[pkd:pkd + 16] = sb2s[pks:pks + 16]          # order, mode, national magic, unown / spinda personality
     owned, seen = sb2s[pks + 0x10:pks + 0x44], sb2s[pks + 0x44:pks + 0x78]
     dseen, dcaught = _field(ld, "SaveBlock1", "dexSeen"), _field(ld, "SaveBlock1", "dexCaught")
-    if dseen and dcaught:
+    if shape and dseen and dcaught and "seen" in shape and "caught" in shape:      # some keep them for a thousand Pokemon, elsewhere
+        gap = abs(shape["caught"] - shape["seen"])
+        for a, f in ((shape["seen"], dseen), (shape["caught"], dcaught)):
+            n = min(f[1], gap)
+            sb1[f[0]:f[0] + n] = mem[a - RAM:a - RAM + n]
+    elif dseen and dcaught:
         sb1[dseen[0]:dseen[0] + len(seen)] = seen
         sb1[dcaught[0]:dcaught[0] + len(owned)] = owned
 
@@ -405,15 +479,19 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     bag = _field(ld, "SaveBlock1", "bag")[0]
     sizes_dst = m["counts"]["dst"]
     off = bag
-    for sname, n_dst, src_name, n_src in (("items", sizes_dst["bag_items"], "bagPocket_Items", m["counts"]["src"]["bag_items"]),
+    for pocket, (sname, n_dst, src_name, n_src) in enumerate((("items", sizes_dst["bag_items"], "bagPocket_Items", m["counts"]["src"]["bag_items"]),
                                           ("keyItems", sizes_dst["bag_key"], "bagPocket_KeyItems", m["counts"]["src"]["bag_key"]),
                                           ("pokeBalls", sizes_dst["bag_balls"], "bagPocket_PokeBalls", m["counts"]["src"]["bag_balls"]),
                                           ("TMsHMs", sizes_dst["bag_tm"], "bagPocket_TMHM", m["counts"]["src"]["bag_tm"]),
-                                          ("berries", sizes_dst["bag_berries"], "bagPocket_Berries", m["counts"]["src"]["bag_berries"])):
+                                          ("berries", sizes_dst["bag_berries"], "bagPocket_Berries", m["counts"]["src"]["bag_berries"]))):
         so = _field(ls, "SaveBlock1", src_name)[0]
-        out, k = [], 0
+        out = []
         extra = more_items if sname == "items" else b""
-        for it, q in _slots(sb1s[so:so + n_src * 4] + extra, n_src + len(extra) // 4):
+        held = _slots(sb1s[so:so + n_src * 4] + extra, n_src + len(extra) // 4)
+        if shape and "bag" in shape:                      # wherever the hack's bag is, and however long
+            a, n = shape["bag"][pocket]
+            held = [(it, q ^ (key & 0xFFFF) if shape.get("bag_plain") else q) for it, q in _slots(mem[a - RAM:a - RAM + 4 * n], n)]
+        for it, q in held:
             if it:
                 nit = m["items"].get(str(it), it)
                 if nit:
@@ -424,6 +502,11 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
             struct.pack_into("<HH", sb1, off + i * 4, it, q)
         off += n_dst * 4
     report["items_lost"] = lost
+    if shape and "coins" in shape and (f := _field(ld, "SaveBlock1", "coins")):
+        struct.pack_into("<H", sb1, f[0], min(at(shape["coins"], 4), 9999) ^ (key & 0xFFFF))
+    if shape and "dexnav" in shape and (f := _field(ld, "PokemonStorage", "dexNavSearchLevels")):
+        n = min(f[1], 999)
+        pc[f[0]:f[0] + n] = mem[shape["dexnav"] - RAM:shape["dexnav"] - RAM + n]
 
     # gameStats keep their meaning but not their length
     gs, gd = _field(ls, "SaveBlock1", "gameStats"), _field(ld, "SaveBlock1", "gameStats")
@@ -478,7 +561,7 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
             report["dropped"]["SaveBlock1"].remove(n)
 
     # --- flags and variables, including the hack's own that lived past the arrays
-    mem = bytes(sb1s) + bytes(SB1_VAR_GAP + max(0, 0)) + bytes(pcs)   # the RAM the hack's unchecked accesses saw
+    past = bytes(sb1s) + bytes(SB1_VAR_GAP) + bytes(pcs)   # the RAM the hack's unchecked accesses saw
     # (the gap is measured from the end of SaveBlock1, i.e. from the start of this concatenation's tail)
     fl_s = _field(ls, "SaveBlock1", "flags")
     vr_s = _field(ls, "SaveBlock1", "vars")
@@ -498,23 +581,21 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     hv, hf = m["hack"]["vars"], m["hack"]["flag_bytes"]
     v_off, f_off = m["hack"]["sb3_vars_offset"], m["hack"]["sb3_flags_offset"]
     for i, vid in enumerate(hv):
+        if shape:
+            if (a := shape["vars"].get(str(vid))):
+                struct.pack_into("<H", sb3, v_off + 2 * i, at(a, 2))
+            continue
         a = vr_s[0] + 2 * (vid - 0x4000)
-        if a + 2 <= len(mem):
-            struct.pack_into("<H", sb3, v_off + 2 * i, struct.unpack_from("<H", mem, a)[0])
-    ef = m["hack"].get("extra_flags")
-    extra = read_extra_sectors(raw, ef) if ef else None
+        if a + 2 <= len(past):
+            struct.pack_into("<H", sb3, v_off + 2 * i, struct.unpack_from("<H", past, a)[0])
     for i, fb in enumerate(hf):
-        if ef:     # this hack keeps flags 0x900.. in RAM that it saves in sectors 30 and 31
-            if fb >= ef["first"] >> 3 and extra is not None:
-                k = fb - (ef["first"] >> 3) - ef["saved_from"]
-                sb3[f_off + i] = extra[k] if 0 <= k < len(extra) else 0
-            elif fb < ef["first"] >> 3:
-                sb3[f_off + i] = sb1s[fl_s[0] + fb]
+        if shape:
+            if (a := shape["flags"].get(str(fb))):
+                sb3[f_off + i] = at(a, 1)
             continue
         a = fl_s[0] + fb
-        if a < len(mem):
-            sb3[f_off + i] = mem[a]
-    report["extra_flag_sectors"] = bool(extra)
+        if a < len(past):
+            sb3[f_off + i] = past[a]
     report["hack_vars"], report["hack_flag_bytes"] = len(hv), len(hf)
 
     modes = m["hack"].get("modes")
@@ -530,11 +611,21 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     # --- PC boxes
     bs, bd = _field(ls, "PokemonStorage", "boxes")[0], _field(ld, "PokemonStorage", "boxes")[0]
     pc[0:4] = pcs[0:4]
-    for i in range(14 * 30):
-        pc[bd + i * 80:bd + i * 80 + 80] = convert_box_mon(pcs[bs + i * 80:bs + i * 80 + 80], m)
-    # the hack's variables that sat in boxes were moved to SaveBlock3 above; those slots are not Pokemon
-    for lo, hi in m["hack"].get("box_ranges_src", []):
-        pass
+    if shape and "boxes" in shape:                          # up to 25 boxes: those past the port's own go to the free places
+        old = [unpack_mon(bytes(mem[a - RAM + 58 * k:a - RAM + 58 * k + 58]), m.get("move_pp", {})) for a in shape["boxes"] for k in range(30)]
+        mons = [convert_open_mon(x, m, True) for x in old]
+    elif shape and shape.get("plain"):
+        mons = [convert_open_mon(pcs[bs + i * 80:bs + i * 80 + 80], m, False) for i in range(14 * 30)]
+    else:
+        mons = [convert_box_mon(pcs[bs + i * 80:bs + i * 80 + 80], m) for i in range(14 * 30)]
+    here, over = mons[:14 * 30], [x for x in mons[14 * 30:] if any(x)]
+    for i, x in enumerate(here):
+        if over and not any(x):
+            here[i] = over.pop(0)
+    report["mons_moved"], report["mons_lost"] = sum(any(x) for x in mons[14 * 30:]) - len(over), len(over)
+    pc[bd:bd + 80 * len(here)] = b"".join(here)
+    if pc[0] >= 14:
+        pc[0] = 0
     for n in ("questLog",):   # skipped by the generic copy because the layouts rarely agree; say so when the port has nowhere to put it
         if n in ls["SaveBlock1"]["fields"] and n not in ld["SaveBlock1"]["fields"]:
             report["dropped"]["SaveBlock1"].append(n)
@@ -563,6 +654,10 @@ def main(argv: list[str]) -> int:
         print("  warning: the map the save was made on is not in the port; the player will start at the game's default place")
     print(f"  hack variables carried: {rep['hack_vars']}, flag bytes: {rep['hack_flag_bytes']}, bag items that did not fit: {rep['items_lost']}")
     print(f"  Hall of Fame carried: {rep['hall_of_fame']}, other ids renumbered: {rep['ids_renumbered_elsewhere']}")
+    if rep.get("mons_moved"):
+        print(f"  {rep['mons_moved']} Pokemon from boxes past the 14th were put in free places of the others")
+    if rep.get("mons_lost"):
+        print(f"  WARNING: {rep['mons_lost']} Pokemon found no place (14 boxes in the port). Keep the old save, or free some room in the old game first.")
     if rep.get("modes"):
         print(f"  battle mode carried: {rep['modes']}")
     names = [n for v in rep["dropped"].values() for n in v]
