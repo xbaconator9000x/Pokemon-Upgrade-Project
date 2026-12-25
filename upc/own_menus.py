@@ -212,7 +212,7 @@ def main_menu(o: Original, tree: Path, dry_run: bool = False) -> str:
             for n, (a, size) in panels["art"].items():
                 (tree / folder / n).write_bytes(o.hack[a:a + (size or lz77_length(o.hack, a))])
     else:
-        src = _fill(own.layout(o, own.convert(o.source("src/main_menu.c"))), o, tree, "main_menu", "upc_own_main_menu_text.h", dry_run)
+        src = _fill(own.options(o, own.layout(o, own.convert(o.source("src/main_menu.c")))), o, tree, "main_menu", "upc_own_main_menu_text.h", dry_run)
     if not dry_run:
         (tree / "src/upc_own_main_menu.c").write_text(src)
         (tree / "include/upc_own_main_menu.h").write_text(own.HEADER)

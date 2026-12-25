@@ -215,3 +215,11 @@ def test_team_message_frame(tmp_path):
     t = _tree(tmp_path, "src/party_menu.c")
     assert own_bag_menu.team_message(None, t) and own_bag_menu.team_message(None, t) is None
     assert (t / "src/party_menu.c").read_text().count("LoadStdWindowGfx(0, 0x58, BG_PLTT_ID(15))") == 2
+
+
+@real
+def test_menu_with_nothing_saved():
+    src = own_main_menu.convert(_o("fr10").source("src/main_menu.c"))
+    assert own_main_menu.options(_o("jj_official_v12"), src) == src
+    out = own_main_menu.options(_o("jj_qol_v12_patcher"), src)
+    assert 'sText_Options[] = _("OPTIONS")' in out and out.count("PrintOptions(MAIN_MENU_WINDOW_") == 2 and "CB2_InitOptionMenu" in out
