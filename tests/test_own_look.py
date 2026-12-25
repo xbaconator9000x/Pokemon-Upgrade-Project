@@ -214,3 +214,14 @@ def test_space_inside_a_name_is_as_wide_as_a_space(tmp_path):
     widths = re.search(r"gFontNormalLatinGlyphWidths\[\] = \{([^}]*)\}", (tmp_path / "src/fonts.c").read_text())[1]
     widths = [int(v) for v in re.findall(r"\d+", widths)]
     assert widths[own_menus.NBSP] == widths[0] > 0
+
+
+def test_a_named_description_ends_on_its_line():
+    body = "        .a = 1,\n        .description = gEeveePokedexText,\n        .frontPic = gMonFrontPic_Eevee,\n        .frontPicSize = MON_COORDS_SIZE(40, 48),\n"
+    a, b = export_text._whole_field(body, "description")
+    assert body[a:b] == ".description = gEeveePokedexText,\n"
+    body = '        .description = COMPOUND_STRING(\n#if X\n            "a"),\n#else\n            "b"),\n#endif\n        .z = 1,\n'
+    a, b = export_text._whole_field(body, "description")
+    assert body[b:] == "        .z = 1,\n"
+    body = '        .description = COMPOUND_STRING(\n            "a "BINDING" (b)"),\n        .z = F(1),\n'
+    assert body[export_text._whole_field(body, "description")[1]:] == "        .z = F(1),\n"

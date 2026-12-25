@@ -68,7 +68,7 @@ def _whole_field(body: str, field: str) -> tuple[int, int] | None:
     m = re.search(r"\." + field + r"\s*=", body)
     if not m:
         return None
-    depth, closed, at = 0, False, m.start()
+    depth, closed, at, open_ = 0, False, m.start(), 0
     for line in body[m.start():].splitlines(keepends=True):
         s = line.strip()
         at += len(line)
@@ -77,7 +77,9 @@ def _whole_field(body: str, field: str) -> tuple[int, int] | None:
         elif s.startswith("#endif"):
             depth -= 1
         elif not s.startswith("#"):
-            closed = closed or re.sub(LIT, "", s).split("//")[0].rstrip().endswith((")", "),"))
+            code = re.sub(LIT, "", s).split("//")[0].rstrip()
+            open_ += code.count("(") - code.count(")")
+            closed = open_ <= 0 and code.endswith((",", ")"))          # a text of its own (`= gEeveePokedexText,`) ends on its line too
         if depth < 0:
             return None
         if closed and depth == 0:
