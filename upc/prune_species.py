@@ -38,6 +38,31 @@ def families(tree: Path) -> dict[str, set[str]]:
     return out
 
 
+KINDS = {  # flag for a kind of form -> the option that keeps it
+    "P_GEN_9_MEGA_EVOLUTIONS": "mega", "P_MEGA_EVOLUTIONS": "mega", "P_PRIMAL_REVERSIONS": "mega", "P_ULTRA_BURST_FORMS": "mega", "P_GIGANTAMAX_FORMS": "gmax",
+    "P_TERA_FORMS": "tera", "P_ALOLAN_FORMS": "regional", "P_GALARIAN_FORMS": "regional", "P_HISUIAN_FORMS": "regional", "P_PALDEAN_FORMS": "regional",
+    "P_COSPLAY_PIKACHU_FORMS": "", "P_CAP_PIKACHU_FORMS": ""}
+
+
+def kinds(tree: Path) -> dict[str, set[str]]:
+    """Flag for a kind of form -> the species its blocks declare, inside families that are on or off."""
+    out: dict[str, set[str]] = {}
+    d = Path(tree) / "src/data/pokemon/species_info"
+    for f in sorted(d.glob("gen_*_families.h")) if d.exists() else []:
+        text = f.read_text(errors="ignore")
+        for m in re.finditer(r"^#if (P_\w+)\s*$", text, re.M):
+            if m[1] not in KINDS:
+                continue
+            depth, end = 1, len(text)
+            for e in re.finditer(r"^\s*#\s*(if|endif)", text[m.end():], re.M):
+                depth += 1 if e[1] == "if" else -1
+                if not depth:
+                    end = m.end() + e.start()
+                    break
+            out.setdefault(m[1], set()).update(re.findall(r"^    \[(SPECIES_\w+)\]\s*=", text[m.end():end], re.M))
+    return out
+
+
 def in_use(rom: Rom, tree: Path) -> set[str]:
     """The constants of the hack's species, by name and by what the exporter made of each id. SPECIES_PUMPKABOO is another
     name of SPECIES_PUMPKABOO_AVERAGE, which is the one the family's block has."""
@@ -115,5 +140,10 @@ def apply(rom: Rom, tree: Path, dry_run: bool = False, include_gens=(), include_
         return rep
     for f in off:
         text = re.sub(rf"^(#define\s+{f}\s+)\S+", r"\1FALSE", text, flags=re.M)
+    # the same for kinds of form (the newest Mega Evolutions alone are 3 MB of cries and pictures)
+    unused = sorted(k for k, members in kinds(tree).items() if members and not members & (used | want) and KINDS[k] not in set(include_forms) and not gens)
+    for k in unused:
+        text = re.sub(rf"^(#define\s+{k}\s+)\S+", r"\1FALSE", text, flags=re.M)
+    rep["kinds_disabled"] = unused
     cfg.write_text(text)
     return rep

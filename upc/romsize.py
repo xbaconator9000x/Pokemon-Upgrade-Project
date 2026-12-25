@@ -28,6 +28,8 @@ def _asm_bytes(text: str) -> int:
             n += s.count(",") + 1
         elif s.startswith(".4byte"):
             n += 4 * (s.count(",") + 1)
+        elif s.startswith(".2byte"):
+            n += 2 * (s.count(",") + 1)
         elif s.startswith(".string"):
             n += max(0, len(s) - 10)
         elif not s.startswith("."):
@@ -54,7 +56,7 @@ def content_bytes(tree: Path) -> int:
                 n += p.stat().st_size
             elif p.suffix == ".png":
                 n += _png_bytes(p)
-    for pattern in ("data/maps/*/scripts.inc", "data/maps/*/text.inc", "data/scripts/*.inc", "data/upc_*.s"):
+    for pattern in ("data/maps/*/scripts.inc", "data/maps/*/text.inc", "data/scripts/*.inc", "data/upc_*.s", "asm/upc_relinked.s"):
         for p in tree.glob(pattern):
             n += _asm_bytes(p.read_text(errors="ignore"))
     for p in tree.glob("data/maps/*/map.json"):

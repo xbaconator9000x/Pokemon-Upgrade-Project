@@ -898,8 +898,8 @@ u32 {N}(void)
     ZeroEnemyPartyMons();
     if (place <= 92)
     {
-        species = T1_READ_16({D:9FB5B10} + 2 * place);
-        moves = ((const u16 *const *){D:9FB599C})[place];
+        species = T1_READ_16({D:9FB5B10:186} + 2 * place);
+        moves = ((const u16 *const *){D:9FB599C:p372})[place];
     }
     else
     {
@@ -971,7 +971,7 @@ _add(0x89C50B8, "646ac74a0f6b", """
 u32 {N}(bool32 wild, u32 unused, u16 kind)
 {
     static const struct { const u8 *list; u16 count; u8 level; } sKinds[] =
-        {{{D:8A5B844}, 2016, 50}, {{D:8A59950}, 283, 50}, {{D:8A53750}, 673, 5}, {{D:8A580EC}, 223, 50}};
+        {{{D:8A5B844:56448}, 2016, 50}, {{D:8A59950:7924}, 283, 50}, {{D:8A53750:18844}, 673, 5}, {{D:8A580EC:6244}, 223, 50}};
     static const u8 sIvs[] = {MON_DATA_HP_IV, MON_DATA_ATK_IV, MON_DATA_DEF_IV, MON_DATA_SPEED_IV, MON_DATA_SPATK_IV, MON_DATA_SPDEF_IV};
     static const u8 sEvs[] = {MON_DATA_HP_EV, MON_DATA_ATK_EV, MON_DATA_DEF_EV, MON_DATA_SPEED_EV, MON_DATA_SPATK_EV, MON_DATA_SPDEF_EV};
     struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][0];
@@ -1031,7 +1031,7 @@ u32 {N}(u32 picture)
     s32 x = gSaveBlock1Ptr->pos.x, y = gSaveBlock1Ptr->pos.y;
     u32 row;
 
-    switch (GetPlayerFacingDirection())
+    switch ((u32)GetPlayerFacingDirection())
     {
     case DIR_NORTH:
         y -= 2;
@@ -1045,13 +1045,13 @@ u32 {N}(u32 picture)
         x++;
         break;
     }
-    row = ((u32 (*)(s32, s32)){C:9EC655A})(x, y);
+    row = {C:9EC655A}(x, y);
     gSpecialVar_0x8000 = x;
     gSpecialVar_0x8001 = y;
     gSpecialVar_0x8002 = pictures[5 * picture + row];
     gSpecialVar_0x8003 = row == 0;
     y++;
-    row = ((u32 (*)(s32, s32)){C:9EC655A})(x, y);
+    row = {C:9EC655A}(x, y);
     gSpecialVar_0x8004 = x;
     gSpecialVar_0x8005 = y;
     gSpecialVar_0x8006 = pictures[5 * picture + row];
@@ -1223,7 +1223,7 @@ u32 {N}(u8 taskId)
 
     if (gPaletteFade.active)
         return 0;
-    ((void (*)(u32)){C:88050C4})((*screen)[4]);
+    {C:88050C4}((*screen)[4]);
     FreeAllWindowBuffers();
     DestroyTask(taskId);
     SetMainCallback2(CB2_ReturnToField);
@@ -1310,9 +1310,9 @@ static void {N}_Mon(struct Pokemon *mon, const u8 *from)
     MonRestorePP(mon);
 }
 """
-for _a, _s, _team in ((0x9079288, "b0e45d01db54", "((const u8 *const *)({D:9124D00} + 60 * (VarGet(0x5127) & 0xFF) + 156))[0]"),
-                      (0x9079300, "eb8ae536ee71", "((const u8 *const *)({D:9124D00} + 60 * (VarGet(0x5127) & 0xFF) + 36))[0]"),
-                      (0x90790C8, "ffa3e1099033", "VarGet(0x512B) == 7 ? {D:912C908} : VarGet(0x512B) == 6 ? {D:912C860} : NULL")):
+for _a, _s, _team in ((0x9079288, "b0e45d01db54", "((const u8 *const *)({D:9124D00:p480} + 60 * (VarGet(0x5127) & 0xFF) + 156))[0]"),
+                      (0x9079300, "eb8ae536ee71", "((const u8 *const *)({D:9124D00:p480} + 60 * (VarGet(0x5127) & 0xFF) + 36))[0]"),
+                      (0x90790C8, "ffa3e1099033", "VarGet(0x512B) == 7 ? {D:912C908:168} : VarGet(0x512B) == 6 ? {D:912C860:168} : NULL")):
     _add(_a, _s, "// a team lent for the battles to come" + _TEAM + """
 u32 {N}(void)
 {

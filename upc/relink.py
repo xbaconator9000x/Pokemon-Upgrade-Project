@@ -1486,7 +1486,10 @@ class Linker:
                 self.refused[addr] = f"its routine {a} is not carried: {self.refused.get(int(a, 16) | 1)}"
                 return None
             body = body.replace(f"{{C:{a}}}", got)
-            self.externs.add(f"u32 {got}(void);")
+            self.externs.add(f"u32 {got}();")
+        for a, ptrs, n in re.findall(r"\{D:([0-9A-F]+):(p?)(\d+)\}", body):       # with its length, where other tables point into it; p: it holds pointers
+            (self.reach if ptrs else self.known)[int(a, 16) - ROM] = int(n)
+        body = re.sub(r"(\{D:[0-9A-F]+):p?\d+\}", r"\1}", body)
         for a in re.findall(r"\{D:([0-9A-F]+)\}", body):
             o, need = int(a, 16) - ROM, []
             if o not in self.objects:
