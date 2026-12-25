@@ -77,7 +77,13 @@ def switched_off_species(tree: Path) -> int:
     if not cfg.exists():
         return 0
     off = set(re.findall(r"^#define\s+(P_FAMILY_\w+)\s+FALSE\b", cfg.read_text(), re.M))
-    return sum(len(m) for f, m in prune_species.families(Path(tree)).items() if f in off)
+    fam = prune_species.families(Path(tree))
+    gone = {x for f, m in fam.items() if f in off for x in m}
+    # kinds of form switched off inside families that stay: mostly new Mega Evolutions, whose cries are long (about 20 KB each)
+    text = cfg.read_text()
+    no = {k for k in prune_species.KINDS if re.search(rf"^#define\s+{k}\s+FALSE\b", text, re.M)}
+    kinds = {x for k, m in prune_species.kinds(Path(tree)).items() if k in no for x in m} - gone
+    return len(gone) + 2 * len(kinds)
 
 
 def estimate(tree: Path) -> int:
