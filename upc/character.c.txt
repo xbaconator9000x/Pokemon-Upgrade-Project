@@ -22,6 +22,9 @@
 #define TAG_PICTURE 0x5D20
 
 @@COLOURS@@
+// every palette the player's own sprites have here
+static const u16 sTags[] = { @@TAGS@@ };
+
 static EWRAM_DATA u16 sDressed[16] = {0};
 static EWRAM_DATA u8 sPictures[2] = {0};
 
@@ -46,9 +49,14 @@ static const u16 *Dress(const u16 *pal)
 // the caller copies the colours at once, so one buffer does for all
 const u16 *UpcPlayerPalette(u32 tag, const u16 *pal)
 {
-    if (!IS_FRLG || (tag != OBJ_EVENT_PAL_TAG_PLAYER_RED && tag != OBJ_EVENT_PAL_TAG_PLAYER_GREEN))
-        return pal;
-    return Dress(pal);
+    u32 i;
+
+    for (i = 0; IS_FRLG && i < ARRAY_COUNT(sTags); i++)
+    {
+        if (sTags[i] == tag)
+            return Dress(pal);
+    }
+    return pal;
 }
 
 const u16 *UpcTrainerPalette(u32 trainerPic, const u16 *pal)
@@ -140,7 +148,6 @@ void UpcCharacterPictures(void)
 
 static void Repaint(void)
 {
-    static const u16 tags[] = {OBJ_EVENT_PAL_TAG_PLAYER_RED, OBJ_EVENT_PAL_TAG_PLAYER_GREEN};
     u32 i, slot;
 
     for (i = 0; i < ARRAY_COUNT(sPictures); i++)
@@ -149,11 +156,11 @@ static void Repaint(void)
         if (slot < 16)
             LoadPalette(GetTrainerFrontPicPalette(i == 0 ? TRAINER_PIC_RED : TRAINER_PIC_LEAF), OBJ_PLTT_ID(slot), PLTT_SIZE_4BPP);
     }
-    for (i = 0; i < ARRAY_COUNT(tags); i++)
+    for (i = 0; i < ARRAY_COUNT(sTags); i++)
     {
-        slot = IndexOfSpritePaletteTag(tags[i]);
+        slot = IndexOfSpritePaletteTag(sTags[i]);
         if (slot < 16)
-            PatchObjectPalette(tags[i], slot);
+            PatchObjectPalette(sTags[i], slot);
     }
 }
 

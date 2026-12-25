@@ -55,6 +55,16 @@ def colours(g: dict) -> str:
     return "\n".join(rows)
 
 
+def tags(o, tree: Path) -> list[str]:
+    """The port's palettes for the sprites that wear the player's in the hack (tag 0x1100): the stock two and those made for changed or new sprites."""
+    from .firered_gfx import paged_object_graphics, read_object_graphics
+    from .rom import Rom
+    rom = Rom(o.hack)
+    known = set(re.findall(r"#define (OBJ_EVENT_PAL_TAG_UPC_\d+)\b", (Path(tree) / "include/constants/event_objects.h").read_text()))
+    made = [f"OBJ_EVENT_PAL_TAG_UPC_{i}" for i, g in sorted(read_object_graphics(rom, 256, paged_object_graphics(rom)).items()) if g.get("tag") == 0x1100]
+    return ["OBJ_EVENT_PAL_TAG_PLAYER_RED", "OBJ_EVENT_PAL_TAG_PLAYER_GREEN"] + [x for x in made if x in known]
+
+
 def _swap(t: str, old: str, new: str, count: int = 1) -> str:
     if old not in t:
         raise ValueError(f"not found: {old[:60]}")
@@ -95,7 +105,7 @@ def apply(o, tree: Path, dry_run: bool = False) -> str | None:
         t = _swap(t, f"static inline const u16 *GetTrainer{side}PicPalette(enum TrainerPicID trainerPic)\n{{\n    return gTrainerPicInfo[Sanitize{side}TrainerPic(trainerPic)].{side.lower()}Pic->paletteData;",
                   f"static inline const u16 *GetTrainer{side}PicPalette(enum TrainerPicID trainerPic)\n{{\n    return UpcTrainerPalette(trainerPic, gTrainerPicInfo[Sanitize{side}TrainerPic(trainerPic)].{side.lower()}Pic->paletteData);")
     out[d] = _swap(t, "static inline const u16 *GetTrainerFrontPicPalette(", "const u16 *UpcTrainerPalette(u32 trainerPic, const u16 *pal);     // the player's in the colours chosen at the start\n\nstatic inline const u16 *GetTrainerFrontPicPalette(")
-    out[tree / "src/upc_character.c"] = (Path(__file__).parent / "character.c.txt").read_text().replace("@@COLOURS@@", colours(g))
+    out[tree / "src/upc_character.c"] = (Path(__file__).parent / "character.c.txt").read_text().replace("@@COLOURS@@", colours(g)).replace("@@TAGS@@", ", ".join(tags(o, tree)))
     if not dry_run:
         for f, t in out.items():
             f.write_text(t, errors="surrogateescape")
