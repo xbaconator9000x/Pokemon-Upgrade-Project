@@ -926,18 +926,31 @@ void UpcGetObjectXY(void)
 """,
     "UpcGlassCommon": """
 static EWRAM_DATA u16 sUpcGlassPal[16] = {0};
-""",
-    "UpcGlassTextOn": """
-// white text on a dark see-through box
-void UpcGlassTextOn(void)
+static EWRAM_DATA bool8 sUpcGlass = FALSE;
+
+// opening a message loads the box's colours anew, so this runs after each load too
+void UpcGlassApply(void)
 {
     u32 i, base = BG_PLTT_ID(15);
 
+    if (!sUpcGlass)
+        return;
     CpuCopy16(&gPlttBufferUnfaded[base], sUpcGlassPal, sizeof(sUpcGlassPal));
     for (i = 1; i < 16; i++)
     {
         if (i <= 3 || i >= 10)
             gPlttBufferUnfaded[base + i] = gPlttBufferFaded[base + i] = i == 2 ? RGB_WHITE : RGB_BLACK;
+    }
+}
+""",
+    "UpcGlassTextOn": """
+// white text on a dark see-through box
+void UpcGlassTextOn(void)
+{
+    if (!sUpcGlass)
+    {
+        sUpcGlass = TRUE;
+        UpcGlassApply();
     }
     SetGpuReg(REG_OFFSET_WININ, 0x1F3F);
     SetGpuReg(REG_OFFSET_BLDCNT, 0x3F41);
@@ -947,8 +960,12 @@ void UpcGlassTextOn(void)
     "UpcGlassTextOff": """
 void UpcGlassTextOff(void)
 {
-    CpuCopy16(sUpcGlassPal, &gPlttBufferUnfaded[BG_PLTT_ID(15)], sizeof(sUpcGlassPal));
-    CpuCopy16(sUpcGlassPal, &gPlttBufferFaded[BG_PLTT_ID(15)], sizeof(sUpcGlassPal));
+    if (sUpcGlass)
+    {
+        sUpcGlass = FALSE;
+        CpuCopy16(sUpcGlassPal, &gPlttBufferUnfaded[BG_PLTT_ID(15)], sizeof(sUpcGlassPal));
+        CpuCopy16(sUpcGlassPal, &gPlttBufferFaded[BG_PLTT_ID(15)], sizeof(sUpcGlassPal));
+    }
     SetGpuReg(REG_OFFSET_WININ, 0x1F1F);
     SetGpuReg(REG_OFFSET_BLDCNT, 0x1E40);
     SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 0));
@@ -1085,6 +1102,22 @@ def hook_shiny(tree: Path) -> bool:
     if "UpcShinyNow" in t or not m or a not in t[m.start():]:
         return "UpcShinyNow" in t
     p.write_text(t[:m.start()] + "void UpcShinyNow(struct BoxPokemon *mon);\n" + t[m.start():].replace(a, a + "    UpcShinyNow(boxMon);\n", 1))
+    return True
+
+
+def hook_glass(tree: Path) -> bool:
+    """The see-through message box stays dark when a message loads its colours."""
+    h, w = Path(tree) / "src/upc_script_helpers.c", Path(tree) / "src/field_message_box.c"
+    if not h.exists() or not w.exists() or "void UpcGlassApply(" not in h.read_text():
+        return False
+    t = w.read_text()
+    if "UpcGlassApply" in t:
+        return True
+    u = t.replace("            LoadMessageBoxAndBorderGfx();\n        task->tState++;", "            LoadMessageBoxAndBorderGfx();\n        UpcGlassApply();\n        task->tState++;", 1)
+    m = re.search(r"^(?:static )?\w[^;\n]*\([^;\n]*\)\n\{", u, re.M)
+    if u == t or not m:
+        return False
+    w.write_text(u[:m.start()] + "void UpcGlassApply(void);\n\n" + u[m.start():])
     return True
 
 

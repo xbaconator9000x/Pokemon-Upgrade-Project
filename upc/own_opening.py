@@ -240,8 +240,8 @@ def words(o, tree: Path, dry_run: bool = False) -> list[str]:
 
 def apply(o, tree: Path, dry_run: bool = False) -> list[str]:
     """All of it, and no engine makers' picture between the splash and the film: they are named in the credits instead."""
-    from . import own_credits
-    said = art(o, tree, dry_run) + code(o, tree, dry_run) + words(o, tree, dry_run) + [x for x in (intro_mon(o, tree, dry_run), naming(o, tree, dry_run)) if x]
+    from . import own_credits, own_title
+    said = art(o, tree, dry_run) + code(o, tree, dry_run) + [x for x in (own_title.apply(o, tree, dry_run),) if x] + words(o, tree, dry_run) + [x for x in (intro_mon(o, tree, dry_run), naming(o, tree, dry_run)) if x]
     f = Path(tree) / "include/config/general.h"
     if f.exists() and own_credits.engine(tree, dry_run):
         t = f.read_text()

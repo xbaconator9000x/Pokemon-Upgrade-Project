@@ -140,14 +140,15 @@ def apply(tree: Path, found: dict, dry_run: bool = False) -> dict:
         # before CB2_NewGame. Going to CB2_NewGame directly from the menu crashes.
         body = (
             f"// {MARK}: this hack starts the game without the Oak intro\n"
+            "static void VBlankCB_UpcSkip(void)\n{\n    TransferPlttBuffer(); // the fade waits for each copy: a menu that came straight here has not started any\n}\n\n"
             "static void CB2_UpcSkipToNewGame(void)\n{\n    static const u8 sUpcRivalName[] = _(\"\");\n\n    if (!UpdatePaletteFade())\n    {\n"
             "        StringCopy_PlayerName(gSaveBlock1Ptr->rivalName, sUpcRivalName); // the hack leaves the rival unnamed; NewGameInitData copies this name, so it must at least be terminated\n"
             "        gSaveBlock2Ptr->playerGender = MALE;\n        ResetSpriteData();\n        FreeAllSpritePalettes();\n        ResetTasks();\n        SetMainCallback2(CB2_NewGame);\n    }\n}\n\n"
             "void StartNewGameSceneFrlg(void)\n{\n    FadeOutBGM(4);\n    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);\n"
-            "    SetMainCallback2(CB2_UpcSkipToNewGame);\n}"
+            "    SetVBlankCallback(VBlankCB_UpcSkip);\n    SetMainCallback2(CB2_UpcSkipToNewGame);\n}"
         )
         ok = _sub(tree / "src/oak_speech.c",
-                  r"(?://[^\n]*\n)?(?:static void CB2_UpcSkipToNewGame\(void\)\s*\{.*?\n\}\n\n)?void StartNewGameSceneFrlg\(void\)\s*\{.*?\n\}",
+                  r"(?://[^\n]*\n)?(?:static void VBlankCB_UpcSkip\(void\)\s*\{.*?\n\}\n\n)?(?:static void CB2_UpcSkipToNewGame\(void\)\s*\{.*?\n\}\n\n)?void StartNewGameSceneFrlg\(void\)\s*\{.*?\n\}",
                   lambda m: body, dry_run)
         (done if ok else failed).append("skip the Oak intro")
         if ok and found.get("rival_name"):

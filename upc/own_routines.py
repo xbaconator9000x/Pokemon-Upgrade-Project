@@ -713,8 +713,8 @@ static void {N}_Main(void)
 static void {N}_Open(void)
 {
     static const struct BgTemplate sBg = {.bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .priority = 0};
-    static const struct WindowTemplate sWindows[] = {{.bg = 0, .tilemapLeft = 1, .tilemapTop = 1, .width = 28, .height = 18, .paletteNum = 15, .baseBlock = 1}, DUMMY_WIN_TEMPLATE};
-    static const u8 sColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
+    static const struct WindowTemplate sWindows[] = {{.bg = 0, .tilemapLeft = 0, .tilemapTop = 2, .width = 30, .height = 18, .paletteNum = 15, .baseBlock = 1}, DUMMY_WIN_TEMPLATE};
+    static const u8 sColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_TRANSPARENT};
     u32 i;
 
     SetVBlankCallback(NULL);
@@ -744,7 +744,7 @@ static void {N}_Open(void)
         if (gStringVar4[i] == CHAR_PROMPT_CLEAR || gStringVar4[i] == CHAR_PROMPT_SCROLL)
             gStringVar4[i] = CHAR_NEWLINE;
     }
-    AddTextPrinterParameterized4(0, FONT_NORMAL, 0, 0, 0, 0, sColors, TEXT_SKIP_DRAW, gStringVar4);
+    AddTextPrinterParameterized4(0, FONT_NORMAL, DISPLAY_WIDTH / 2 - GetStringWidth(FONT_NORMAL, gStringVar4, 0) / 2, 4, 0, (u8)-2, sColors, TEXT_SKIP_DRAW, gStringVar4) /* in the middle, lines 14 apart, as the hack has it */;
     CopyWindowToVram(0, COPYWIN_FULL);
     CopyBgTilemapBufferToVram(0);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);

@@ -356,6 +356,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["wild_switches"] = script_code.hook_wild(tree)
     script_code.hook_cfru(tree)
     srep["shiny_counter"] = script_code.hook_shiny(tree)
+    srep["glass_text"] = script_code.hook_glass(tree)
     srep["walking_scripts"] = xw.install(tree, plan, steps)
     srep["ghost_battle_hook"] = xs.hook_ghost_battle(rom, tree)
     srep["wild_level_hook"] = xs.hook_wild_level(rom, tree)
