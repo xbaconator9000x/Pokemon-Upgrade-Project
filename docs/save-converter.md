@@ -32,11 +32,30 @@ Its saves did not load at all before (24 December 2026): the item pack saves the
 item slots behind the PC data, so the sector's checksum covers more bytes. The converter now knows the longer sector, reads all 250 item
 slots, and carries the New Game answers: Classic or Modern (the mark `0x4A31` at SaveBlock1 + 0x11FA) and Hard (bit 0 at + 0xF7E).
 
+## How a hack's own save is read (26 December 2026)
+
+A real save made in Jessie & James v1.2 did not load in the converter at all, and one from Unbound, Radical Red or Odyssey would have been taken
+apart in the wrong places: these games cut their save blocks into longer sectors (0xFF0 bytes, not 0xF80) and tuck more memory into the unused ends of
+sectors 0, 4 and 13, and into 30 and 31. Nothing about a hack is assumed any more. `upc/saveshape.py` asks the ROM when the port is made: the table of
+sectors is read, and the game's own small routines are run (`upc/thumb.py`, a little Thumb interpreter) to see where each variable, flag, bag pocket,
+the Coins and the Pokedex marks are, whether amounts in the bag are encrypted, and whether a Pokemon's data is. The converter puts the old memory back
+together and looks there. For games built on the Complete FireRed Upgrade that means:
+
+- the big bag (450 items and so on), Coins, the variables from 0x5000 and the flags from 0x900, the Pokedex of a thousand, DexNav search levels
+- the 25 boxes of packed Pokemon. The port has 14, so Pokemon of the later boxes go to free places of the others; if there are too many the converter
+  says how many found none. Hidden abilities and the newer Balls are kept. A packed Pokemon has no PP, so it comes out with full PP, as in the hack.
+
+Also put right: the Ball a Pokemon was caught in (it came out one off), the place it was met (the port numbers places differently), PP above what the
+port's version of a move has.
+
+`tools/harness/saverun.c` plays a ROM from a save and hands the save back, and `runscripts` can write one (`SAVEOUT`) or mark memory (`MARKRAM`) to see
+which sector keeps it. That is how the above was checked, with saves the games themselves wrote.
+
 ## Not carried
 
 The quest log, people's positions on the current map (they reload), the Battle Tower and link records, and mystery gift data. Save somewhere ordinary,
-not in a cutscene or battle. Other hacks' extra data (an expansion of the bag, custom structures) is only carried when it sits
-in the standard fields. Saves from an Emerald-based hack are not supported.
+not in a cutscene or battle. Not carried from the Complete FireRed Upgrade's memory: its extra roaming Pokemon.
+Saves from an Emerald-based hack are not supported.
 
 ## Emerald hacks
 

@@ -62,6 +62,40 @@ def hidden_entries(o, t: str, tree: Path) -> tuple[str, str | None]:
     return head + "static void BuildNormalStartMenu(void)\n{" + body, "entries its flags hide" if done == 3 else None
 
 
+_ENTRIES = {0x0806F411: "POKEDEX", 0x0806F44D: "POKEMON", 0x0806F481: "BAG", 0x0806F4B5: "PLAYER", 0x0806F4E9: "SAVE", 0x0806F4FD: "OPTION", 0x0806F541: "EXIT"}
+
+
+def entries(o) -> list[str] | None:
+    """The entries of the ordinary START menu as the hack's own routine lists them, when it only took some away or put them in another order."""
+    from .saveshape import POINTERS, SB1
+    from .thumb import Gave, Thumb
+    if _hook(o, 0x6ED54) is not None:
+        return None
+    t = Thumb(o.hack, POINTERS)
+    t.mem |= {SB1 + 0xEE0 + i: 0xFF for i in range(0x120)}                 # every flag set: the Pokedex and Pokemon entries too
+    try:
+        t.call(0x0806EDB1)
+    except Gave:
+        return None
+    out = [_ENTRIES.get(_word(o.hack, 0x3A7344 + 8 * t.read(0x020370F6 + i, 1) + 4)) for i in range(t.read(0x020370F5, 1))]
+    return out if out and None not in out and len(set(out)) == len(out) else None
+
+
+def arranged(o, t: str) -> tuple[str, str | None]:
+    want = entries(o)
+    if want is None or want == list(_ENTRIES.values()):
+        return t, None
+    head, rest = t.split("static void BuildNormalStartMenu(void)\n{\n", 1)
+    k = rest.index("\n}\n")
+    if rest[:k].count("AddStartMenuAction(") != 9:
+        return t, None
+    flags = {"POKEDEX": "FLAG_SYS_POKEDEX_GET", "POKEMON": "FLAG_SYS_POKEMON_GET"}
+    body = "".join((f"    if (FlagGet({flags[x]}) == TRUE)\n    " if x in flags else "") + f"    AddStartMenuAction(MENU_ACTION_{x});\n" for x in want)
+    gone = [x.capitalize() for x in _ENTRIES.values() if x not in want]
+    return head + "static void BuildNormalStartMenu(void)\n{ // UPC: the entries this game has\n" + body.rstrip("\n") + rest[k:], \
+        "its entries" + (f" (no {', '.join(gone)})" if gone else "")
+
+
 CLOCK = """
 // UPC: the hack's clock beside the menu
 static EWRAM_DATA u8 sUpcClockWindowId = 0;
@@ -457,7 +491,7 @@ def apply(o, tree: Path, dry_run: bool = False) -> str | None:
         return None
     from . import own_tools
     said = ["its words when saving"] if save_words(o, tree, dry_run) else []
-    for step in (help_texts, lambda o, t: hidden_entries(o, t, tree), clock, save_info, lambda o, t: own_tools.page(o, t, tree, dry_run)):
+    for step in (help_texts, arranged, lambda o, t: hidden_entries(o, t, tree), clock, save_info, lambda o, t: own_tools.page(o, t, tree, dry_run)):
         t, what = step(o, t)
         if what:
             said.append(what)

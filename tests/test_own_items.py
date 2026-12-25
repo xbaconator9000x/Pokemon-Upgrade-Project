@@ -40,3 +40,10 @@ def test_words_of_a_find(tmp_path):
     assert I.words(o, tmp_path)
     assert '"{PLAYER} put the {STR_VAR_2}\\nin the {STR_VAR_3}.$"' in (tmp_path / "data/text/obtain_item.inc").read_text()
     assert "ITEMS POCKET" in (tmp_path / "src/data/script_menu.h").read_text()
+
+
+@pytest.mark.skipif(not (ROM / "rocket.gba").exists(), reason="needs the ROMs")
+def test_a_menu_without_the_player():
+    from tests.test_own_opening import _o
+    from upc import own_start_menu as S
+    assert S.entries(_o("rocket")) == ["POKEDEX", "POKEMON", "BAG", "SAVE", "OPTION", "EXIT"]
