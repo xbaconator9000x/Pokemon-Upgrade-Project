@@ -829,20 +829,35 @@ static UNUSED u32 UpcSpecies(u32 id) { return To(sSpecies, ARRAY_COUNT(sSpecies)
 static UNUSED u32 UpcItem(u32 id) { return To(sItems, ARRAY_COUNT(sItems), id); }
 static UNUSED u32 UpcMove(u32 id) { return To(sMoves, ARRAY_COUNT(sMoves), id); }
 static UNUSED u32 UpcSong(u32 id) { return To(sSongs, ARRAY_COUNT(sSongs), id); }
-static UNUSED u32 UpcFrSpecies(u32 id) { return From(sSpecies, ARRAY_COUNT(sSpecies), id); }
+static EWRAM_DATA u16 sFrSpecies[64][2] = {0}; // the last answers: a look through the boxes asks for hundreds
+static UNUSED u32 UpcFrSpecies(u32 id)
+{
+    u16 *known = sFrSpecies[id % ARRAY_COUNT(sFrSpecies)];
+
+    if (known[0] != id || id == 0)
+    {
+        known[1] = From(sSpecies, ARRAY_COUNT(sSpecies), id);
+        known[0] = id;
+    }
+    return known[1];
+}
 static UNUSED u32 UpcFrItem(u32 id) { return From(sItems, ARRAY_COUNT(sItems), id); }
 static UNUSED u32 UpcFrMove(u32 id) { return From(sMoves, ARRAY_COUNT(sMoves), id); }
 
 static UNUSED u32 UpcFlag(u32 id)
 {
-    u32 i;
+    u32 low = 0, high = ARRAY_COUNT(sFlags) - 1; // sorted by the first number: some routines ask thousands of times in one go
 
-    for (i = 0; i < ARRAY_COUNT(sFlags); i++)
+    while (low < high)
     {
-        if (sFlags[i][0] == id)
-            return sFlags[i][1];
+        u32 i = (low + high) / 2;
+
+        if (sFlags[i][0] < id)
+            low = i + 1;
+        else
+            high = i;
     }
-    return id;
+    return sFlags[low][0] == id ? sFlags[low][1] : id;
 }
 
 // the position and map as FireRed numbers them, and the clock as the public clock routines keep it
@@ -1324,6 +1339,9 @@ class Linker:
         if end < 0 or end == o:
             return 0
         body = self.d[o:end]
+        # a button or a symbol is two bytes (F8 0C): neither counts for or against, as long as words are left
+        words = re.sub(rb"[\xf8\xf9][\x00-\x1f]", b"", body, flags=re.S)
+        body = words if len(words) >= 3 else body
         ok = sum(c == 0 or 0xA1 <= c <= 0xEE or c in (0xFA, 0xFB, 0xFE, 0xFD, 0xFC, 0xF0, 0x1B, 0x2D) for c in body)
         return end + 1 - o if len(body) > 1 and ok >= 0.93 * len(body) and any(0xBB <= c <= 0xEE for c in body) else 0
 
@@ -1858,7 +1876,7 @@ def _numbers(rom, tree: Path, head: str, song) -> str:
              for n in re.findall(r"#define\s+(FLAG_\w+)", (tree / "include/constants" / h).read_text())}
     alias = T.get("flag_aliases", {})
     rows = []
-    for k, n in T["flags"].items():
+    for k, n in sorted(T["flags"].items(), key=lambda x: int(x[0])):
         c = next((x for x in [n, *alias.get(k, [])] if x in flags), None)
         if c and int(k) < 0x900:
             rows.append(f"{{{int(k):#x}, {c}}}, ")
