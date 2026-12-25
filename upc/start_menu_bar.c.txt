@@ -269,6 +269,11 @@ static void Task_BarInput(u8 taskId)
 {
     if (gPaletteFade.active)
         return;
+    if (gTasks[taskId].data[0] == 0)     // the START that opened it still counts as pressed in this frame
+    {
+        gTasks[taskId].data[0] = 1;
+        return;
+    }
     if (sMinute != gLocalTime.minutes)
         PrintTime();
     RtcCalcLocalTime();

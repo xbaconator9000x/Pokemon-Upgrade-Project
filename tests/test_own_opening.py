@@ -116,3 +116,28 @@ def test_genes():
     assert own_summary.iv_letters(_o("unbound"))[2] == ([0x82C, 0x1757], 0x50DF)
     assert own_summary.ev_page(o)["words"]["TOTAL"] == "TOTAL:"
     assert own_summary.category_icons(o) and own_summary.category_icons(_o("unbound"))
+
+
+@real
+def test_layered_title(tmp_path):
+    from upc import own_title
+    g = own_title.find(_o("unbound"))
+    assert g["waits"] == [42, 75, 83] and [(s["x"], s["y"]) for s in g["sprites"]] == [(119, 74), (120, 127)] and g["blink"] == (163, 160, 4)
+    assert own_title.find(_o("fr10")) is None and own_title.find(_o("radicalred")) is None
+    t = _tree(tmp_path, "src/title_screen_frlg.c")
+    assert own_title.apply(_o("unbound"), t) and own_title.apply(_o("unbound"), t) is None
+
+
+def test_bar_does_not_close_on_the_key_that_opened_it():
+    s = (Path(own_start_menu.__file__).parent / "start_menu_bar.c.txt").read_text()
+    body = s[s.index("static void Task_BarInput(u8 taskId)\n{"):]
+    assert body.index("data[0] = 1;") < body.index("START_BUTTON")
+
+
+@real
+def test_glass_box_is_dark_after_each_load(tmp_path):
+    from upc import script_code
+    t = _tree(tmp_path, "src/field_message_box.c")
+    (t / "src/upc_script_helpers.c").write_text("void UpcGlassApply(void)\n{\n}\n")
+    assert script_code.hook_glass(t) and script_code.hook_glass(t)
+    assert (t / "src/field_message_box.c").read_text().count("UpcGlassApply") == 2
