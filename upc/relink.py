@@ -753,7 +753,7 @@ void UpcFr_MonPoke(u8 *at, u32 how, u32 value)
         UpcFr_SetMonData(mon, 26 + off - 0x38, bytes);
     else if (off == 0x44 || off == 0x45)
         UpcFr_SetMonData(mon, off == 0x44 ? 34 : 35, bytes);
-    else if (off == 0x4B && size == 1 || off == 0x48 && size == 4)       // the highest bit: the hidden Ability
+    else if ((off == 0x4B && size == 1) || (off == 0x48 && size == 4))       // the highest bit: the hidden Ability
     {
         u32 hidden = bytes[size - 1] >> 7, ability = GetMonData(mon, MON_DATA_ABILITY_NUM);
 
