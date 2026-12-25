@@ -413,7 +413,8 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
         ids.sort(key=lambda i: (al.get(was := TABLES0["species"].get(str(i)), was) != c, i))
     twice = {c: ids for c, ids in held.items() if len(ids) > 1}
     for i in own:
-        if i >= firered.NUM_SPECIES and norm(names[i]) not in ("badegg", "egg") and i < species_count(rom):
+        # FireRed's 25 empty places after Celebi (old Unown) have no entry in the expansion; hacks keep people and pictures there
+        if (i >= firered.NUM_SPECIES or 252 <= i <= 276) and norm(names[i]) not in ("badegg", "egg", "missingno", "") and i < max(species_count(rom), firered.NUM_SPECIES):
             LOST[i] = ""
     if not twice:
         return

@@ -50,6 +50,9 @@ def _resolver(tree: Path, header: str, prefix: str, kind: str):
     al = aliases(tree, header, prefix)
     p = tree / "include/constants" / header
     valid = set(re.findall(r"\b(" + prefix + r"\w+)\b", p.read_text())) if p.exists() else set()
+    if prefix == "ITEM_" and valid and (t := tree / "include/constants/tms_hms.h").exists():
+        for kind_, body in re.findall(r"#define FOREACH_(TM|HM)\(F\)((?:.*\\\n)*.*)", t.read_text()):    # items.h makes these names with a macro
+            valid |= {f"ITEM_{kind_}_{m}" for m in re.findall(r"F\((\w+)\)", body)}
     squashed = {v.replace("_", ""): v for v in valid}
     none = f"{prefix}NONE"
 

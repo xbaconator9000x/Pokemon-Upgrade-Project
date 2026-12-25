@@ -331,7 +331,6 @@ WHY = {"questLog": "Quest Log (the port's engine has none)", "fameChecker": "Fam
 
 # fields the port keeps under another name or in another block, and ones that shrank (the first bytes are the ones that mean anything)
 ALIASES = [("SaveBlock1", "additionalPhrases", "SaveBlock1", "unlockedTrendySayings"),   # FireRed's extra easy chat phrases
-           ("SaveBlock2", "mapView", "SaveBlock1", "mapView"),
            ("SaveBlock1", "giftRibbons", "SaveBlock1", "giftRibbons"),
            ("SaveBlock1", "unused_9C2", "SaveBlock1", "unused_9C2")]
 
@@ -523,7 +522,12 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
         return True
 
     loc = _field(ld, "SaveBlock1", "location")[0]
+    here = ".".join(map(str, struct.unpack_from("<bb", sb1, loc)))
     ok = remap_warp(loc)
+    if (f := _field(ld, "SaveBlock1", "mapLayoutId")):
+        # Continue builds the saved map by its layout's number before the warp above happens
+        spot = m["maps"].get(here) or next((v for v in m["maps"].values() if len(v) > 2 and v[2]), [0, 0, 1])
+        struct.pack_into("<H", sb1, f[0], spot[2] if len(spot) > 2 and spot[2] else 1)
     for n in ("dynamicWarp", "lastHealLocation", "escapeWarp"):
         remap_warp(_field(ld, "SaveBlock1", n)[0])
     px, py = struct.unpack_from("<hh", sb1s, 0)
@@ -532,6 +536,8 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     struct.pack_into("<bbbbhh", sb1, cw, g, n_, -1, 0, px, py)
     struct.pack_into("<hh", sb1, 0, px, py)
     sb2[_field(ld, "SaveBlock2", "specialSaveWarpFlags")[0]] |= 1
+    if (f := _field(ld, "SaveBlock1", "mapView")):      # the map around the player as it was: the warp loads it afresh
+        sb1[f[0]:f[0] + f[1]] = bytes(f[1])
     report["map_found"] = ok
     # day care: each DaycareMon is a BoxPokemon plus mail and a step count; the counters after the two of them grew
     def daycare_mon(so: int, do: int):

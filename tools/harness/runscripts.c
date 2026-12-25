@@ -43,7 +43,7 @@ static void frame(void)
         if (ringstop && pc - ringstop < 32) stopped = 1; /* RINGSTOP=address: keep the jumps that led to a routine (a crash screen) */
         if (pc - last > 8 && pc >= 0x08000000 && !stopped) ring[rp++ & 511] = pc;
         last = pc; core->step(core);
-        if (watch) { uint32_t v = core->busRead32(core, watch); if (v != seen) { if (watching) { printf("  %08x: %08x -> %08x at pc %08x lr %08x, jumps:", watch, seen, v, pc, cpu->gprs[14]); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); } seen = v; } watching = 1; }
+        if (watch) { uint32_t v = core->busRead32(core, watch); if (v != seen) { if (watching) { printf("  %08x: %08x -> %08x at pc %08x lr %08x, r0-r13", watch, seen, v, pc, cpu->gprs[14]); for (int i = 0; i < 14; i++) printf(" %x", cpu->gprs[i]); printf(", jumps:"); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); } seen = v; } watching = 1; }
     }
     if (fatal) { printf("  deepest stack %08x at pc %08x, jumps:", low, lowpc); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); }
 }
@@ -97,7 +97,9 @@ int main(int argc, char **argv)
     struct VFile *rom = VFileOpen(argv[1], O_RDONLY);
     if (!rom || !core->loadROM(core, rom)) return 2;
     if (getenv("RTC")) { core->rtc.override = RTC_FIXED; core->rtc.value = strtoll(getenv("RTC"), NULL, 10); }     /* RTC=milliseconds since 1970: the cartridge clock stands still there */
-    core->loadSave(core, VFileMemChunk(NULL, 0)); core->reset(core);
+    static unsigned char own[1 << 18]; size_t ownn = 0;                                                                /* SAVEIN=file: start from this save, not from none */
+    if (getenv("SAVEIN")) { FILE *s = fopen(getenv("SAVEIN"), "rb"); if (!s) return 2; ownn = fread(own, 1, sizeof own, s); fclose(s); }
+    core->loadSave(core, VFileMemChunk(ownn ? own : NULL, ownn)); core->reset(core);
     FILE *f = fopen(argv[3], "r"); char n[128]; unsigned v;
     while (fscanf(f, "%127s %x", n, &v) == 2) {
         if (!strcmp(n, "sGlobalScriptContext")) ctx = v; else if (!strcmp(n, "sGlobalScriptContextStatus")) status_ = v;

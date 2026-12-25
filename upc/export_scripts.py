@@ -184,6 +184,8 @@ class Plan:
                       "flags": expansion_constants(self.tree, "flags.h", "FLAG_") | expansion_constants(self.tree, "flags_frlg.h", "FLAG_"),
                       "songs": expansion_constants(self.tree, "songs.h", "MUS_") | expansion_constants(self.tree, "songs.h", "SE_"),
                       "items": expansion_constants(self.tree, "items.h", "ITEM_")}
+        from .export_learnsets import _resolver
+        self.item_names = _resolver(self.tree, "items.h", "ITEM_", "items")
         tms = self.tree / "include/constants/tms_hms.h"
         self.valid["tm_moves"] = set(re.findall(r"F\((\w+)\)", tms.read_text())) if tms.exists() else set()
         self.reserved = self._reserved_labels()
@@ -448,6 +450,11 @@ class Plan:
                 name = self.values["categories"][cat].get(str(v))
                 if cat == "species":  # the hack's own numbering, matched by name
                     name = species_names.RENUMBERED.get(v, name)
+                if cat == "item" and v < 0x4000 and not (name or "").startswith(("ITEM_TM", "ITEM_HM")):
+                    # an item the hack added or put in place of another: FireRed's own table does not know it
+                    name = self.item_names(v) or name
+                if name is None and cat == "song":    # a song the hack added
+                    name = self.song_name(v)
                 if name is None and cat == "heal":   # a point the hack added, or a number no table has
                     from .export_heal import script_name
                     return script_name(self.rom, v)

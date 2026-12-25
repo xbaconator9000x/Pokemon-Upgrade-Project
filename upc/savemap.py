@@ -8,6 +8,7 @@ needs no compiler.
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import tempfile
@@ -159,16 +160,31 @@ def trainer_ids(tree: Path) -> dict:
     return {i: new[c] for i, c in TABLES["trainers"].items() if c in new and i != "0"}
 
 
+def map_layouts(tree: Path) -> dict:
+    """{MAP_X: number of its layout}. The game finds the map a save stands on by this number, so a save without it makes the
+    port read a map from nowhere and write over its own memory (the flash routines among it, which then cannot save)."""
+    tree = Path(tree)
+    text = (tree / "include/constants/layouts.h").read_text(errors="ignore")
+    ids = {m.group(1): int(m.group(2)) for m in re.finditer(r"#define\s+(LAYOUT_\w+)\s+(\d+)", text)}
+    out = {}
+    for f in (tree / "data/maps").glob("*/map.json"):
+        j = json.loads(f.read_text(errors="ignore"))
+        if j.get("layout") in ids:
+            out[j.get("id")] = ids[j["layout"]]
+    return out
+
+
 def map_ids(tree: Path, game: str = "FIRERED") -> dict:
-    """{"g.n": [group, num]}: where each of the hack's maps (by its group and number there) is in the port. A FireRed map keeps
+    """{"g.n": [group, num, layout]}: where each of the hack's maps (by its group and number there) is in the port. A FireRed map keeps
     FireRed's constant (the expansion may rename it); a hack's own map is MAP_UPC_MAP_<group>_<num>. In an Emerald port the
     expansion numbers Emerald's maps the same way Emerald does, so every map the port has maps to itself."""
     text = (Path(tree) / "include/constants/map_groups.h").read_text(errors="ignore")
-    ports = {m.group(1): (int(m.group(3)), int(m.group(2))) for m in
+    lay = map_layouts(tree)
+    ports = {m.group(1): (int(m.group(3)), int(m.group(2)), lay.get(m.group(1), 0)) for m in
              re.finditer(r"\b(MAP_\w+)\s*=\s*\((\d+)\s*\|\s*\((\d+)\s*<<\s*8\)\)", text)}
     out = {}
     if game == "EMERALD":
-        return {f"{g}.{n}": [g, n] for g, n in ports.values()}
+        return {f"{g}.{n}": [g, n, k] for g, n, k in ports.values()}
     from .export_maps import T
 
     for key, ent in T["maps"].items():
