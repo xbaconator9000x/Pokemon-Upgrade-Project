@@ -271,6 +271,9 @@ settings a new game starts with and the credits. `--look words|expansion` change
   letters for IVs and the EV and IV page (A on the skills page), and the physical, special and status icon on the moves page.
 - Not carried: entries of those START menus that open a screen only the hack has (Quests, Mission Log, DexNav, Costume Box), changing the order
   of Unbound's bar, Nickname in Radical Red's team menu and the level cap on the EV and IV page.
+- One screen is added: the Jessie and James QoL ROM holds a second set of trainer teams (Hard) that its own menus do not offer at a new game, and the port
+  asks Normal or Hard after Battle Mode. `--difficulty normal` leaves the question out.
+- Small differences left on Radical Red's summary: its four digit Pokedex number and the coloured OT name.
 - Unbound's character screen (boy or girl, skin, hair, jacket, trim) works and the player keeps those colours on the map, on the trainer card and in
   battle (`upc/own_character.py`). The outfits its Costume Box sells later are not carried.
 - People whose sprite a script picks through variables 0x4080 to 0x408F (page 255 of a CFRU sprite table) are carried since 25 December 2026; before
