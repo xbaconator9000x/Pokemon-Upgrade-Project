@@ -753,6 +753,13 @@ static void ShowHeader(void)
     FillWindowPixelBuffer(WIN_TITLE, PIXEL_FILL(0));
     FillWindowPixelBuffer(WIN_KEYS, PIXEL_FILL(0));
     FillWindowPixelBuffer(WIN_COUNT, PIXEL_FILL(0));
+    // the place of the numbers lies over the end of a long title
+    ClearWindowTilemap(WIN_COUNT);
+    if (!sLog->things)
+        PutWindowTilemap(WIN_COUNT);
+    else
+        PutWindowTilemap(WIN_TITLE);
+    ScheduleBgCopyTilemapToVram(0);
     if (sLog->things)
     {
         const struct Mission *m = &sMissions[sLog->mission];

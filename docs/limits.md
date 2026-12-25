@@ -277,7 +277,7 @@ settings a new game starts with and the credits. `--look words|expansion` change
   converter still add no cap to any game.
 - The Mission Log's two missions whose reward depends on a list only Unbound keeps (all Pokemon of the West Borrius Pokedex, every hidden trainer) stay
   Active until the hack's own script moves them on. Its pages change without the cross-fade.
-- A game within a megabyte of the 32 MB limit (Unbound) leaves out the program for Pokemon Colosseum on a GameCube that FireRed's intro carries.
+- A game within a megabyte of the 32 MB limit (Unbound) has the sounds nothing uses taken out by itself (as `--prune-sound` does), and leaves out the program for Pokemon Colosseum on a GameCube that FireRed's intro carries.
 - Radical Red's move relearner is the expansion's screen, not the hack's.
 - One screen is added: the Jessie and James QoL ROM holds a second set of trainer teams (Hard) that its own menus do not offer at a new game, and the port
   asks Normal or Hard after Battle Mode. `--difficulty normal` leaves the question out.

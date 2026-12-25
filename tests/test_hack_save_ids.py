@@ -50,3 +50,27 @@ def test_ids_only_the_hacks_own_code_uses(tmp_path):
     (tree / "src/upc_relinked.c").write_text("u32 A(void) { return VarGet(0x50E1) + FlagGet(0x1234); }\n")
     vars_, flags = hack_save_ids.collect(tree)
     assert set(vars_) - set(was[0]) == {0x5022, 0x50E1} and set(flags) - set(was[1]) == {0x1234 >> 3}
+
+
+def test_a_second_install_gives_places_to_what_came_after_the_maps(tmp_path):
+    """The menus, the DexNav and the level cap are written after the maps: their numbers need places too."""
+    tree = _tree(tmp_path)
+    hack_save_ids.install(tree)
+    (tree / "src/upc_menu.c").write_text("// UPC ids: 0x503A 0x1A00\n")
+    (tree / "include/config").mkdir()
+    (tree / "include/config/dexnav.h").write_text("#define DN_VAR_SPECIES 0x7e60\n#define DN_FLAG_SEARCHING 0x3ff0\n")
+    assert hack_save_ids.install(tree) == (5, 5)
+    g = (tree / "include/global.h").read_text()
+    assert "u16 upcHackVars[5];" in g and "u8 upcHackFlags[5];" in g and g.count("upcHackVars") == 1
+    c = (tree / "src/upc_hack_save.c").read_text()
+    assert "0x7E60" in c and "Find(sVarIds, 5, id)" in c and "Find(sFlagBytes, 5, id >> 3)" in c
+    assert (tree / "src/event_data.c").read_text().count("return UpcHackVarPointer(id);") == 1
+
+
+def test_the_engines_own_variables_are_asked_for_first(tmp_path):
+    tree = _tree(tmp_path)
+    ev = tree / "src/event_data.c"
+    ev.write_text(ev.read_text().replace("u16 *GetVarPointer(u16 id)\n{\n", "u16 *GetVarPointer(u16 id)\n{\n#if IS_FRLG\n    if (id >= UPC_ENGINE_VARS_START && id < 9)\n        return 0;\n#endif\n"))
+    hack_save_ids.install(tree)
+    t = ev.read_text()
+    assert t.index("UPC_ENGINE_VARS_START") < t.index("return UpcHackVarPointer(id);")

@@ -251,10 +251,10 @@ def _export(a: argparse.Namespace) -> int:
         if not dry:
             from . import prune_tables
             step("prune_tables", lambda: prune_tables.apply(tree))
-        if getattr(a, "prune_sound", False) and not dry:
+        from . import romsize
+        if not dry and (getattr(a, "prune_sound", False) or romsize.estimate(tree) > romsize.LIMIT - 1024 * 1024):     # by itself when it is this tight
             from . import prune_sound
             step("prune_sound", lambda: prune_sound.apply(tree))
-        from . import romsize
         total = romsize.estimate(tree)
         report["rom_size"] = {"estimated": total, "limit": romsize.LIMIT}
         if total > romsize.BUDGET:
@@ -445,6 +445,10 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"engine fault fixed: {h_}")
     for h_ in hack_fixes.apply_layout_fixes(Path(a.tree), a.dry_run):
         print(f"map fix: {h_}")
+    if not a.dry_run and b"BPRE" == hack[0xAC:0xB0]:      # last: the screens, the DexNav and the level cap above keep things under numbers the maps never name
+        from . import hack_save_ids
+        n_vars, n_flags = hack_save_ids.install(Path(a.tree))
+        print(f"save: a place for {n_vars} of the hack's own variables and {8 * n_flags} flags")
     print(f"title screen: {len(rep['written'])} files {'would change' if a.dry_run else 'written'}, {len(rep['unchanged'])} already match, {len(rep['skipped'])} skipped"
           + (f", {len(rep['unverified'])} not checked (the hack's title code is different; its title is not carried)" if rep.get("unverified") else ""))
     return 0

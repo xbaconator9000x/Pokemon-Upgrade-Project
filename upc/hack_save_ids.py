@@ -144,10 +144,14 @@ u16 *UpcHackVarPointer(u16 id)
     ev = tree / "src/event_data.c"
     t = ev.read_text()
     if "UpcHackVarPointer" not in t:
+        ours = "    if (id > VARS_END && id < SPECIAL_VARS_START)\n        return UpcHackVarPointer(id);\n"
         t = t.replace("u16 *GetVarPointer(u16 id)\n{\n",
-                      "u16 *UpcHackVarPointer(u16 id);\nu8 *UpcHackFlagPointer(u16 id);\n\n"
-                      "u16 *GetVarPointer(u16 id)\n{\n"
-                      "    if (id > VARS_END && id < SPECIAL_VARS_START)\n        return UpcHackVarPointer(id);\n", 1)
+                      "u16 *UpcHackVarPointer(u16 id);\nu8 *UpcHackFlagPointer(u16 id);\n\nu16 *GetVarPointer(u16 id)\n{\n", 1)
+        first = "u16 *GetVarPointer(u16 id)\n{\n"               # the engine's own variables (engine_vars) are asked for first: they lie in the same range
+        at = t.find(first) + len(first)
+        engine = re.compile(r"#if IS_FRLG\n    if \(id >= UPC_ENGINE_VARS_START.*?#endif\n", re.S).match(t, at)
+        at = engine.end() if engine else at
+        t = t[:at] + ours + t[at:]
         t = t.replace("u8 *GetFlagPointer(u16 id)\n{\n",
                       "u8 *GetFlagPointer(u16 id)\n{\n"
                       "    if (id >= FLAGS_COUNT && id < SPECIAL_FLAGS_START)\n        return UpcHackFlagPointer(id);\n", 1)
