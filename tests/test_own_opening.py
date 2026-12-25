@@ -196,3 +196,14 @@ def test_people_whose_sprite_is_in_a_variable(tmp_path):
     s = (tmp_path / "src/event_data.c").read_text()
     assert "{0x7, OBJ_EVENT_GFX_LEAF_NORMAL}" in s and "UpcVariedGfx(VarGet(0x4080 + id - 16))" in s
     assert "<= OBJ_EVENT_GFX_UPC_VAR_F" in (tmp_path / "src/event_object_movement.c").read_text()
+
+
+def test_which_variables_dress_the_player():
+    from types import SimpleNamespace as R
+    from upc.export_newobjects import outfit_vars
+    lits = lambda *v: b"".join(x.to_bytes(4, "little") for x in v)
+    cfru = outfit_vars(R(data=bytes(8) + lits(0x0806E569, 0x501F, 0x5020, 0x5021, 0x5022, 0x503D, 0x5023, 0x5025) + bytes(8)))
+    assert cfru["VSSEEKER"] == 0x503D and cfru["FISHING"] == 0x5023 and cfru["UNDERWATER"] == 0x5025
+    ash = outfit_vars(R(data=bytes(5) + lits(*range(0x4054, 0x405A)) + bytes(8)))
+    assert ash["FIELD_MOVE"] == ash["VSSEEKER"] == 0x4057 and ash["OTHER"] == 0x4059
+    assert outfit_vars(R(data=bytes(64))) is None

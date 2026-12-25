@@ -106,78 +106,20 @@ def _find_palette(rom: Rom, tag: int) -> bytes | None:
     return None
 
 
-OUTFIT_VARS = list(range(0x4054, 0x405A))
-OUTFIT_SIG = b"".join(v.to_bytes(4, "little") for v in OUTFIT_VARS)
+OUTFIT_SIG = b"".join(v.to_bytes(4, "little") for v in range(0x4054, 0x405A))
 
 
-def has_outfit_hook(rom: Rom) -> bool:
-    """Ash Gray's player-outfit hook: each player state (walk, bike, surf, field move/VS Seeker, fish, other) reads one
-    variable, 0x4054 to 0x4059, and a non-zero value is the 16-bit sprite id the player wears. Its literal pool holds the
-    six variable numbers in a row."""
-    return OUTFIT_SIG in rom.data
-
-
-VARIED_VARS = range(0x4080, 0x4090)
-VARIED_C = """// upc: the hack's page 255: the variable holds the hack's own 16-bit number of a sprite, translated here to this game's
-static u16 UpcVariedGfx(u16 id)
-{
-    static const u16 sprites[][2] = {%s};
-    u32 i;
-
-    for (i = 0; i < ARRAY_COUNT(sprites); i++)
-    {
-        if (sprites[i][0] == id)
-            return sprites[i][1];
-    }
-    return OBJ_EVENT_GFX_BOY;
-}
-
-"""
-
-
-def _uses_varied(tree: Path) -> bool:
-    return any("OBJ_EVENT_GFX_UPC_VAR_" in f.read_text() for f in (tree / "data/maps").glob("*/map.json"))
-
-
-def _varied_ids(tree: Path) -> set[int]:
-    """Sprites the scripts name for those people."""
-    num, out = _var_numbers(tree), set()
-    for f in _scripts(tree):
-        for m in re.finditer(r"setvar\s+(\w+),\s*(0x[0-9A-Fa-f]+|\d+)\b", f.read_text(errors="surrogateescape")):
-            if (int(m[1], 16) if m[1].startswith("0x") else num.get(m[1])) in VARIED_VARS and int(m[2], 0) < 0xFF00:
-                out.add(int(m[2], 0))
-    return out
-
-
-def define_varied(tree: Path) -> bool:
-    """The names of those sixteen looks, right after the maps are written: what is not defined is cleaned out of the maps next."""
-    ev = Path(tree) / "include/constants/event_objects.h"
-    if not ev.exists() or not _uses_varied(Path(tree)) or "OBJ_EVENT_GFX_UPC_VAR_0" in (t := ev.read_text()):
-        return False
-    m = re.search(r"#define OBJ_EVENT_GFX_VAR_F .*\n", t)
-    if not m:
-        return False
-    ev.write_text(t[:m.end()] + "".join(f"#define OBJ_EVENT_GFX_UPC_VAR_{i:X}  (OBJ_EVENT_GFX_VAR_F + {i + 1})\n" for i in range(16)) + t[m.end():])
-    return True
-
-
-def _install_varied(tree: Path, ids: dict[int, str]) -> bool:
-    mv, box, fs = (tree / x for x in ("src/event_object_movement.c", "src/field_message_box.c", "src/field_specials.c"))
-    fs = next((f for f in (fs, mv, tree / "src/event_data.c", *sorted((tree / "src").glob("*.c"))) if f.exists() and re.search(r"^u16 VarGetObjectEventGraphicsId\(u8 id\)\n\{", f.read_text(errors="replace"), re.M)), None)
-    if fs is None or "UpcVariedGfx" in fs.read_text():
-        return False
-    define_varied(tree)
-    t = mv.read_text()
-    mv.write_text(re.sub(r"(raphicsId <= )OBJ_EVENT_GFX_VAR_F\b", r"\1OBJ_EVENT_GFX_UPC_VAR_F", t))
-    if box.exists():
-        box.write_text(box.read_text().replace("gfx < OBJ_EVENT_GFX_VARS + 16", "gfx <= OBJ_EVENT_GFX_UPC_VAR_F"))
-    t = fs.read_text()
-    table = ", ".join(f"{{0x{k:X}, {v}}}" for k, v in sorted(ids.items()))
-    t = t.replace("u16 VarGetObjectEventGraphicsId(u8 id)\n{\n", (VARIED_C % table) + "u16 VarGetObjectEventGraphicsId(u8 id)\n{\n    if (id >= 16)\n        return UpcVariedGfx(VarGet(0x4080 + id - 16));\n", 1)
-    if '#include "constants/event_objects.h"' not in t:
-        t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "constants/event_objects.h"\n', 1)
-    fs.write_text(t)
-    return True
+def outfit_vars(rom: Rom) -> dict[str, int] | None:
+    """Which variable dresses the player in each state. The Complete FireRed Upgrade's routine reads seven, in this order in its literals after
+    VarGet: walking, bike, surfing, field move, VS Seeker, fishing, diving (Unbound and Radical Red number them differently). Ash Gray's has six."""
+    k, i = (0x0806E569).to_bytes(4, "little"), -1
+    while (i := rom.data.find(k, i + 1)) >= 0:
+        w = [int.from_bytes(rom.data[i + 4 * n:i + 4 * n + 4], "little") for n in range(1, 8)]
+        if not i & 3 and all(0x4000 <= x < 0x6000 for x in w) and len(set(w)) == 7 and w[1:4] == [w[0] + 1, w[0] + 2, w[0] + 3]:
+            return dict(zip(("NORMAL", "BIKE", "SURFING", "FIELD_MOVE", "VSSEEKER", "FISHING", "UNDERWATER"), w))
+    if OUTFIT_SIG in rom.data:
+        return {"NORMAL": 0x4054, "BIKE": 0x4055, "SURFING": 0x4056, "UNDERWATER": 0x4056, "FIELD_MOVE": 0x4057, "VSSEEKER": 0x4057, "FISHING": 0x4058, "OTHER": 0x4059}
+    return None
 
 
 def _var_numbers(tree: Path) -> dict[str, int]:
@@ -188,7 +130,7 @@ def _var_numbers(tree: Path) -> dict[str, int]:
     return num
 
 
-def _outfit_ids(tree: Path) -> set[int]:
+def _outfit_ids(tree: Path, wanted) -> set[int]:
     """Sprite ids the hack's scripts put in the outfit variables."""
     num = _var_numbers(tree)
     out: set[int] = set()
@@ -196,7 +138,7 @@ def _outfit_ids(tree: Path) -> set[int]:
     for f in files:
         for m in re.finditer(r"setvar\s+(\w+),\s*(0x[0-9A-Fa-f]+|\d+)\b", f.read_text()):
             v = int(m[1], 16) if m[1].startswith("0x") else num.get(m[1])
-            if v in OUTFIT_VARS:
+            if v in wanted:
                 out.add(int(m[2], 0))
     return out
 
@@ -218,15 +160,15 @@ static u16 UpcPlayerOutfit(u8 state)
     u16 var, id;
     switch (state)
     {
-    case PLAYER_AVATAR_STATE_NORMAL:     var = 0x4054; break;
+    case PLAYER_AVATAR_STATE_NORMAL:     var = @NORMAL@; break;
     case PLAYER_AVATAR_STATE_MACH_BIKE:
-    case PLAYER_AVATAR_STATE_ACRO_BIKE:  var = 0x4055; break;
-    case PLAYER_AVATAR_STATE_SURFING:
-    case PLAYER_AVATAR_STATE_UNDERWATER: var = 0x4056; break;
-    case PLAYER_AVATAR_STATE_FIELD_MOVE:
-    case PLAYER_AVATAR_STATE_VSSEEKER:   var = 0x4057; break;
-    case PLAYER_AVATAR_STATE_FISHING:    var = 0x4058; break;
-    default:                             var = 0x4059; break;
+    case PLAYER_AVATAR_STATE_ACRO_BIKE:  var = @BIKE@; break;
+    case PLAYER_AVATAR_STATE_SURFING:    var = @SURFING@; break;
+    case PLAYER_AVATAR_STATE_UNDERWATER: var = @UNDERWATER@; break;
+    case PLAYER_AVATAR_STATE_FIELD_MOVE: var = @FIELD_MOVE@; break;
+    case PLAYER_AVATAR_STATE_VSSEEKER:   var = @VSSEEKER@; break;
+    case PLAYER_AVATAR_STATE_FISHING:    var = @FISHING@; break;
+@OTHER@
     }
     id = VarGet(var);
     return id == 0 ? OBJ_EVENT_GFX_NONE_UPC : UpcHackGfx(id);
@@ -234,7 +176,7 @@ static u16 UpcPlayerOutfit(u8 state)
 """
 
 
-def _install_outfit_hook(tree: Path, cases: dict[int, str]) -> bool:
+def _install_outfit_hook(tree: Path, cases: dict[int, str], states: dict[str, int]) -> bool:
     f = tree / "src/field_player_avatar.c"
     t = f.read_text()
     old = "    return sPlayerAvatarGfxIds[state][gender];"
@@ -242,6 +184,9 @@ def _install_outfit_hook(tree: Path, cases: dict[int, str]) -> bool:
         return False
     body = "\n".join(f"    case 0x{k:X}: return {v};" for k, v in sorted(cases.items()))
     code = (OUTFIT_C % body).replace("OBJ_EVENT_GFX_NONE_UPC", "0xFFFF")
+    for k, v in states.items():
+        code = code.replace(f"@{k}@", f"    default:                             var = 0x{v:X}; break;" if k == "OTHER" else f"0x{v:X}")
+    code = code.replace("@OTHER@", "    default:                             return 0xFFFF;")
     k = t.index("u16 GetPlayerAvatarGraphicsIdByStateIdAndGender(")
     t = t[:k] + code.lstrip("\n") + "\n" + t[k:]
     t = t.replace(old, "    u16 outfit = UpcPlayerOutfit(state);\n    if (outfit != 0xFFFF)\n        return outfit;\n" + old, 1)
@@ -325,10 +270,11 @@ def _export(rom: Rom, tree: Path, dry_run: bool, base: Rom | None, names_of: dic
         for v in _varied_ids(tree):
             if v and v >> 8 not in aliases:
                 used.setdefault(v, [])
-    outfits = {(v & 0xFF) if (v >> 8) in aliases else v for v in _outfit_ids(tree)} if has_outfit_hook(rom) else set()
-    raw_outfits = _outfit_ids(tree) if outfits else set()
+    states = outfit_vars(rom)
+    raw_outfits = _outfit_ids(tree, set(states.values())) if states else set()
+    outfits = {(v & 0xFF) if (v >> 8) in aliases else v for v in raw_outfits}
     for v in outfits:
-        if v >> 8 and v >> 8 != 255:
+        if v >= FR_COUNT and v >> 8 != 255:
             used.setdefault(v, [])
     rep["outfits"] = sorted(outfits)
     changed = firered_gfx.changed_vanilla_objects(rom, base) if base is not None else set()
@@ -483,7 +429,7 @@ def _export(rom: Rom, tree: Path, dry_run: bool, base: Rom | None, names_of: dic
         for v in outfits:
             if v == 0:
                 continue
-            if v >> 8 == 0:
+            if v < FR_COUNT:
                 c = replaced.get(v) or tree_const(v)
                 if c:
                     cases[v] = c
@@ -494,7 +440,7 @@ def _export(rom: Rom, tree: Path, dry_run: bool, base: Rom | None, names_of: dic
         for v in raw_outfits:
             if (v >> 8) in aliases and (v & 0xFF) in cases:
                 cases[v] = cases[v & 0xFF]
-        rep["outfit_hook"] = _install_outfit_hook(tree, cases)
+        rep["outfit_hook"] = _install_outfit_hook(tree, cases, states)
         rep["outfit_unmapped"] = sorted(v for v in outfits if v and v not in cases)
     return rep
 
