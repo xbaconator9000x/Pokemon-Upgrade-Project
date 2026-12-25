@@ -1406,7 +1406,10 @@ PATCHES: dict[int, tuple] = {
     0x9ECFC7E: ("5ea8c7a82fbb", 0x9ECFC68, """
 void {N}(void)
 {
-    DmaCopy16(3, gDecompressionBuffer, (void *)(BG_VRAM + 0xC000), 0x4000);
+    u32 i;
+
+    for (i = 0; i < 0x2000; i++)
+        ((vu16 *)(BG_VRAM + 0xC000))[i] = T1_READ_16(gDecompressionBuffer + 2 * i);
 }
 """),
     0x8805E4C: ("09559d423e69", 0x8805E54, """
