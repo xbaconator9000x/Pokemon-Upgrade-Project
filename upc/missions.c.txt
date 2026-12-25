@@ -1157,10 +1157,11 @@ static void Task_Notice(u8 taskId)
 
 static u32 NoticeWindow(u32 top, u32 width, u32 height, u32 block)
 {
-    struct WindowTemplate template = {.bg = 0, .tilemapLeft = 1, .tilemapTop = top, .width = width, .height = height, .paletteNum = 15, .baseBlock = block};
+    struct WindowTemplate template = {.bg = 0, .tilemapLeft = 1, .tilemapTop = top, .width = width, .height = height, .paletteNum = 13, .baseBlock = block};
     u32 window = AddWindow(&template);
 
     LoadMessageBoxAndBorderGfx();
+    LoadPalette(gStandardMenuPalette, BG_PLTT_ID(13), PLTT_SIZE_4BPP); // the menu's colours: its red, not the message box's pink
     DrawStdFrameWithCustomTileAndPalette(window, FALSE, STD_WINDOW_BASE_TILE_NUM, STD_WINDOW_PALETTE_NUM);
     return window;
 }

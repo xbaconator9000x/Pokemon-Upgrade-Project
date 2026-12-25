@@ -69,6 +69,8 @@ def defs_for(rom: Rom) -> dict[int, dict]:
                 if new:
                     out = dict(out)
                     out[op] = {"opcode": op, "name": new[0], "macro": new[0], "params": [], "fields": new[1]}
+                    if new[0] == "own_screen":           # takes nothing from the script: the same as a `callnative` of the routine
+                        out[op] = {**defs[0x23], "opcode": op, "fields": [], "fixed": {"func": ptr}}
     try:
         rom._script_defs = out
     except AttributeError:
@@ -87,7 +89,7 @@ def decode_command(rom: Rom, o: int, defs: dict[int, dict]) -> tuple[dict, int]:
     if c is None or c["fields"] is None or c["name"] in ("nop1",) and op != 1:
         raise ScriptError(f"unknown opcode 0x{op:02x} at 0x{o:x}")
     p = o + 1
-    args: dict[str, int] = {}
+    args: dict[str, int] = dict(c.get("fixed") or {})
     pos = 0
 
     def read(w: int) -> int:

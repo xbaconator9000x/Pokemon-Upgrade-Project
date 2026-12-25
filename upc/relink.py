@@ -93,7 +93,7 @@ LAYOUT = {
     "SB1": (_R((0, 0x2C), (0x2E, 0x30)), _R()),   # a copy: position, warps and maps in FireRed's numbers, weather
     "SB2": (_R((0, 0x13)), _R((0, 9), (0xE, 0x13))),
     "PF": (_R((7, 8)), _R()),
-    "WX": (_R((0x6C6, 0x6C7), (0x6CB, 0x6CC)), _R((0x6C4, 0x6CC))),      # a still picture of the weather, in the ROM: no fade is running, and none is begun
+    "WX": (_R((0x6C6, 0x6C7), (0x6CB, 0x6CC), (0x6DE, 0x6DF), (0x72C, 0x72E)), _R((0x6C4, 0x6CC), (0x6DE, 0x6DF), (0x72C, 0x72E))),   # the last two: counters of rain and bubbles, borrowed      # a still picture of the weather, in the ROM: no fade is running, and none is begun
     "MH": (_R((0, 4)), _R()),                      # the layout, which starts with width and height in both
     "SC": (_R((8, 12), (0x64, 0x74)), _R((8, 12), (0x64, 0x74))),
 }
@@ -200,6 +200,30 @@ void UpcFr_SetMonData(struct Pokemon *mon, s32 field, const u8 *data)
     "CreateSpriteAtEnd": ("UpcFr_CreateSpriteAtEnd", "\nu32 UpcFr_CreateSpriteAtEnd(const struct SpriteTemplate *template, s16 x, s16 y, u8 subpriority)\n{\n    return CreateSpriteAtEnd(template, x, y, subpriority);\n}\n"),
     "IndexOfSpritePaletteTag": ("UpcFr_PaletteIndex", "\nu32 UpcFr_PaletteIndex(u16 tag)\n{\n    return IndexOfSpritePaletteTag(tag);\n}\n"),
     "LoadPalette": ("UpcFr_LoadPalette", "\nvoid UpcFr_LoadPalette(const void *src, u16 offset, u16 size)\n{\n    LoadPalette(src, offset, size);\n}\n"),
+    "GetMonSpritePalStructFromOtIdPersonality": ("UpcFr_MonPalette", """
+const struct SpritePalette *UpcFr_MonPalette(u16 species, u32 otId, u32 personality)       // the tag is what counts: pictures are made with it
+{
+    static EWRAM_DATA struct SpritePalette sPalette = {0};
+    bool32 shiny = GET_SHINY_VALUE(otId, personality) < SHINY_ODDS;
+
+    sPalette.data = GetMonSpritePalFromSpeciesAndPersonality(UpcSpecies(species), shiny, personality);
+    sPalette.tag = species + (shiny ? 10000 : 0);
+    return &sPalette;
+}
+"""),
+    "InitRegionMapWithExitCB": ("UpcFr_TownMap", """
+extern void UpcOwnRegionMap_OpenItem(void (*)(void)) __attribute__((weak));
+
+void UpcFr_TownMap(u8 kind, MainCallback after)       // the hack's own Town Map where the port shows it
+{
+    if (UpcOwnRegionMap_OpenItem)
+        UpcOwnRegionMap_OpenItem(after);
+    else
+        FieldInitRegionMap(after);
+}
+"""),
+    "IsPokemonStorageFull": ("UpcFr_BoxesFull", "\nbool32 UpcFr_BoxesFull(void)\n{\n    return IsPokemonStorageFull();\n}\n"),
+    "GetEggSpecies": ("UpcFr_GetEggSpecies", "\nu32 UpcFr_GetEggSpecies(u16 species)\n{\n    return UpcFrSpecies(GetEggSpecies(UpcSpecies(species)));\n}\n"),
     "LoadCompressedSpriteSheet": ("UpcFr_LoadCompressedSheet", "\nu32 UpcFr_LoadCompressedSheet(const struct CompressedSpriteSheet *src)\n{\n    return LoadCompressedSpriteSheet(src);\n}\n"),
     "LoadCompressedSpriteSheetUsingHeap": ("UpcFr_LoadCompressedSheet", ""),
     "LoadCompressedSpritePaletteUsingHeap": ("UpcFr_LoadCompressedPalette", ""),
@@ -229,8 +253,8 @@ bool32 UpcFr_SetHeldMovement(struct ObjectEvent *object, u8 action)
 }
 """),
     "GetStringWidth": ("UpcFr_StringWidth", "\ns32 UpcFr_StringWidth(u8 font, const u8 *str, s16 spacing)\n{\n    return GetStringWidth(font == 0 ? FONT_SMALL : FONT_NORMAL, str, spacing);\n}\n"),
-    "GetBoxMonDataAt": ("UpcFr_GetBoxMonDataAt", "\nu32 UpcFr_GetBoxMonDataAt(u8 box, u8 slot, s32 field)\n{\n    u8 text[32];\n\n    return UpcFr_GetMonData((struct Pokemon *)GetBoxedMonPtr(box, slot), field, text);\n}\n"),
-    "SetBoxMonDataAt": ("UpcFr_SetBoxMonDataAt", "\nvoid UpcFr_SetBoxMonDataAt(u8 box, u8 slot, s32 field, const u8 *data)\n{\n    UpcFr_SetMonData((struct Pokemon *)GetBoxedMonPtr(box, slot), field, data);\n}\n"),
+    "GetBoxMonDataAt": ("UpcFr_GetBoxMonDataAt", "\nu32 UpcFr_GetBoxMonDataAt(u8 box, u8 slot, s32 field)\n{\n    u8 text[32];\n\n    return UpcFr_GetMonData((struct Pokemon *)GetBoxedMonPtr(min(box, TOTAL_BOXES_COUNT - 1), slot), field, text);\n}\n"),
+    "SetBoxMonDataAt": ("UpcFr_SetBoxMonDataAt", "\nvoid UpcFr_SetBoxMonDataAt(u8 box, u8 slot, s32 field, const u8 *data)\n{\n    UpcFr_SetMonData((struct Pokemon *)GetBoxedMonPtr(min(box, TOTAL_BOXES_COUNT - 1), slot), field, data);\n}\n"),
     "LockPlayerFieldControls": ("LockPlayerFieldControls", ""), "UnlockPlayerFieldControls": ("UnlockPlayerFieldControls", ""),
     "SetSpritePosToOffsetMapCoords": ("SetSpritePosToOffsetMapCoords", ""), "CB2_ReturnToFieldContinueScript": ("CB2_ReturnToFieldContinueScript", ""),
     "CB2_ReturnToField": ("CB2_ReturnToField", ""), "CB2_ReturnToFieldContinueScriptPlayMapMusic": ("CB2_ReturnToFieldContinueScriptPlayMapMusic", ""),
@@ -335,7 +359,14 @@ static u32 UpcFrAbility(u32 ability)
 void UpcFr_DoNamingScreen(u8 kind, u8 *dst, u16 species, u16 gender, u32 personality, MainCallback after)
 {
     // FireRed: player, box, caught Pokemon, nickname, rival; hacks add kinds of their own for a phrase
-    DoNamingScreen(kind < 4 ? kind : kind == 4 ? NAMING_SCREEN_RIVAL : NAMING_SCREEN_CODE, dst, UpcSpecies(species), gender, personality, after);
+    // (naming_kinds.py puts those behind the port's)
+#ifdef UPC_NAMING_KINDS
+    if (kind > 4 && kind - 5 < UPC_NAMING_KINDS)
+        kind = NAMING_SCREEN_RIVAL + 1 + kind - 5;
+    else
+#endif
+    kind = kind < 4 ? kind : kind == 4 ? NAMING_SCREEN_RIVAL : NAMING_SCREEN_CODE;
+    DoNamingScreen(kind, dst, UpcSpecies(species), gender, personality, after);
 }
 """),
     "QuestLog_CutRecording": ("UpcFr_Nothing", "\nvoid UpcFr_Nothing(void)\n{\n}\n"), "PreservePaletteInWeather": ("PreservePaletteInWeather", ""),
@@ -512,7 +543,8 @@ EXTRA_ADDR = {0x0805CB70: "StartPlayerAvatarSummonMonForFieldMoveAnim", 0x0800EB
               0x0805642C: "IsUpdateLinkStateCBActive", 0x080568FC: "CB2_ReturnToFieldFromDiploma", 0x08138B8C: "BufferSelectedMonData", 0x0807DB38: "palette_bg_faded_fill_black",
               0x08071F24: "PlayCry_Script", 0x08015B58: "ReturnFromBattleToOverworld", 0x081100E8: "DestroyYesNoMenu", 0x080F78A8: "GetTextSpeedSetting", 0x0810F7D8: "Menu_InitCursor",
               0x08074A68: "StoreSpriteCallbackInData6", 0x08072214: "IsCryPlaying", 0x08000944: "ClearPokemonCrySongs", 0x08071DBC: "FadeOutBGM",
-              0x08001960: "IsDma3ManagerBusyWithBgCopy", 0x0808274C: "ChooseWildMonIndex_Land", 0x080829FC: "GenerateWildMon", 0x08040B14: "GiveMonToPlayer"}
+              0x08001960: "IsDma3ManagerBusyWithBgCopy", 0x0808274C: "ChooseWildMonIndex_Land", 0x080829FC: "GenerateWildMon", 0x08040B14: "GiveMonToPlayer",
+              0x080BFF50: "InitRegionMapWithExitCB", 0x08044180: "GetMonSpritePalStructFromOtIdPersonality", 0x08045970: "GetEggSpecies"}
 WRAPPERS.update({
     "CreateYesNoMenu": ("UpcFr_CreateYesNoMenu", """
 void UpcFr_CreateYesNoMenu(const struct WindowTemplate *window, u8 font, u8 left, u8 top, u16 tile, u8 palette, u8 cursor)
@@ -912,6 +944,52 @@ def _sx(v: int, bits: int) -> int:
 CASE = {  # gcc's helpers for a switch: signed or not, byte or halfword entries that follow the call
     b"\x02\xb4\x71\x46\x49\x08\x49\x00\x09\x5c\x49\x00\x8e\x44\x02\xbc\x70\x47": ("B", 1), b"\x02\xb4\x71\x46\x49\x08\x49\x00\x09\x56\x49\x00\x8e\x44\x02\xbc\x70\x47": ("b", 1),
     b"\x03\xb4\x71\x46\x49\x08\x40\x00\x49\x00\x09\x5a\x49\x00\x8e\x44\x03\xbc\x70\x47": ("H", 2), b"\x03\xb4\x71\x46\x49\x08\x40\x00\x49\x00\x09\x5e\x49\x00\x8e\x44\x03\xbc\x70\x47": ("h", 2)}
+
+
+def leaf(d: bytes, o: int, most: int = 80) -> bool:
+    """Whether a routine without a push can stand at o: until its way out (or a push further on) it may only use r0 to r3, and nothing in it is no
+    instruction. Four or five such halfwords in a row do not come about by chance in pictures, tables or text."""
+    far, left = 0, False
+    for k in range(most):
+        w = d[o + 2 * k] | d[o + 2 * k + 1] << 8
+        t, low = w >> 12, ()
+        if w == 0x4770:
+            if k >= far:
+                return k >= 1
+            left = True
+            continue
+        if w >> 8 == 0xB5:
+            return k >= 1
+        if w < 0x20:                                           # movs rX, rY with X..Y both below 4, but not 0000
+            if w == 0:
+                return False
+            low = (w & 7, w >> 3 & 7)
+        elif t in (0, 1):
+            low = (w & 7, w >> 3 & 7) + ((w >> 6 & 7,) if w >> 10 == 6 else ())
+        elif t in (2, 3) or w >> 11 == 9:
+            low = (w >> 8 & 7,)
+        elif w >> 10 == 0x10:
+            low = (w & 7, w >> 3 & 7)
+        elif t == 5:
+            low = (w & 7, w >> 3 & 7, w >> 6 & 7)
+        elif t in (6, 7, 8):
+            low = (w & 7, w >> 3 & 7)
+        elif t == 0xD and w >> 8 < 0xDE or w >> 11 == 0x1C:
+            x = w & 0xFF if t == 0xD else w & 0x7FF
+            half = 0x80 if t == 0xD else 0x400
+            x = k + 2 + x - 2 * half * (x >= half)
+            if t == 0xE and x <= k >= far:
+                return left                                # back to the way out seen before
+            if not 0 <= x < most:
+                return False
+            far = max(far, x)
+        elif w in (0x46C0,):
+            continue
+        else:
+            return False
+        if any(r > 3 for r in low):
+            return False
+    return False
 
 
 def lz_size(d: bytes, o: int) -> int:
@@ -1347,7 +1425,7 @@ class Linker:
 
     def looks_like_code(self, o: int) -> bool:
         h = self._u16(o)
-        if h >> 8 in (0xB4, 0xB5) or h == 0x4770 or h >> 11 == 9 or (ROM + o) in self.by_addr:
+        if h >> 8 in (0xB4, 0xB5) or h == 0x4770 or h >> 11 == 9 or (ROM + o) in self.by_addr or leaf(self.d, o):
             return True
         # a routine need not begin with a push: a few plain instructions, then one, before anything a routine cannot have
         if self.text_size(o + 1) or self.text_size(o):
@@ -1398,7 +1476,8 @@ class Linker:
             # a packed picture has no addresses in it, but now and then four of its bytes look like one (Unbound's 09FC4330)
             for p in range((o + packed + 3) & ~3, o + size - 3, 4):
                 v = self._u32(p)
-                if numbers or not self.pointer_like(v):
+                row = v >> 24 == 2 and not v & 3 and p - 4 in syms and self.d[p - 1] == 2        # a list of buffers: one inside a larger one is meant too
+                if numbers or not row and not self.pointer_like(v):
                     continue
                 if v >> 24 in (8, 9) and v - ROM < len(self.d) and v & 0xFFFFFF:
                     t = (v & ~1) - ROM
@@ -1426,6 +1505,11 @@ class Linker:
                             syms[p] = self.ram_symbol(v)[0]
                         except Refused as e:
                             self.stubs[v] = str(e)
+        # a word here or there reads as an address inside a short text, which then ends too early (`FC 01 09 FC 03 08` without its FF):
+        # a few bytes more do no harm
+        if size <= 256 and o not in self.known and not packed and b"\xff" not in self.d[o:o + size]:
+            end = self.d.find(b"\xff", o + size, o + size + 8)
+            size = end + 1 - o if end >= 0 else size
         return {"size": size, "syms": syms}
 
     def pointer_like(self, v: int) -> bool:
@@ -1549,7 +1633,7 @@ class Linker:
     def fr_label(self, addr: int) -> str | None:
         """A script may call one of FireRed's own functions directly: the port's function of that name."""
         n = self.by_addr.get(addr & ~1)
-        if n is None or self.d[(addr & ~1) - ROM:(addr & ~1) - ROM + 8] != self.base[(addr & ~1) - ROM:(addr & ~1) - ROM + 8]:
+        if n is None or n not in WRAPPERS and self.d[(addr & ~1) - ROM:(addr & ~1) - ROM + 8] != self.base[(addr & ~1) - ROM:(addr & ~1) - ROM + 8]:
             return None
         try:
             return self.fr_function((addr & ~1) - ROM)
@@ -1771,6 +1855,59 @@ def known_tables(rom) -> dict[int, int]:
     return out
 
 
+# FireRed's tables: address -> (bytes, bytes in a row, what the rows are for: s(pecies), m(oves), or None, whether they hold pointers). A hack moves
+# them and its own code finds them through the pointer FireRed's code has, so nothing else in the ROM says how long they are.
+FR_TABLES = {
+    0x08245EE0: (4532, 11, "s", False), 0x08247094: (4615, 13, "m", False), 0x08250C04: (4260, 12, "m", False), 0x08254784: (11536, 28, "s", False),
+    0x08253AE4: (3232, 0, None, False), 0x08252BC8: (3296, "mew 8 16 32", "s", False), 0x08459B7E: (824, "mew 2 4 8 12 16 20 24", "s", False),
+    0x0825D7B4: (1648, 4, "s", True), 0x08259754: (16480, "evolution", "s", False), 0x084886E8: (1416, 4, "m", True), 0x0824FC40: (1014, 0, None, False),
+    0x0824FB08: (312, 0, None, True), 0x0825EF0C: (2278, 0, None, False), 0x0824F1A0: (126, 0, None, False), 0x082605CC: (96, 0, None, True),
+    0x0826056C: (96, 0, None, True), 0x08459B60: (30, 0, None, False), 0x0845A80C: (116, 0, None, False), 0x0824F050: (336, 0, None, False),
+    0x08463E60: (100, 0, None, True), 0x0823E558: (1391, 0, None, False), 0x0825DEAD: (26, 0, None, False), 0x083D3E80: (440, 1, "s", False),
+    0x08251FEE: (822, 2, "s", False), 0x08251CB8: (822, 2, "s", False), 0x08252324: (822, 2, "s", False), 0x082349CC: (1760, 4, "s", False),
+    0x08235E6C: (1760, 4, "s", False), 0x0823A004: (412, 1, "s", False), 0x082528BC: (652, 0, None, True), 0x083FD5D0: (32, 0, None, True)}
+
+
+def _row(d: bytes, at: int, how) -> int:
+    """How long a row is where hacks changed that: for evolutions, where Bulbasaur, Ivysaur and Charmander evolve; for what can be taught, the row of
+    Mew, which has nearly every bit set."""
+    if isinstance(how, int):
+        return how
+    if how == "evolution":
+        for n in range(5, 33):
+            if all(struct.unpack_from("<H", d, at + 8 * n * a + 4)[0] == b and d[at + 8 * n * a] for a, b in ((1, 2), (2, 3), (4, 5))):
+                return 8 * n
+        return 0
+    best = 0
+    for n in map(int, how.split()[1:]):
+        bits = lambda k: sum(bin(b).count("1") for b in d[at + n * k:at + n * k + n])
+        if bits(151) >= 0.7 * 8 * n and bits(150) <= bits(151) and bits(10) < 0.3 * 8 * n:      # Caterpie learns next to nothing
+            best = n
+    return best
+
+
+def moved_tables(rom, base: bytes) -> tuple[dict[int, int], dict[int, int]]:
+    """The length of FireRed's tables where the hack has them: (tables of numbers, tables that hold pointers)."""
+    from . import firered
+    d, count = rom.data, {"s": firered.species_count(rom), "m": firered.move_count(rom), None: 0}
+    known: dict[int, int] = {}
+    reach: dict[int, int] = {}
+    for o in range(0, 0x15F000, 4):
+        v = struct.unpack_from("<I", base, o)[0]
+        if v not in FR_TABLES:
+            continue
+        at = struct.unpack_from("<I", d, o)[0]
+        if at == v or not 0x08760000 <= at < ROM + len(d):
+            continue
+        size, how, per, ptrs = FR_TABLES[v]
+        row = _row(d, at - ROM, how) if at - ROM + 0x10000 < len(d) else 0
+        size = max(size, row * count[per])
+        if at - ROM + size <= len(d):
+            into = reach if ptrs else known
+            into[at - ROM] = max(size, into.get(at - ROM, 0))
+    return known, reach
+
+
 def begin(rom, base: bytes | None = None) -> None:
     global LINKER
     ENTRIES.clear()
@@ -1779,7 +1916,9 @@ def begin(rom, base: bytes | None = None) -> None:
     base = base or BASE
     LINKER = Linker(rom.data, base) if base and rom.game_code == "BPRE" and rom.revision == 0 else None
     if LINKER:
-        LINKER.known = known_tables(rom)
+        known, reach = moved_tables(rom, base)
+        LINKER.known = {**known, **known_tables(rom)}
+        LINKER.reach.update(reach)
 
 
 def entry(addr: int) -> str | None:

@@ -184,7 +184,8 @@ def _export(a: argparse.Namespace) -> int:
     if (a.maps or a.all) and not a.no_scripts and not dry and "failed" not in report.get("maps", {}):
         from . import sanitize
         step("sanitize", lambda: sanitize.sanitize(tree, only=set((report.get("maps") or {}).get("written_maps") or []) or None))
-        from . import long_texts
+        from . import long_texts, naming_kinds
+        step("naming_kinds", lambda: naming_kinds.apply(rom.data, tree))
         step("long_texts", lambda: long_texts.apply(tree, dry))
 
     def run(module, names):

@@ -630,20 +630,21 @@ u32 {N}(void)
     return 0;
 }
 """)
-_add(0x9EB2D1C, "dc54b836ae1f", """
-// an item's picture that pops out of the ground: only for the look of it
-u32 {N}(void)
-{
-    return 0;
-}
-""")
 _PICTURE = """
 u32 {N}(void)
 {
     u32 slot = %s;
 
-    if (slot < PARTY_SIZE)
-        ScriptMenu_ShowPokemonPic(GetMonData(&gParties[B_TRAINER_PLAYER][slot], MON_DATA_SPECIES), 10, 3);
+    struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][slot];
+    u32 task;
+
+    if (slot >= PARTY_SIZE || !ScriptMenu_ShowPokemonPic(GetMonData(mon, MON_DATA_SPECIES), gSpecialVar_0x8000, gSpecialVar_0x8001))
+        return 0;
+    for (task = 0; task < NUM_TASKS && !(gTasks[task].isActive && gTasks[task].priority == 0x50 && gTasks[task].data[1] == GetMonData(mon, MON_DATA_SPECIES)); task++)
+        ;
+    if (task < NUM_TASKS && IsMonShiny(mon))       // the one the player has, not one of its kind
+        LoadPalette(GetMonSpritePalFromSpeciesAndPersonality(GetMonData(mon, MON_DATA_SPECIES), TRUE, GetMonData(mon, MON_DATA_PERSONALITY)),
+                    OBJ_PLTT_ID(gSprites[gTasks[task].data[2]].oam.paletteNum), PLTT_SIZE_4BPP);
     return 0;
 }
 """
@@ -652,7 +653,7 @@ _add(0x9EB811C, "03a36c854247", _PICTURE % "gSpecialVar_0x8004")
 _add(0x9ECA878, "35a3ccc72544", """
 u32 {N}(void)
 {
-    FieldInitRegionMap(CB2_ReturnToFieldContinueScript);
+    UpcFr_TownMap(0, CB2_ReturnToFieldContinueScript);
     return 0;
 }
 """)
@@ -1266,6 +1267,8 @@ _add(0x90BB2A0, "2a8a9b1ccfa5", """
 // whether the cartridge holds a Hall of Fame: the game was finished once
 u32 {N}(void)
 {
+    extern struct HallofFameTeam *gHoFSaveBuffer;
+
     gSpecialVar_Result = FALSE;
     gHoFSaveBuffer = AllocZeroed(SECTOR_SIZE * 2);
     if (gHoFSaveBuffer != NULL)

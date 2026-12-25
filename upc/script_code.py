@@ -19,7 +19,8 @@ _SAME = ((0x02037078, 8, "gPlayerAvatar"), (0x020204B4, 32 * 12, "gWindows"), (0
          (0x02021D04, 0x14, "gStringVar3"), (0x02021D18, 1000, "gStringVar4"))
 _PARTY, _MON = 0x02024284, 100
 # address, size, offset in gUpcFrRam, which UpcRefreshRam fills with what FireRed keeps there
-_VIEW = ((0x0203F3A8, 6, 0), (0x02031DBC, 2, 6), (0x02036E50, 1, 8), (0x02036E58, 1, 9), (0x0203F4D8, 4, 12))
+_VIEW = ((0x0203F3A8, 6, 0), (0x02031DBC, 2, 6), (0x02036E50, 1, 8), (0x02036E58, 1, 9), (0x0203F4D8, 4, 12),
+         (0x03005EA0, 9, 16))      # the public engine's clock: year, month, day, weekday, hour, minute, second
 ZERO = "gUpcFrRam+10"
 
 
@@ -175,7 +176,7 @@ HELPERS = {
     "UpcRefreshRam": """
 // What FireRed keeps at some addresses the hack's scripts read directly, with FireRed's own map numbers:
 // 0 to 5 the current map and the two before it, 6 and 7 the last warp's destination, 8 and 9 the player's directions
-EWRAM_DATA u8 gUpcFrRam[16] = {0};
+EWRAM_DATA u8 gUpcFrRam[28] = {0};
 static const u16 sUpcFrMaps[][2] = { // the port's map, FireRed's group | number << 8
 /*FRMAPS*/};
 
@@ -204,6 +205,21 @@ void UpcRefreshRam(void)
     gUpcFrRam[8] = player->facingDirection | (player->movementDirection << 4);
     gUpcFrRam[9] = player->previousMovementDirection;
     gUpcFrRam[10] = 0;
+    {
+        struct SiiRtcInfo rtc;
+        u32 year;
+
+        RtcGetInfo(&rtc);
+        year = 2000 + ConvertBcdToBinary(rtc.year);
+        gUpcFrRam[16] = year;
+        gUpcFrRam[17] = year >> 8;
+        gUpcFrRam[19] = ConvertBcdToBinary(rtc.month);
+        gUpcFrRam[20] = ConvertBcdToBinary(rtc.day);
+        gUpcFrRam[21] = rtc.dayOfWeek;
+        gUpcFrRam[22] = ConvertBcdToBinary(rtc.hour);
+        gUpcFrRam[23] = ConvertBcdToBinary(rtc.minute);
+        gUpcFrRam[24] = ConvertBcdToBinary(rtc.second);
+    }
 }
 """,
     "UpcTileId": """
@@ -787,7 +803,11 @@ void UpcCfruDracoMeteor(void)
 void UpcCfruPhrase(void)
 {
     gStringVar1[0] = 0xFF;
+#ifdef UPC_NAMING_KINDS
+    DoNamingScreen(UPC_NAMING_KINDS > 1 ? NAMING_SCREEN_RIVAL + 2 : NAMING_SCREEN_CODE, gStringVar1, 0, 0, 0, CB2_ReturnToFieldContinueScript);
+#else
     DoNamingScreen(NAMING_SCREEN_CODE, gStringVar1, 0, 0, 0, CB2_ReturnToFieldContinueScript);
+#endif
 }
 """,
     "UpcShinyCount": """
@@ -1076,7 +1096,7 @@ NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "Up
          "UpcTimerStop": "UpcTimerCommon UpcTimerValue", "UpcTimerReached": "UpcTimerCommon UpcTimerValue",
          "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcHackNumbers" for n in ("UpcCfruMeasure", "UpcCfruCompareSize", "UpcCfruCatchLesson")}, **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
 NOT_SPECIALS = {"UpcTimerCommon", "UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcSwarmCommon", "UpcCfruMon", "UpcCfruFieldMove"}
-INCLUDES = ("battle.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
+INCLUDES = ("battle.h", "rtc.h", "field_specials.h", "naming_screen.h", "overworld.h", "constants/abilities.h", "constants/moves.h", "event_object_movement.h", "evolution_scene.h", "field_player_avatar.h", "field_screen_effect.h", "fieldmap.h", "gpu_regs.h", "malloc.h", "palette.h", "pokedex.h",
             "save.h", "sprite.h", "decompress.h", "trainer_pokemon_sprites.h", "task.h", "constants/rgb.h", "constants/trainers.h", "constants/maps.h",
             "wild_encounter.h", "metatile_behavior.h", "constants/metatile_behaviors.h", "safari_zone.h", "region_map.h", "constants/region_map_sections.h", "constants/wild_encounter.h")
 PORTRAIT_DIR = "graphics/upc_portraits"

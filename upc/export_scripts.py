@@ -543,6 +543,10 @@ class Plan:
             for n in sorted(translate.CFRU_LISTS_USED):
                 for i, ptr in enumerate(translate.CFRU_LISTS[n]):
                     extra += self._render_text(f"UpcList_{n}_{i}", ptr - 0x08000000)
+            if set(translate.CFRU_LISTS) <= translate.CFRU_LISTS_USED:
+                for n, labels in sorted(translate.CFRU_LISTS_MADE.items()):
+                    for i, ptr in enumerate(labels):
+                        extra += self._render_text(f"UpcList_{n}_{i}", ptr - 0x08000000) if ptr >> 24 in (8, 9) else []
             files[SHARED_FILE] += "\n" + "\n".join(extra) + "\n"
         rep = {k: ({"count": len(v), "sample": v[:8]} if isinstance(v, list) else v) for k, v in self.rep.items()}
         return files, rep
@@ -1441,6 +1445,27 @@ void UpcFacilityGiveSpread(struct ScriptContext *ctx)
     gSpecialVar_Result = GiveScriptedMonToPlayer(&mon, PARTY_SIZE);
 }
 """,
+    "UpcListMenuPush": """
+// CFRU's list menu with the list VAR_0x8000 names as the script runs: its lines, for dynmultistack
+/*LISTS*/
+void UpcListMenuPush(void)
+{
+    u32 i, n = gSpecialVar_0x8000;
+
+    if (n >= ARRAY_COUNT(sUpcLists))
+        return;
+    for (i = 0; i < sUpcLists[n].count; i++)
+    {
+        struct ListMenuItem item;
+        u8 *name = Alloc(100);
+
+        StringExpandPlaceholders(name, sUpcLists[n].names[i]);
+        item.name = name;
+        item.id = i;
+        MultichoiceDynamic_PushElement(item);
+    }
+}
+""",
     "UpcListMenuResult": """
 // After a CFRU list menu: B gives 0xFFFF, as the hack's ListMenu did.
 void UpcListMenuResult(void)
@@ -1925,6 +1950,9 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         body = body.replace("/*TRAINERS*/", ", ".join(c if c in have else "TRAINER_NONE" for c in names))
         if '"constants/opponents.h"' not in head:
             head += '#include "constants/opponents.h"\n'
+    if "UpcListMenuPush" in used:
+        body = body.replace("/*LISTS*/", _cfru_list_table())
+        head += "".join(f'#include "{h}"\n' for h in ("list_menu.h", "malloc.h", "script_menu.h", "string_util.h") if f'"{h}"' not in head)
     if "UpcAshCommon" in used:
         body = body.replace("/*SPECIES*/", _fr_table(tree, "species.h", "SPECIES_", "species", 412)) \
                    .replace("/*ITEMS*/", _fr_table(tree, "items.h", "ITEM_", "items", 378))
@@ -1938,6 +1966,30 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
     if "UpcSetFollower" in used:
         _enable_npc_followers(tree)
     return used + raid
+
+
+def _cfru_list_table() -> str:
+    """Every list of the hack's as C. The words of some are put together as the game runs, in buffers the port has under other names."""
+    from . import relink
+    lists, words = {n: [f"UpcList_{n}_{i}" for i in range(len(v))] for n, v in translate.CFRU_LISTS.items()}, {}
+    for n, labels in translate.CFRU_LISTS_MADE.items():
+        names = []
+        for i, v in enumerate(labels):
+            if v >> 24 == 2:
+                try:
+                    names.append(relink.LINKER.ram_symbol(v)[0])
+                except (AttributeError, relink.Refused):
+                    break
+            else:
+                names.append(f"UpcList_{n}_{i}")
+        else:
+            lists[n] = names
+    ext = sorted({x.split("+")[0] for v in lists.values() for x in v if not x.startswith("gStringVar")})
+    out = [f"extern const u8 {x}[];" if x.startswith("UpcList_") else f"extern u8 {x}[];" for x in ext]
+    out += [f"static const u8 *const sUpcList{n}[] = {{{', '.join(v)}}};" for n, v in sorted(lists.items())]
+    out.append("static const struct { const u8 *const *names; u32 count; } sUpcLists[] = {"
+               + ", ".join(f"[{n}] = {{sUpcList{n}, {len(v)}}}" for n, v in sorted(lists.items())) + "};")
+    return "\n".join(out)
 
 
 def _facility_objects(tree: Path) -> None:

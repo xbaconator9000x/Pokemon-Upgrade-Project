@@ -27,6 +27,7 @@ USES = {
 SPECIAL_USES = {n: [(0x8004, "species")] for n in ("SetSeenMon", "DoesPlayerPartyContainSpecies", "PlayerPartyContainsSpeciesWithPlayerID",
                                                    "OpenMuseumFossilPic", "CloseMuseumFossilPic")}
 SPECIAL_GIVES = {"GetPartyMonSpecies": "species"}
+NUMBER = "number"               # a use that says the value names nothing
 OBTAIN_STDS = (0, 1, 8, 9)      # callstd: obtain, find, put away, receive: the item is in VAR_0x8000
 
 # commands that leave VAR_RESULT as it was; anything else may write it
@@ -137,6 +138,8 @@ def uses(c: dict, v: int) -> list[str]:
     out = [fam for arg, fam in USES.get(n, ()) if a.get(arg) == v]
     if n in ("special", "specialvar"):
         out += [fam for var, fam in SPECIAL_USES.get(specials.fr_name(a.get("special_id", -1)) or "", ()) if var == v]
+        if v == 0x8000 and specials.fr_name(a.get("special_id", -1)) == "ListMenu":      # the public engine's list menu: which list
+            out.append(NUMBER)
     if n == "callstd" and a.get("function") in OBTAIN_STDS and v == 0x8000:
         out.append("item")
     return out

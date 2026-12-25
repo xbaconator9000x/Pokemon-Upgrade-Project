@@ -25,6 +25,7 @@ UNMAPPED_MAP_REFS: set[tuple[int, int]] = set()
 # pointers, read from the ROM; the lists a script uses get labels UpcList_<list>_<i> in the shared script file
 CFRU_LISTS: dict[int, list[int]] = {}
 CFRU_LISTS_USED: set[int] = set()
+CFRU_LISTS_MADE: dict[int, list[int]] = {}
 
 
 def _cfru_lists(rom) -> dict[int, list[int]] | None:
@@ -61,6 +62,8 @@ def _cfru_lists(rom) -> dict[int, list[int]] | None:
         labels = [struct.unpack_from("<I", data, ptr - 0x08000000 + 4 * i)[0] for i in range(count)]
         if all(rom.is_ptr(x) for x in labels):
             CFRU_LISTS[n] = labels
+        elif all(rom.is_ptr(x) or 0x02000000 <= x < 0x02040000 for x in labels):
+            CFRU_LISTS_MADE[n] = labels          # with words the game puts together
     return CFRU_LISTS or None
 VALID_MAPS: set[str] | None = None  # the map constants the target tree defines; None = trust the FireRed names
 
@@ -633,12 +636,13 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
         labels = CFRU_LISTS.get(n)
         if k + 1 < len(out) and out[k + 1] == "\twaitstate":
             out[k + 1] = "\tnop @ the list has been waited for"      # nothing would end a second wait
-        if not labels:
-            out[k] = "\tnop @ UPC: CFRU list menu with an unknown list"
-            res.count("cfru_list_unknown")
+        rows = sets.get("1", "6")
+        if not labels:              # chosen as the script runs, or with words the game puts together: a routine reads the number then
+            CFRU_LISTS_USED.update(CFRU_LISTS)
+            out[k] = f"\tspecial UpcListMenuPush\n\tdynmultistack 0, 0, FALSE, {rows}, FALSE, 0, DYN_MULTICHOICE_CB_NONE\n\tspecial UpcListMenuResult"
+            res.count("cfru_list_as_it_runs")
             continue
         CFRU_LISTS_USED.add(n)
-        rows = sets.get("1", "6")
         push = [f"\tdynmultipush UpcList_{n}_{i}, {i}" for i in range(len(labels))]
         out[k] = "\n".join(push + [f"\tdynmultistack 0, 0, FALSE, {rows}, FALSE, 0, DYN_MULTICHOICE_CB_NONE",
                                    "\tspecial UpcListMenuResult"])
@@ -661,8 +665,7 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
     return text[:-1].split("\n")
 
 
-REWRITTEN_COMMANDS = {"lock_faceplayer": ["\tlock", "\tfaceplayer"], "lock_player": ["\tlockall"], "close_braille": ["\tclosebraillemessage"],
-                      "own_screen": ["\tnop @ UPC: a screen of the hack's own, not carried"]}
+REWRITTEN_COMMANDS = {"lock_faceplayer": ["\tlock", "\tfaceplayer"], "lock_player": ["\tlockall"], "close_braille": ["\tclosebraillemessage"]}
 
 
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
@@ -796,9 +799,6 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             res.count(f"own_command_{c['name']}")
             if c["name"] != "close_braille" or braille_open:      # waitbuttonpress has already closed it otherwise
                 out += REWRITTEN_COMMANDS[c["name"]]
-            if c["name"] == "own_screen" and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate":
-                out += _screen_done(cmds, i + 2)
-                i += 1
             braille_open = braille_open and c["name"] != "close_braille"
             i += 1
             continue
