@@ -209,7 +209,7 @@ def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict |
                 if v in own.get(c["offset"], ()):
                     at.setdefault(c["offset"], {}).setdefault(v, set()).add(fam)
     if crossing is not None:
-        crossing.update({o: tuple((v, next(iter(f))) for v, f in sorted(vs.items()) if len(f) == 1) for o, vs in at.items()})
+        crossing.update({o: tuple((v, next(iter(f))) for v, f in sorted(vs.items()) if len(f) == 1 and NUMBER not in f) for o, vs in at.items()})
     for o, var, fam in dict.fromkeys(starts):
         for c, v in flow.reach(o, var):
             k = c["offset"]
@@ -219,4 +219,4 @@ def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict |
         if o not in found and len(saved.get(var, ())) == 1:
             found[o] = set(saved[var])
     values = {**sets, **compares}
-    return {o: next(iter(f)) for o, f in found.items() if len(f) == 1 and 0 < values[o][1] < 0x4000}
+    return {o: next(iter(f)) for o, f in found.items() if len(f) == 1 and NUMBER not in f and 0 < values[o][1] < 0x4000}
