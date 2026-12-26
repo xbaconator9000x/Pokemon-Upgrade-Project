@@ -40,6 +40,12 @@ KEYPASS=... app/android/build.sh ANDROID_SDK site my.jks upgrade.apk
 
 `site` works on any plain web server. Service workers and the hash function need `https` (or `localhost`).
 
+## What was tested
+
+The page was run from start to finish in Chrome on Linux with Ghost Grey and Radical Red; both games came out byte for byte like the ones built without the app. The Android part (the
+server, the work in the background, its notification, saving to Downloads) ran in an Android 15 emulator. The page inside the app has not been run on a phone yet: the browser part
+of that emulator doesn't start without hardware help, not even with an empty page.
+
 ## Licences
 
 GCC and the binutils are under the GPL, version 3. Their sources are the plain releases from ftp.gnu.org (gcc 13.2.0, binutils 2.42, gmp 6.2.1, mpfr 4.2.1, mpc 1.3.1), and

@@ -51,6 +51,30 @@ def status_icons(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: b
     return ["status icons: the hack's own"] if f.exists() else []
 
 
+BALLS = ("POKE", "GREAT", "SAFARI", "ULTRA", "MASTER", "NET", "DIVE", "NEST", "REPEAT", "TIMER", "LUXURY", "PREMIER")
+OPEN_COLOURS = 0x0840C1C4                                                   # FireRed 1.0: the colour a Pokemon has as it leaves each ball
+
+
+def ball_colours(hack: bytes, base: bytes, tree: Path, dry_run: bool) -> list[str]:
+    """Pink out of a Poke Ball, blue out of a Great Ball ... and grey out of all of them in Ghost Grey."""
+    f, at = tree / "src/battle_anim_throw.c", OPEN_COLOURS - 0x08000000
+    if hack[0xAC:0xB0] != b"BPRE" or hack[0xBC] or base[at:at + 4] != bytes.fromhex("df7af07a") or not f.exists():
+        return []
+    off = _follow(hack, base, OPEN_COLOURS)
+    if off is None or not 0 < off < len(hack) - 24 or any(hack[off + i] == 0xFF and hack[off + i + 1] == 0xFF for i in range(0, 24, 2)) or hack[off:off + 24] == base[at:at + 24]:
+        return []
+    c = [int.from_bytes(hack[off + i:off + i + 2], "little") for i in range(0, 24, 2)]
+    if any(x > 0x7FFF for x in c) or c[0] != 0x7ADF and 0x7ADF in c:          # CFRU: the same colours, its balls are in another order
+        return []
+    t, rgb = f.read_text(), lambda x: f"RGB({x & 31}, {x >> 5 & 31}, {x >> 10})"
+    new = {f"BALL_{n}": rgb(x) for n, x in zip(BALLS, c)}
+    other = rgb(c[0]) if len(set(c)) == 1 else None                           # one colour for all: for the balls only the new engine has too
+    u = re.sub(r"(\[(BALL_\w+)\] =\s*\{[^{}]*?(?:\([^)]*\)[^{}]*?)*?\.openFadeColor = )RGB\([^)]*\)", lambda m: m[1] + (new.get(m[2]) or other or m[0][len(m[1]):]), t)
+    if u != t and not dry_run:
+        f.write_text(u)
+    return ["ball colours: the hack's own"] if u != t else []
+
+
 def to_png(gfx: bytes, pal: bytes, path: Path, wide: int = 8, most: int = 256) -> None:
     from .export_tilesets import write_png
     tiles = len(gfx) // 32
@@ -82,7 +106,7 @@ def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = F
     if not (d / "bg.png").exists():
         return []
     e = extract(hack, base, map_text)
-    said = status_icons(hack, base, map_text, tree, dry_run)
+    said = status_icons(hack, base, map_text, tree, dry_run) + ball_colours(hack, base, tree, dry_run)
     if e is None:
         return said + ["party screen: background not found in the ROM, left as the expansion's"]
     if not dry_run:

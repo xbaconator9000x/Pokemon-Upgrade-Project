@@ -10,6 +10,12 @@ without rebuilding your game by hand.
 It doesn't get everything across yet. Custom code is the big one: new battle mechanics and inserted routines stay behind. I've
 listed what comes across and what doesn't below, and the rest is in [docs/limits.md](docs/limits.md).
 
+## The app
+
+There's also an app that does all of this on your phone or in a browser, with nothing to install on a computer. You pick your hack
+and an untouched copy of the game it was made from, and it does the rest on the device. Nothing gets uploaded. It takes 10 to 40
+minutes. [docs/APP.md](docs/APP.md) has the details and how to build it. The rest of this page is for the command line.
+
 ## What you need
 
 - Linux, or Ubuntu inside WSL on Windows. I've only run it on Linux. macOS might work but I haven't tried it.

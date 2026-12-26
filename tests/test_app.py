@@ -112,3 +112,14 @@ def test_song_list(tmp_path):
     d.mkdir(parents=True)
     (d / "midi.cfg").write_text("mus_a.mid:  -E -R50\nmus_b:   -E -G_x\n\n")
     assert _songs(tmp_path) == {"mus_a": ["-E", "-R50"], "mus_b": ["-E", "-G_x"]}
+
+
+@needs("fr10", "unbound", "ghostgrey")
+def test_ball_colours(tmp_path):
+    from upc import party_skin
+    (tmp_path / "src").mkdir()
+    f = tmp_path / "src/battle_anim_throw.c"
+    code = "    [BALL_POKE] =\n    {\n        A(B, C),\n        .openFadeColor = RGB(31, 22, 30),\n    },\n    [BALL_BEAST] =\n    {\n        .openFadeColor = RGB(1, 2, 3),\n    },\n"
+    f.write_text(code)
+    assert not party_skin.ball_colours(rom("unbound"), rom("fr10"), tmp_path, False) and f.read_text() == code
+    assert party_skin.ball_colours(rom("ghostgrey"), rom("fr10"), tmp_path, False) and f.read_text().count("RGB(21, 21, 21)") == 2

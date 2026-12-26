@@ -286,6 +286,7 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - Experience in Unbound and Radical Red is CFRU's own sum, which rounds down at every step, with the hack's yields, Lucky Egg and bonuses (`upc/cfru_exp.py`).
 - Who obeys is the hack's rule (`upc/obedience.py`). Ports made before the evening of 26 December 2026 followed the newest games: a Pokemon you caught yourself could disobey for
   want of badges. They should be made again. `--keep B_OBEDIENCE_MECHANICS` gives the new rule back.
+- Radical Red: nothing over the level its beaten bosses allow obeys, whoever caught it. In Unbound a Pokemon from a trade inside the game always obeys.
 - Trainer classes 2 to 56 have the hack's names (Hive Cultist, Terror Granbull, Team Rocket). Before that hundreds of trainers had the name of an Emerald class, and those on the
   places of Team Aqua and Team Magma got their emblem and song. Emblems and the song after a win are the hack's now (`upc/trainer_battles.py`).
 - Unbound's battle backgrounds go by map, ground and time of day (`upc/battle_places.py`). It has no picture for water in a cave; the port shows the cave there.
@@ -301,6 +302,7 @@ settings a new game starts with and the credits. `--look words|expansion` change
   for 1000) and should be made again.
 - Females have the hack's picture, icon and palette. Unbound and Radical Red number a few females apart (Unfezant, Frillish, Jellicent, Pyroar,
   Hippopotas, Hippowdon), and those pictures are used.
+- Unbound and Radical Red show the type and the kind of a move as pictures beside its PP. The port has FireRed's words there (PP, Type/Normal).
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.
 - The day and night tint (`OW_ENABLE_DNS`) is only on in a port of a hack that reads the cartridge clock.
 - Messages only the expansion has (newer moves and abilities) are in the expansion's words.
