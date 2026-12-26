@@ -364,6 +364,7 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         bt = battle_text.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
         print(f"text: {len(bt['written'])} battle messages in the game's own words" + (f", {len(bt['kept'])} keep the expansion's ({', '.join(bt['kept'])})" if bt["kept"] else ""))
         nw = resolve_strings.native_wording(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
+        nw += resolve_strings.same_place(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
         print(f"text: {len(nw)} interface texts in the game's own words")
     sres = resolve_strings.apply(Path(a.tree), resolve_strings.changed_strings(hack, base, Path(a.map).read_text()), a.dry_run)
     print(f"text: {len(sres['written'])} strings the hack rewrote {'would be' if a.dry_run else 'are'} carried over, "

@@ -814,6 +814,9 @@ def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, d
     t = t.replace(a_head, helper + a_head, 1)
     t = t.replace(a_early, a_early.replace("        return;", "        UpcWhiteoutVars(warp);\n        return;"), 1)
     t = t.replace(a_end, "    gSpecialVar_0x800B = healNpcLocalId;\n    UpcWhiteoutVars(warp);\n}", 1)
+    from .export_engine_scripts import RESPAWN
+    t = t.replace(RESPAWN + "    return FALSE;\n", RESPAWN + "    u16 map = UpcMapFromHack(VarGet(0x405A));\n\n"
+                  "    return map != MAP_UNDEFINED && gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(map) && gSaveBlock1Ptr->location.mapNum == MAP_NUM(map);\n", 1)
     if _heal_point_from_vars(hack, map_text):   # Unbound: setrespawn 1 means the place in the variables, for Teleport too
         ow, hh = tree / "src/overworld.c", tree / "include/heal_location.h"
         sig = "void SetLastHealLocationWarp(u8 healLocationId)\n{\n    const struct HealLocation *healLocation = GetHealLocation(healLocationId);\n"

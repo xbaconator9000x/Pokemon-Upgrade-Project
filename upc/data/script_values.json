@@ -1953,7 +1953,7 @@
   "LoopWingFlapSound": "LoopWingFlapSE",
   "NameRaterWasNicknameChanged": "TryPutNameRaterShowOnTheAir",
   "ReducePlayerPartyToThree": "ReducePlayerPartyToSelectedMons",
-  "ReturnToListMenu": "ShowScrollableMultichoice",
+  "ReturnToListMenu": "ScrollableMultichoice_TryReturnToList",
   "Script_HasEnoughBerryPowder": "HasEnoughBerryPowder",
   "Script_TakeBerryPowder": "TakeBerryPowder",
   "Script_TryGainNewFanFromCounter": "Script_TryGainNewFanFromCounterFrlg",

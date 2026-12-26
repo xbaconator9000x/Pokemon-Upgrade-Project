@@ -22,7 +22,7 @@ def test_every_list_has_its_words():
 
 def test_firereds_list_goes_through_the_helper():
     assert translate.FIRERED_ARGUMENTS["ListMenu"] == "UpcListMenu" in HELPERS
-    assert translate.FIRERED_ARGUMENTS["ReturnToListMenu"] == "ScrollableMultichoice_TryReturnToList"
+    assert translate.specials.to_expansion("ReturnToListMenu") == "ScrollableMultichoice_TryReturnToList"
 
 
 @pytest.mark.skipif(TREE is None, reason="needs the expansion's source")

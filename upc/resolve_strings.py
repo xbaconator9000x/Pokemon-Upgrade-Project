@@ -510,6 +510,47 @@ def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
 _CODES = re.compile(r"\{[^}]*\}")
 
 
+# What the expansion says in the same place under another name: its words -> FireRed's label. The blanks are the same ones.
+SAME_PLACE = {
+    r"DAD's advice…\n{PLAYER}, there's a time and place for\leverything!{PAUSE_UNTIL_PRESS}": "gText_OakForbidsUseOfItemHere",
+    r"Boost PP of which move?": "gText_BoostPp",
+    r"Oh!\nThe ITEMFINDER's shaking wildly!{PAUSE_UNTIL_PRESS}": "gText_ItemfinderShakingWildly",
+    r"Move POKéMON stored in BOXES to\nyour party.": "gText_WithdrawMonDescription",
+    r"Store POKéMON in your party in BOXES.": "gText_DepositMonDescription",
+    r"Organize the POKéMON in BOXES and\nin your party.": "gText_MoveMonDescription",
+    r"Move items held by any POKéMON\nin a BOX or your party.": "gText_MoveItemsDescription",
+    r"Return to the previous menu.": "gText_SeeYaDescription",
+}
+
+
+def same_place(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
+    """The hack's words for each entry of SAME_PLACE, whether or not it changed FireRed's."""
+    want = {_loose(k): v for k, v in SAME_PLACE.items()}
+    at = {name: off for off, name in string_symbols(map_text) if name in SAME_PLACE.values()}
+    refs = _references(base, set(at.values()))
+    words = {}
+    for name, off in at.items():
+        h = _followed(base, hack, off, refs.get(off, []), name) or _bytes_at(hack, off)
+        s = h and _source(h)
+        if s and "{DYNAMIC" not in s and not _KANA.search(s) and re.search("[A-Za-z]{2}", _CODES.sub("", s)):
+            words[name] = s
+    done = []
+    for f in sorted((Path(tree) / "src").glob("*.c")):
+        t = f.read_text()
+
+        def put(m):
+            new = words.get(want.get(_loose(m.group(2)), ""))
+            if not new:
+                return m.group(0)
+            done.append(want[_loose(m.group(2))])
+            whole = m.group(0)
+            return whole[:m.start(2) - m.start()] + _esc(new) + whole[m.end(2) - m.start():]
+        n = _LITERAL.sub(put, t)
+        if n != t and not dry_run:
+            f.write_text(n)
+    return done
+
+
 def native_wording(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> list[str]:
     """Interface text both games have under one name but word differently ("Here you are!", "No SURFING here!"): the hack's words are put
     in, changed from FireRed's or not. Only where the blanks are the same, and the port's own colours stay. The names it wrote."""

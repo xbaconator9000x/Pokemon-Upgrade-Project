@@ -319,6 +319,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     from . import export_item_scripts as xi
     from . import export_newgame_script as xn
     from . import export_step_scripts as xw
+    from . import export_engine_scripts as xe
     items = xi.read_item_scripts(rom)
     if items:
         maps = {**maps, "maps": maps["maps"] + [xi.pseudo_map(items)]}
@@ -328,6 +329,9 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     first = xn.read(rom)
     if first:
         maps = {**maps, "maps": maps["maps"] + [xn.pseudo_map(first)]}
+    engine = xe.read(rom)
+    if engine:
+        maps = {**maps, "maps": maps["maps"] + [xe.pseudo_map(engine)]}
     translate.specials.load_tree(tree)
     translate.specials.correct_from_rom(rom)
     translate.UNMAPPED_MAP_REFS.clear()
@@ -367,6 +371,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["glass_text"] = script_code.hook_glass(tree)
     srep["walking_scripts"] = xw.install(tree, plan, steps)
     srep["new_game_script"] = xn.install(tree, plan, first)
+    srep["engine_scripts"] = xe.install(rom, tree, plan, engine)
     srep["ghost_battle_hook"] = xs.hook_ghost_battle(rom, tree)
     srep["wild_level_hook"] = xs.hook_wild_level(rom, tree)
     from . import export_rules, hack_save_ids

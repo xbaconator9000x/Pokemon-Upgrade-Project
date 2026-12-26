@@ -390,7 +390,6 @@ static void UpcPrintRecord(u32 font, u32 x, u32 y, const u8 *text)
 // UPC: the board beside the Cable Club, which FireRed shows on the same screen as the Trainer Tower's times
 static void UpcPrintLinkBattleRecords(void)
 {
-#if FREE_LINK_BATTLE_RECORDS == FALSE
     static const u8 sStats[] = {GAME_STAT_LINK_BATTLE_WINS, GAME_STAT_LINK_BATTLE_LOSSES, GAME_STAT_LINK_BATTLE_DRAWS};
     u8 *const texts[] = {gStringVar1, gStringVar2, gStringVar3};
     u32 i, j;
@@ -410,7 +409,12 @@ static void UpcPrintLinkBattleRecords(void)
     UpcPrintRecord(@FONT@, 84, 48, sUpcRecords_Columns);
     for (i = 0; i < LINK_B_RECORDS_COUNT; i++)
     {
+#if FREE_LINK_BATTLE_RECORDS == FALSE
         struct LinkBattleRecord *record = &gSaveBlock1Ptr->linkBattleRecords.entries[i];
+#else   // the save has no room for the opponents' names here: their rows stay empty
+        static const struct LinkBattleRecord sNobody = {0};
+        const struct LinkBattleRecord *record = &sNobody;
+#endif
         u16 counts[] = {record->wins, record->losses, record->draws};
         bool32 empty = (record->wins == 0 && record->losses == 0 && record->draws == 0);
         u32 y = 61 + 14 * i;
@@ -423,7 +427,9 @@ static void UpcPrintLinkBattleRecords(void)
         {
             StringFillWithTerminator(gStringVar1, PLAYER_NAME_LENGTH + 1);
             StringCopyN(gStringVar1, record->name, PLAYER_NAME_LENGTH);
+#if FREE_LINK_BATTLE_RECORDS == FALSE
             ConvertInternationalString(gStringVar1, gSaveBlock1Ptr->linkBattleRecords.languages[i]);
+#endif
         }
         UpcPrintRecord(@FONT@, 0, y, gStringVar1);
         for (j = 0; j < ARRAY_COUNT(counts); j++)
@@ -434,7 +440,6 @@ static void UpcPrintLinkBattleRecords(void)
     }
     PutWindowTilemap(0);
     CopyWindowToVram(0, COPYWIN_FULL);
-#endif //FREE_LINK_BATTLE_RECORDS
 }
 
 """

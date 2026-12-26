@@ -46,3 +46,23 @@ def test_spelling_is_learnt_and_used(tmp_path):
     assert "a Pokémon\\nand {STR_VAR_1}" in t and '_("POKéMON")' in t and '_("BATTLE POKéMON")' in t      # one the hack kept, one it never wrote
     assert names.read_text() == '_("TRAINER X")'
     assert inc.read_text().count("Trainer!$") == 1
+
+
+def test_every_text_of_the_same_place_is_in_the_expansion():
+    """The table is by the expansion's words: one it reworded would silently stay Emerald's."""
+    from pathlib import Path
+
+    import pytest
+
+    from upc import resolve_strings as R
+    tree = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+    if not tree.exists():
+        pytest.skip("needs the expansion")
+    said = {R._loose(m.group(2)) for f in (tree / "src").glob("*.c") for m in R._LITERAL.finditer(f.read_text())}
+    assert not [k for k in R.SAME_PLACE if R._loose(k) not in said]
+
+
+def test_lines_about_buttons_are_read():
+    from upc import resolve_strings as R
+    from upc.text import encode
+    assert R._source(b"\xf8\x00" + encode("Exit")) == "{A_BUTTON}Exit"
