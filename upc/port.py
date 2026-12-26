@@ -321,9 +321,23 @@ def write_save_converter(rom: str, tree: Path, map_file: str | None) -> bool:
 
 def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | None = None, decomp: str | None = None,
              reports: str | None = None, no_build: bool = False, dev: bool = False, keep_cries: bool = False,
-             keep_all_species: bool = False, look: str = 'auto', include_gens: str = '', include_forms: str = '', include_species: str = '', expansion: str | None = None, jobs: int | None = None, hard_roster: str = '', difficulty: str = 'menu', hard_generate: bool = False, native_results: str = '', modernise: bool = False, keep_intro: bool = False, keep: tuple = (), shiny_odds: int = 16) -> int:
+             keep_all_species: bool = False, look: str = 'auto', include_gens: str = '', include_forms: str = '', include_species: str = '', expansion: str | None = None, jobs: int | None = None, hard_roster: str = '', difficulty: str = 'menu', hard_generate: bool = False, native_results: str = '', modernise: bool = False, keep_intro: bool = False, keep: tuple = (), shiny_odds: int = 16,
+             choices: dict | None = None, switches: dict | None = None) -> int:
     """`upc port ROM OUT_DIR`: detect, make the tree, get the vanilla base, export, resolve, build, summarise."""
     from . import envsetup as es
+    from . import options as _options
+    if choices:                                              # what options.py lists; an argument of its own wins over nothing here, the caller mixes them
+        try:
+            given = _options.port_arguments(choices)
+        except _options.OptionError as e:
+            return _fail(str(e), 2)
+        rest = {k: v for k, v in _options.check(choices).items() if _options.OPTIONS[k].get("choices") and any("set" in c for c in _options.OPTIONS[k]["choices"])}
+        args = dict(keep_cries=keep_cries, keep_all_species=keep_all_species, look=look, include_gens=include_gens, include_forms=include_forms, include_species=include_species,
+                    hard_generate=hard_generate, modernise=modernise, keep_intro=keep_intro, shiny_odds=shiny_odds)
+        args.update(given)
+        if given or len(rest) != len(choices):
+            return run_easy(rom, out_dir, base, map_file, decomp, reports, no_build=no_build, dev=dev, expansion=expansion, jobs=jobs, hard_roster=hard_roster,
+                            difficulty=difficulty, native_results=native_results, keep=keep, choices=rest, switches=switches, **args)
     t0 = time.time()
     steps = 5 if no_build else 6
     # 1. the ROM
@@ -476,6 +490,14 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     if code or "could not apply" in text or "difficulty: failed" in text:
         print(f"      resolve had problems, see {rep / 'resolve.log'}")
         status = 1
+
+    # what the player chose, over everything the converter decided by itself
+    if choices or switches:
+        try:
+            for line in _options.apply(out, choices or {}, switches):
+                print(f"      option: {line}")
+        except _options.OptionError as e:
+            return _fail(str(e), 2)
 
     # code audit: which routines the hack changed that nothing carries
     try:

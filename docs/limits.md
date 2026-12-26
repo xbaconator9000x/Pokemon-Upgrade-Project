@@ -54,11 +54,18 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 - If maps and music alone are too big, the export warns but does not trim anything.
 - Sound effects and sound driver changes are not carried.
 
+## Options
+
+- Nature colours, IVs and EVs, moves and names in the summary belong to the engine's summary screen. A game with its own look keeps its own, without them.
+- The options for experience do little in Unbound and Radical Red: their own sum stays. Unbound has its own setting for the Exp. Share.
+- A Pokemon that follows you was only seen walking around in Ash Gray. In scenes the hack scripts it may stand in the way.
+- "Play time" starts a new game at 10 in the morning. A game that reads the clock itself then goes by that time too.
+
 ## The app
 
 - The app (`app/`, docs/APP.md) makes the same ROM as `python3 -m upc build`, byte for byte. That is not the ROM `make` gives by default: link time optimisation needs the whole
   game in memory at once, so the app leaves it out. The game plays the same and is about as large.
-- It takes FireRed, LeafGreen and their hacks. Emerald hacks, the CSV of Hard teams and single `--keep` switches are for the command line.
+- It takes FireRed, LeafGreen and their hacks. Emerald hacks and the CSV of Hard teams are for the command line.
 - It wants about 1.5 GB of free memory. On a phone with 3 GB or less Android may close it.
 
 ## Games and revisions

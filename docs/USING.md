@@ -143,3 +143,14 @@ learnsets 382 -> 194, evolutions 46 -> 14.
 The splash, title and opening speech are the hack's with `own` and `words`.
 
 `python3 -m upc settings --look words` remembers it.
+
+## Options
+
+`python3 -m upc options` lists what you can choose. Give any of it to `port` (or keep it with `settings`):
+
+```sh
+python3 -m upc port hack.gba out --option day_night=played --option followers=on --option rules=gba
+python3 -m upc settings --option shiny_odds=128
+```
+
+`--set SWITCH=VALUE` sets any switch of the engine's `include/config`, for example `--set B_HP_PERCENTAGE_DISPLAY=TRUE`. These win over everything else.

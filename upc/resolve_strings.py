@@ -448,7 +448,7 @@ def _quotes(s: str) -> str:
 
 def apply(tree: Path, changed: list[dict], dry_run: bool = False) -> dict:
     """Rewrite each string in the tree's sources. Returns {"written": [...], "kept": [...], "missing": [...]}."""
-    files = sorted(list((tree / "src").rglob("*.c")) + list((tree / "src").rglob("*.h")) + list((tree / "include").glob("*.h")))
+    files = sorted(f for f in [*(tree / "src").rglob("*.c"), *(tree / "src").rglob("*.h"), *(tree / "include").glob("*.h")] if f.name != "upc_difficulty_menu.c")      # NORMAL is no type there
     texts = {f: f.read_text() for f in files}
     rep = {"written": [], "kept": [], "missing": [], "ambiguous": []}
     # one pass over the sources: where each name is declared, and where each wording stands
@@ -591,7 +591,7 @@ def native_wording(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run:
             words[name] = (was, _LEAD.sub("", new))
     done = []
     decl = re.compile(r"(\b(gText_\w+)\s*\[\]\s*=\s*_\(\s*)\"((?:[^\"\\]|\\.)*)\"")
-    for f in sorted(list((tree / "src").rglob("*.c")) + list((tree / "src").rglob("*.h"))):
+    for f in sorted(f for f in [*(tree / "src").rglob("*.c"), *(tree / "src").rglob("*.h")] if f.name != "upc_difficulty_menu.c"):
         if f.name == "battle_message.c":
             continue                      # battle_text.py knows how its blanks are filled
         t = f.read_text()

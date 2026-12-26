@@ -56,6 +56,10 @@ blob = json.dumps([[p, len(b)] for p, b in parts]).encode() + b"\n" + b"".join(b
 (out / "sys.bin.gz").write_bytes(gzip.compress(blob, 9, mtime=0))
 sha = (root / "packs/quest_log/expansion/BASE_COMMIT").read_text().strip()
 (out / "ui.js").write_text((out / "ui.js").read_text().replace("ENGINE_SHA", sha))
+sys.path.insert(0, str(root))
+from upc import options                                                   # noqa: E402
+(out / "options.json").write_text(json.dumps(options.SECTIONS, ensure_ascii=False, separators=(",", ":")))
+(out / "ui.js").write_text((out / "ui.js").read_text().replace("SWITCHES_LEFT_OUT", " ".join(sorted(options.LEFT_OUT))))
 (out / "engine-url.txt").write_text(f"https://codeload.github.com/rh-hideout/pokeemerald-expansion/zip/{sha}\n")
 size, h = 0, hashlib.sha256()
 files = sorted(p for p in out.rglob("*") if p.is_file() and p.name not in ("version.json", "sw.js"))

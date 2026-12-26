@@ -74,7 +74,7 @@ PICTURES = [(.08, .2), (.2, .5), (.5, .51)]
 
 
 def convert(options: dict, step) -> int:
-    """The conversion. options are port.run_easy's; step(done, total) follows it."""
+    """The conversion. options: {"choices": as options.py lists them, "switches": {name: value} of the engine}; step(done, total) follows it."""
     import os
 
     from . import port
@@ -94,7 +94,8 @@ def convert(options: dict, step) -> int:
 
     port.ON_OUTPUT = follow
     try:
-        return port.run_easy("/hack.gba", "/work/game", where["base"], where["map"], where["decomp"], None, no_build=True, expansion="/engine.zip", **options)
+        return port.run_easy("/hack.gba", "/work/game", where["base"], where["map"], where["decomp"], None, no_build=True, expansion="/engine.zip", modernise=True,
+                             choices=options.get("choices"), switches=options.get("switches"))
     finally:
         port.ON_OUTPUT = None
 

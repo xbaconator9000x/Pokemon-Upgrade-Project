@@ -10,6 +10,14 @@ The converter as a web page and as an Android app. Both are the same files; ever
 
 An upgrade takes 10 to 40 minutes, depending on the device. The Android app goes on while you use other apps, and puts the finished game in Downloads.
 
+## Options
+
+Everything `python3 -m upc options` lists is in the app too; both read `upc/options.py`. There are pages for the game, the world (day and night, followers, found items ...), battles,
+experience and Pokemon. What you leave alone stays the way the converter does it by itself.
+
+"Every switch" has the engine's own settings, read from the headers in the engine's zip, about 400 of them. They are set last, over everything else. All of them were built turned
+round at once in Ash Gray, which still played a battle; that says nothing about every mix. Three that can't be built without others are left out (`LEFT_OUT` in `upc/options.py`).
+
 ## How it works
 
 1. `host.js` starts Python (Pyodide) with the code of `upc/` in it and runs the ordinary `upc port` on files in memory.

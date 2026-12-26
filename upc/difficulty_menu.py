@@ -49,6 +49,8 @@ def _screen_source(fixed: str | None = None) -> str:
     s = s.replace("            UpcSetBattleMode(tChoice != 0);\n", "            sChosenHard = (tChoice == 1);\n")
     s = s.replace('#include "upc_battle_mode.h"\n#include "upc_battle_mode_menu.h"\n', '#include "difficulty.h"\n#include "upc_difficulty_menu.h"\n')
     s = s.replace('#include "constants/flags.h"\n', '#include "constants/flags.h"\n#include "constants/difficulty.h"\n#include "config/battle.h"\n')
+    s = s.replace("STD_WINDOW_BASE_TILE_NUM, STD_WINDOW_PALETTE_NUM, 1);", "STD_WINDOW_BASE_TILE_NUM, STD_WINDOW_PALETTE_NUM, 0);", 1)          # on Yes
+    s = s.replace("    Menu_LoadStdPalAt(BG_PLTT_ID(15));\n", "    Menu_LoadStdPalAt(BG_PLTT_ID(15));\n    FillPalette(RGB(9, 9, 10), 0, 2); // behind the windows\n", 1)
     s = s.replace("#define UPC_FLAG_CLASSIC_MODE @FLAG@\n\n", "")
     for n in ("Task_BattleModeMenu", "VBlankCB_BattleModeMenu", "CB2_BattleModeMenuMain", "CB2_UpcBattleModeMenu"):
         s = s.replace(n, n.replace("BattleMode", "Difficulty"))

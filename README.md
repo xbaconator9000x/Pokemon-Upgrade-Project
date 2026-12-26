@@ -14,7 +14,7 @@ listed what comes across and what doesn't below, and the rest is in [docs/limits
 
 There's also an app that does all of this on your phone or in a browser, with nothing to install on a computer. You pick your hack
 and an untouched copy of the game it was made from, and it does the rest on the device. Nothing gets uploaded. It takes 10 to 40
-minutes. [docs/APP.md](docs/APP.md) has the details and how to build it. The rest of this page is for the command line.
+minutes. Under Options you pick things like day and night, a Pokémon that follows you, battle rules and shiny odds. [docs/APP.md](docs/APP.md) has the details and how to build it. The rest of this page is for the command line.
 
 ## What you need
 

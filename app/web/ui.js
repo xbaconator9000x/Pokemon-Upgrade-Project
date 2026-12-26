@@ -5,6 +5,7 @@ ENGINE.url = `https://codeload.github.com/${ENGINE.repo}/zip/${ENGINE.sha}`;
 const ORIGINALS = {
   '41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc': ['BPRE0', 'FireRed 1.0'], 'dd5945db9b930750cb39d00c84da8571feebf417': ['BPRE1', 'FireRed 1.1'],
   '574fa542ffebb14be69902d1d36f1ec0a4afd71e': ['BPGE0', 'LeafGreen 1.0'], '7862c67bdecbe21d1d69ce082ce34327e1c6ed5e': ['BPGE1', 'LeafGreen 1.1'] };
+const SKIP_SWITCHES = 'SWITCHES_LEFT_OUT'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
 const appKey = location.hash.split('=')[1] || '';
@@ -16,27 +17,11 @@ const store = (() => {
   return { get: k => ask('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => ask('readwrite', s => s.put(v, k)).catch(() => undefined) };
 })();
 
-const state = { game: null, need: null, originals: {}, engine: false, sources: false, options: {}, saves: {} };
-const OPTIONS = [
-  { key: 'look', label: 'Look', values: [['auto', 'The game’s own'], ['words', 'Its words only'], ['expansion', 'New engine']],
-    help: ['Keeps the game’s own menus, battle screens and wording.', 'Keeps the game’s wording on the new engine’s screens.', 'Uses the new engine’s menus and wording.'] },
-  { key: 'modernise', label: 'Stats', values: [[true, 'Modern'], [false, 'Original']],
-    help: ['Moves and Pokémon follow the newest games, except where the hack changed them.', 'Every stat, move and price stays as it is in the game you picked.'] },
-  { key: 'species', label: 'Pokémon', values: [['own', 'The game’s'], ['forms', 'Add new forms'], ['all', 'All of them']],
-    help: ['Only the families your game has. Leaves the most room.', 'Also adds Mega and regional forms of your game’s Pokémon.', 'Every Pokémon the engine knows. Big hacks may not fit.'] },
-  { key: 'keep_cries', label: 'Cries', values: [[false, 'The game’s'], [true, 'New engine']],
-    help: ['Pokémon sound like they do in your game.', 'Uses the new engine’s cries and saves room.'] },
-  { key: 'shiny_odds', label: 'Shiny', values: [[8, '1 in 8192'], [16, '1 in 4096'], [32, '1 in 2048'], [128, '1 in 512']],
-    help: ['The old odds.', 'The odds in newer games.', 'Twice the newer odds.', 'Very common. Good for shiny hunters in a hurry.'] },
-  { key: 'hard_generate', label: 'Hard mode', values: [[false, 'Off'], [true, 'On']],
-    help: ['Trainers stay as they are.', 'New games ask for a difficulty. Hard gives trainers higher levels and better teams.'] },
-  { key: 'keep_intro', label: 'Start-up', values: [[false, 'The game’s own'], [true, 'New engine']],
-    help: ['Starts up like the original game.', 'Shows the engine makers’ splash screen first.'] },
-];
-const DEFAULTS = { look: 'auto', modernise: true, species: 'own', keep_cries: false, shiny_odds: 16, hard_generate: false, keep_intro: false };
+const state = { game: null, need: null, originals: {}, engine: false, sources: false, choices: {}, switches: {}, saves: {} };
+let SECTIONS = [];                                              // options.json, the converter's own list
 
 // ---- the text box and the menus --------------------------------------------------------------------------------------------------
-function tell(words) { $('words').textContent = words; }
+function tell(words) { $('words').textContent = words; $('text').classList.toggle('long', words.length > 150); $('words').scrollTop = 0; }
 function mb(n) { return `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`; }
 function show(id) { for (const s of ['home', 'options', 'work', 'finish']) $(s).hidden = s !== id; }
 
@@ -45,6 +30,15 @@ function menu(ul, rows, at = 0) {
   ul.replaceChildren();
   rows.forEach((r, i) => {
     const li = document.createElement('li'), b = document.createElement('button');
+    if (r.text !== undefined) {
+      const l = document.createElement('label'), s = document.createElement('span'), f = document.createElement('input');
+      l.className = 'typed'; s.className = 'label'; s.textContent = r.label; f.type = 'text'; f.value = r.text; f.placeholder = 'Nobody'; f.autocomplete = 'off'; f.spellcheck = false;
+      f.onfocus = () => { for (const o of ul.children) o.classList.remove('on'); li.classList.add('on'); tell(r.help); };
+      f.onchange = () => r.set(f.value.trim());
+      l.append(s, f); li.append(l); ul.append(li); if (i === at) li.classList.add('on');
+      return;
+    }
+    if (r.small) li.classList.add('small');
     b.type = 'button';
     const label = document.createElement('span');
     label.className = 'label'; label.textContent = r.label; b.append(label);
@@ -54,13 +48,13 @@ function menu(ul, rows, at = 0) {
       if (r.pick) { const p = document.createElement('span'); p.className = 'picker'; p.append(document.createElement('i'), v, document.createElement('i')); b.append(p); } else b.append(v);
     }
     b.disabled = !!r.off;
-    if (r.line) li.className = 'line';
+    if (r.line) li.classList.add('line');
     const choose = () => { for (const o of ul.children) o.classList.remove('on'); li.classList.add('on'); tell(typeof r.help === 'function' ? r.help() : r.help); };
     b.onfocus = b.onpointerenter = choose;
     b.onclick = e => {
       choose();
       if (!r.pick) return r.act && r.act();
-      const left = e.detail && e.clientX < b.querySelector('.picker').getBoundingClientRect().left + 24;
+      const x = b.querySelector('.picker').getBoundingClientRect().left, left = e.detail && e.clientX > x - 15 && e.clientX < x + 24;      // on the left arrow
       r.pick(left ? -1 : 1);
     };
     b.onkeydown = e => {
@@ -87,7 +81,7 @@ function home(at) {
     { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed or LeafGreen hack you want to upgrade. It has to be a .gba file.' },
     { label: NAME[need()], value: base ? 'Ready' : 'Pick it', todo: !base, act: pickBase, help: base ? 'The untouched original. Remembered on this device.' : `Your own untouched copy of ${NAME[need()]}. Your game gets compared with it. You only pick it once.` },
     { label: 'New engine', value: state.engine && state.sources ? 'Ready' : `Get it, ${ENGINE.mb} MB`, todo: !(state.engine && state.sources), act: getEngine, help: state.engine && state.sources ? 'pokeemerald-expansion by RHH. Remembered on this device.' : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
-    { label: 'Options', act: () => options(0), help: 'How modern the upgraded game should be.' },
+    { label: 'Options', value: changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more.' },
     { label: 'Convert a save', act: chooseSave, off: !Object.keys(state.saves).length, help: 'Moves an old save file over to a game you upgraded here.' },
     { label: 'Start', act: start, off: !ready, line: true, help: 'Takes 10 to 40 minutes. Nothing you picked gets changed or sent anywhere.' },
   ];
@@ -176,16 +170,93 @@ function engineByHand() {
   });
 }
 
-function options(at) {
-  show('options');
-  const rows = OPTIONS.map((o, i) => {
-    const n = Math.max(0, o.values.findIndex(v => v[0] === state.options[o.key]));
-    return { label: o.label, value: o.values[n][1], help: o.help[n], pick: d => { state.options[o.key] = o.values[(n + d + o.values.length) % o.values.length][0]; store.set('options', state.options); options(i); } };
-  });
-  rows.push({ label: 'Back', act: () => home(3), help: 'Back to the menu. Your choices are remembered.', line: true });
+// ---- options -----------------------------------------------------------------------------------------------------------------------------
+const changed = () => Object.keys(state.choices).length + Object.keys(state.switches).length;
+const chosen = o => o.many ? state.choices[o.key] || [] : o.text ? state.choices[o.key] || '' : Math.max(0, o.choices.findIndex(c => c.value === state.choices[o.key]));
+const ownScreens = () => !state.choices.look;                   // the game keeps its own summary screen
+function choose(key, value, standard) {                         // only what differs from the standard is kept
+  if (standard) delete state.choices[key]; else state.choices[key] = value;
+  store.set('choices', state.choices);
+}
+function page(title, rows, at, back) {
+  const other = $('options').hidden || $('optionsname').textContent !== title;
+  show('options'); $('optionsname').textContent = title;
+  rows.push({ label: 'Back', act: back, help: 'Your choices are remembered.', line: true });
   menu($('choices'), rows, at);
-  tell(rows[at].help);
-  $('choices').querySelectorAll('button')[at].focus({ preventScroll: true });
+  tell(typeof rows[at].help === 'function' ? rows[at].help() : rows[at].help);
+  const b = $('choices').querySelectorAll('button, input')[at];
+  if (b && b.tagName === 'BUTTON') b.focus({ preventScroll: !at });
+  if (other && !at) scrollTo(0, 0);
+}
+
+function options(at) {
+  const rows = SECTIONS.map((s, i) => {
+    const n = s.options.filter(o => state.choices[o.key] !== undefined).length;
+    return { label: s.label, value: n ? `${n} changed` : 'Standard', act: () => section(i, 0), help: s.help };
+  });
+  const n = Object.keys(state.switches).length;
+  rows.push({ label: 'Every switch', value: n ? `${n} changed` : 'Standard', act: () => switches(0), line: true,
+    help: state.engine ? 'All the engine’s own settings, for people who know them.' : 'All the engine’s own settings. Get the new engine first.' });
+  rows.push({ label: 'Back to standard', off: !changed(), help: 'Undoes every choice.', act: () => { state.choices = {}; state.switches = {}; store.set('choices', {}); store.set('switches', {}); options(0); tell('Everything is back to standard.'); } });
+  page('Options', rows, at, () => home(3));
+}
+
+function section(s, at) {
+  const rows = SECTIONS[s].options.map((o, i) => {
+    if (o.many) return { label: o.label, value: chosen(o).length ? chosen(o).map(v => o.many.find(m => m[0] === v)[1].replace(' forms', '')).join(', ') : 'Nothing', act: () => several(s, i, 0), help: o.help };
+    if (o.text) return { label: o.label, text: chosen(o), set: v => choose(o.key, v, !v), help: o.help };
+    if (o.screens && ownScreens()) return { label: o.label, value: 'Needs Look', todo: true, act: () => {}, help: 'Your game keeps its own summary screen. Change Look under The game to use this.' };
+    const n = chosen(o);
+    return { label: o.label, value: o.choices[n].label, help: o.choices[n].help,
+      pick: d => { const m = (n + d + o.choices.length) % o.choices.length; choose(o.key, o.choices[m].value, m === 0); section(s, i); } };
+  });
+  page(SECTIONS[s].label, rows, at, () => options(s));
+}
+
+function several(s, i, at) {
+  const o = SECTIONS[s].options[i], have = chosen(o);
+  const rows = o.many.map(([value, label], k) => ({ label, value: have.includes(value) ? 'Yes' : 'No', help: o.help,
+    pick: () => { const now = o.many.map(m => m[0]).filter(v => v === value ? !have.includes(v) : have.includes(v)); choose(o.key, now, !now.length); several(s, i, k); } }));
+  page(o.label, rows, at, () => section(s, i));
+}
+
+// The engine's own switches, read out of the headers in its zip
+const HEADERS = [['battle', 'Battles'], ['overworld', 'The world'], ['pokemon', 'Pokémon'], ['item', 'Items'], ['summary_screen', 'Summary screen']];
+let found = null;
+async function readSwitches() {
+  if (found) return found;
+  const zip = await store.get('engine'), v = new DataView(zip), b = new Uint8Array(zip), out = {};
+  const taken = new Set(SKIP_SWITCHES);
+  for (const s of SECTIONS) for (const o of s.options) for (const c of o.choices || []) for (const n of Object.keys(c.set || {})) taken.add(n);
+  let end = b.length - 22;
+  while (v.getUint32(end, true) !== 0x06054b50) end--;
+  for (let at = v.getUint32(end + 16, true), n = v.getUint16(end + 10, true); n--;) {
+    const long = v.getUint16(at + 28, true), name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + long)), hit = /\/include\/config\/(\w+)\.h$/.exec(name);
+    if (hit && HEADERS.some(h => h[0] === hit[1])) {
+      const from = v.getUint32(at + 42, true), data = from + 30 + v.getUint16(from + 26, true) + v.getUint16(from + 28, true), bytes = b.slice(data, data + v.getUint32(at + 20, true));
+      const text = v.getUint16(at + 10, true) ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : new TextDecoder().decode(bytes);
+      out[hit[1]] = [...text.matchAll(/^#define[ \t]+([A-Z]\w+)[ \t]+(TRUE|FALSE|GEN_LATEST|GEN_\d)[ \t]*(?:\/\/[ \t]*(.*))?$/gm)].filter(m => !taken.has(m[1]) && !m[1].startsWith('GEN_') && !/_FLAG_|_VAR_/.test(m[1]))
+        .map(m => ({ name: m[1], now: m[2], help: (m[3] || 'The engine says nothing about this one.').trim() }));
+    }
+    at += 46 + long + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  return found = out;
+}
+async function switches(at) {
+  if (!state.engine) return tell('Get the new engine first. The list is in there.');
+  tell('Reading the engine’s settings.');
+  const all = await readSwitches();
+  const rows = HEADERS.map(([key, label], i) => { const n = all[key].filter(x => state.switches[x.name] !== undefined).length; return { label, value: n ? `${n} changed` : `${all[key].length}`, act: () => switchList(key, label, i, 0), help: 'These go straight to the engine. Not every mix has been tried, and some can stop the build.' }; });
+  page('Every switch', rows, at, () => options(SECTIONS.length));
+}
+function switchList(key, label, i, at) {
+  const rows = found[key].map((x, k) => {
+    const flag = x.now === 'TRUE' || x.now === 'FALSE', values = [undefined, ...(flag ? ['TRUE', 'FALSE'] : [3, 4, 5, 6, 7, 8, 9].map(n => `GEN_${n}`))], n = Math.max(0, values.indexOf(state.switches[x.name]));
+    const word = v => v === undefined ? 'Auto' : v === 'TRUE' ? 'On' : v === 'FALSE' ? 'Off' : v.replace('GEN_', 'Gen ');
+    return { label: x.name, small: true, value: word(values[n]), help: x.help,
+      pick: d => { const v = values[(n + d + values.length) % values.length]; if (v === undefined) delete state.switches[x.name]; else state.switches[x.name] = v; store.set('switches', state.switches); switchList(key, label, i, k); } };
+  });
+  page(label, rows, at, () => switches(i));
 }
 
 // ---- the work ----------------------------------------------------------------------------------------------------------------------------
@@ -203,7 +274,7 @@ document.addEventListener('visibilitychange', () => { if (timer && !inApp && doc
 addEventListener('beforeunload', e => { if (timer) e.preventDefault(); });
 
 async function start() {
-  const g = state.game, o = state.options, began = Date.now(), lines = [];
+  const g = state.game, began = Date.now(), lines = [];
   let stage = 'tools', part = 0;
   show('work');
   $('workname').textContent = g.name; $('log').hidden = true; $('log').textContent = '';
@@ -235,8 +306,7 @@ async function start() {
       keep(`${g.name} upgraded.gba`, data.rom).then(said => { finish(); done(g.name, data, took, said); });      // Android may close the app before anyone looks: save first
     }
   };
-  const { species, ...rest } = o;
-  w.postMessage({ cmd: 'upgrade', hack: g.bytes.slice(0), base, engineZip, sources, workers, options: { ...rest, keep_all_species: species === 'all', include_forms: species === 'forms' ? 'regional,mega' : '' } });
+  w.postMessage({ cmd: 'upgrade', hack: g.bytes.slice(0), base, engineZip, sources, workers, options: { choices: state.choices, switches: state.switches } });
 }
 
 // ---- after it --------------------------------------------------------------------------------------------------------------------------------
@@ -303,7 +373,10 @@ async function convertSave(name) {
 }
 
 (async () => {
-  state.options = Object.assign({}, DEFAULTS, await store.get('options'));
+  SECTIONS = await (await fetch('options.json')).json();
+  const listed = new Map(SECTIONS.flatMap(s => s.options.map(o => [o.key, o])));
+  for (const [k, v] of Object.entries(await store.get('choices') || {})) { const o = listed.get(k); if (o && (!o.choices || o.choices.some(c => c.value === v))) state.choices[k] = v; }      // a newer version may have dropped some
+  state.switches = await store.get('switches') || {};
   state.saves = await store.get('saves') || {};
   for (const k of Object.keys(NAME)) if (await store.get('original ' + k)) state.originals[k] = true;
   state.engine = !!await store.get('engine'); state.sources = !!await store.get('sources');

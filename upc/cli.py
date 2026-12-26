@@ -643,13 +643,22 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def cmd_settings(a: argparse.Namespace) -> int:
     from . import settings
     cur = settings.load(a.settings)
-    if a.show or not any([a.modernise is not None, a.keep, a.keep_intro is not None, a.look, a.shiny_odds is not None]):
+    if a.show or not any([a.option, a.set, a.modernise is not None, a.keep, a.keep_intro is not None, a.look, a.shiny_odds is not None]):
         print(f"settings file: {Path(a.settings) if a.settings else settings.default_path()}")
         for k, v in cur.items():
             print(f"  {k}: {v}")
         return 0
     if a.modernise is not None:
         cur["modernise"] = a.modernise == "on"
+    if a.option:
+        from . import options
+        try:
+            cur["options"] = {**cur["options"], **options.check(_pairs(a.option))}
+        except options.OptionError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+    if a.set:
+        cur["set"] = {**cur["set"], **_pairs(a.set)}
     if a.keep:
         cur["keep"] = sorted(set(cur["keep"]) | set(a.keep))
     if a.look:
@@ -674,7 +683,7 @@ def cmd_upgrade(a: argparse.Namespace) -> int:
     settings.apply_to_port_args(ns, s)
     rc = port.run_easy(str(rom), str(out), ns.base, ns.map, ns.decomp, ns.reports, no_build=False, dev=ns.dev,
                        keep_cries=ns.keep_cries, keep_all_species=ns.keep_all_species, modernise=ns.modernise,
-                       keep_intro=ns.keep_intro, look=ns.look, keep=tuple(ns.keep), shiny_odds=ns.shiny_odds)
+                       keep_intro=ns.keep_intro, look=ns.look, keep=tuple(ns.keep), shiny_odds=ns.shiny_odds, choices=s["options"], switches=s["set"])
     if rc == 0:
         for name in ("pokefirered-release.gba", "pokeleafgreen-release.gba", "pokefirered.gba", "pokeleafgreen.gba"):
             built = out / name
@@ -691,11 +700,26 @@ def cmd_upgrade(a: argparse.Namespace) -> int:
     return rc
 
 
+def _pairs(given: list[str] | None) -> dict:
+    for x in given or ():
+        if "=" not in x:
+            raise SystemExit(f"error: {x!r} needs the form NAME=VALUE")
+    return dict(x.split("=", 1) for x in given or ())
+
+
+def cmd_options(a: argparse.Namespace) -> int:
+    from . import options
+    print(json.dumps(options.SECTIONS, ensure_ascii=False, separators=(",", ":")) if a.json else options.listing())
+    return 0
+
+
 def cmd_port(a: argparse.Namespace) -> int:
     from . import port, settings
-    settings.apply_to_port_args(a, settings.load(getattr(a, "settings", None)))
+    saved = settings.load(getattr(a, "settings", None))
+    settings.apply_to_port_args(a, saved)
     return port.run_easy(a.rom, a.out_dir, a.base, a.map, a.decomp, a.reports, no_build=a.no_build, dev=a.dev,
-                         look=a.look, keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False), keep=tuple(getattr(a, "keep", None) or ()), shiny_odds=getattr(a, "shiny_odds", 16))
+                         look=a.look, keep_cries=a.keep_cries, keep_all_species=a.keep_all_species, include_gens=a.include_gens, include_forms=a.include_forms, include_species=a.include_species, expansion=a.expansion, jobs=a.jobs, hard_roster=a.hard_roster or '', difficulty=a.difficulty, hard_generate=a.hard_generate, native_results=a.native_results or '', modernise=a.modernise, keep_intro=getattr(a, "keep_intro", False), keep=tuple(getattr(a, "keep", None) or ()), shiny_odds=getattr(a, "shiny_odds", 16),
+                         choices={**saved["options"], **_pairs(a.option)}, switches={**saved["set"], **_pairs(a.set)})
 
 
 def cmd_port_tree(a: argparse.Namespace) -> int:
@@ -716,6 +740,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--shiny-odds", type=int, default=16, metavar="N", help="shiny chance N/65536 (default 16 = 1 in 4096 like Gen 6+; 8 = 1 in 8192 like Gen 3). Left alone if the hack changed its own odds")
     p.add_argument("--look", choices=["auto", "own", "words", "expansion"], default="auto", help="whose menus and wording the port has: own (the default, also called auto) keeps the game's battle messages, texts, letters and its own summary screen, Pokedex and map name sign; words keeps the texts but has the new engine's screens; expansion has the new engine's for both")
     p.add_argument("--keep-intro", action="store_true", help="keep the expansion's own opening splash screen (off by default so a port boots like the original game)")
+    p.add_argument("--option", action="append", metavar="NAME=VALUE", help="one of the choices `upc options` lists, e.g. --option day_night=played (repeatable)")
+    p.add_argument("--set", action="append", metavar="SWITCH=VALUE", help="any switch of the engine's include/config, set last, e.g. --set B_HP_PERCENTAGE_DISPLAY=TRUE (repeatable)")
     p.add_argument("rom", help="the FireRed or LeafGreen game or hack (.gba)")
     p.add_argument("out_dir", help="a new or empty folder for the result (an existing expansion tree made earlier also works)")
     p.add_argument("--no-build", action="store_true", help="stop after the export and resolve; do not build")
@@ -738,9 +764,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--jobs", type=int, help="make -j value (default: your CPU count)")
     p.set_defaults(fn=cmd_port)
     p.add_argument("--settings", help="settings file (default ~/.config/upc/settings.json); command line options win")
+    p = sub.add_parser("options", help="list what can be chosen for an upgrade: day and night, followers, battle rules and so on")
+    p.add_argument("--json", action="store_true", help="as the app reads it")
+    p.set_defaults(fn=cmd_options)
     p = sub.add_parser("settings", help="show or change the saved upgrade defaults")
     p.add_argument("--settings", help="settings file to use")
     p.add_argument("--show", action="store_true")
+    p.add_argument("--option", action="append", metavar="NAME=VALUE", help="remember one of the choices `upc options` lists")
+    p.add_argument("--set", action="append", metavar="SWITCH=VALUE", help="remember a switch of the engine")
     p.add_argument("--modernise", choices=["on", "off"])
     p.add_argument("--keep", action="append", metavar="SWITCH")
     p.add_argument("--keep-intro", dest="keep_intro", choices=["on", "off"])
