@@ -200,7 +200,7 @@ def export_species(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None
         n = TABLES["species"].get(str(i))
         return al.get(n, n) if n and n != "SPECIES_NONE" else None
     species = firered.read_species(rom)
-    cfru_exp.yields(bytes(rom.data), species)
+    cfru_exp.yields(bytes(getattr(rom, "data", b"")), species)
     hidden = sum(bool(s.get("hidden_ability")) for s in species) > 300        # CFRU keeps the third ability in a byte FireRed leaves empty
     bsp = {s["id"]: s for s in firered.read_species(base, len(species))} if base else {}  # delta mode: only what the hack changed
     ids = species_names.data_ids(rom, tree, resolve, [s["id"] for s in species])

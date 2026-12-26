@@ -52,7 +52,7 @@ def test_trainer_class_lines(tmp_path, monkeypatch):
     (tmp_path / "src").mkdir()
     (tmp_path / "src/battle_main.c").write_text(
         '    [TRAINER_CLASS_YOUNGSTER_FRLG] =       { _("YOUNGSTER"), 4 },\n    [TRAINER_CLASS_LASS_FRLG] =  { _("LASS"), 4, BALL_ULTRA },\n')
-    monkeypatch.setattr(fd, "read_trainer_classes", lambda rom: {57: {"name": "JUNIOR", "money": 7}, 59: {"name": "LASS", "money": 5}})
+    monkeypatch.setattr(fd, "read_trainer_classes", lambda rom, *a: {57: {"name": "JUNIOR", "money": 7}, 59: {"name": "LASS", "money": 5}})
     rom = Rom(bytes(0xC0 + 16), "x")
     assert et.export_classes(rom, tmp_path, dry_run=True)["difference_counts"] == {"class_name": 1, "class_money": 2}
     et.export_classes(rom, tmp_path)

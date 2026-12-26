@@ -295,6 +295,8 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - L and R open FireRed's help screen only in games that kept it (Ash Gray, of the ones tried here).
 - Scripts the engine itself starts (the PC, waking up after a whiteout, surfing, waterfalls, eggs, the Safari game) are the hack's
   (`upc/export_engine_scripts.py`), and so is what Unbound says after a whiteout (the nearest healer, the dream).
+  Ports made before the night of 26 December 2026 left out FireRed's scene after a whiteout (the words on black, then the nurse or Mom), and in Unbound and Ash Gray
+  could wake up in the wrong place. They should be made again.
 - Item prices are the ROM's. Ports of Unbound, Radical Red and Odyssey made before the evening of 26 December 2026 had 85 wrong ones (X Attack at 500
   for 1000) and should be made again.
 - Females have the hack's picture, icon and palette. Unbound and Radical Red number a few females apart (Unfezant, Frillish, Jellicent, Pyroar,
