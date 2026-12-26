@@ -563,7 +563,7 @@ static void WordsNow(u32 id, u32 state)
         const struct Hint *hint = GetHint();
 
         if (hint != NULL)
-            StringCopy(gStringVar4, hint->text);
+            StringExpandPlaceholders(gStringVar4, hint->text);
     }
     else if (state == LOG_NONE)
     {

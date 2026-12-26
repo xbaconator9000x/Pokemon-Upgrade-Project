@@ -268,8 +268,8 @@ _TB = {
     12: ("trainerbattle_no_intro", ["pointer1"], {}),
 }
 # CFRU's own types with the expansion's full command: intro, defeat, cannot battle; double, goes on with the script after it (and so asks
-# for no flag and turns to nobody), rematch
-_TB_FULL = {13: (1, 2, 0, 0, 0, 0), 14: (1, 2, 3, 1, 0, 0), 15: (0, 1, 0, 0, 1, 0), 11: (1, 3, 5, 1, 0, 0), 16: (1, 3, 5, 1, 0, 1)}
+# for no flag and turns to nobody), rematch. 7 is FireRed's double rematch: the expansion's macro for it forgets that it is a double
+_TB_FULL = {7: (1, 2, 3, 1, 0, 1), 13: (1, 2, 0, 0, 0, 0), 14: (1, 2, 3, 1, 0, 0), 15: (0, 1, 0, 0, 1, 0), 11: (1, 3, 5, 1, 0, 0), 16: (1, 3, 5, 1, 0, 1)}
 
 
 @dataclass
@@ -375,7 +375,8 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             issue("unmapped", f"trainer id {a['trainer']} has no known constant")
         if t in _TB_FULL:
             res.count("trainerbattle")
-            res.count(f"cfru_battle_{t}")
+            if t > 9:
+                res.count(f"cfru_battle_{t}")
             intro, lose, cannot, double, on, again = _TB_FULL[t]
             tx = lambda i: fmt(f"pointer{i}", a[f"pointer{i}"]) if i and rom.is_ptr(a.get(f"pointer{i}", 0)) else "NULL"
             yes = lambda v: "TRUE" if v else "FALSE"
@@ -388,7 +389,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 second = [who("object_b"), b or str(a["trainer_b"]), tx(2), tx(4)]
             return pre + "\ttrainerbattle " + ", ".join(
                 [who("object_a") if "object_a" in a else "LOCALID_NONE", tname or str(a["trainer"]), tx(intro), tx(lose), "NULL", *second, "NULL", "NULL", tx(cannot),
-                 yes(double), "TRUE", "FALSE", yes(again), yes(on), yes(not on), "FALSE", yes(on), "0x80"])
+                 yes(double), "TRUE", "FALSE", yes(again), yes(on), yes(not on), "FALSE", yes(on), "0x80" if t > 9 else "0"])
         if t in (10, 12):
             pre = _at_your_side(rom, a, fmt("pointer2", a["pointer2"]) if t == 10 and rom.is_ptr(a["pointer2"]) else None) + pre
             res.count(f"cfru_battle_{t}")
