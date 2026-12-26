@@ -309,7 +309,7 @@ settings a new game starts with and the credits. `--look words|expansion` change
   for 1000) and should be made again.
 - Females have the hack's picture, icon and palette. Unbound and Radical Red number a few females apart (Unfezant, Frillish, Jellicent, Pyroar,
   Hippopotas, Hippowdon), and those pictures are used.
-- Unbound and Radical Red show the type and the kind of a move as pictures beside its PP. The port has FireRed's words there (PP, Type/Normal).
+- Unbound and Radical Red show the type and the kind of a move as pictures beside its PP. The port draws the same pictures, read from the hack. The mark for how well a move works (from the expansion) stands beside them.
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.
 - The day and night tint (`OW_ENABLE_DNS`) is only on in a port of a hack that reads the cartridge clock.
 - Messages only the expansion has (newer moves and abilities) are in the expansion's words.

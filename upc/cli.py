@@ -412,6 +412,12 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     from . import own_menus
     for q_ in own_menus.type_signs(hack, base, Path(a.map), Path(a.tree), a.dry_run) + own_menus.bar_colours(hack, base, Path(a.map), Path(a.tree), a.dry_run):
         print(f"menus: {q_}")
+    from . import move_panel
+    try:
+        if q_ := move_panel.apply(hack, Path(a.tree), a.dry_run):
+            print(q_)
+    except (ValueError, OSError) as e:
+        print(f"battle: {e}")
     from . import own_credits
     if said := own_credits.apply(own_menus.Original(hack, base, Path(a.map)), Path(a.tree), a.dry_run):
         print(said)
