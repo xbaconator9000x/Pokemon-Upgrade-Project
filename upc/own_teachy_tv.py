@@ -168,6 +168,7 @@ def convert(src: str, layout: str, font: bool) -> str:
               "        LoadPalette(palettes, BG_PLTT_ID(0), 4 * PLTT_SIZE_4BPP);\n        Free(palettes);\n    }\n")
     t = re.sub(r"^        SetHelpContextDontCheckBattle\(\w+\);\n", "", t, flags=re.M)
     t = t.replace("MUS_TEACHY_TV_MENU", "MUS_RG_TEACHY_TV_MENU").replace("MUS_FOLLOW_ME", "MUS_RG_FOLLOW_ME")
+    t = _swap(t, "    gTextFlags.autoScroll = 0;\n", "    gTextFlags.autoScroll = 0;\n    DeactivateAllTextPrinters();\n")
     # the lessons about machines and about registering an item: the port keeps machines in the bag from the start
     t = t.replace("if (!CheckBagHasItem(ITEM_TM_CASE, 1))", "if (FALSE)")
     t = re.sub(r"\(const void \*\)(layout->\w+->metatiles) \+ (\w+\[i\]) \* 16", r"\1 + \2 * 8", t)

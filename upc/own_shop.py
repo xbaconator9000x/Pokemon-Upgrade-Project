@@ -94,7 +94,7 @@ DESCRIBE = """    FillWindowPixelBuffer(WIN_ITEM_DESCRIPTION, PIXEL_FILL(0));
     }
     else
     {
-        AddTextPrinterParameterized4(WIN_ITEM_DESCRIPTION, UPC_SHOP_FONT, 0, 3, 0, 1, sShopBuyMenuTextColors[COLORID_ON_FRAME], 0, description);
+        AddTextPrinterParameterized4(WIN_ITEM_DESCRIPTION, UPC_SHOP_FONT, 0, 3, 0, 0, sShopBuyMenuTextColors[COLORID_ON_FRAME], 0, description);
     }
 }
 """
@@ -153,7 +153,7 @@ BODIES = {
 
     FillWindowPixelBuffer(WIN_QUANTITY_PRICE, PIXEL_FILL(1));
     UpcShopPrintMoney(WIN_QUANTITY_PRICE, 94, 10, sShopData->totalCost, TEXT_SKIP_DRAW);
-    ConvertIntToDecimalStringN(gStringVar1, tItemCount, STR_CONV_MODE_LEADING_ZEROS, 2 + (sShopData->maxQuantity > 99));
+    ConvertIntToDecimalStringN(gStringVar1, tItemCount, STR_CONV_MODE_LEADING_ZEROS, 2 + (tItemCount > 99));
     StringExpandPlaceholders(gStringVar4, gText_xVar1);
     AddTextPrinterParameterized4(WIN_QUANTITY_PRICE, FONT_SMALL, 2, 10, 0, 0, sShopBuyMenuTextColors[COLORID_NORMAL], 0, gStringVar4);
 """,
@@ -284,6 +284,7 @@ def computer(tree: Path, dry_run: bool = False) -> str | None:
                        rf"\g<1>        .tilemapLeft = {left},\n        .tilemapTop = {top},\n        .width = {w},\n        .height = {h},\n        .paletteNum = 15,\n        .baseBlock = {base:#x}\n", t)
         if n != 1:
             raise ValueError(f"own PC: the window {name} not found")
+    t = _replace(t, "        .width = 10,\n        .height = 8,\n", "        .width = 10,\n        .height = 6,\n")
     t = _replace(t, "    .upText_Y = 9,\n", "    .upText_Y = 4,\n")
     t = _replace(t, "    .textNarrowWidth = 74,\n", "    .textNarrowWidth = 90,\n")
     t = _replace(t, "GetStringRightAlignXOffset(FONT_NARROW, gStringVar4, 104)", "GetStringRightAlignXOffset(FONT_NARROW, gStringVar4, 119)")

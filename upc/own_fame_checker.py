@@ -168,6 +168,8 @@ def convert(src: str, names: list[str], pics: list[str], people: list[str], font
                   "    LoadPalette(gObjectEventPal_NpcBlue, OBJ_PLTT_ID(2), PLTT_SIZE_4BPP);\n"),
                  ("gSaveBlock3Ptr->upcFameChecker[i].unk_0_E = 0;", "")):
         t = t.replace(a, b)
+    # a new text in the same window: FireRed's takes the old one's place, the expansion prints both
+    t = re.sub(r"^( +)(AddTextPrinterParameterized2\(FCWINDOWID_MSGBOX,)", r"\1DeactivateAllTextPrinters();\n\1\2", t, flags=re.M)
     # the close-down destroys the six one by one too
     t = re.sub(r"        for \(i = 0; i < 6; i\+\+\)\n        \{\n            DestroySprite\(&gSprites\[sFameCheckerData->spriteIds\[i\]\]\);\n        \}\n", "        DestroyAllFlavorTextIcons();\n", t, count=1)
     t = t.replace("static void Task_DestroyAssetsAndCloseFameChecker(u8 taskId)\n{\n    u8 i;\n\n", "static void Task_DestroyAssetsAndCloseFameChecker(u8 taskId)\n{\n", 1)
