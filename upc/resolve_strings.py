@@ -129,6 +129,16 @@ def other_use(was: str, new: str) -> bool:
     return new.startswith(" ") and not was.startswith(" ") or new.isdigit() or "{" not in new and len(new) > max(20, 2 * len(was))
 
 
+def _source(data: bytes) -> str | None:
+    """The string as source, or None. The lines that say what the buttons do ("{A_BUTTON}Exit") too, which text.to_source has no names for."""
+    from .own_menus import decode
+    s, bad = text.to_source(data)
+    if bad:
+        s = decode(data)
+        s = s and s.replace("{DPAD_ANY}", "{DPAD_NONE}")
+    return s
+
+
 def changed_strings(hack: bytes, base: bytes, map_text: str) -> list[dict]:
     """Strings the hack words differently, in place or at the new address its pointers lead to. A string that is empty or erased
     and cannot be followed is not reported."""
@@ -151,9 +161,8 @@ def changed_strings(hack: bytes, base: bytes, map_text: str) -> list[dict]:
             h = _moved(base, hack, off)  # the hack erased it and repointed the references
             if h is None:
                 continue
-        sb, pb = text.to_source(b)
-        sh, ph = text.to_source(h)
-        if pb or ph:
+        sb, sh = _source(b), _source(h)
+        if sb is None or sh is None:
             continue
         if sb != sh and not (name.startswith("gText_") and other_use(sb, sh)):
             out.append({"name": name, "old": sb, "new": sh})

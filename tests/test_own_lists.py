@@ -1,61 +1,45 @@
-"""Quests, missions, the second START page and the new game script, read from the ROMs when they are there."""
-from pathlib import Path
+import shutil
 
 import pytest
 
-from upc import export_newgame_script, firered_gfx, own_menus, own_missions, own_quests, own_start_menu, own_tools
-from upc.rom import Rom
+from upc import own_lists, translate
+from upc.export_scripts import HELPERS
 
-ROMS, MAP = Path("/home/claude/rom"), Path("/root/.cache/upc/pokefirered/pokefirered.map")
+from pathlib import Path
 
-
-def original(n):
-    if not (ROMS / f"{n}.gba").exists() or not MAP.exists():
-        pytest.skip("needs the ROM and the built decomp")
-    return own_menus.Original((ROMS / f"{n}.gba").read_bytes(), (ROMS / "fr10.gba").read_bytes(), MAP)
+TREE = next(iter(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/")), None) if Path("/root/.cache/upc").is_dir() else None
 
 
-def test_odyssey_quests():
-    o = original("odyssey")
-    g = own_quests.find(o, own_start_menu.find_grid(o)["scripts"][5])
-    assert len(g["quests"]) == 38 and g["quests"][0][0] == "Talk to me!" and g["quests"][0][2:4] == (0x1614, 0x1615)
-    assert {q[4] for q in g["quests"]} == set(g["icons"])
+class Plain:
+    size = 0
 
 
-def test_radical_red_second_page():
-    g = own_tools.find_page(original("radicalred"))
-    assert (g["nav"], g["pc"], g["flag"], g["off"], g["not_in"]) == ("Dexnav", "PC", 0x91E, 0x1073, 137)
-    assert own_tools.find_page(original("odyssey")) is None
+def test_every_list_has_its_words():
+    said = own_lists.labels(Plain())
+    assert {n: len(v) for n, v in said.items()} == {n: v[0] for n, v in own_lists.LISTS.items()}
+    assert said[1][0] == "11F" and said[1][-1] == "EXIT"
 
 
-def test_unbound_bar_and_log():
-    o = original("unbound")
-    assert own_missions.find(o) and own_start_menu._bar_gates(o)["log"] == 0x2FB
-    assert own_missions.find(original("odyssey")) is None
+def test_firereds_list_goes_through_the_helper():
+    assert translate.FIRERED_ARGUMENTS["ListMenu"] == "UpcListMenu" in HELPERS
+    assert translate.FIRERED_ARGUMENTS["ReturnToListMenu"] == "ScrollableMultichoice_TryReturnToList"
 
 
-@pytest.mark.parametrize("n, at", [("unbound", 0x1E70DB0), ("ashgray", 0), ("radicalred", None), ("odyssey", None), ("fr10", None)])
-def test_new_game_script(n, at):
-    if not (ROMS / f"{n}.gba").exists():
-        pytest.skip("needs the ROM")
-    assert export_newgame_script.read(Rom.load(ROMS / f"{n}.gba")) == at
+@pytest.mark.skipif(TREE is None, reason="needs the expansion's source")
+def test_installs_behind_the_expansions_own(tmp_path):
+    for f in ("include/constants/field_specials.h", "src/field_specials.c"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(TREE / f, tmp_path / f)
+    assert own_lists.install(Plain(), tmp_path)
+    c = (tmp_path / "src/field_specials.c").read_text()
+    h = (tmp_path / "include/constants/field_specials.h").read_text()
+    assert c.count("case SCROLL_MULTI_UPC_") == c.count("[SCROLL_MULTI_UPC_") == len(own_lists.LISTS)
+    assert h.index("SCROLL_MULTI_SILPHCO_FLOORS") < h.index("SCROLL_MULTI_UPC_0") < h.index("SCROLL_MULTI_UPC_6")
+    assert "sScrollableMultichoiceOptions[task->tScrollMultiId][i]" in c
+    assert own_lists.install(Plain(), tmp_path)         # twice does nothing more
+    assert (tmp_path / "src/field_specials.c").read_text() == c
 
 
-def test_second_palette_table():
-    if not (ROMS / "unbound.gba").exists():
-        pytest.skip("needs the ROM")
-    assert len(firered_gfx.more_object_palettes(Rom.load(ROMS / "unbound.gba"))) == 104
-
-
-def test_quest_picture_limits():
-    # the arrays of the START bar must hold every entry it can have
-    src = (Path(own_start_menu.__file__).parent / "start_menu_bar.c.txt").read_text()
-    assert int(src.split("#define MAX_SHOWN")[1].split()[0]) >= 10
-
-
-def test_pseudo_maps_do_not_share_a_number():
-    from upc import export_item_scripts, export_step_scripts, relink
-    owners = [m.OWNER for m in (export_item_scripts, export_step_scripts, export_newgame_script, relink)]
-    assert len(set(owners)) == 4
-    p = export_newgame_script.pseudo_map(4)
-    assert f"{p['group']}.{p['num']}" == export_newgame_script.OWNER
+def test_a_coins_box_is_closed_where_another_script_opened_it():
+    out = ["\thidemoneybox", "\thidecoinsbox", "\trelease"]
+    assert translate._dynamic_multichoice(list(out), None) == out

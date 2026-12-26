@@ -475,6 +475,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     out_args.append(helper)
                     i += 1
                     continue
+                if nm == "ListMenu" and name == "special" and _cfru_lists(rom):
+                    res.count("cfru_list_menu")
+                    return "\t@upc-cfrulist"   # the list is picked by the setvar VAR_0x8000 before it
                 if nm in FIRERED_ARGUMENTS and getattr(rom, "is_firered_family", False):
                     res.count("special_hack_helper")
                     out_args.append(FIRERED_ARGUMENTS[nm])
@@ -483,9 +486,6 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if nm == "ChooseBattleTowerPlayerParty" and name == "special":
                     res.count("special_hack_helper")
                     return "\tspecial UpcFacilityChooseParty"   # the expansion's Battle Frontier party select
-                if nm == "ListMenu" and name == "special" and _cfru_lists(rom):
-                    res.count("cfru_list_menu")
-                    return "\t@upc-cfrulist"   # the list is picked by the setvar VAR_0x8000 before it
                 if nm == "ShowEasyChatMessage" and name == "special":
                     res.count("easy_chat_message_helper")
                     return "\tspecial UpcShowEasyChatMessage"   # installed by export_scripts.install_helpers
@@ -544,7 +544,8 @@ SETVAR_FAMILIES = {
 FIRERED_ARGUMENTS = {"ChooseMonForMoveTutor": "UpcMoveTutor", "GetInGameTradeSpeciesInfo": "UpcTradeInfo",
                      "GetTradeSpecies": "UpcTradeSpecies", "CreateInGameTradePokemon": "UpcTradeCreate",
                      "AnimatePcTurnOn": "UpcPcScreenOn", "AnimatePcTurnOff": "UpcPcScreenOff",
-                     "ChangeBoxPokemonNickname": "UpcNameBoxMon"}
+                     "ChangeBoxPokemonNickname": "UpcNameBoxMon",
+                     "ListMenu": "UpcListMenu", "ReturnToListMenu": "ScrollableMultichoice_TryReturnToList"}
 
 # FireRed counts its tutor moves from 0 (MOVETUTOR_*); the expansion's FRLG scripts pass the move itself (see UpcMoveTutor).
 TUTORS = ["MOVE_" + n for n in ("MEGA_PUNCH", "SWORDS_DANCE", "MEGA_KICK", "BODY_SLAM", "DOUBLE_EDGE", "COUNTER",
@@ -672,12 +673,6 @@ _DYN_SHOW = re.compile(r"((?:\tdynmultipush \w+, \w+\n)+)\t(multichoice|multicho
 def _dynamic_multichoice(out: list[str], res) -> list[str]:
     """CFRU's dynamic multichoice: `setvar VAR_0x8006, i; loadword 0, text; special` per option, then a multichoice
     that shows them. Written as the expansion's dynmultipush options and dynmultistack."""
-    if any(l == "\thidecoinsbox" for l in out) and not any(l.startswith("\tshowcoinsbox") for l in out):
-        # with no coins box shown in this script: CFRU hacks (Unbound: 1,950 times) use hidecoinsbox to clear the name
-        # box after a message. The expansion clears its name box
-        # itself, and its hidecoinsbox would remove whatever window has the coins window's id (the message window).
-        res.count("hidecoinsbox_namebox")
-        out = ["\tnop @ name box cleared by the message" if l == "\thidecoinsbox" else l for l in out]
     for k in range(len(out) - 1):
         if out[k] == "\tspecial UpcFacilityIntroText" and out[k + 1].startswith("\tcallstd "):
             out[k + 1] = "\tmsgbox gStringVar4, " + out[k + 1].split(None, 1)[1]   # the text the helper wrote

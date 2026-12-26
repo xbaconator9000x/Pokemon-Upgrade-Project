@@ -1021,6 +1021,18 @@ void UpcPcScreenOff(void)
     DoPCTurnOffEffect();
 }
 """,
+    "UpcListMenu": """
+// FireRed's own lists stand behind the expansion's, whose numbers are Emerald's (see upc/own_lists.py).
+void ShowScrollableMultichoice(void);
+void UpcListMenu(void)
+{
+    u16 list = gSpecialVar_0x8004;
+
+    gSpecialVar_0x8004 = list + SCROLL_MULTI_UPC_0;
+    ShowScrollableMultichoice();
+    gSpecialVar_0x8004 = list;
+}
+""",
     "UpcMoveTutor": """
 // A move tutor: VAR_0x8005 is the tutor's number, by the hack's own table; the expansion's screen wants the move.
 void UpcMoveTutor(void)
@@ -2081,8 +2093,12 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         head += '#include "coins.h"\n'
     if "UpcNameBoxMon" in used and '"constants/party_menu.h"' not in head:
         head += '#include "constants/party_menu.h"\n'
-    if any(n in used for n in ("UpcPcScreenOn", "UpcPcScreenOff")) and '"constants/field_specials.h"' not in head:
+    if any(n in used for n in ("UpcPcScreenOn", "UpcPcScreenOff", "UpcListMenu")) and '"constants/field_specials.h"' not in head:
         head += '#include "constants/field_specials.h"\n'
+    if "UpcListMenu" in used:
+        from . import own_lists
+        if not own_lists.install(rom, tree):
+            raise ValueError("the expansion's src/field_specials.c is not as expected: no place for the game's own lists")
     if "UpcMoveTutor" in used:
         moves = set(re.findall(r"\bMOVE_\w+", (tree / "include/constants/moves.h").read_text()))
         body = body.replace("/*TUTORS*/", ", ".join(m if m in moves else "MOVE_NONE" for m in translate.tutor_moves(rom)))

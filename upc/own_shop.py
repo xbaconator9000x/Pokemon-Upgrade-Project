@@ -307,3 +307,155 @@ def computer(tree: Path, dry_run: bool = False) -> str | None:
             s = s.replace('#include "global.h"\n', '#include "global.h"\n#include "line_break.h"\n', 1)
         b.write_text(s)
     return "the PC: FireRed's choices, and room for the descriptions of what it keeps"
+
+
+BOX = """    AddTextPrinterParameterized({win}, UPC_BOX_FONT, {word}, 0, 0, TEXT_SKIP_DRAW, NULL);
+"""
+
+
+def boxes(o, tree: Path, dry_run: bool = False) -> str | None:
+    """The small boxes that stand over the map: money, coins, berry powder, the lift's floor. FireRed's have the plain frame whatever frame the
+    player picked, with the word above and the amount in small digits under it; Emerald's are one line in the player's frame."""
+    from .own_menus import _esc
+    names = ("money", "coins", "berry_powder", "field_specials")
+    files = {n: Path(tree) / f"src/{n}.c" for n in names}
+    if not all(f.exists() for f in files.values()) or "UPC_BOX_FONT" in files["money"].read_text():
+        return None
+    t = {n: f.read_text() for n, f in files.items()}
+    font = "FONT_OWN" if "FONT_OWN" in (Path(tree) / "include/text.h").read_text() else "FONT_NORMAL"
+    word = lambda name, label, other: f'\n#define UPC_BOX_FONT {font}\nstatic const u8 {name}[] = _("{_esc(o.words(label) or other)}"); // UPC: FireRed\'s box\n'
+
+    def body(n: str, head: str, new: str) -> None:
+        """A whole function, as FireRed has it."""
+        t[n], k = re.subn(re.escape(head) + r"\n\{\n.*?^\}\n", lambda m: head + "\n{\n" + new + "}\n", t[n], count=1, flags=re.S | re.M)
+        if k != 1:
+            raise ValueError(f"own boxes: {head} not found")
+
+    def top(n: str, text: str) -> None:
+        i = [m.end() for m in re.finditer(r"^#include [^\n]*\n", t[n], re.M)][-1]
+        t[n] = t[n][:i] + text + t[n][i:]
+
+    window = lambda var, x, y, base: (f"    struct WindowTemplate template;\n\n    SetWindowTemplateFields(&template, 0, {x}, {y}, 8, 3, 15, {base});\n"
+                                      f"    {var} = AddWindow(&template);\n    FillWindowPixelBuffer({var}, PIXEL_FILL(0));\n    PutWindowTilemap({var});\n"
+                                      f"    LoadStdWindowGfx({var}, 0x21D, BG_PLTT_ID(13));\n    DrawStdFrameWithCustomTileAndPalette({var}, FALSE, 0x21D, 13);\n")
+    amount = ("    u32 width;\n\n    ConvertIntToDecimalStringN(gStringVar1, {}, {}, {});\n    StringExpandPlaceholders(gStringVar4, {});\n"
+              "    width = GetStringWidth(FONT_SMALL, gStringVar4, 0);\n    FillWindowPixelRect({}, PIXEL_FILL(1), 0, 12, 64, 12);\n"
+              "    AddTextPrinterParameterized({}, FONT_SMALL, gStringVar4, 64 - width, 12, 0, NULL);\n")
+    win = "sMoneyBoxWindowId"
+    top("money", word("sUpcMoneyWord", "gText_TrainerCardMoney", "MONEY"))
+    body("money", "void ChangeAmountInMoneyBox(int amount)", amount.format("amount", "STR_CONV_MODE_LEFT_ALIGN", "MAX_MONEY_DIGITS", "gText_PokedollarVar1", win, win))
+    body("money", "void DrawMoneyBox(int amount, u8 x, u8 y)", window(win, "x + 1", "y + 1", 8) + BOX.format(win=win, word="sUpcMoneyWord") + "    ChangeAmountInMoneyBox(amount);\n")
+    body("money", "void HideMoneyBox(void)", f"    if ({win} == 0 || {win} == WINDOW_NONE || GetWindowAttribute({win}, WINDOW_BASE_BLOCK) != 8) // none is open\n        return;\n"
+         f"    ClearStdWindowAndFrameToTransparent({win}, FALSE);\n    CopyWindowToVram({win}, COPYWIN_GFX);\n    RemoveWindow({win});\n    {win} = WINDOW_NONE;\n")
+    win = "sCoinsWindowId"
+    top("coins", word("sUpcCoinsWord", "gText_Coins_2", "COINS"))
+    body("coins", "void PrintCoinsString(u32 coinAmount)", amount.format("coinAmount", "STR_CONV_MODE_RIGHT_ALIGN", "MAX_COIN_DIGITS", "gText_Coins", win, win))
+    body("coins", "void ShowCoinsWindow(u32 coinAmount, u8 x, u8 y)", window(win, "x + 1", "y + 1", 32) + BOX.format(win=win, word="sUpcCoinsWord") + "    PrintCoinsString(coinAmount);\n")
+    body("coins", "void HideCoinsWindow(void)", f"    if ({win} == 0 || {win} == WINDOW_NONE || GetWindowAttribute({win}, WINDOW_BASE_BLOCK) != 32) // none is open\n        return;\n"
+         f"    ClearWindowTilemap({win});\n    ClearStdWindowAndFrameToTransparent({win}, TRUE);\n    RemoveWindow({win});\n    {win} = WINDOW_NONE;\n")
+    win = "sBerryPowderVendorWindowId"
+    n = "berry_powder"
+    top(n, word("sUpcPowderWord", "gOtherText_Powder", "POWDER"))
+    body(n, "static void PrintBerryPowderAmount(u8 windowId, int amount, u8 x, u8 y, u8 speed)",
+         "    ConvertIntToDecimalStringN(gStringVar1, amount, STR_CONV_MODE_RIGHT_ALIGN, 5);\n    AddTextPrinterParameterized(windowId, FONT_SMALL, gStringVar1, x, y, speed, NULL);\n")
+    body(n, "static void DrawPlayerPowderAmount(u8 windowId, u16 baseTileOffset, u8 paletteNum, u32 amount)",
+         "    DrawStdFrameWithCustomTileAndPalette(windowId, FALSE, baseTileOffset, paletteNum);\n"
+         "    AddTextPrinterParameterized(windowId, FONT_SMALL, sUpcPowderWord, 0, 0, TEXT_SKIP_DRAW, NULL);\n    PrintBerryPowderAmount(windowId, amount, 39, 12, 0);\n")
+    body(n, "void PrintPlayerBerryPowderAmount(void)", f"    PrintBerryPowderAmount({win}, GetBerryPowder(), 39, 12, 0);\n")
+    body(n, "void DisplayBerryPowderVendorMenu(void)", window(win, 1, 1, 32).rsplit("    DrawStd", 1)[0] + f"    DrawPlayerPowderAmount({win}, 0x21D, 13, GetBerryPowder());\n")
+    t["field_specials"] = _replace(t["field_specials"], "    LoadUserWindowBorderGfx(sElevatorCurrentFloorWindowId, 0x21D, BG_PLTT_ID(13));",
+                                   "    LoadStdWindowGfx(sElevatorCurrentFloorWindowId, 0x21D, BG_PLTT_ID(13));")
+    for n in names[:3]:
+        for h in ("menu.h", "palette.h", "text_window.h", "string_util.h", "window.h", "strings.h"):
+            if f'#include "{h}"' not in t[n]:
+                t[n] = t[n].replace('#include "global.h"\n', f'#include "global.h"\n#include "{h}"\n', 1)
+    if not dry_run:
+        for n in names:
+            files[n].write_text(t[n])
+    return "the boxes for money, coins, berry powder and the lift's floor: FireRed's"
+
+
+RECORDS = """
+static const u8 sUpcRecords_Results[] = _("@1@");
+static const u8 sUpcRecords_Total[] = _("@2@");
+static const u8 sUpcRecords_Columns[] = _("@3@");
+
+static void UpcPrintRecord(u32 font, u32 x, u32 y, const u8 *text)
+{
+    static const u8 sColours[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
+
+    AddTextPrinterParameterized4(0, font, x, y, 0, 0, sColours, TEXT_SKIP_DRAW, text);
+}
+
+// UPC: the board beside the Cable Club, which FireRed shows on the same screen as the Trainer Tower's times
+static void UpcPrintLinkBattleRecords(void)
+{
+#if FREE_LINK_BATTLE_RECORDS == FALSE
+    static const u8 sStats[] = {GAME_STAT_LINK_BATTLE_WINS, GAME_STAT_LINK_BATTLE_LOSSES, GAME_STAT_LINK_BATTLE_DRAWS};
+    u8 *const texts[] = {gStringVar1, gStringVar2, gStringVar3};
+    u32 i, j;
+
+    FillWindowPixelBuffer(0, PIXEL_FILL(0));
+    StringExpandPlaceholders(gStringVar4, sUpcRecords_Results);
+    UpcPrintRecord(@FONT@, GetStringCenterAlignXOffset(@FONT@, gStringVar4, 208), 4, gStringVar4);
+    for (i = 0; i < ARRAY_COUNT(sStats); i++)
+    {
+        ConvertIntToDecimalStringN(texts[i], min(GetGameStat(sStats[i]), 9999), STR_CONV_MODE_LEFT_ALIGN, 4);
+        for (j = StringLength(texts[i]); j < 4; j++)
+            texts[i][j] = CHAR_SPACE;
+        texts[i][4] = EOS;
+    }
+    StringExpandPlaceholders(gStringVar4, sUpcRecords_Total);
+    UpcPrintRecord(@FONT@, 12, 24, gStringVar4);
+    UpcPrintRecord(@FONT@, 84, 48, sUpcRecords_Columns);
+    for (i = 0; i < LINK_B_RECORDS_COUNT; i++)
+    {
+        struct LinkBattleRecord *record = &gSaveBlock1Ptr->linkBattleRecords.entries[i];
+        u16 counts[] = {record->wins, record->losses, record->draws};
+        bool32 empty = (record->wins == 0 && record->losses == 0 && record->draws == 0);
+        u32 y = 61 + 14 * i;
+
+        if (empty)
+        {
+            StringCopy(gStringVar1, sText_DashesNoPlayer);
+        }
+        else
+        {
+            StringFillWithTerminator(gStringVar1, PLAYER_NAME_LENGTH + 1);
+            StringCopyN(gStringVar1, record->name, PLAYER_NAME_LENGTH);
+            ConvertInternationalString(gStringVar1, gSaveBlock1Ptr->linkBattleRecords.languages[i]);
+        }
+        UpcPrintRecord(@FONT@, 0, y, gStringVar1);
+        for (j = 0; j < ARRAY_COUNT(counts); j++)
+        {
+            ConvertIntToDecimalStringN(gStringVar1, counts[j], STR_CONV_MODE_RIGHT_ALIGN, 4);
+            UpcPrintRecord(@FONT@, 84 + 48 * j, y, empty ? sText_DashesNoScore : gStringVar1);
+        }
+    }
+    PutWindowTilemap(0);
+    CopyWindowToVram(0, COPYWIN_FULL);
+#endif //FREE_LINK_BATTLE_RECORDS
+}
+
+"""
+
+
+def records(o, tree: Path, dry_run: bool = False) -> str | None:
+    """The link battle results: the expansion's FireRed scripts open the screen for them, which then prints nothing."""
+    from .own_menus import _esc
+    f = Path(tree) / "src/battle_records.c"
+    if not f.exists() or "UpcPrintLinkBattleRecords" in (t := f.read_text()):
+        return None
+    c = RECORDS.replace("@FONT@", "FONT_OWN" if "FONT_OWN" in (Path(tree) / "include/text.h").read_text() else "FONT_NORMAL")
+    for i, (name, other) in enumerate((("PlayersBattleResults", "{PLAYER}'s BATTLE RESULTS"), ("TotalRecord", "TOTAL RECORD W:{STR_VAR_1} L:{STR_VAR_2} D:{STR_VAR_3}"),
+                                       ("ColumnHeaders", "WIN{CLEAR_TO 48}LOSE{CLEAR_TO 96}DRAW")), 1):
+        c = c.replace(f"@{i}@", _esc(o.words(f"gString_BattleRecords_{name}") or other))
+    at = "static void CB2_ShowTrainerHillRecords(void)\n{"
+    t = _replace(t, at, c.lstrip("\n") + at)
+    t = _replace(t, "        else\n            PrintOnTrainerHillRecordsWindow();", "        else\n            UpcPrintLinkBattleRecords();")
+    t = _replace(t, "        .width = 26,\n        .height = 18,", "        .width = 27,\n        .height = 18,")
+    if '#include "constants/characters.h"' not in t:
+        t = t.replace('#include "constants/songs.h"\n', '#include "constants/characters.h"\n#include "constants/songs.h"\n', 1)
+    if not dry_run:
+        f.write_text(t)
+    return "the board of link battle results: FireRed's"

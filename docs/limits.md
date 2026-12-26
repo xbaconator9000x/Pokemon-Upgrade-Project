@@ -137,7 +137,7 @@ The menu, item picker and name box were boot-tested in the FireRed-mode build.
 Unbound's most-used native routine (1,921 calls, `loadword 0, name` then `callnative`) shows the speaker's name in a box
 over the next message. An earlier version of this page said it only sized the text box. It now becomes the
 expansion's `setspeaker`. Unbound clears that box with `hidecoinsbox`; the expansion's `hidecoinsbox` removed the
-message window instead, so in a script that shows no coins box it is dropped. Also matched by code (with FireRed's
+message window instead, so it now does nothing while no coins box is open. Also matched by code (with FireRed's
 symbol map): resetting the saved music, the saved player position for camera scenes, the current box name, a game
 stat, and the first enemy's highest stat.
 

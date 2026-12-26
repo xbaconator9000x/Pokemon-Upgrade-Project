@@ -928,6 +928,16 @@ def computer(o: Original, tree: Path, dry_run: bool = False) -> str | None:
     return own_shop.computer(tree, dry_run)
 
 
+def boxes(o: Original, tree: Path, dry_run: bool = False) -> str | None:
+    from . import own_shop
+    return own_shop.boxes(o, tree, dry_run)
+
+
+def records(o: Original, tree: Path, dry_run: bool = False) -> str | None:
+    from . import own_shop
+    return own_shop.records(o, tree, dry_run)
+
+
 def wanted(look: str) -> bool:
     """The game's own screens, unless only its `words` or the `expansion`'s everything was asked for."""
     return look not in ("words", "expansion")
@@ -939,7 +949,7 @@ def apply(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bool = 
     if not o.usable() or not (Path(tree) / "src/text.c").exists():
         return ["own menus: left as the expansion's (they need the built pokefirered checkout the map came from)"]
     out = []
-    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures, item_words, name_box, emotes) + ((summary, pokedex, map_sign, region_map, relearner, main_menu, shop, computer) if screens else ()):
+    for step in (fonts, arrows, message_box, bag_letters, party_options, natures, greys, cave_pictures, item_words, name_box, emotes) + ((summary, pokedex, map_sign, region_map, relearner, main_menu, shop, computer, boxes, records) if screens else ()):
         try:
             if said := step(o, Path(tree), dry_run):
                 out.append(said)

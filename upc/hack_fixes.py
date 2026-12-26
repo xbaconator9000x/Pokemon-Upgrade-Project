@@ -53,6 +53,12 @@ ENGINE = [
     ("src/money.c", "void HideMoneyBox(void)\n{\n    RemoveMoneyLabelObject();",
      "void HideMoneyBox(void)\n{\n    if (!gSprites[sMoneyLabelSpriteId].inUse || gSprites[sMoneyLabelSpriteId].template != &sSpriteTemplate_MoneyLabel) // UPC: none is open\n        return;\n    RemoveMoneyLabelObject();",
      "hiding a money box that is not open no longer deletes the player's sprite"),
+    # `hidecoinsbox` likewise: the public engine clears its box for a speaker's name with it (Unbound does 1,950 times). The number left from
+    # the last coins box, or none at all, could be anyone's window, the message box included.
+    ("src/coins.c", "void HideCoinsWindow(void)\n{\n    ClearStdWindowAndFrame(sCoinsWindowId, TRUE);\n    RemoveWindow(sCoinsWindowId);\n",
+     "void HideCoinsWindow(void)\n{\n    if (sCoinsWindowId == 0 || sCoinsWindowId == WINDOW_NONE || GetWindowAttribute(sCoinsWindowId, WINDOW_BASE_BLOCK) != 0x141) // UPC: none is open\n        return;\n"
+     "    ClearStdWindowAndFrame(sCoinsWindowId, TRUE);\n    RemoveWindow(sCoinsWindowId);\n    sCoinsWindowId = WINDOW_NONE;\n",
+     "hiding a coins box that is not open no longer takes away another window"),
     # A movement for someone who is not on the map (or too far from the player to be there) is nothing in FireRed, and `waitmovement 0`
     # after it goes straight on. Here the wait still looked at whoever moved last, and with no movement going on at all it read past the
     # task list, so a scene could stop for good at its first step (found in Unbound's Polder Town and six more of its scenes).
