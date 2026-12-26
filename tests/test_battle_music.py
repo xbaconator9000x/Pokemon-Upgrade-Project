@@ -123,8 +123,10 @@ def test_field_rules_and_flag_moveset():
     for n, w in want.items():
         p = Path(f"/home/claude/rom/{n}.gba")
         if p.exists():
-            assert r.read_field_rules(p.read_bytes()) == w, n
+            assert r.read_field_rules(p.read_bytes()) == {**w, **({} if n == "fr10" else {"no_help": True})}, n
             assert r.read_flag_moveset(p.read_bytes()) == (0x2B4 if n == "odyssey" else None), n
+
+
 def test_rows_end_where_the_songs_do():
     assert r.read_battle_music(_rom("ghostgrey.gba"))["rows"] == [[298, 0, 297, 296, 299]]
     assert len(r.read_battle_music(_rom("odyssey.gba"))["rows"]) == 2
