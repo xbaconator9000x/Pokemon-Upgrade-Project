@@ -249,8 +249,8 @@ def install(tree: Path, rom) -> dict:
     head = "".join(f"#define {n} {v:#x}\n" for n, v in (("VAR_SIZE", base), ("VAR_LEVEL", base + 1), ("VAR_STYLE", base + 2), ("VAR_TIER", base + 3), ("VAR_NAME_A", base + 5),
                                                         ("VAR_ID_A", base + 6), ("VAR_ID_B", base + 7), ("VAR_MATE", base + 8), ("VAR_NAME_B", _second_name(d, base)),
                                                         ("VAR_BAN_1", ban[0]), ("VAR_BAN_2", ban[1]), ("VAR_BAN_3", ban[2])))
-    st = tree / "src/string_util.c"
-    head += "#define UPC_CIRCUS_TEXT " + ("(GetStringVar(10))" if "UpcTextVar" in st.read_text() and re.search(r"\bu8 ?\*(?: const)? GetStringVar\(", st.read_text()) else "gStringVar4") + "\n"
+    from . import string_vars
+    head += "#define UPC_CIRCUS_TEXT " + ("GetStringVar(10)" if string_vars.read(d) else "gStringVar4") + "\n"
     from .export_cfru import read_battle_flags as read_flags
     try:
         inverse = read_flags(d).get("INVERSE")
