@@ -605,6 +605,15 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
             sb3[f_off + i] = past[a]
     report["hack_vars"], report["hack_flag_bytes"] = len(hv), len(hf)
 
+    fc_s, fc_d = _field(ls, "SaveBlock1", "fameChecker"), _field(ld, "SaveBlock3", "upcFameChecker") if "SaveBlock3" in ld else None
+    if fc_s and fc_d:           # sixteen people: how each is shown (2 bits) and which of the six pages are known, in a word each; a byte in the port
+        rows = [struct.unpack_from("<H", sb1s, fc_s[0] + fc_s[1] // 16 * i)[0] for i in range(16)]
+        if all(w & 3 < 3 and w >> 2 < 64 for w in rows):
+            sb3[fc_d[0]:fc_d[0] + 16] = bytes(w & 0xFF for w in rows)
+            report["fame_checker"] = sum(bin(w >> 2).count("1") for w in rows)
+            if "fameChecker" in report["dropped"]["SaveBlock1"]:
+                report["dropped"]["SaveBlock1"].remove("fameChecker")
+
     modes = m["hack"].get("modes")
     if modes:           # the answers given at New Game
         classic = struct.unpack_from("<H", sb1s, modes["modern_at"])[0] != modes["modern_mark"]

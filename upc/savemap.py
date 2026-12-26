@@ -385,7 +385,7 @@ Carried: trainer name, id, play time, options, Pokedex, party, every PC box, bag
 hack's own variables and flags, rival name, easy chat phrases and extra phrases, day care Pokemon (and their mail), the Hall of
 Fame (every champion team, with new species numbers), the registered item, mail, the roamer, secret bases, contest winners
 and the other places a species, item or move number is kept (all renumbered to the port's), the map snapshot.
-Not carried: only what the port's engine has no place for (the Quest Log, Fame Checker, Mystery Gift, Enigma Berry, RAM scripts,
+Not carried: only what the port's engine has no place for (the Quest Log, Mystery Gift, Enigma Berry, RAM scripts,
 Battle Tower records, registered texts). The converter prints exactly which of those your save held. People's positions on the
 map are not copied: the map and its people load fresh from the port, and the story flags decide who is where.
 Save in a normal place (not in the middle of a cutscene or a battle) before converting. Keep your old save: nothing here changes it.
