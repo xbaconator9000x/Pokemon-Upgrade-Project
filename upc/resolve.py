@@ -968,6 +968,20 @@ def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
     return ["start menu help: the description bar under the menu (button mode HELP)"]
 
 
+def _tower_colour(f: Path) -> bool:
+    """The Trainer Tower's people speak in their colours too: the expansion has that routine as a comment."""
+    if not f.exists():
+        return False
+    t = f.read_text()
+    m = re.search(r"^static void TrainerTowerGetOpponentTextColor\(u8 \w+, u8 facilityClass\)\n\{\n((?:    //.*\n)+)\}\n", t, re.M)
+    if not m:
+        return False
+    body = re.sub(r"^    // ?", "    ", m[1], flags=re.M).replace("NELEMS(", "ARRAY_COUNT(")
+    body = body.replace("    gSpecialVar_PrevTextColor = gSpecialVar_TextColor;\n", "").replace("gSpecialVar_TextColor = gender;", "gUpcTextColor = gender + 1; // upc")
+    f.write_text(t[:m.start(1)] + "    extern u16 gUpcTextColor;\n" + body + t[m.end(1):])
+    return True
+
+
 def resolve_npc_text_colour(tree: Path, dry_run: bool = False) -> list[str]:
     """FireRed's scripts pick a speaker colour with `textcolor` (red for women, blue for men) and the expansion's FRLG
     mode stubs the command out, so every line comes out black. Make the command real: scripts keep the colour until the
@@ -996,5 +1010,6 @@ def resolve_npc_text_colour(tree: Path, dry_run: bool = False) -> list[str]:
         nb = nb.replace("    AddTextPrinterForMessage(allowSkippingDelayWithButtonPress);\n    CreateTask_DrawFieldMessage", "    UpcAddNpcText(allowSkippingDelayWithButtonPress);\n    CreateTask_DrawFieldMessage", 1)
         nb = nb.replace("    AddTextPrinterForMessage(TRUE);\n    CreateTask_DrawFieldMessage", "    UpcAddNpcText(TRUE);\n    CreateTask_DrawFieldMessage", 1)
         fm.write_text(nb)
+        _tower_colour(tree / "src/trainer_tower.c")
         sr.write_text(c.replace(e3, e3 + "\n    { extern u16 gUpcTextColor; gUpcTextColor = 0; } // upc", 1))
     return ["speaker text colour: textcolor sets red or blue message text, as in FireRed"]
