@@ -166,3 +166,19 @@ def test_cfru_tutors_past_the_table():
     rom._item_count, rom._move_count = 700, 900
     names = {m["id"]: m["name"] for m in firered.read_moves(rom, 900)}
     assert [names[m] for m in fd.special_tutors(rom)][:4] == ["Draco Meteor", "Secret Sword", "Relic Song", "Volt Tackle"]
+
+
+def test_unknown_script_commands_are_reported():
+    import struct
+    from upc import scripts
+    f = Path("/home/claude/rom/fr10.gba")
+    if not f.exists():
+        pytest.skip("needs FireRed")
+    from upc.rom import Rom
+    d = bytearray(f.read_bytes())
+    table = struct.unpack_from("<I", d, scripts.SCRIPT_TABLE_REF)[0] - 0x08000000
+    said = {"scripts": {0: [{"opcode": 0x29, "name": "setflag"}, {"opcode": 0x46, "name": "checkitemspace"}]}}
+    assert scripts.replaced_commands(Rom(bytes(d)), said) == {}
+    for op in (0x29, 0x46):
+        struct.pack_into("<I", d, table + 4 * op, 0x08F00001)
+    assert scripts.replaced_commands(Rom(bytes(d)), said) == {"0x29 setflag": 1}

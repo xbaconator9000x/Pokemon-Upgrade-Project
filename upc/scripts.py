@@ -103,6 +103,31 @@ def defs_for(rom: Rom) -> dict[int, dict]:
     return out
 
 
+# commands CFRU and the games on it run through code of their own that takes and does the same (looked at one by one)
+SAME_MEANING = {0x46, 0x67, 0x68, 0x78, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xC2, 0xD3, 0xD4}
+
+
+def replaced_commands(rom: Rom, decoded: dict) -> dict[str, int]:
+    """{command: uses} for the script commands whose routine the hack moved out of FireRed's script engine and nothing here knows: they are
+    carried by FireRed's meaning, which may not be theirs."""
+    d, out = rom.data, {}
+    if len(d) <= SCRIPT_TABLE_REF + 4 or rom.game_code != "BPRE" or rom.revision != 0:
+        return out
+    at, defs = struct.unpack_from("<I", d, SCRIPT_TABLE_REF)[0], defs_for(rom)
+    if at >> 24 not in (8, 9) or (at & 0x1FFFFFF) + 4 * SCRIPT_TABLE_SIZE > len(d):
+        return out
+    names = {c["name"] for c in load_defs("firered").values()}
+    uses: dict[int, int] = {}
+    for cmds in decoded["scripts"].values():
+        for c in cmds:
+            if "opcode" in c:
+                uses[c["opcode"]] = uses.get(c["opcode"], 0) + 1
+    for op, ptr in enumerate(struct.unpack_from(f"<{SCRIPT_TABLE_SIZE}I", d, at & 0x1FFFFFF)):
+        if uses.get(op) and not 0x08069E00 <= ptr < 0x0806D000 and op not in SAME_MEANING and defs[op]["name"] in names and not defs[op].get("fixed"):
+            out[f"0x{op:02x} {defs[op]['name']}"] = uses[op]
+    return out
+
+
 class ScriptError(Exception):
     pass
 

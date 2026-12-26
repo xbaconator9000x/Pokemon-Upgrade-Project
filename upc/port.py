@@ -101,6 +101,17 @@ def _run(argv: list[str], log: Path) -> tuple[int, str]:
     return code, out.getvalue()
 
 
+def find_key(report, key: str):
+    """The value under this key, however deep in the report's dictionaries."""
+    if isinstance(report, dict):
+        if key in report:
+            return report[key]
+        for v in report.values():
+            if (r := find_key(v, key)) is not None:
+                return r
+    return None
+
+
 def export_summary(report: dict) -> tuple[list[str], list[str]]:
     """(steps that failed, kinds of trainer values that could not be mapped)."""
     failed = [f"{k}: {v['failed']}" for k, v in report.items() if isinstance(v, dict) and "failed" in v]
@@ -134,12 +145,15 @@ def run(rom: str, tree: str, base: str | None = None, map_file: str | None = Non
     if not (out / "export.json").is_file():
         print(f"error: export did not finish, so resolve was not run. The tree may be partly written. See {out / 'export.log'}", file=sys.stderr)
         return code or 1
-    failed, unmapped = export_summary(json.loads((out / "export.json").read_text()))
+    report = json.loads((out / "export.json").read_text())
+    failed, unmapped = export_summary(report)
     for f in failed:
         print(f"      FAILED {f}")
         status = 1
     if unmapped:
         print(f"      some trainer values have no match in the expansion: {', '.join(sorted(unmapped))}")
+    if own := find_key(report, "commands_of_its_own"):
+        print(f"      script commands this hack has code of its own for, carried as FireRed's: {', '.join(f'{k} ({n} uses)' for k, n in own.items())}")
     print(f"      {'finished with failed steps' if failed else 'done'}, full report in {out / 'export.json'}")
 
     if p["resolve"]:

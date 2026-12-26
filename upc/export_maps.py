@@ -351,6 +351,8 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
     new_labels = {m for t in files.values() for m in xs.scan_labels_text(t)}
+    if other := scr.replaced_commands(rom, decoded):
+        srep["commands_of_its_own"] = other
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
     xs.install_helpers(tree, rom)
