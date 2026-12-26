@@ -248,21 +248,20 @@ def _export(a: argparse.Namespace) -> int:
     elif getattr(a, "hard_generate", False) and not dry:
         from . import hard_generate
         step("hard_mode", lambda: hard_generate.apply(tree))
-    if getattr(a, "prune_hoenn", False) and not dry:
+    from . import romsize
+    if not dry and (getattr(a, "prune_hoenn", False) or romsize.estimate(tree) > romsize.LIMIT - 512 * 1024):      # by itself when it is this tight
         from . import prune_maps
         step("hoenn_pruned", lambda: prune_maps.apply(tree))
-    if a.music:  # last: cries are only carried when they fit beside everything else
+    if a.music:  # last: cries are only carried when they fit beside everything else, so what can go goes first
         if not dry:
             step("form_cries", lambda: export_music.drop_form_cries(tree))
-        if not getattr(a, "no_cries", False):
-            step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
-        if not dry:
             from . import prune_tables
             step("prune_tables", lambda: prune_tables.apply(tree))
-        from . import romsize
-        if not dry and (getattr(a, "prune_sound", False) or romsize.estimate(tree) > romsize.LIMIT - 1024 * 1024):     # by itself when it is this tight
-            from . import prune_sound
-            step("prune_sound", lambda: prune_sound.apply(tree))
+            if getattr(a, "prune_sound", False) or romsize.estimate(tree) > romsize.LIMIT - 1024 * 1024:
+                from . import prune_sound
+                step("prune_sound", lambda: prune_sound.apply(tree))
+        if not getattr(a, "no_cries", False):
+            step("cries", lambda: export_music.export_cries(rom.data, tree, base, dry_run=dry))
         total = romsize.estimate(tree)
         report["rom_size"] = {"estimated": total, "limit": romsize.LIMIT}
         if total > romsize.BUDGET:

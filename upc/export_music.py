@@ -479,7 +479,7 @@ def export_cries(rom: bytes, tree: Path, base: bytes | None, dry_run: bool = Fal
     freed = sum(tree_sound.compressed_cry_size(files[o]) for o in unused if o in files)
     total = romsize.estimate(tree) + added - freed
     rep.update({"bytes_added": added, "bytes_freed": freed, "estimated_rom": total})
-    if total > romsize.BUDGET:
+    if total > romsize.BUDGET and added >= freed:          # a hack's that are smaller only help
         rep["left_out"] = (f"{len(rep['changed'])} cries not carried: with them the ROM would be about {total / 1048576:.1f} MB, "
                            f"over the 32 MB limit. The expansion's cries are kept.")
         print(f"warning: {rep['left_out']}", file=sys.stderr)
