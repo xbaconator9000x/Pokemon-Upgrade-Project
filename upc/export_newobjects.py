@@ -139,6 +139,14 @@ def _varied_ids(tree: Path) -> set[int]:
     return out
 
 
+def _facility_looks(rom: Rom, tree: Path) -> set[int]:
+    """Sprites the hack's battle facilities pick by themselves."""
+    if not (tree / "src/upc_frontier.c").is_file():
+        return set()
+    from . import frontier
+    return frontier.looks(rom.data)
+
+
 def define_varied(tree: Path) -> bool:
     """The names of those sixteen looks, right after the maps are written: what is not defined is cleaned out of the maps next."""
     ev = Path(tree) / "include/constants/event_objects.h"
@@ -314,7 +322,7 @@ def export_new_objects(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | 
         if _uses_varied(Path(tree)):
             alias = firered_gfx.alias_pages(rom)
             own = lambda v: made.get(v) or fr(v & 0xFF if v >> 8 in alias else v)
-            ids = _varied_ids(Path(tree)) | set(range(FR_COUNT))
+            ids = _varied_ids(Path(tree)) | _facility_looks(rom, Path(tree)) | set(range(FR_COUNT))
             rep["varied_missing"] = sorted(v for v in ids if v >= FR_COUNT and not own(v))
             rep["varied"] = _install_varied(Path(tree), {v: own(v) for v in ids if own(v)})
         _name_the_rest(Path(tree), lambda i: made.get(i) or fr(i))
@@ -328,7 +336,7 @@ def _export(rom: Rom, tree: Path, dry_run: bool, base: Rom | None, names_of: dic
         used.setdefault(v, [])
     aliases = firered_gfx.alias_pages(rom)
     if _uses_varied(tree):
-        for v in _varied_ids(tree):
+        for v in _varied_ids(tree) | _facility_looks(rom, tree):
             if v and v >> 8 not in aliases:
                 used.setdefault(v, [])
     states = outfit_vars(rom)

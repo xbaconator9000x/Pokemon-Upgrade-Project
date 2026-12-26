@@ -557,6 +557,8 @@ def export_maps(rom: Rom, maps: dict, tree: Path, only: set[str] | None = None, 
     _xs._facility_objects(tree)
     if _xs._facility_salon(tree):
         _xs.install_helpers(tree, rom)   # the Salon scripts use two more helpers
+    if _xs.FRONTIER:
+        rep["battle_facilities"] = dict(_xs.FRONTIER)
     # after map.json: facility opponents take the picked trainer's look
     from . import translate as _tr
     unmapped = _write_unmapped_maps(tree, _tr.UNMAPPED_MAP_REFS)

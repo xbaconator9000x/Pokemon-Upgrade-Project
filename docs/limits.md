@@ -116,7 +116,7 @@ was read. Since 26 December 2026 no `callnative` of Unbound, Radical Red or Odys
 
 They were each opened and compared with the original for the first screens. Nobody has played the games in them to the end.
 Two dropped calls are left: one in Ghost Grey that only disturbs the random numbers, one in Jessie & James that points at nothing.
-Some whole specials of Unbound's Battle Frontier (multi battles, Battle Circus, Ring Challenge: 107, 109, 114, 231, 233) are still not carried.
+All of Unbound's Battle Frontier specials are carried (see its Battle Tower below).
 
 Each export writes `native_calls_export.json`: every native routine the scripts call, with how many calls and how many of them feed a branch.
 To settle one by hand, pass `--native-results FILE` with a JSON object of address to the number the routine should leave in `VAR_RESULT`.
@@ -146,38 +146,31 @@ message window instead, so it now does nothing while no coins box is open. Also 
 symbol map): resetting the saved music, the saved player position for camera scenes, the current box name, a game
 stat, and the first enemy's highest stat.
 
-### Unbound's Battle Tower (playable core, December 2026)
+### The battle facilities of the Complete FireRed Upgrade (December 2026)
 
-Unbound's Battle Tower (the Trainer Tower map slots, run by CFRU's frontier code) now runs on the expansion's own
-Battle Frontier code. Specials 82 (pick a trainer), 83 (its greeting), 84 (win streak) and 115 (keep the chosen
-Pokemon), FireRed's `ChooseBattleTowerPlayerParty`, the routine that stores the chosen style, and the battles against
-trainers 919 to 921 are replaced by `UpcFacility*` helpers: trainers, teams and greetings come from the expansion's
-Battle Tower data at level 50 or open level, singles or doubles, and the streak is kept in the expansion's tower
-streak. The opponent object in the battle rooms shows the picked trainer. Boot-tested: lobby, party choice, save,
-walk to the room, and a full battle against a generated trainer.
+Unbound and Radical Red bring their own trainers, and the port now uses them (`upc/frontier.py` reads the tables from the ROM): Unbound has 154
+ordinary trainers with 200 names and their words before and after a battle, 10 special trainers, 11 facility bosses, 10 partners, and about
+3,200 Pokemon sets. Before this the port borrowed Emerald's Battle Tower trainers. The battle itself still runs on the expansion's Frontier code.
 
-The Tower Tycoon (trainer 919) is a generated trainer: the expansion's Frontier Brain data is Emerald's and, tried in
-FRLG mode, showed a wrong name, class and picture.
-Unbound's list menus (CFRU hooks FireRed's `ListMenu` to show its own lists, picked by VAR_0x8000) are read from the
-ROM and become `dynmultipush` / `dynmultistack` menus with the hack's own text, so the tier, level and rule menus
-show Unbound's options. A win was played through (test build with weakened opponents): the team is healed, the next
-opponent is announced and a new trainer comes in, battle after battle.
+- Tower: singles, doubles, multi, and the three with drawn teams. Party size, level (any), and tier from the lobby's menus are kept.
+- Tiers: Standard, No Restrictions, OU, Ubers, Little Cup, Middle Cup / GS Cup, Monotype, Dynamax Standard, the four Camomons ones, Scalemons, 350 Cup,
+  Averagemons, Metronome. They decide who may enter, on both sides, and change stats or types where the tier does.
+- Inverse Battles: the flag from the lobby reverses the type chart.
+- Battle Salon: the hack's partners with their own Pokemon.
+- Ring Challenge: the opponent's three are made beforehand and it sends the one that does best against yours. Moves of the three banned types cannot be picked.
+- Battle Circus: 28 of the 32 effects.
 
-Not done: the rules picked in those menus (tiers such as Smogon OU, inverse battles, music) are not enforced; the
-Multi Battle and Random Multi Battle (styles 2 and 6) are the expansion's Tower multi battles: two generated
-opponents and a generated partner with two Pokemon from its own set; you choose two Pokemon. In Unbound's Battle Salon
-the trainers (empty scripts in the ROM: the hack picks partners in its own code) now each offer themselves: "I'm
-GAVIN. I'm bringing Altaria and ...", and the one you take is your partner. Link Multi stays refused by Unbound's own
-script (no link play in a port).
+What differs from the hack:
 
-Battle Points: Unbound's scripts keep BP in variable 0x5034 (now stored, see below); the routine that sets how many a
-won round gives is replaced by `UpcFacilityBpAmount` (2, or 4 after five rounds of the streak).
+- The ban lists of the tiers are rules here (restricted legendaries, mythicals, a base stat total of 680), not the hack's own lists, so a few Pokemon are allowed or barred differently.
+- Not there: the circus effects Pixies, Bad Thoughts and Dynamax, the tiers Benjamin Butterfree and Mega Brawl (played as OU and as No Restrictions), the
+  chosen battle music, and special songs for bosses.
+- Win streaks are kept per style and level, not per tier as well.
+- Link Multi stays refused by Unbound's own script (no link play in a port).
 
-Metronome Battle Rooms: every Pokemon on both sides knows only Metronome for the battle (the real moves come back
-after it). Boot-tested through a long battle.
-
-The player's team is levelled to the challenge level (50, or 100 for open level) for each battle, up or down, as
-Unbound does, and gets its real levels back after it; the party choice therefore takes Pokemon of any level.
+Battle Points: Unbound's scripts keep BP in variable 0x5034; the routine that sets how many a won round gives is replaced by `UpcFacilityBpAmount`
+(2, or 4 after five rounds of the streak). The player's team is levelled to the challenge level for each battle, up or down, and gets its real
+levels back after it.
 
 ### Ash Gray's own specials (December 2026)
 

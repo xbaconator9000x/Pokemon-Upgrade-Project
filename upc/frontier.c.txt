@@ -1,0 +1,733 @@
+// Written by upc.frontier from the hack's ROM: the trainers, teams and rules of its own battle facilities.
+#include "global.h"
+#include "upc_frontier.h"
+#include "battle.h"
+#include "battle_dynamax.h"
+#include "battle_main.h"
+#include "battle_script_commands.h"
+#include "battle_util.h"
+#include "event_data.h"
+#include "field_weather.h"
+#include "frontier_util.h"
+#include "move.h"
+#include "pokemon.h"
+#include "random.h"
+#include "string_util.h"
+#include "constants/abilities.h"
+#include "constants/battle.h"
+#include "constants/battle_frontier.h"
+#include "constants/characters.h"
+#include "constants/frontier_util.h"
+#include "constants/items.h"
+#include "constants/moves.h"
+#include "constants/pokeball.h"
+#include "constants/trainers.h"
+#include "constants/weather.h"
+
+/*NUMBERS*/
+struct UpcSet
+{
+    u16 species;
+    u16 item;
+    u16 moves[MAX_MON_MOVES];
+    u8 iv[NUM_STATS]; // HP, Attack, Defence, Speed, Sp. Atk, Sp. Def
+    u8 ev[NUM_STATS];
+    u8 nature;
+    u8 ability; // the slot: 0 first, 1 second, 2 hidden
+    u8 shiny;
+    u8 singles;
+    u8 doubles;
+};
+
+struct UpcMan
+{
+    u16 look;
+    u16 pic;
+    u16 klass;
+    u8 woman;
+    const u8 *words[3]; // before the battle, when the player wins, when the player loses
+};
+
+struct UpcStar
+{
+    u16 look;
+    u16 pic;
+    u16 klass;
+    u8 woman;
+    u8 oneType;
+    const u8 *name;
+    const u8 *words[3];
+    const struct UpcSet *sets[4]; // for the tiers: any, half grown, young, legendary
+    u16 count[4];
+};
+
+enum { SETS_ALL, SETS_MIDDLE, SETS_LITTLE, SETS_LEGENDARY };
+// a trainer's number in battle: below 300, which the engine takes for a Battle Frontier trainer
+enum { KEY_MEN = 0, KEY_SECOND = 100, KEY_SPECIAL = 200, KEY_BRAIN = 230, KEY_MATE = 260, KEY_END = 300 };
+// the tiers, as the hack's engine numbers them
+enum { STANDARD, NO_LIMITS, OU, UBER, LITTLE, MIDDLE, MONOTYPE, CAMOMONS, UBER_CAMOMONS, LITTLE_CAMOMONS, MIDDLE_CAMOMONS, SCALEMONS, CUP_350, AVERAGE_MONS,
+       BUTTERFREE, MEGA_BRAWL, DYNAMAX_STANDARD, NATIONAL_OU, METRONOME };
+
+/*TABLES*/
+EWRAM_DATA bool8 gUpcRing = FALSE;
+EWRAM_DATA u32 gUpcCircus = 0;
+static EWRAM_DATA u8 sTierStats = 0;
+static EWRAM_DATA bool8 sTypesOfMoves = FALSE;
+
+static bool32 InTier(u32 a, u32 b, u32 c, u32 d)
+{
+    u32 tier = VarGet(VAR_TIER);
+
+    return tier == a || tier == b || tier == c || tier == d;
+}
+
+static bool32 IsLittle(void) { return InTier(LITTLE, LITTLE_CAMOMONS, LITTLE, LITTLE); }
+static bool32 IsMiddle(void) { return InTier(MIDDLE, MIDDLE_CAMOMONS, MIDDLE, MIDDLE); }
+static bool32 AllowsAll(void) { return InTier(NO_LIMITS, UBER, UBER_CAMOMONS, MEGA_BRAWL); }
+
+static u32 Style(void)
+{
+    u32 style = VarGet(VAR_STYLE);
+
+    return style >= 4 ? style - 4 : style; // 4 to 6: the same with teams drawn at random
+}
+
+u32 UpcFrontierLevel(void)
+{
+    u32 level = VarGet(VAR_LEVEL);
+
+    if (IsLittle())
+        return 5;
+    if (VarGet(VAR_TIER) == MONOTYPE || VarGet(VAR_TIER) == DYNAMAX_STANDARD)
+        return level ? level : 100;
+    return level == 0 ? 50 : level > MAX_LEVEL ? MAX_LEVEL : level;
+}
+
+u32 UpcFrontierSize(void)
+{
+    u32 size = VarGet(VAR_SIZE);
+
+    if (Style() >= 2)
+        return MULTI_PARTY_SIZE;
+    return size == 0 || size > PARTY_SIZE ? 3 : size;
+}
+
+// ------------------------------------------------------------------------------------------------- who is who
+
+static const struct UpcStar *Star(u32 key)
+{
+    if (key >= KEY_MATE && key < KEY_MATE + ARRAY_COUNT(sPartners))
+        return &sPartners[key - KEY_MATE];
+    if (key >= KEY_BRAIN && key < KEY_BRAIN + ARRAY_COUNT(sBrains))
+        return &sBrains[key - KEY_BRAIN];
+    if (key >= KEY_SPECIAL && key < KEY_SPECIAL + ARRAY_COUNT(sSpecials))
+        return &sSpecials[key - KEY_SPECIAL];
+    return NULL;
+}
+
+// slot 0 or 1: the first or second opponent. An ordinary trainer's number is its slot's: the variables say who it is
+static const struct UpcMan *Man(u32 key)
+{
+    u32 id = VarGet(key >= KEY_SECOND ? VAR_ID_B : VAR_ID_A);
+
+    return &sMen[id < ARRAY_COUNT(sMen) ? id : 0];
+}
+
+static EWRAM_DATA u8 sKind[2] = {0};
+
+u32 UpcFrontierPick(u32 slot, u32 kind, u32 who)
+{
+    u32 id;
+
+    slot = slot != 0;
+    sKind[slot] = kind;
+    if (kind == 0)
+    {
+        id = Random() % ARRAY_COUNT(sMen);
+        VarSet(slot ? VAR_ID_B : VAR_ID_A, id);
+        VarSet(slot ? VAR_NAME_B : VAR_NAME_A, Random() % sNameCounts[sMen[id].woman]);
+        StringCopy(gStringVar1, sNames[sMen[id].woman][VarGet(slot ? VAR_NAME_B : VAR_NAME_A)]);
+        return sMen[id].look;
+    }
+    if (kind == 1)
+    {
+        do
+            id = Random() % ARRAY_COUNT(sSpecials);
+        while (VarGet(VAR_TIER) == MONOTYPE && !sSpecials[id].oneType);
+    }
+    else
+    {
+        id = who < ARRAY_COUNT(sBrains) ? who : 0;
+    }
+    VarSet(slot ? VAR_ID_B : VAR_ID_A, id);
+    StringCopy(gStringVar1, kind == 1 ? sSpecials[id].name : sBrains[id].name);
+    return kind == 1 ? sSpecials[id].look : sBrains[id].look;
+}
+
+u32 UpcFrontierKey(u32 slot)
+{
+    u32 id = VarGet(slot ? VAR_ID_B : VAR_ID_A);
+
+    if (sKind[slot] == 1)
+        return KEY_SPECIAL + id % ARRAY_COUNT(sSpecials);
+    if (sKind[slot] == 2)
+        return KEY_BRAIN + id % ARRAY_COUNT(sBrains);
+    return slot ? KEY_SECOND : KEY_MEN;
+}
+
+bool32 UpcFrontierIs(u32 trainerId)
+{
+    return trainerId < KEY_END;
+}
+
+u32 UpcFrontierPic(u32 trainerId)
+{
+    const struct UpcStar *star = Star(trainerId);
+
+    return star ? star->pic : Man(trainerId)->pic;
+}
+
+u32 UpcFrontierClass(u32 trainerId)
+{
+    const struct UpcStar *star = Star(trainerId);
+
+    return star ? star->klass : Man(trainerId)->klass;
+}
+
+const u8 *UpcFrontierName(u32 key)
+{
+    const struct UpcStar *star = Star(key);
+    u32 woman, name;
+
+    if (star)
+        return star->name ? star->name : gSaveBlock1Ptr->rivalName;
+    woman = Man(key)->woman;
+    name = VarGet(key >= KEY_SECOND ? VAR_NAME_B : VAR_NAME_A);
+    return sNames[woman][name < sNameCounts[woman] ? name : 0];
+}
+
+bool32 UpcFrontierText(u32 whichText, u32 trainerId)
+{
+    static const u8 sOrder[] = {[FRONTIER_BEFORE_TEXT] = 0, [FRONTIER_PLAYER_LOST_TEXT] = 2, [FRONTIER_PLAYER_WON_TEXT] = 1};
+    const struct UpcStar *star = Star(trainerId);
+    const u8 *text;
+
+    if (!UpcFrontierIs(trainerId))
+        return FALSE;
+    text = star ? star->words[sOrder[whichText]] : Man(trainerId)->words[sOrder[whichText]];
+    if (text)
+        StringExpandPlaceholders(gStringVar4, text);
+    else
+        gStringVar4[0] = EOS;
+    return TRUE;
+}
+
+void UpcFrontierWords(u32 slot, u32 kind)
+{
+    slot = slot != 0;
+    sKind[slot] = kind;
+    UpcFrontierText(FRONTIER_BEFORE_TEXT, UpcFrontierKey(slot));
+}
+
+u32 UpcFrontierPartner(u32 id)
+{
+    if (id >= ARRAY_COUNT(sPartners))
+        id = Random() % ARRAY_COUNT(sPartners);
+    VarSet(VAR_MATE, id);
+    StringCopy(gStringVar2, UpcFrontierName(KEY_MATE + id));
+    return sPartners[id].look;
+}
+
+u32 UpcFrontierPartnerKey(u32 id)
+{
+    return KEY_MATE + (id < ARRAY_COUNT(sPartners) ? id : 0);
+}
+
+// ----------------------------------------------------------------------------------------------- tiers and teams
+
+static bool32 IsGod(u32 species)
+{
+    return gSpeciesInfo[species].isRestrictedLegendary || gSpeciesInfo[species].isMythical;
+}
+
+static u32 BaseTotal(u32 species)
+{
+    return GetSpeciesBaseHP(species) + GetSpeciesBaseAttack(species) + GetSpeciesBaseDefense(species) + GetSpeciesBaseSpeed(species)
+         + GetSpeciesBaseSpAttack(species) + GetSpeciesBaseSpDefense(species);
+}
+
+static bool32 Evolves(u32 species)
+{
+    const struct Evolution *evolutions = GetSpeciesEvolutions(species);
+
+    return evolutions != NULL && evolutions[0].method != EVOLUTIONS_END;
+}
+
+static bool32 TierTakes(u32 species)
+{
+    if (IsLittle())
+        return Evolves(species) && GetSpeciesPreEvolution(species) == SPECIES_NONE;
+    if (IsMiddle() && Style() != 1) // in doubles this is the GS Cup: everyone, with two of the mightiest at most
+        return Evolves(species) && GetSpeciesPreEvolution(species) != SPECIES_NONE;
+    if (AllowsAll() || IsMiddle())
+        return TRUE;
+    if (InTier(OU, CAMOMONS, NATIONAL_OU, BUTTERFREE))
+        return !gSpeciesInfo[species].isRestrictedLegendary && BaseTotal(species) < 680;
+    return !IsGod(species) && BaseTotal(species) < 680;
+}
+
+bool32 UpcFrontierAllows(struct Pokemon *mon)
+{
+    return TierTakes(GetMonData(mon, MON_DATA_SPECIES));
+}
+
+static void MakeMon(struct Pokemon *mon, const struct UpcSet *set, u32 level)
+{
+    static const u8 sIvs[] = {MON_DATA_HP_IV, MON_DATA_ATK_IV, MON_DATA_DEF_IV, MON_DATA_SPEED_IV, MON_DATA_SPATK_IV, MON_DATA_SPDEF_IV};
+    static const u8 sEvs[] = {MON_DATA_HP_EV, MON_DATA_ATK_EV, MON_DATA_DEF_EV, MON_DATA_SPEED_EV, MON_DATA_SPATK_EV, MON_DATA_SPDEF_EV};
+    u32 personality, i, yes = TRUE, ball = BALL_POKE, ability = set->ability, friendship = MAX_FRIENDSHIP;
+
+    do
+        personality = Random32();
+    while (personality % NUM_NATURES != set->nature);
+    CreateMonWithIVs(mon, set->species, level, personality, OTID_STRUCT_RANDOM_NO_SHINY, 0);
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        SetMonData(mon, sIvs[i], &set->iv[i]);
+        SetMonData(mon, sEvs[i], &set->ev[i]);
+    }
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        SetMonMoveSlot(mon, set->moves[i], i);
+        if (GetMoveEffect(set->moves[i]) == EFFECT_FRUSTRATION)
+            friendship = 0;
+    }
+    if (GetSpeciesAbility(set->species, ability) == ABILITY_NONE)
+        ability = 0;
+    SetMonData(mon, MON_DATA_ABILITY_NUM, &ability);
+    SetMonData(mon, MON_DATA_HELD_ITEM, &set->item);
+    SetMonData(mon, MON_DATA_FRIENDSHIP, &friendship);
+    SetMonData(mon, MON_DATA_POKEBALL, &ball);
+    if (set->shiny)
+        SetMonData(mon, MON_DATA_IS_SHINY, &yes);
+    if (VarGet(VAR_TIER) != DYNAMAX_STANDARD)
+    {
+        i = BLOCK_AI_DYNAMAX;
+        SetMonData(mon, MON_DATA_DYNAMAX_LEVEL, &i);
+    }
+    i = TYPE_MYSTERY; // nobody terastallizes
+    SetMonData(mon, MON_DATA_TERA_TYPE, &i);
+    MonRestorePP(mon);
+    CalculateMonStats(mon);
+}
+
+static const struct UpcSet *Pool(const struct UpcStar *star, u32 kind, u32 *count)
+{
+    if (star)
+    {
+        u32 own = star->count[kind] ? kind : SETS_ALL;
+
+        *count = star->count[own];
+        if (*count)
+            return star->sets[own];
+    }
+    *count = sTableSizes[kind];
+    return sTables[kind];
+}
+
+static bool32 SharesType(u32 a, u32 b)
+{
+    return GetSpeciesType(a, 0) == GetSpeciesType(b, 0) || GetSpeciesType(a, 0) == GetSpeciesType(b, 1)
+        || GetSpeciesType(a, 1) == GetSpeciesType(b, 0) || GetSpeciesType(a, 1) == GetSpeciesType(b, 1);
+}
+
+static const struct UpcSet *Draw(const struct UpcStar *star, const struct UpcSet **team, u32 have)
+{
+    u32 try, i, count, gods, kind = IsLittle() ? SETS_LITTLE : IsMiddle() && Style() != 1 ? SETS_MIDDLE : SETS_ALL;
+    const struct UpcSet *set = NULL, *pool;
+
+    for (try = 0; try < 600; try++)
+    {
+        u32 from = kind;
+
+        if (kind == SETS_ALL && (AllowsAll() || IsMiddle()) && Random() % 3 == 0)
+            from = SETS_LEGENDARY;
+        pool = Pool(star, from, &count);
+        set = &pool[Random() % count];
+        if (try < 400 && (Style() == 0 ? !set->singles : !set->doubles))
+            continue;
+        if ((!star || star->count[SETS_ALL] == 0) && !TierTakes(set->species))
+            continue;
+        for (i = 0, gods = IsGod(set->species); i < have; i++)
+        {
+            gods += IsGod(team[i]->species);
+            if (GET_BASE_SPECIES_ID(team[i]->species) == GET_BASE_SPECIES_ID(set->species) || (set->item != ITEM_NONE && team[i]->item == set->item && try < 300))
+                break;
+            if (VarGet(VAR_TIER) == MONOTYPE && !SharesType(team[0]->species, set->species))
+                break;
+        }
+        if (i == have && !(IsMiddle() && gods > 2))
+            break;
+    }
+    return set;
+}
+
+static EWRAM_DATA u16 sOffer[ARRAY_COUNT(sPartners)][2] = {0}; // the two Pokemon a partner talks about, and brings
+
+u32 UpcFrontierPartnerSpecies(u32 id, u32 which)
+{
+    const struct UpcStar *star = &sPartners[id < ARRAY_COUNT(sPartners) ? id : 0];
+    const struct UpcSet *team[2];
+
+    if (sOffer[star - sPartners][0] == 0)
+    {
+        team[0] = Draw(star, team, 0);
+        team[1] = Draw(star, team, 1);
+        sOffer[star - sPartners][0] = team[0]->species;
+        sOffer[star - sPartners][1] = team[1]->species;
+    }
+    return sOffer[star - sPartners][which & 1];
+}
+
+void UpcFrontierTeam(struct Pokemon *party, u32 key, u32 count)
+{
+    const struct UpcSet *team[PARTY_SIZE];
+    const struct UpcStar *star = Star(key);
+    u32 i, k, n, level = UpcFrontierLevel();
+
+    for (i = 0; i < PARTY_SIZE; i++)
+        ZeroMonData(&party[i]);
+    for (i = 0; i < count && i < PARTY_SIZE; i++)
+    {
+        team[i] = Draw(star, team, i);
+        if (key >= KEY_MATE && i < 2 && sOffer[key - KEY_MATE][0] != 0)
+        {
+            const struct UpcSet *pool = Pool(star, IsLittle() ? SETS_LITTLE : SETS_ALL, &n);
+
+            for (k = 0; k < n; k++)
+                if (pool[k].species == sOffer[key - KEY_MATE][i])
+                    team[i] = &pool[k];
+        }
+        MakeMon(&party[i], team[i], level);
+    }
+    if (key >= KEY_MATE)
+        sOffer[key - KEY_MATE][0] = 0;
+}
+
+void UpcFrontierRandomMon(struct Pokemon *mon)
+{
+    const struct UpcSet *none[1];
+
+    MakeMon(mon, Draw(NULL, none, 0), UpcFrontierLevel());
+}
+
+bool32 UpcFrontierSpecies(struct Pokemon *mon, u32 species)
+{
+    static const u8 sKinds[] = {SETS_ALL, SETS_LEGENDARY, SETS_MIDDLE, SETS_LITTLE};
+    u32 k, i, n;
+
+    for (k = 0; k < ARRAY_COUNT(sKinds); k++)
+    {
+        n = Random() % sTableSizes[sKinds[k]];
+        for (i = 0; i < sTableSizes[sKinds[k]]; i++, n = (n + 1) % sTableSizes[sKinds[k]])
+        {
+            if (sTables[sKinds[k]][n].species == species)
+            {
+                MakeMon(mon, &sTables[sKinds[k]][n], UpcFrontierLevel());
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
+}
+
+// Tiers that change what a Pokemon is. On from just before the teams are made until the player's own team is back
+void UpcFrontierRules(bool32 on)
+{
+    u32 tier = VarGet(VAR_TIER);
+
+    sTierStats = on && (tier == SCALEMONS || tier == CUP_350 || tier == AVERAGE_MONS) ? tier : 0;
+    sTypesOfMoves = on && tier >= CAMOMONS && tier <= MIDDLE_CAMOMONS;
+    if (!on)
+    {
+        gUpcRing = FALSE;
+        gUpcCircus = 0;
+    }
+}
+
+u32 UpcTierBase(u32 species, u32 stat, u32 base)
+{
+    u32 total, hp;
+
+    switch (sTierStats)
+    {
+    case SCALEMONS: // everything but HP is scaled so that the total is 600
+        hp = GetSpeciesBaseHP(species);
+        total = BaseTotal(species) - hp;
+        return stat == STAT_HP || total == 0 ? base : min(255, base * (600 - hp) / total);
+    case CUP_350: // a total of 350 or less counts twice
+        return BaseTotal(species) <= 350 ? min(255, base * 2) : base;
+    case AVERAGE_MONS:
+        return 100;
+    }
+    return base;
+}
+
+// Camomons: a Pokemon has the types of its first two moves
+u32 UpcBattlerType(u32 battler, u32 slot)
+{
+    if (sTypesOfMoves && slot < 2)
+    {
+        u32 move = gBattleMons[battler].moves[slot];
+
+        return GetMoveType(move != MOVE_NONE ? move : gBattleMons[battler].moves[0]);
+    }
+    return GetSpeciesType(gBattleMons[battler].species, slot);
+}
+
+// ------------------------------------------------------------------------------- Ring Challenge: one against one, three types not allowed
+
+static bool32 BannedType(u32 type)
+{
+#if VAR_BAN_1 != 0
+    static const u16 sVars[] = {VAR_BAN_1, VAR_BAN_2, VAR_BAN_3};
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sVars); i++)
+        if (VarGet(sVars[i]) < ARRAY_COUNT(sTypes) && sTypes[VarGet(sVars[i])] == type)
+            return TRUE;
+#endif
+    return FALSE;
+}
+
+bool32 UpcMoveBanned(u32 battler, u32 move)
+{
+    return gUpcRing && move != MOVE_NONE && move != MOVE_STRUGGLE && (BannedType(GetMoveType(move)) || GetMoveEffect(move) == EFFECT_PERISH_SONG);
+}
+
+// Of its three Pokemon the opponent sends the one that does best against the player's three
+void UpcRingChoose(struct Pokemon *team)
+{
+    struct Pokemon *player = gParties[B_TRAINER_PLAYER];
+    s32 best = -1, most = -1;
+    u32 i, j, k, usable;
+
+    for (i = 0; i < 3; i++)
+    {
+        s32 score = 0;
+
+        if (GetMonData(&team[i], MON_DATA_SPECIES) == SPECIES_NONE)
+            continue;
+        usable = 0;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            u32 move = GetMonData(&team[i], MON_DATA_MOVE1 + j);
+
+            if (move == MOVE_NONE || BannedType(GetMoveType(move)) || GetMoveEffect(move) == EFFECT_PERISH_SONG)
+                continue;
+            usable++;
+            if (GetMoveCategory(move) != DAMAGE_CATEGORY_STATUS && GetMovePriority(move) > 0)
+                score++;
+        }
+        for (k = 0; k < 3; k++)
+        {
+            u32 species = GetMonData(&player[k], MON_DATA_SPECIES), good = 0;
+
+            if (species == SPECIES_NONE)
+                continue;
+            for (j = 0; j < MAX_MON_MOVES; j++)
+            {
+                u32 move = GetMonData(&team[i], MON_DATA_MOVE1 + j), x;
+
+                if (move == MOVE_NONE || GetMoveCategory(move) == DAMAGE_CATEGORY_STATUS || BannedType(GetMoveType(move)))
+                    continue;
+                x = GetTypeModifier(GetMoveType(move), GetSpeciesType(species, 0));
+                if (GetSpeciesType(species, 1) != GetSpeciesType(species, 0))
+                    x = uq4_12_multiply(x, GetTypeModifier(GetMoveType(move), GetSpeciesType(species, 1)));
+                good = max(good, x > UQ_4_12(1.0) ? 2 : x == UQ_4_12(1.0) ? 1 : 0);
+            }
+            score += good;
+        }
+        if (GetMonData(&team[i], MON_DATA_HELD_ITEM) == ITEM_FOCUS_SASH)
+            score++;
+        if (usable && score > most)
+            most = score, best = i;
+    }
+    if (best < 0)
+        best = 0;
+    if (best > 0)
+        team[0] = team[best];
+    for (i = 1; i < PARTY_SIZE; i++)
+        ZeroMonData(&team[i]);
+}
+
+// ----------------------------------------------------------------------------------- Battle Circus: every battle with another twist
+
+enum { C_ELECTRIC, C_GRASSY, C_MISTY, C_PSYCHIC, C_RAIN, C_SUN, C_SAND, C_HAIL, C_DELTA, C_TRICK_ROOM, C_MAGIC_ROOM, C_WONDER_ROOM, C_GRAVITY, C_MAGNET_RISE, C_LOCKED,
+       C_PIXIES, C_BAD_THOUGHTS, C_INVERSE, C_DYNAMAX, C_SWAP, C_SAFEGUARD, C_MIST, C_FIRE, C_RAINBOW, C_CONFUSED, C_TAUNT, C_TORMENT, C_HEAL_BLOCK, C_THROAT_CHOP,
+       C_ALWAYS_CRIT, C_NO_CRIT, C_NO_ABILITY };
+#define BIT(n) (1u << (n))
+#define HAS(n) (gUpcCircus & BIT(n))
+#define TERRAINS (BIT(C_ELECTRIC) | BIT(C_GRASSY) | BIT(C_MISTY) | BIT(C_PSYCHIC))
+#define WEATHERS (BIT(C_RAIN) | BIT(C_SUN) | BIT(C_SAND) | BIT(C_HAIL) | BIT(C_DELTA))
+#define CRITS (BIT(C_ALWAYS_CRIT) | BIT(C_NO_CRIT))
+// not carried: the engine has nothing like them
+#define LEFT_OUT (BIT(C_PIXIES) | BIT(C_BAD_THOUGHTS) | BIT(C_DYNAMAX) | (UPC_INVERSE_FLAG ? 0 : BIT(C_INVERSE)))
+
+// One more effect, told in the text variable the ringmaster's words have a place for. TRUE when there are enough already
+bool32 UpcCircusAdd(u32 streak)
+{
+    u32 want = streak < 20 ? 1 : streak < 40 ? 2 : streak < 50 ? 3 : streak < 71 ? 4 : 5;
+    u32 not = LEFT_OUT | gUpcCircus, i, n = 0, mons = CalculatePlayerPartyCount();
+
+    for (i = 0; i < 32; i++)
+        n += (gUpcCircus >> i) & 1;
+    if (n >= want)
+        return TRUE;
+    if (gUpcCircus & TERRAINS)
+        not |= TERRAINS;
+    if (gUpcCircus & WEATHERS)
+        not |= WEATHERS;
+    if (gUpcCircus & CRITS)
+        not |= CRITS;
+    if (streak < 10 || (streak < 20 && mons < 5) || (streak < 30 && mons < 4) || VarGet(VAR_STYLE) >= 4)
+        not |= BIT(C_SWAP);
+    if (streak < 10)
+        not |= BIT(C_SAFEGUARD) | BIT(C_MIST) | BIT(C_FIRE) | BIT(C_RAINBOW);
+    if (streak < 30)
+        not |= ~(BIT(C_CONFUSED) - 1);
+    do
+        i = Random() % 32;
+    while (not & BIT(i));
+    gUpcCircus |= BIT(i);
+    switch (i)
+    {
+    case C_RAIN:
+        SetSavedWeather(WEATHER_RAIN);
+        break;
+    case C_SUN:
+        SetSavedWeather(WEATHER_DROUGHT);
+        break;
+    case C_SAND:
+        SetSavedWeather(WEATHER_SANDSTORM);
+        break;
+    case C_HAIL:
+        SetSavedWeather(WEATHER_SNOW);
+        break;
+#if UPC_INVERSE_FLAG != 0
+    case C_INVERSE:
+        FlagSet(UPC_INVERSE_FLAG);
+        break;
+#endif
+    }
+    if (sCircusWords[i])
+        StringCopy(UPC_CIRCUS_TEXT, sCircusWords[i]);
+    return FALSE;
+}
+
+static void CircusSwap(void)
+{
+    struct Pokemon *a = gParties[B_TRAINER_PLAYER], *b = gParties[B_TRAINER_OPPONENT_A], mon;
+    u32 i = Random() % max(1, CalculatePartyCount(B_TRAINER_PLAYER)), k = Random() % max(1, CalculatePartyCount(B_TRAINER_OPPONENT_A));
+
+    mon = a[i];
+    a[i] = b[k];
+    b[k] = mon;
+}
+
+// before the battle's first messages
+void UpcCircusStart(void)
+{
+    static const struct { u8 effect; u8 status; u8 other; } sStarts[] = {
+        {C_ELECTRIC, STARTING_STATUS_ELECTRIC_TERRAIN, STARTING_STATUS_ELECTRIC_TERRAIN}, {C_GRASSY, STARTING_STATUS_GRASSY_TERRAIN, STARTING_STATUS_GRASSY_TERRAIN},
+        {C_MISTY, STARTING_STATUS_MISTY_TERRAIN, STARTING_STATUS_MISTY_TERRAIN}, {C_PSYCHIC, STARTING_STATUS_PSYCHIC_TERRAIN, STARTING_STATUS_PSYCHIC_TERRAIN},
+        {C_TRICK_ROOM, STARTING_STATUS_TRICK_ROOM, STARTING_STATUS_TRICK_ROOM}, {C_MAGIC_ROOM, STARTING_STATUS_MAGIC_ROOM, STARTING_STATUS_MAGIC_ROOM},
+        {C_WONDER_ROOM, STARTING_STATUS_WONDER_ROOM, STARTING_STATUS_WONDER_ROOM}, {C_FIRE, STARTING_STATUS_SEA_OF_FIRE_PLAYER, STARTING_STATUS_SEA_OF_FIRE_OPPONENT},
+        {C_RAINBOW, STARTING_STATUS_RAINBOW_PLAYER, STARTING_STATUS_RAINBOW_OPPONENT}, {C_RAIN, STARTING_STATUS_WEATHER_RAIN, STARTING_STATUS_WEATHER_RAIN},
+        {C_SUN, STARTING_STATUS_WEATHER_SUN, STARTING_STATUS_WEATHER_SUN}, {C_SAND, STARTING_STATUS_WEATHER_SANDSTORM, STARTING_STATUS_WEATHER_SANDSTORM},
+        {C_HAIL, STARTING_STATUS_WEATHER_SNOW, STARTING_STATUS_WEATHER_SNOW}};
+    u32 i;
+
+    if (gUpcCircus == 0)
+        return;
+    for (i = 0; i < ARRAY_COUNT(sStarts); i++)
+    {
+        if (HAS(sStarts[i].effect))
+        {
+            SetStartingStatus(sStarts[i].status);
+            SetStartingStatus(sStarts[i].other);
+        }
+    }
+    if (HAS(C_DELTA))
+        gBattleWeather = B_WEATHER_STRONG_WINDS;
+    UpcCircusTurn();
+}
+
+// what lies on one Pokemon: again after every turn and for each that comes in
+void UpcCircusMon(u32 battler)
+{
+    struct Volatiles *v = &gBattleMons[battler].volatiles;
+
+    if (gUpcCircus == 0 || gBattleMons[battler].hp == 0)
+        return;
+    if (HAS(C_CONFUSED) && v->confusionTimer == 0 && GetBattlerAbility(battler) != ABILITY_OWN_TEMPO)
+        v->confusionTimer = 3;
+    if (HAS(C_TAUNT))
+        v->tauntTimer = B_TAUNT_TIMER;
+    if (HAS(C_TORMENT))
+        v->torment = TRUE;
+    if (HAS(C_HEAL_BLOCK))
+        v->healBlockTimer = B_HEAL_BLOCK_TIMER;
+    if (HAS(C_THROAT_CHOP))
+        v->throatChopTimer = B_THROAT_CHOP_TIMER;
+    if (HAS(C_ALWAYS_CRIT))
+        v->laserFocusTimer = B_LASER_FOCUS_TIMER;
+    if (HAS(C_NO_ABILITY))
+        v->gastroAcid = TRUE;
+    if (HAS(C_MAGNET_RISE) && (IS_BATTLER_OF_TYPE(battler, TYPE_ELECTRIC) || IS_BATTLER_OF_TYPE(battler, TYPE_STEEL)))
+        v->magnetRiseTimer = B_MAGNET_RISE_TIMER;
+}
+
+void UpcCircusTurn(void)
+{
+    u32 i;
+
+    if (gUpcCircus == 0)
+        return;
+    for (i = 0; i < gBattlersCount; i++)
+        UpcCircusMon(i);
+    if (HAS(C_GRAVITY))
+    {
+        gFieldStatuses |= STATUS_FIELD_GRAVITY;
+        gFieldTimers.gravityTimer = 5;
+    }
+    if (HAS(C_LOCKED))
+    {
+        gFieldStatuses |= STATUS_FIELD_FAIRY_LOCK;
+        gFieldTimers.fairyLockTimer = 2;
+    }
+    for (i = 0; i < NUM_BATTLE_SIDES; i++)
+    {
+        if (HAS(C_SAFEGUARD))
+        {
+            gSideStatuses[i] |= SIDE_STATUS_SAFEGUARD;
+            gSideTimers[i].safeguardTimer = 5;
+        }
+        if (HAS(C_MIST))
+        {
+            gSideStatuses[i] |= SIDE_STATUS_MIST;
+            gSideTimers[i].mistTimer = 5;
+        }
+        if (HAS(C_NO_CRIT))
+        {
+            gSideStatuses[i] |= SIDE_STATUS_LUCKY_CHANT;
+            gSideTimers[i].luckyChantTimer = 5;
+        }
+    }
+}
+
+void UpcCircusBefore(void)
+{
+    if (HAS(C_SWAP))
+        CircusSwap();
+}

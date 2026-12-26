@@ -1146,14 +1146,14 @@ static u16 sUpcFacilityTrainer;
 static void UpcFacilitySetup(void)
 {
     VarSet(VAR_FRONTIER_FACILITY, FRONTIER_FACILITY_TOWER);
-    switch (VarGet(0x50C3))   // Unbound's styles: 0 single, 1 double, 2 multi, 6 random multi, 5 Metronome
+    switch (VarGet(0x50C3))   // the engine's styles: 0 single, 1 double, 2 multi, 3 link multi, and from 4 the same with teams drawn at random
     {
     case 1:
+    case 5:
         VarSet(VAR_FRONTIER_BATTLE_MODE, FRONTIER_MODE_DOUBLES);
         break;
     case 2:
     case 3:
-    case 4:
     case 6:
         VarSet(VAR_FRONTIER_BATTLE_MODE, FRONTIER_MODE_MULTIS);
         break;
@@ -1166,9 +1166,13 @@ static void UpcFacilitySetup(void)
 }
 
 // Pick the next opponent; its overworld look goes to VAR_OBJ_GFX_ID_0 (and is returned).
+// With the hack's own trainers: VAR_0x8000 which opponent, VAR_0x8001 what kind, VAR_0x8002 which boss; its look by the hack's number.
 u16 UpcFacilityPickTrainer(void)
 {
     UpcFacilitySetup();
+#ifdef UPC_OWN_FRONTIER
+    return UpcFrontierPick(gSpecialVar_0x8000, gSpecialVar_0x8001, gSpecialVar_0x8002);
+#endif
     sUpcFacilityTrainer = Random() % FRONTIER_TRAINERS_COUNT;
     SetBattleFacilityTrainerGfxId(sUpcFacilityTrainer, 0);
     return VarGet(VAR_OBJ_GFX_ID_0);
@@ -1178,6 +1182,10 @@ u16 UpcFacilityPickTrainer(void)
 void UpcFacilityIntroText(void)
 {
     UpcFacilitySetup();
+#ifdef UPC_OWN_FRONTIER
+    UpcFrontierWords(gSpecialVar_0x8000, gSpecialVar_0x8001);
+    return;
+#endif
     CopyFrontierTrainerText(FRONTIER_BEFORE_TEXT, sUpcFacilityTrainer);
 }
 
@@ -1192,13 +1200,28 @@ u16 UpcFacilityStreak(void)
 // the real levels come back after it.
 static EWRAM_DATA struct Pokemon sUpcPartyBackup[PARTY_SIZE] = {0};
 static EWRAM_DATA bool8 sUpcPartyScaled = FALSE;
+static EWRAM_DATA bool8 sUpcPartyDrawn = FALSE;
 
 static void UpcFacilityScaleParty(void)
 {
+#ifdef UPC_OWN_FRONTIER
+    u32 i, level = UpcFrontierLevel();
+
+    UpcFrontierRules(TRUE);
+#else
     u32 i, level = VarGet(0x50C2) >= 100 ? MAX_LEVEL : FRONTIER_MAX_LEVEL_50;
+#endif
 
     memcpy(sUpcPartyBackup, gPlayerParty, sizeof(sUpcPartyBackup));
     sUpcPartyScaled = TRUE;
+#ifdef UPC_OWN_FRONTIER
+    sUpcPartyDrawn = VarGet(0x50C3) >= 4 && VarGet(0x50C1) >= PARTY_SIZE;     // nobody chose from a drawn team: it is drawn now
+    if (sUpcPartyDrawn)
+    {
+        UpcFrontierTeam(gPlayerParty, 0, PARTY_SIZE);
+        return;
+    }
+#endif
     for (i = 0; i < PARTY_SIZE; i++)
     {
         struct Pokemon *mon = &gPlayerParty[i];
@@ -1220,13 +1243,24 @@ static void UpcFacilityRestoreParty(void)
     if (!sUpcPartyScaled)
         return;
     sUpcPartyScaled = FALSE;
+#ifdef UPC_OWN_FRONTIER
+    UpcFrontierRules(FALSE);
+    if (sUpcPartyDrawn)
+    {
+        memcpy(gPlayerParty, sUpcPartyBackup, sizeof(sUpcPartyBackup));
+        CalculatePlayerPartyCount();
+        return;
+    }
+#endif
     for (i = 0; i < PARTY_SIZE; i++)   // keep what happened in battle that is not about the level
     {
         u16 hp = GetMonData(&gPlayerParty[i], MON_DATA_HP), maxHp = GetMonData(&gPlayerParty[i], MON_DATA_MAX_HP);
         u32 status = GetMonData(&gPlayerParty[i], MON_DATA_STATUS);
 
+#ifndef UPC_OWN_FRONTIER              // (there one Pokemon can have changed sides for the battle)
         if (GetMonData(&sUpcPartyBackup[i], MON_DATA_SPECIES) != GetMonData(&gPlayerParty[i], MON_DATA_SPECIES))
             continue;
+#endif
         gPlayerParty[i] = sUpcPartyBackup[i];
         hp = maxHp ? (u32)hp * GetMonData(&gPlayerParty[i], MON_DATA_MAX_HP) / maxHp : 0;
         SetMonData(&gPlayerParty[i], MON_DATA_HP, &hp);
@@ -1270,6 +1304,13 @@ void UpcFacilityOfferPartner(void)
     u16 *p = sUpcSalonPartner[gSpecialVar_0x8004 & 7];
 
     UpcFacilitySetup();
+#ifdef UPC_OWN_FRONTIER
+    sUpcSalonPartnerTaken = FALSE;
+    StringCopy(gStringVar1, UpcFrontierName(UpcFrontierPartnerKey(gSpecialVar_0x8004 & 7)));
+    StringCopy(gStringVar2, GetSpeciesName(UpcFrontierPartnerSpecies(gSpecialVar_0x8004 & 7, 0)));
+    StringCopy(gStringVar3, GetSpeciesName(UpcFrontierPartnerSpecies(gSpecialVar_0x8004 & 7, 1)));
+    return;
+#endif
     sUpcSalonPartnerTaken = FALSE;
     if (p[0] == 0 && p[1] == 0)
         UpcFacilityRandomPartner(p);
@@ -1282,6 +1323,11 @@ void UpcFacilityTakePartner(void)
 {
     u16 *p = sUpcSalonPartner[gSpecialVar_0x8004 & 7];
 
+#ifdef UPC_OWN_FRONTIER
+    UpcFrontierPartner(gSpecialVar_0x8004 & 7);
+    sUpcSalonPartnerTaken = TRUE;
+    return;
+#endif
     gSaveBlock2Ptr->frontier.trainerIds[17] = p[0];
     gSaveBlock2Ptr->frontier.trainerIds[18] = p[1];
     gSaveBlock2Ptr->frontier.trainerIds[19] = p[2];
@@ -1305,19 +1351,97 @@ static void UpcFacilitySetupMulti(void)
     while (TRAINER_BATTLE_PARAM.opponentB == gSaveBlock2Ptr->frontier.trainerIds[17]);
 }
 
+#ifdef UPC_OWN_FRONTIER
+// The opponent's team made beforehand (special 0xE7), so that it can be talked about. VAR_0x8000: 0x399 an ordinary trainer, 0x398 a special
+// one, 0x397 a boss. It waits in the
+// opponent's party, and in the absent partner's while the engine fills that with a team of Emerald's.
+static EWRAM_DATA bool8 sUpcTeamReady = FALSE;
+
+void UpcFacilityMakeTeam(void)
+{
+    UpcFacilitySetup();
+    if (gSpecialVar_0x8000 >= 0x397 && gSpecialVar_0x8000 <= 0x399)
+        UpcFrontierWords(0, 0x399 - gSpecialVar_0x8000);         // (also notes what kind it is)
+    UpcFrontierRules(TRUE);
+    UpcFrontierTeam(gParties[B_TRAINER_OPPONENT_A], UpcFrontierKey(0), UpcFrontierSize());
+    gPartiesCount[B_TRAINER_OPPONENT_A] = CalculatePartyCount(B_TRAINER_OPPONENT_A);
+    sUpcTeamReady = TRUE;
+}
+
+// Ring Challenge (special 0xE9): the opponent sends one of the three
+void UpcFacilityRingChoose(void)
+{
+    UpcRingChoose(gParties[B_TRAINER_OPPONENT_A]);
+    gPartiesCount[B_TRAINER_OPPONENT_A] = CalculatePartyCount(B_TRAINER_OPPONENT_A);
+    gUpcRing = TRUE;
+}
+
+// special 0x6D: partner VAR_0x8000 (0xFF for anyone) comes along; its look by the hack's number, its name in STR_VAR_2
+u16 UpcFacilityPartner(void)
+{
+    UpcFacilitySetup();
+    sUpcSalonPartnerTaken = TRUE;
+    return UpcFrontierPartner(gSpecialVar_0x8000);
+}
+
+// special 0x72: one more effect for the Battle Circus; VAR_RESULT is TRUE when there are enough
+void UpcFacilityCircus(void)
+{
+    gSpecialVar_Result = UpcCircusAdd(UpcFacilityStreak());
+}
+#else
+void UpcFacilityMakeTeam(void) {}
+void UpcFacilityRingChoose(void) {}
+u16 UpcFacilityPartner(void) { return 0; }
+void UpcFacilityCircus(void) { gSpecialVar_Result = TRUE; }
+#endif
+
 // Battle the picked trainer with the expansion's Battle Tower battle (scripts wait for it).
 void UpcFacilityBattle(void)
 {
     static const u8 sFacility[] = {FACILITY_BATTLE_TOWER};
     struct ScriptContext ctx = {0};
+#ifdef UPC_OWN_FRONTIER
+    bool32 multi, preset = sUpcTeamReady;
+
+    if (preset)
+        memcpy(gParties[B_TRAINER_PARTNER], gParties[B_TRAINER_OPPONENT_A], sizeof(struct Pokemon) * PARTY_SIZE);
+#endif
 
     UpcFacilitySetup();
     UpcFacilityScaleParty();
     if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_MULTIS)
         UpcFacilitySetupMulti();
     TRAINER_BATTLE_PARAM.opponentA = sUpcFacilityTrainer;
+#ifdef UPC_OWN_FRONTIER
+    multi = VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_MULTIS;
+    TRAINER_BATTLE_PARAM.opponentA = UpcFrontierKey(0);
+    if (multi)
+    {
+        TRAINER_BATTLE_PARAM.opponentB = UpcFrontierKey(1);
+        if (!sUpcSalonPartnerTaken && VarGet(0x50C3) >= 4)
+            UpcFrontierPartner(0xFF);
+        gSaveBlock2Ptr->frontier.trainerIds[17] = UpcFrontierPartnerKey(VarGet(UPC_VAR_MATE));
+    }
+#endif
     ctx.scriptPtr = sFacility;
     DoFacilityTrainerBattle(&ctx);
+#ifdef UPC_OWN_FRONTIER
+    // the engine has filled in Emerald's teams: here are the hack's
+    if (preset)
+        memcpy(gParties[B_TRAINER_OPPONENT_A], gParties[B_TRAINER_PARTNER], sizeof(struct Pokemon) * PARTY_SIZE);
+    else
+        UpcFrontierTeam(gParties[B_TRAINER_OPPONENT_A], TRAINER_BATTLE_PARAM.opponentA, UpcFrontierSize());
+    sUpcTeamReady = FALSE;
+    if (multi)
+    {
+        UpcFrontierTeam(gParties[B_TRAINER_OPPONENT_B], TRAINER_BATTLE_PARAM.opponentB, MULTI_PARTY_SIZE);
+        UpcFrontierTeam(gParties[B_TRAINER_PARTNER], gPartnerTrainerId, MULTI_PARTY_SIZE);
+    }
+    for (u32 trainer = 0; trainer < MAX_BATTLE_TRAINERS; trainer++)
+        gPartiesCount[trainer] = CalculatePartyCount(trainer);
+    UpcCircusBefore();
+#endif
     if (VarGet(0x50C4) == 0x12)   // Metronome Battle Rooms: every Pokemon knows only Metronome (restored after)
     {
         u32 i, k, side;
@@ -1388,6 +1512,9 @@ void UpcFacilityChooseParty(void)
         gSpecialVar_0x8005 = FRONTIER_PARTY_SIZE;
         break;
     }
+#ifdef UPC_OWN_FRONTIER
+    gSpecialVar_0x8005 = UpcFrontierSize();
+#endif
     ChoosePartyForBattleFrontier();
 }
 
@@ -1445,6 +1572,10 @@ void UpcFacilityRecords(void)
 
 static void UpcFacilityMon(struct Pokemon *mon, u32 id)
 {
+#ifdef UPC_OWN_FRONTIER
+    UpcFrontierRandomMon(mon);
+    return;
+#endif
     CreateFacilityMon(&gFacilityTrainerMons[id], VarGet(0x50C2) >= 100 ? MAX_LEVEL : FRONTIER_MAX_LEVEL_50, MAX_PER_STAT_IVS, READ_OTID_FROM_SAVE, 0, mon);
 }
 
@@ -1487,6 +1618,13 @@ void UpcFacilityGiveSpecies(void)
     u32 i, k, start = Random() % NUM_FRONTIER_MONS;
 
     UpcFacilitySetup();
+#ifdef UPC_OWN_FRONTIER
+    if (UpcFrontierSpecies(&mon, gSpecialVar_0x8000))
+    {
+        UpcFacilityGive(&mon);
+        return;
+    }
+#endif
     for (k = 0; k < NUM_FRONTIER_MONS; k++)
     {
         i = (start + k) % NUM_FRONTIER_MONS;
@@ -1547,7 +1685,7 @@ void UpcFacilityReduceParty(void)
     "UpcFacilityOfferPartner": "",
     "UpcFacilityTakePartner": "",
     "UpcFacilityReduceParty": "",
-    **{f"UpcFacility{n}": "" for n in ("StreakStep", "Points", "Records", "RandomTeam", "GiveSpecies", "GiveRandom", "NoRecord", "MineRules")},
+    **{f"UpcFacility{n}": "" for n in ("StreakStep", "Points", "Records", "RandomTeam", "GiveSpecies", "GiveRandom", "NoRecord", "MineRules", "MakeTeam", "RingChoose", "Partner", "Circus")},
     "UpcFacilityGiveSpread": """
 // A Pokemon the hack describes in full (`loadword 0` points at it): CFRU's struct BattleTowerSpread, in the hack's numbers. Level VAR_0x8000.
 void UpcFacilityGiveSpread(struct ScriptContext *ctx)
@@ -2009,6 +2147,7 @@ def _fr_table(tree: Path, header: str, prefix: str, kind: str, count: int) -> st
 
 
 RAIDS: dict = {}            # what raids.install found, for the report
+FRONTIER: dict = {}         # and frontier.install
 
 
 FACILITY_SCRIPT = """@ Written by upc: the records terminal of a battle facility, in place of the hack's own screen
@@ -2077,8 +2216,13 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
     else:
         done = set()
     if "UpcFacilityPickTrainer" in used and rom is not None:
+        from . import frontier
+        FRONTIER.clear()
+        FRONTIER.update(frontier.install(tree, rom))
+        if "skipped" not in FRONTIER:
+            head += '#include "upc_frontier.h"\n'
         base = sc.facility_vars(rom)
-        body = re.sub(r"\b0x50C([1-4])\b", lambda m: f"{base + int(m[1]) - 1:#x}", body)
+        body = re.sub(r"\b0x50C([1-4])\b", lambda m: f"{base + int(m[1]) - 1:#x}", body).replace("UPC_VAR_MATE", f"{base + 8:#x}")
     if more:
         body += sc.fill("".join(sc.HELPERS[n] for n in sc.order(more) if n not in done), rom, tree)
         head += "".join(f'#include "{h}"\n' for h in sc.INCLUDES if f'"{h}"' not in HELPER_HEAD)
@@ -2113,7 +2257,7 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
     (tree / "src/upc_script_helpers.c").write_text(head + body)
     heap = tree / "include/malloc.h"
     if heap.exists():         # the helpers' and the relinked code's own variables: Emerald's heap size instead of the expansion's slightly larger one
-        heap.write_text(heap.read_text().replace("#define HEAP_SIZE 0x1C500", "#define HEAP_SIZE 0x1C000"))
+        heap.write_text(re.sub(r"#define HEAP_SIZE 0x1C[05]00", "#define HEAP_SIZE " + ("0x1BF00" if FRONTIER and "skipped" not in FRONTIER else "0x1C000"), heap.read_text()))
     _define_specials(tree, [n for n in used if n != "UpcAshCommon"])
     if "UpcTrainerFromVar" in used:
         _hook_trainer_var(tree)
@@ -2150,6 +2294,8 @@ def _facility_objects(tree: Path) -> None:
     """In the Battle Tower rooms the opponent object has no fixed look (graphics 0): it shows the trainer
     UpcFacilityPickTrainer picked, through VAR_OBJ_GFX_ID_0."""
     import json
+    if FRONTIER and "skipped" not in FRONTIER:
+        return                      # the hack's own trainers: its scripts are right as they are
     pick_vars = set()
     for f in list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("upc_*.inc")):
         pick_vars |= set(re.findall(r"specialvar (\w+), UpcFacilityPickTrainer", f.read_text(errors="ignore")))
