@@ -426,9 +426,14 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     except (ValueError, OSError) as e:
         print(f"engine: {e}")
     dressed = own_menus.Original(hack, base, Path(a.map))
-    from . import own_fame_checker
+    from . import own_fame_checker, own_teachy_tv
     try:
         if dressed.usable() and (q_ := own_fame_checker.install(dressed, Rom(hack), Path(a.tree), a.dry_run)):
+            print(f"items: {q_}")
+    except (ValueError, OSError, KeyError) as e:
+        print(f"items: {e}")
+    try:
+        if dressed.usable() and (q_ := own_teachy_tv.install(dressed, Path(a.tree), a.dry_run)):
             print(f"items: {q_}")
     except (ValueError, OSError, KeyError) as e:
         print(f"items: {e}")

@@ -43,7 +43,7 @@ HEAD = r"""// FireRed's Fame Checker (from pret/pokefirered), with this hack's o
 
 #define CB2_BagMenuFromStartMenu CB2_ReturnToBagMenuPocket
 @FONT@
-static const u16 gFameCheckerBgPals[][16] = INCBIN_U16("graphics/fame_checker/bg.gbapal");
+static const u16 gFameCheckerBgPals[] = INCBIN_U16("graphics/fame_checker/bg.gbapal");
 static const u16 gFameCheckerBgTiles[] = INCBIN_U16("graphics/fame_checker/bg.4bpp");
 static const u16 gFameCheckerBg3Tilemap[] = INCBIN_U16("graphics/fame_checker/tilemap3.bin");
 static const u16 gFameCheckerBg2Tilemap[] = INCBIN_U16("graphics/fame_checker/tilemap2.bin");
@@ -163,7 +163,7 @@ def convert(src: str, names: list[str], pics: list[str], people: list[str], font
         raise ValueError("Fame Checker: the list of people not found")
     t = _fn(t, "DestroyAllFlavorTextIcons", GONE)
     for a, b in (("].label", "].name"), ("].index", "].id"), ("gSaveBlock1Ptr->fameChecker", "gSaveBlock3Ptr->upcFameChecker"), ("GetTextSpeedSetting()", "GetPlayerTextSpeedDelay()"),
-                 ("IsTextPrinterActive(", "IsTextPrinterActiveOnWindow("), ("NELEMS(", "ARRAY_COUNT("), ("LoadStdWindowFrameGfx();", "LoadMessageBoxAndBorderGfx();"),
+                 ("&gFameCheckerBgPals[1]", "&gFameCheckerBgPals[16]"), ("IsTextPrinterActive(", "IsTextPrinterActiveOnWindow("), ("NELEMS(", "ARRAY_COUNT("), ("LoadStdWindowFrameGfx();", "LoadMessageBoxAndBorderGfx();"),
                  ("    InitObjectEventPalettes(0);\n    gReservedSpritePaletteCount = 7;\n", "    FreeAllSpritePalettes();\n    gReservedSpritePaletteCount = 7;\n"
                   "    LoadPalette(gObjectEventPal_NpcBlue, OBJ_PLTT_ID(2), PLTT_SIZE_4BPP);\n"),
                  ("gSaveBlock3Ptr->upcFameChecker[i].unk_0_E = 0;", "")):
@@ -227,10 +227,6 @@ def install(o, rom, tree: Path, dry_run: bool = False) -> str | None:
             (at / f"{m.group(2)}.bin").write_bytes(o.picture(m.group(2), m.group(3)))
         return f'{m.group(1)}"{FOLDER}/fame_checker/{m.group(2)}.bin"{m.group(4)}'
     c = _INCBIN.sub(put, c)
-    if 'INCBIN_U16("graphics/fame_checker/bg.gbapal")' in c:            # the pattern above does not know tables of rows
-        c = c.replace('INCBIN_U16("graphics/fame_checker/bg.gbapal")', f'INCBIN_U16("{FOLDER}/fame_checker/gFameCheckerBgPals.bin")')
-        if not dry_run:
-            (at / "gFameCheckerBgPals.bin").write_bytes(o.picture("gFameCheckerBgPals", "graphics/fame_checker/bg.gbapal"))
     g, n, u, hh, it = gh.read_text(), ng.read_text(), iu.read_text(), ih.read_text(), items.read_text()
     m = re.search(r"^    \[ITEM_FAME_CHECKER\] =\n    \{\n.*?^    \},\n", it, re.M | re.S)
     start = "void NewGameInitData(void)\n{\n"

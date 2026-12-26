@@ -33,7 +33,7 @@ static const u32 sUpcShopTilemap[] = INCBIN_U32("@DIR@/gBuyMenuFrame_Tilemap.bin
 static const u32 sUpcShopTmTilemap[] = INCBIN_U32("@DIR@/gBuyMenuFrame_TmHmTilemap.bin");
 static const u32 sUpcShopPal[] = INCBIN_U32("@DIR@/gBuyMenuFrame_Pal.bin");
 static const u16 sUpcShopStdFrame[] = INCBIN_U16("@DIR@/std_frame.bin");
-static const u16 sUpcShopTextPals[][16] = INCBIN_U16("@DIR@/text_palettes.bin");
+static const u16 sUpcShopTextPals[] = INCBIN_U16("@DIR@/text_palettes.bin");
 static const u8 sText_UpcShopMoney[] = _("@MONEY@");
 static const u8 sText_UpcNoTm[] = _("- - -");
 static const u8 sText_UpcNoTmName[] = _("- - - - - - -");
@@ -120,7 +120,7 @@ BODIES = {
     LoadUserWindowBorderGfx(WIN_MONEY, 1, BG_PLTT_ID(13));
     LoadMessageBoxGfx(WIN_MONEY, 0x13, BG_PLTT_ID(14));
     LoadBgTiles(0, sUpcShopStdFrame, sizeof(sUpcShopStdFrame), 0xA);
-    LoadPalette(sUpcShopTextPals[1], BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+    LoadPalette(&sUpcShopTextPals[16], BG_PLTT_ID(15), PLTT_SIZE_4BPP);
     PutWindowTilemap(WIN_MONEY);
     PutWindowTilemap(WIN_ITEM_LIST);
     PutWindowTilemap(WIN_ITEM_DESCRIPTION);
