@@ -326,7 +326,7 @@ void UpcFr_SetEscapeWarp(u32 group, u32 num, u32 warp, u32 x, u32 y)
 """),
     "ArePlayerFieldControlsLocked": ("ArePlayerFieldControlsLocked", ""), "RemoveScrollIndicatorArrowPair": ("RemoveScrollIndicatorArrowPair", ""),
     "UpdatePaletteFade": ("UpcFr_UpdatePaletteFade", "\nu32 UpcFr_UpdatePaletteFade(void)\n{\n    return UpdatePaletteFade();\n}\n"),
-    "CleanupOverworldWindowsAndTilemaps": ("CleanupOverworldWindowsAndTilemaps", ""),
+   
     "ItemId_GetRegistrability": ("UpcFr_ItemImportance", "\nu32 UpcFr_ItemImportance(u16 item)\n{\n    return GetItemImportance(UpcItem(item)) != 0;\n}\n"),
     "SetContinueGameWarp": ("UpcFr_SetContinueGameWarp", """
 void UpcFr_SetContinueGameWarp(u32 group, u32 num, u32 warp, u32 x, u32 y)
