@@ -57,9 +57,9 @@ h1, h2, .menu, .fine, #details { text-shadow: 2px 2px var(--ink-shadow); }
 #details p { margin: 0 0 3px; }
 
 @media (min-width: 900px) and (min-height: 560px) {
-  #app { max-width: 1000px; display: grid; grid-template-columns: 1fr 440px; grid-template-rows: auto 1fr; gap: 18px; padding: 24px; align-content: center; min-height: 100dvh; }
+  #app { max-width: 1000px; display: grid; grid-template-columns: 1fr 440px; grid-template-rows: auto auto; gap: 18px; padding: 24px; align-content: center; min-height: 100dvh; }
   .scene { grid-column: 1; grid-row: 1; align-self: end; }
   .text { grid-column: 1; grid-row: 2; align-self: start; position: relative; bottom: 0; min-height: 105px; margin: 3px; }
-  .window { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .window { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
 }
 @media (prefers-reduced-motion: no-preference) { .menu li.on > button::before { transition: opacity 0s; } }
