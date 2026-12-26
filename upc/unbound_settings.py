@@ -245,10 +245,37 @@ static struct Sprite *IconAt(u32 at)
     return &gSprites[gBattleStruct->upcTeamIcons[at]];
 }
 
+static bool32 WasSeen(u32 at)
+{
+    enum BattlerId battler;
+
+    for (battler = 0; battler < gBattlersCount; battler++)
+        if (!IsOnPlayerSide(battler) && gBattlerPartyIndexes[battler] == at && GetBattlerTrainer(battler) == B_TRAINER_OPPONENT_A)
+            return TRUE;
+    return gAiPartyData->mons[B_TRAINER_OPPONENT_A][at].wasSentInBattle;
+}
+
+static void HideBattlers(bool32 hide)
+{
+    enum BattlerId battler;
+
+    for (battler = 0; battler < gBattlersCount; battler++)
+    {
+        if (gAbsentBattlerFlags & (1u << battler))
+            continue;
+        gSprites[gBattlerSpriteIds[battler]].invisible = hide || gBattleSpritesDataPtr->battlerData[battler].invisible;
+        if (hide)
+            SetHealthboxSpriteInvisible(gHealthboxSpriteIds[battler]);
+        else
+            SetHealthboxSpriteVisible(gHealthboxSpriteIds[battler]);
+    }
+}
+
 static void ShowTeam(void)
 {
     u32 i;
 
+    HideBattlers(TRUE);
     gBattle_BG0_Y = 0;
     gBattle_BG1_X = 0;
     gBattle_BG1_Y = 0;
@@ -266,7 +293,7 @@ static void ShowTeam(void)
         gBattleStruct->upcTeamIcons[i] = MAX_SPRITES;
         if (species == SPECIES_NONE || species == SPECIES_EGG)
             continue;
-        if (!gAiPartyData->mons[B_TRAINER_OPPONENT_A][i].wasSentInBattle)
+        if (!WasSeen(i))
             species = SPECIES_NONE;     // a question mark until it was seen
         gBattleStruct->upcTeamIcons[i] = CreateMonIcon(species, fainted ? SpriteCallbackDummy : SpriteCB_MonIcon, 80 + 40 * (i % 3), 36 + 40 * (i / 3), 1, GetMonData(mon, MON_DATA_PERSONALITY));
         if (gBattleStruct->upcTeamIcons[i] >= MAX_SPRITES)
@@ -289,6 +316,7 @@ static void HideTeam(void)
 {
     u32 i;
 
+    HideBattlers(FALSE);
     for (i = 0; i < PARTY_SIZE; i++)
         if (gBattleStruct->upcTeamIcons[i] < MAX_SPRITES)
             FreeAndDestroyMonIconSprite(IconAt(i));

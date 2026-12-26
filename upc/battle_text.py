@@ -389,3 +389,44 @@ def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = F
     if not dry_run:
         f.write_text(t)
     return rep
+
+
+MENU = bytes.fromhex("fc0505fc040d0e0f")                                 # {PALETTE 5}{COLOR_HIGHLIGHT_SHADOW ...}: how the menu's text starts
+
+
+def _asked_anew(hack: bytes, base: bytes, at: int) -> bool:
+    """Whether code of the hack's own names this address."""
+    word, i = struct.pack("<I", at + 0x08000000), -1
+    while (i := hack.find(word, i + 1)) >= 0:
+        if i % 4 == 0 and base[i:i + 4] != word:
+            return True
+    return False
+
+
+def menu_words(hack: bytes, base: bytes) -> list[str] | None:
+    """Fight, Bag, Pokemon, Run in a menu text the hack added (CFRU keeps its own, so the original's place still has the old words)."""
+    from . import text
+    at = hack.find(MENU)
+    while at >= 0:
+        end = hack.find(b"\xff", at, at + 80)
+        raw = hack[at:end] if end > 0 else b""
+        if raw.count(b"\xfc\x13") == 2 and raw.count(b"\xfe") == 1 and _asked_anew(hack, base, at):
+            words = re.split(rb"\xfc\x13.|\xfe", raw[len(MENU):], flags=re.S)
+            if len(words) == 4 and not any(b"\xfc" in w for w in words):
+                return [text.decode(w + b"\xff") for w in words]
+        at = hack.find(MENU, at + 1)
+    return None
+
+
+def menu(hack: bytes, base: bytes, tree: Path, dry_run: bool = False) -> str | None:
+    words, f = menu_words(hack, base), Path(tree) / FILE
+    if not words or not f.exists() or not all(re.fullmatch(r"[A-Za-z\u00e9.' -]{1,9}", w) for w in words):
+        return None
+    t = f.read_text()
+    new = 'const u8 gText_BattleMenu[] = _("%s{CLEAR_TO 56}%s\\n%s{CLEAR_TO 56}%s");' % tuple(words)
+    u, n = re.subn(r'const u8 gText_BattleMenu\[\] = _\("[^"]*"\);', lambda m: new, t, count=1)
+    if not n or u == t:
+        return None
+    if not dry_run:
+        f.write_text(u)
+    return "the battle menu says " + ", ".join(words)

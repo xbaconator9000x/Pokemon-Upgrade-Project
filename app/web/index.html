@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pokémon Upgrade Project</title>
+<meta name="description" content="Moves FireRed, LeafGreen and their hacks onto a newer game engine, on your own device.">
+<meta name="theme-color" content="#3a7a4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+
+<main id="app">
+  <section class="scene" aria-hidden="true"><canvas id="route" width="240" height="104"></canvas></section>
+
+  <section class="window" id="home">
+    <h1>Upgrade Project</h1>
+    <ul class="menu" id="menu"></ul>
+  </section>
+
+  <section class="window" id="options" hidden>
+    <h2>Options</h2>
+    <ul class="menu" id="choices"></ul>
+  </section>
+
+  <section class="window" id="work" hidden>
+    <h2 id="workname"></h2>
+    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p class="fine"><span id="stage"></span> <span id="clock"></span></p>
+    <ul class="menu" id="workmenu"></ul>
+    <pre id="log" hidden tabindex="0"></pre>
+  </section>
+
+  <section class="window" id="finish" hidden>
+    <h2 id="finishname"></h2>
+    <ul class="menu" id="finishmenu"></ul>
+    <div id="details" hidden></div>
+  </section>
+
+  <section class="text" id="text" role="status" aria-live="polite"><p id="words"></p><b class="more" aria-hidden="true"></b></section>
+</main>
+<input type="file" id="file" hidden>
+<script src="route.js"></script>
+<script src="ui.js"></script>
+</html>

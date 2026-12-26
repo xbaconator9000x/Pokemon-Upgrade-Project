@@ -52,7 +52,7 @@ def _bgr555(pal: bytes) -> list[tuple[int, int, int]]:
 
 def _tree_sprites(tree: Path, m: dict) -> dict[bytes, tuple[str, int]]:
     """The expansion's own overworld sprites by their first frame: key -> (graphics constant, frame count)."""
-    from PIL import Image
+    from .export_tilesets import png_colours, read_png
     out: dict[bytes, tuple[str, int]] = {}
     infos = m["info"]
     for const, info_name in m["ptrs"].items():
@@ -66,25 +66,23 @@ def _tree_sprites(tree: Path, m: dict) -> dict[bytes, tuple[str, int]]:
         png = tree / m["pics"][frames[0][0]]
         palf = m["tagpal"].get(tag)
         try:
-            im = Image.open(png)
-            if im.mode != "P":
-                continue
+            raw = png.read_bytes()
+            width, height, _, rows = read_png(raw)
             colours = None
             if palf and (tree / palf).exists():
                 lines = (tree / palf).read_text().split()
                 vals = [int(x) for x in lines[3:3 + 48]]
                 colours = [tuple(vals[k:k + 3]) for k in range(0, len(vals), 3)]
             if not colours:
-                p = im.getpalette() or []
-                colours = [tuple(p[k:k + 3]) for k in range(0, min(len(p), 48), 3)]
+                colours = png_colours(raw)[:16]
             fi = max(frames[0][3], 0)
-            per_row = im.width // w
+            per_row = width // w
             if per_row == 0:
                 continue
             x, y = (fi % per_row) * w, (fi // per_row) * h
-            if y + h > im.height:
+            if y + h > height:
                 continue
-            idx = im.crop((x, y, x + w, y + h)).tobytes()
+            idx = b"".join(bytes(r[x:x + w]) for r in rows[y:y + h])
         except Exception:
             continue
         out.setdefault(_frame_key(idx, w, h, colours), (const, len(frames)))

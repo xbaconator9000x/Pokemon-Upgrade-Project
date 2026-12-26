@@ -87,10 +87,24 @@ def plan(rom_path: str, tree: str, base: str | None = None, map_file: str | None
     return {"rom": rom_path, "tree": tree, "base": base, "map": map_file, "decomp": decomp, "resolve": bool(base and map_file)}
 
 
+ON_OUTPUT = None        # the app sets it to follow the work: (command, what it just wrote)
+
+
+class _Kept(io.StringIO):
+    def __init__(self, command: str):
+        super().__init__()
+        self.command = command
+
+    def write(self, s: str) -> int:
+        if ON_OUTPUT:
+            ON_OUTPUT(self.command, s)
+        return super().write(s)
+
+
 def _run(argv: list[str], log: Path) -> tuple[int, str]:
     """Run another upc command, keeping its standard output in `log`."""
     from . import cli
-    out = io.StringIO()
+    out = _Kept(argv[0])
     try:
         with contextlib.redirect_stdout(out):
             code = cli.main(argv)
@@ -294,7 +308,7 @@ def write_save_converter(rom: str, tree: Path, map_file: str | None) -> bool:
             return False
         sc = Path(tree) / "save-converter"
         sc.mkdir(exist_ok=True)
-        m = savemap.build(_load(rom, "ROM"), Path(tree), mf.parent)
+        m = savemap.build(_load(rom, "ROM"), Path(tree), mf.parent, map_file=mf)
         (sc / "map.json").write_text(json.dumps(m))
         shutil.copy(savecv.__file__, sc / "convert_save.py")
         (sc / "README.txt").write_text(savemap.README)

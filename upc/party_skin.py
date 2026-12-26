@@ -35,23 +35,19 @@ def extract(hack: bytes, base: bytes, map_text: str) -> dict[str, bytes] | None:
 
 
 def to_png(gfx: bytes, pal: bytes, path: Path) -> None:
-    from PIL import Image
+    from .export_tilesets import write_png
     tiles = len(gfx) // 32
-    rows = (tiles + 7) // 8
-    im = Image.new("P", (64, rows * 8), 0)
-    px = im.load()
+    rows = [bytearray(64) for _ in range((tiles + 7) // 8 * 8)]
     for t in range(tiles):
         for y in range(8):
             for x in range(4):
                 b = gfx[t * 32 + y * 4 + x]
-                for k, v in enumerate((b & 15, b >> 4)):
-                    px[(t % 8) * 8 + x * 2 + k, (t // 8) * 8 + y] = v
+                rows[t // 8 * 8 + y][t % 8 * 8 + x * 2], rows[t // 8 * 8 + y][t % 8 * 8 + x * 2 + 1] = b & 15, b >> 4
     colours = []
     for i in range(len(pal) // 2):
         c = int.from_bytes(pal[i * 2:i * 2 + 2], "little")
-        colours += [(c & 31) * 255 // 31, ((c >> 5) & 31) * 255 // 31, ((c >> 10) & 31) * 255 // 31]
-    im.putpalette(colours + [0] * (768 - len(colours)))
-    im.save(path)
+        colours.append(((c & 31) * 255 // 31, (c >> 5 & 31) * 255 // 31, (c >> 10 & 31) * 255 // 31))
+    path.write_bytes(write_png(64, rows, colours + [(0, 0, 0)] * (256 - len(colours))))
 
 
 def no_buttons(tree: Path, tilemap: bytes) -> None:

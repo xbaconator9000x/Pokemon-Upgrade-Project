@@ -5,7 +5,8 @@ only worked out when it is done, because the later rounds read files the earlier
 
   kind     tool (argv: the program and its arguments), cat (inputs in a row), python (argv: a script of the tree), cc (C to object), asm (assembler to object),
            link (the objects to the ROM), put (text)
-  inputs   the files it reads, as far as they are known          outputs  the files it writes
+  inputs   the files it reads          outputs  the files it writes          reads: "tree" when it looks at more of the tree than its inputs
+  headers  true when it also needs everything in include/ (two headers can have one name, and the list of inputs then has the wrong one)
 
 The rules are the engine's: the ones for pictures, sounds and songs are read from its .mk files, the others are the Makefile's, without link time optimisation (that
 needs the whole game in memory at once). `python3 -m upc build TREE` runs the same jobs on a computer; the ROM is the one make gives with USE_LTO_ON_RELEASE=0."""
@@ -133,21 +134,25 @@ def _generated(tree: Path):
     jsons = [f"data/maps/{m}/map.json" for m in maps]
     layouts, const = "data/layouts/layouts.json", "include/constants"
     heal, enc, sections = "src/data/heal_locations", "src/data/wild_encounters", "src/data/region_map/region_map_sections"
+    needed = "tools/mapjson/required_map_defines.json"
     def proc(a, b, c):
         return {"kind": "tool", "argv": ["jsonproc", a, b, c], "inputs": [a, b], "outputs": [c]}
     yield "maps and tables", [
-        {"kind": "tool", "argv": ["mapjson", "groups", "firered", "data/maps/map_groups.json", *jsons, "data/maps", const], "inputs": ["data/maps/map_groups.json", *jsons],
-         "outputs": ["data/maps/connections.inc", "data/maps/groups.inc", "data/maps/events.inc", "data/maps/headers.inc", const + "/map_groups.h", "src/data/map_group_count.h"]},
-        {"kind": "tool", "argv": ["mapjson", "layouts", "firered", layouts, "data/layouts", const], "inputs": [layouts],
-         "outputs": ["data/layouts/layouts.inc", "data/layouts/layouts_table.inc", const + "/layouts.h"]},
-        {"kind": "tool", "argv": ["mapjson", "event_constants", "emerald", *jsons, const + "/map_event_ids.h"], "inputs": jsons, "outputs": [const + "/map_event_ids.h"]},
+        {"kind": "tool", "argv": ["mapjson", "groups", "firered", "data/maps/map_groups.json", *jsons, "data/maps", const], "inputs": ["data/maps/map_groups.json", needed, *jsons],
+         "outputs": ["data/maps/connections.inc", "data/maps/groups.inc", "data/maps/events.inc", "data/maps/headers.inc", const + "/map_groups.h", "src/data/map_group_count.h",
+                     "src/data/heal_locations.json"], "reads": "tree"}]                      # it also takes places nobody can wake up in out of the list
+    yield "maps and tables", [
+        {"kind": "tool", "argv": ["mapjson", "layouts", "firered", layouts, "data/layouts", const], "inputs": [layouts, needed],
+         "outputs": ["data/layouts/layouts.inc", "data/layouts/layouts_table.inc", const + "/layouts.h"], "reads": "tree"},              # looks whether each layout's files are there
+        {"kind": "tool", "argv": ["mapjson", "event_constants", "emerald", *jsons, const + "/map_event_ids.h"], "inputs": [needed, "src/data/heal_locations.json", *jsons], "outputs": [const + "/map_event_ids.h"]},
         proc(enc + ".json", enc + ".constants.json.txt", const + "/wild_encounter.h"),
         proc(sections + ".json", "src/data/region_map/region_map_sections.json.txt", "src/data/region_map/region_map_entries.h"),
         proc(sections + ".json", "src/data/region_map/region_map_sections.constants.json.txt", const + "/region_map_sections.h"),
         proc(heal + ".json", heal + ".json.txt", heal + ".h"),
-        proc(heal + ".json", heal + ".constants.json.txt", const + "/heal_locations.h"),
-        *[{"kind": "tool", "argv": ["mapjson", "map", "emerald", f"data/maps/{m}/map.json", layouts, f"data/maps/{m}"], "inputs": [f"data/maps/{m}/map.json", layouts],
-           "outputs": [f"data/maps/{m}/{x}.inc" for x in ("header", "events", "connections")]} for m in maps]]
+        proc(heal + ".json", heal + ".constants.json.txt", const + "/heal_locations.h")]
+    yield "maps and tables", [
+        {"kind": "tool", "argv": ["mapjson", "map", "emerald", f"data/maps/{m}/map.json", layouts, f"data/maps/{m}"], "inputs": [f"data/maps/{m}/map.json", layouts, const + "/map_groups.h"],
+           "outputs": [f"data/maps/{m}/{x}.inc" for x in ("header", "events", "connections")]} for m in maps]
     helpers, build = "tools/learnset_helpers", "tools/learnset_helpers/build"
     (tree / build).mkdir(parents=True, exist_ok=True)
     py = lambda *argv, inputs=(), outputs=(): {"kind": "python", "argv": list(argv), "inputs": list(inputs), "outputs": list(outputs)}
@@ -166,7 +171,7 @@ def _generated(tree: Path):
            outputs=["src/data/pokemon/teachable_learnsets.h"]),
         py(helpers + "/make_teachables.py", "--tutors", build, inputs=[special], outputs=["src/data/tutor_moves.h"])]
     parties = [p for p in ("src/data/trainers", "src/data/trainers_frlg", "src/data/battle_partners", "src/data/debug_trainers") if (tree / (p + ".party")).exists()]
-    yield "trainers", [{"kind": "party", "source": p + ".party", "inputs": [p + ".party"], "outputs": [p + ".h"], "cpp": CPP} for p in parties]
+    yield "trainers", [{"kind": "party", "headers": True, "source": p + ".party", "inputs": [p + ".party"], "outputs": [p + ".h"], "cpp": CPP} for p in parties]
 
 
 def sources(tree: Path) -> list[str]:
@@ -227,7 +232,8 @@ def steps(tree: Path | str, force: bool = False):
         yield "pictures and sounds", todo([jobs[f] for f, l in sorted(level.items()) if l == n and f in jobs])
     work = []
     for s in srcs:
-        deps = list(dict.fromkeys(d for d in needs[s] if (tree / d).exists()))
+        aside = re.findall(r'^\s*#include "\.\./([^"]+)"', (tree / s).read_text(errors="replace"), re.M)                                # scaninc looks in include/ only
+        deps = list(dict.fromkeys(d for d in [*needs[s], *aside] if (tree / d).exists()))
         if s.endswith(".c"):
             work.append({"kind": "cc", "source": s, "inputs": [s, "charmap.txt", *deps], "outputs": [_object(s)], "cpp": CPP, "flags": OWN_FLAGS.get(s, CFLAGS + SPLIT), "as": AS})
         elif s.startswith("asm/"):
@@ -238,6 +244,9 @@ def steps(tree: Path | str, force: bool = False):
     for s in mids:
         work.append({"kind": "asm", "source": s, "inputs": [s, "sound/MPlayDef.s"], "outputs": [f"{OBJ}/{s[:-2]}.o"], "as": AS + ["-I", "sound"], "plain": True})
     size = lambda j: sum((tree / i).stat().st_size for i in j["inputs"] if (tree / i).exists())
+    for j in work:
+        if not j.get("plain"):
+            j["headers"] = True
     yield "compiling", sorted(todo(work), key=size, reverse=True)
     objects = [_object(s) for s in srcs if s.endswith(".c")] + [_object(s) for s in srcs if s.startswith("src/") and s.endswith(".s")] + \
               [_object(s) for s in srcs if s.startswith("asm/")] + [_object(s) for s in srcs if s.startswith("data/")] + [f"{OBJ}/{s[:-2]}.o" for s in mids]

@@ -190,13 +190,36 @@ def git(args: list[str], cwd: Path | None, log: Path, what: str) -> None:
 
 # ---------------------------------------------------------------------------------------------------------------- expansion
 
+def apply_patch(patch: str, dest: Path) -> None:
+    """What `git apply` does with the packs' patches (changed lines of text files only): every piece must fit, else nothing is written."""
+    done: dict[Path, list[str]] = {}
+    for part in re.split(r"^(?=--- )", patch, flags=re.M)[1:]:
+        lines = part.splitlines(keepends=True)
+        f = dest / lines[1][4:].strip().removeprefix("b/")
+        text, shift = f.read_text().splitlines(keepends=True), 0
+        for hunk in re.split(r"^(?=@@ -)", "".join(lines[2:]), flags=re.M)[1:]:
+            at = int(re.match(r"@@ -(\d+)", hunk)[1]) - 1
+            body = [ln for ln in hunk.splitlines(keepends=True)[1:] if ln[0] in " +-"]
+            old, new = [ln[1:] for ln in body if ln[0] != "+"], [ln[1:] for ln in body if ln[0] != "-"]
+            places = [i for i in range(len(text) - len(old) + 1) if text[i:i + len(old)] == old]
+            if not places:
+                raise SetupError(f"{f.relative_to(dest)}, line {at + 1} is not what the pack expects. The expansion may not be the pinned version.")
+            i = min(places, key=lambda x: abs(x - at - shift))
+            text[i:i + len(old)] = new
+            shift += len(new) - len(old)
+        done[f] = text
+    for f, text in done.items():
+        f.write_text("".join(text))
+
+
 def _apply_packs(dest: Path, log: Path) -> None:
     P = packs_dir()
     for pack in ("quest_log", "help_system"):
         e = P / pack / "expansion"
-        r = subprocess.run(["git", "apply", "--whitespace=nowarn", str(e / "hooks.patch")], cwd=dest, capture_output=True, text=True)
-        if r.returncode:
-            raise SetupError(f"the {pack} pack did not apply to the expansion ({r.stderr.strip()[:300]}). The expansion commit may not be the pinned one.")
+        try:
+            apply_patch((e / "hooks.patch").read_text(), dest)
+        except SetupError as x:
+            raise SetupError(f"the {pack} pack did not apply to the expansion: {x}") from x
         shutil.copytree(e / "new", dest, dirs_exist_ok=True)
     for line in (P / "help_system" / "expansion" / "delete.txt").read_text().splitlines():
         if line.strip():
@@ -222,9 +245,35 @@ def expansion_cache(say=print) -> Path:
     return d
 
 
+UNUSED = ("docs/", "test/", "migration_scripts/", ".github/", "tools/mgba")       # what neither the converter nor the build reads
+PRISTINE = ".upc-pristine"
+
+
+def _unzip(source: Path, dest: Path) -> None:
+    """The zip GitHub makes of the pinned commit (its files are in one folder named after it)."""
+    import zipfile
+    with zipfile.ZipFile(source) as z:
+        top = z.namelist()[0].split("/")[0] + "/"
+        if base_commit() not in top and z.comment.decode(errors="replace") != base_commit():
+            raise SetupError(f"this is not the version of the engine the converter is made for ({base_commit()[:10]})")
+        for n in z.namelist():
+            name = n[len(top):]
+            if name and not n.endswith("/") and (not name.startswith(UNUSED) or name.startswith("test/") and name.endswith(".h")):
+                (dest / name).parent.mkdir(parents=True, exist_ok=True)
+                (dest / name).write_bytes(z.read(n))
+    keep = dest / PRISTINE / "graphics/interface/menu_info.png"                        # the type signs are drawn anew from the engine's own
+    keep.parent.mkdir(parents=True, exist_ok=True)
+    keep.write_bytes((dest / "graphics/interface/menu_info.png").read_bytes())
+
+
 def make_tree(dest: Path, plain: bool = False, source: Path | None = None, say=print) -> None:
     """A clean expansion at `dest` with both packs applied (plain: without). `source` is a local expansion checkout to use
     instead of the cache (offline use); it must be the pinned commit or the packs will not apply."""
+    if source and source.is_file():
+        _unzip(source, dest)
+        if not plain:
+            _apply_packs(dest, dest)
+        return
     cache = source or expansion_cache(say)
     log = cache_dir() / "tree.log"
     if dest.exists() and any(dest.iterdir()):

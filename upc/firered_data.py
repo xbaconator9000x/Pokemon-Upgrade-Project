@@ -442,8 +442,9 @@ CLASS_YOUNGSTER = 57
 MONEY_SIG = bytes([84, 25, 0, 0, 87, 25, 0, 0, 97, 25, 0, 0, 81, 4, 0, 0])
 
 
-def read_trainer_classes(rom: Rom) -> dict[int, dict]:
-    """class id -> {name, money}. Names are 13 bytes each, the money table is {class, money, 2 pad} until class 0xFF."""
+def read_trainer_classes(rom: Rom, vanilla: bytes | None = None) -> dict[int, dict]:
+    """class id -> {name, money}. Names are 13 bytes each, the money table is {class, money, 2 pad} until class 0xFF. The first 57 are left from Ruby and
+    Sapphire and nobody in FireRed has them; hacks give them new names, so they are read too where they differ from the original's (`vanilla`)."""
     # entry 0 is "{PKMN} TRAINER" (0x53 0x54 is the PKMN control code), and entry 1 repeats it
     t = bytes([0x53, 0x54, 0]) + text.encode("TRAINER")
     base = _find_one(rom, t, "trainer class names")
@@ -467,9 +468,15 @@ def read_trainer_classes(rom: Rom) -> dict[int, dict]:
     rom.ledger.claim(base, CLASS_NAME_LEN * 107, "trainer_class_names")
     def name(c):  # 0x53 0x54 is the {PKMN} control code
         raw = rom.raw(base + c * CLASS_NAME_LEN, CLASS_NAME_LEN)
+        far = int.from_bytes(raw[:4], "little") - 0x08000000                # a name too long for its place: the place has the address of it
+        if 0 <= far < rom.size:
+            raw = rom.raw(far, min(64, rom.size - far))
         return "{PKMN}".join(text.decode(x + b"\xff") for x in raw.split(b"\xff")[0].split(b"\x53\x54"))
-    return {c: {"name": name(c), "money": money.get(c)}
-            for c in range(CLASS_YOUNGSTER, 107)}
+    ids = list(range(CLASS_YOUNGSTER, 107))
+    if vanilla and (b0 := vanilla.find(t)) >= 0:
+        at = lambda d, b, c: bytes(d[b + c * CLASS_NAME_LEN:b + (c + 1) * CLASS_NAME_LEN]).split(b"\xff")[0]
+        ids = [c for c in range(2, CLASS_YOUNGSTER) if at(rom.data, base, c) != at(vanilla, b0, c)] + ids
+    return {c: {"name": name(c), "money": money.get(c)} for c in ids}
 
 
 # ---- map section (region map) names ------------------------------------------------------------------------------------

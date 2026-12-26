@@ -1,0 +1,174 @@
+"""The converter inside the app: what the page's Python side calls (app/web/engine.js). Nothing here needs git, make or a compiler on the machine."""
+from __future__ import annotations
+
+import gzip
+import json
+from pathlib import Path
+
+GAMES = {(b"BPRE", 0): "BPRE0", (b"BPRE", 1): "BPRE1", (b"BPGE", 0): "BPGE0", (b"BPGE", 1): "BPGE1"}
+
+
+def game_of(rom: bytes) -> str | None:
+    """Which of the indexes in base/ belongs to this ROM."""
+    return GAMES.get((bytes(rom[0xAC:0xB0]), rom[0xBC])) if len(rom) > 0xC0 else None
+
+
+def lay_out_base(folder: Path | str, index: bytes, rom: bytes, listed: dict, sources: dict | None = None) -> dict:
+    """The base game's folder as the converter knows it from a built checkout: names and addresses from the index, the pictures cut out of the player's ROM,
+    the source files as fetched ({path: text}; those already in the folder can be left out)."""
+    import hashlib
+    d, data = Path(folder), json.loads(gzip.decompress(index))
+    if hashlib.sha1(rom).hexdigest() != data["sha1"]:
+        raise ValueError("this is not an untouched copy of the original game")
+    for name, text in {**listed["made"], **(sources or {})}.items():
+        (d / name).parent.mkdir(parents=True, exist_ok=True)
+        (d / name).write_text(text)
+    for name, (at, size) in data["pictures"].items():
+        (d / name).parent.mkdir(parents=True, exist_ok=True)
+        (d / name).write_bytes(rom[at:at + size])
+    s = data["stem"]
+    (d / f"{s}.gba").write_bytes(rom)
+    (d / f"{s}.map").write_text(data["map"])
+    (d / f"{s}.sym").write_text(data["sym"])
+    return {"base": str(d / f"{s}.gba"), "map": str(d / f"{s}.map"), "decomp": str(d)}
+
+
+# ---- outside programs, answered by the compiled ones in the page -------------------------------------------------------------------------------------
+PROGRAMS = ("arm-none-eabi-objdump", "arm-none-eabi-nm", "arm-none-eabi-gcc")
+
+
+def install(tool) -> None:
+    """`tool(name, argv, stdin)` -> (exit code, output, errors) runs one of the page's programs on this Python's files."""
+    import shutil
+    import subprocess
+
+    def run(cmd, *, input=None, capture_output=False, text=False, check=False, **_):
+        name = str(cmd[0]).rsplit("/", 1)[-1]
+        if name not in PROGRAMS:
+            raise FileNotFoundError(name)
+        argv, wanted = [str(x) for x in cmd[1:]], None
+        if name.endswith("gcc"):
+            name, argv = "cc1", ["-quiet", "-isystem", "/sys/include", *[a for a in argv if a not in ("-S", "-o", "-")]]
+            argv += ["-o", "/tmp/upc-cc1.out"]
+            wanted = Path("/tmp/upc-cc1.out")
+        else:
+            name = name.removeprefix("arm-none-eabi-")
+        code, out, err = tool(name, argv, input)
+        if wanted and not code:
+            out = wanted.read_text()
+        r = subprocess.CompletedProcess(cmd, code, out if text else out.encode(), err if text else err.encode())
+        if check and code:
+            raise subprocess.CalledProcessError(code, cmd, r.stdout, r.stderr)
+        return r
+
+    subprocess.run = run
+    which, usage = shutil.which, shutil.disk_usage
+    shutil.which = lambda name, *a, **k: name if name in PROGRAMS else which(name, *a, **k)
+    shutil.disk_usage = lambda p: type(usage("/"))(1 << 40, 0, 1 << 40)
+
+
+# ---- what host.js calls ----------------------------------------------------------------------------------------------------------------------------------
+STEPS, LINES = 66, 900                                       # about how many steps an export has and how many lines a resolve writes
+SHARE = [("maps and tables", 0, .03), ("tables", .03, .04), ("trainers", .04, .05), ("looking through the source", .05, .08)]
+PICTURES = [(.08, .2), (.2, .5), (.5, .51)]
+
+
+def convert(options: dict, step) -> int:
+    """The conversion. options are port.run_easy's; step(done, total) follows it."""
+    import os
+
+    from . import port
+    where = lay_out_base("/orig", Path("/index.gz").read_bytes(), Path("/base.gba").read_bytes(), json.loads(Path("/list.json").read_text()), json.loads(Path("/sources.json").read_text()))
+    os.unlink("/sources.json")
+    seen = {"step": 0, "resolve": 0, "last": 0.0}
+
+    def follow(command: str, text: str) -> None:
+        if command == "step":
+            seen["step"] += 1
+        elif command == "resolve":
+            seen["resolve"] += text.count("\n")
+        done = .05 + .55 * min(1, seen["step"] / STEPS) + .4 * min(1, seen["resolve"] / LINES)
+        if done - seen["last"] > .004:
+            seen["last"] = done
+            step(done, 1)
+
+    port.ON_OUTPUT = follow
+    try:
+        return port.run_easy("/hack.gba", "/work/game", where["base"], where["map"], where["decomp"], None, no_build=True, expansion="/engine.zip", **options)
+    finally:
+        port.ON_OUTPUT = None
+
+
+def rounds(tree: str):
+    """A function that gives the next round of the build as (title, the jobs as JSON, share done before it, share done after it), None at the end.
+    The engine's own Python scripts are run right here."""
+    import contextlib
+    import io
+    import os
+    import runpy
+    import sys
+
+    from .build_plan import steps
+    made, count = steps(tree), {"pictures": 0}
+
+    def script(job: dict) -> None:
+        old, args = os.getcwd(), sys.argv
+        os.chdir(tree)
+        sys.argv = list(job["argv"])
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                runpy.run_path(job["argv"][0], run_name="__main__")
+        except SystemExit as e:
+            if e.code:
+                raise RuntimeError(f"{job['argv'][0]}: {e.code}") from e
+        finally:
+            os.chdir(old)
+            sys.argv = args
+
+    def following():
+        for title, jobs in made:
+            for j in jobs:
+                if j["kind"] == "python":
+                    script(j)
+            rest = [j for j in jobs if j["kind"] != "python"]
+            if title == "pictures and sounds":
+                a, b = PICTURES[min(count["pictures"], 2)]
+                count["pictures"] += 1
+            elif title == "compiling":
+                a, b = .51, .98
+            elif title.startswith("putting"):
+                a, b = .98, 1
+            else:
+                a, b = next((x, y) for t, x, y in SHARE if t == title)
+            if rest:
+                return title, json.dumps(rest), a, b
+        return None
+    return following
+
+
+def summary(tree: str) -> str:
+    """What the page tells about the finished port, as JSON."""
+    from . import port
+    f = Path(tree) / "upc-reports/export.json"
+    report = json.loads(f.read_text()) if f.is_file() else {}
+    return json.dumps({"carried": port.carried_lines(report), "left": port.not_carried_lines(report, True), "size": port.real_size(Path(tree) / "pokefirered-release.gba"),
+            "failed": port.export_summary(report)[0]})
+
+
+def save_map(tree: str) -> str | None:
+    """The numbers the save converter needs for this port, as JSON."""
+    from . import savemap
+    from .rom import Rom
+    maps = [p for p in Path("/orig").glob("*.map")]
+    return json.dumps(savemap.build(Rom.load("/hack.gba"), Path(tree), Path("/orig"), map_file=maps[0])) if maps else None
+
+
+def convert_save(old: str, numbers: str, new: str) -> str:
+    import contextlib
+    import io
+
+    from . import savecv
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        savecv.main([old, new, "--map", numbers])
+    return said.getvalue()

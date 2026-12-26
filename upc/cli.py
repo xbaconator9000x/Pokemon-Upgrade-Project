@@ -138,6 +138,9 @@ def _export(a: argparse.Namespace) -> int:
 
     def step(name: str, fn) -> None:
         """One exporter. A table that a hack rebuilt must not stop the rest of the export."""
+        from . import port
+        if port.ON_OUTPUT:
+            port.ON_OUTPUT("step", name)
         try:
             report[name] = fn()
         except Exception as e:  # noqa: BLE001 - reported, and the exit status says so
@@ -363,6 +366,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     if look != "expansion":
         bt = battle_text.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
         print(f"text: {len(bt['written'])} battle messages in the game's own words" + (f", {len(bt['kept'])} keep the expansion's ({', '.join(bt['kept'])})" if bt["kept"] else ""))
+        if said := battle_text.menu(hack, base, Path(a.tree), a.dry_run):
+            print(f"text: {said}")
         nw = resolve_strings.native_wording(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
         nw += resolve_strings.same_place(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run)
         print(f"text: {len(nw)} interface texts in the game's own words")
@@ -480,6 +485,16 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     for q_ in resolve.resolve_ash_light_ball(Path(a.tree), hack, a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_whiteout_vars(Path(a.tree), hack, base, Path(a.map).read_text(), a.dry_run):
+        print(f"engine: {q_}")
+    from . import obedience
+    for q_ in obedience.apply(Path(a.tree), hack, a.dry_run, tuple(getattr(a, "keep", None) or ())):
+        print(f"engine: {q_}")
+    if (getattr(a, "look", None) or "auto") != "expansion":
+        from . import battle_places
+        for q_ in battle_places.apply(Path(a.tree), hack, Path(a.map).read_text(), a.dry_run):
+            print(f"engine: {q_}")
+    from . import trainer_battles
+    for q_ in trainer_battles.apply(Path(a.tree), hack, a.dry_run):
         print(f"engine: {q_}")
     from . import cfru_exp
     for q_ in cfru_exp.apply(Path(a.tree), hack, a.dry_run):

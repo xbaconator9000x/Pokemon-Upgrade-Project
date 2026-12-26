@@ -236,6 +236,23 @@ def read_png(png: bytes) -> tuple[int, int, int, list[list[int]]]:
     return w, h, depth, px
 
 
+def png_colours(png: bytes) -> list[tuple[int, int, int]]:
+    """Every colour of a PNG's palette."""
+    p = 8
+    while p < len(png):
+        n, kind = struct.unpack_from(">I4s", png, p)
+        if kind == b"PLTE":
+            return [tuple(png[p + 8 + i:p + 11 + i]) for i in range(0, n, 3)]
+        p += 12 + n
+    return []
+
+
+def write_png(width: int, rows: list[bytes], colours: list[tuple[int, int, int]]) -> bytes:
+    """An indexed PNG with a byte for each pixel."""
+    return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, len(rows), 8, 3, 0, 0, 0)) + _chunk(b"PLTE", b"".join(bytes(c) for c in colours))
+            + _chunk(b"IDAT", zlib.compress(b"".join(b"\0" + bytes(r) for r in rows), 9)) + _chunk(b"IEND", b""))
+
+
 def png_palette(png: bytes) -> bytes | None:
     """The first 16 PLTE colours of a PNG as 32 bytes of little-endian BGR555 (the way gbagfx builds a .gbapal from it)."""
     p = 8

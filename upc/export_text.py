@@ -247,7 +247,8 @@ def export_classes(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     path = tree / "src/battle_main.c"
     text = path.read_text()
     classes = {}
-    for cid, c in fd.read_trainer_classes(rom).items():
+    from . import relink
+    for cid, c in fd.read_trainer_classes(rom, relink.BASE).items():
         label = TABLES["trainer_class"].get(str(cid))
         if not label:
             rep["unmapped"].append(f"class {cid}")
@@ -290,6 +291,11 @@ def export_classes(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     new = pat.sub(fix2, text)
     if not dry_run and new != text:
         path.write_text(new)
+        head = tree / "include/data.h"
+        longest = max(len(re.sub(r"\{\w+\}", "PM", m[1])) for m in re.finditer(r'\[TRAINER_CLASS_\w+\]\s*=\s*\{\s*_\("([^"]*)"', new)) + 1
+        if longest > 13 and head.exists():
+            h = head.read_text()
+            head.write_text(re.sub(r"(struct TrainerClass\n\{\n    u8 name\[)13\]", lambda m: m[1] + str(longest) + "]", h, count=1))
     rep["classes_matched"] = len(seen)
     rep["not_in_tree"] = sorted(set(classes) - seen)
     return _finish(rep)

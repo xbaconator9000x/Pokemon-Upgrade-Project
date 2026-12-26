@@ -31,9 +31,12 @@ class Original:
         self.elf = Path(map_file).with_suffix(".elf")
         self.symbols: dict[str, list[int]] = {}
         self._strings = None
-        nm = shutil.which("arm-none-eabi-nm")
-        if nm and self.elf.is_file():
-            for line in subprocess.run([nm, str(self.elf)], capture_output=True, text=True, check=False).stdout.splitlines():
+        nm, listed = shutil.which("arm-none-eabi-nm"), self.elf.with_suffix(".sym")
+        lines = listed.read_text().splitlines() if listed.is_file() else []              # the same list, made beforehand (the app)
+        if not lines and nm and self.elf.is_file():
+            lines = subprocess.run([nm, str(self.elf)], capture_output=True, text=True, check=False).stdout.splitlines()
+        if lines:
+            for line in lines:
                 p = line.split()
                 if len(p) == 3 and 0x08000000 <= (a := int(p[0], 16)) < 0x0A000000:
                     self.symbols.setdefault(p[2], []).append(a)
@@ -303,8 +306,13 @@ def type_signs(hack: bytes, base: bytes, map_file: Path, tree: Path, dry_run: bo
     b = o.symbols["gMenuInfoElements_Gfx"][0] - 0x08000000
     if hack[sheet:sheet + 0x2000] == base[b:b + 0x2000] and len(icons) == 24:
         return []
-    clean = subprocess.run(["git", "-C", str(tree), "show", "HEAD:graphics/interface/menu_info.png"], capture_output=True, check=False)
-    ours = bytearray(png_to_tiles(clean.stdout if clean.returncode == 0 and clean.stdout[:4] == b"\x89PNG" else f.read_bytes()))
+    kept = tree / ".upc-pristine/graphics/interface/menu_info.png"
+    if kept.is_file():
+        clean = kept.read_bytes()
+    else:
+        r = subprocess.run(["git", "-C", str(tree), "show", "HEAD:graphics/interface/menu_info.png"], capture_output=True, check=False)
+        clean = r.stdout if r.returncode == 0 else b""
+    ours = bytearray(png_to_tiles(clean if clean[:4] == b"\x89PNG" else f.read_bytes()))
     place = {}
     for m in re.finditer(r"\[(?:TYPE_(\w+) \+ 1|MENU_INFO_ICON_(\w+))\]\s*=\s*\{\s*\d+,\s*\d+,\s*(0x[0-9A-Fa-f]+)", menu.read_text()):
         place.setdefault(m.group(1) or m.group(2), int(m.group(3), 16))

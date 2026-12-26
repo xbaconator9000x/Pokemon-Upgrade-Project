@@ -316,15 +316,15 @@ def move_pp(rom) -> dict[str, int]:
     return {str(x["id"]): x["pp"] for x in read_moves(rom, move_count(rom))}
 
 
-def routines(base_tree: Path) -> dict[str, int]:
+def routines(base_tree: Path, map_file: Path | None = None) -> dict[str, int]:
     """The original's routines by name, from the linker map of the built pokefirered checkout."""
     out = {}
-    for m in re.finditer(r"^\s+0x0*(8[0-9a-f]{6})\s+(\w+)$", (Path(base_tree) / "pokefirered.map").read_text(errors="replace"), re.M):
+    for m in re.finditer(r"^\s+0x0*(8[0-9a-f]{6})\s+(\w+)$", (map_file or Path(base_tree) / "pokefirered.map").read_text(errors="replace"), re.M):
         out.setdefault(m[2], int(m[1], 16))
     return out
 
 
-def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game: str | None = None) -> dict:
+def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game: str | None = None, map_file: Path | None = None) -> dict:
     """Everything the save converter needs for one port. `base_tree` is the vanilla source of the game the hack was built on
     (pokefirered or pokeemerald); `tree` is the expansion it is ported into."""
     from . import hack_save_ids
@@ -348,7 +348,7 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
     if src_game == "FIRERED":
         from . import saveshape
         try:
-            shape = saveshape.read(rom, routines(base_tree), vars_, flag_bytes)
+            shape = saveshape.read(rom, routines(base_tree, map_file), vars_, flag_bytes)
         except (ValueError, OSError) as e:
             print(f"      save converter: read as FireRed's own save ({e})")
     more = {}
