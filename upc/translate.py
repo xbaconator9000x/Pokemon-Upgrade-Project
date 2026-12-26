@@ -733,8 +733,8 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             out.extend(lines)
             i += 1
             continue
-        if c["name"] == "callnative" and (t := _picked_trainer(rom, cmds, i)) is not None:
-            # a trainer picker followed by a battle with the variable it filled: battle that trainer directly
+        if c["name"] == "callnative" and not relink.entry(c["args"].get("func", 0)) and (t := _picked_trainer(rom, cmds, i)) is not None:
+            # a trainer picker followed by a battle with the variable it filled, which does not come along: battle that trainer directly
             res.count("trainer_picker")
             battle = dict(cmds[i + 1], args=dict(cmds[i + 1]["args"], trainer=t))
             cmds = cmds[:i + 1] + [battle] + cmds[i + 2:]
