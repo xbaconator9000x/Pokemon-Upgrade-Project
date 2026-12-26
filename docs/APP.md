@@ -1,0 +1,46 @@
+# The app
+
+The converter as a web page and as an Android app. Both are the same files; everything runs on the device, and no game leaves it.
+
+## What the player needs
+
+- The hack (`.gba`).
+- An untouched copy of the game it was made from: FireRed 1.0, FireRed 1.1, LeafGreen 1.0 or LeafGreen 1.1. The app says which.
+- The engine, once: 60 MB from GitHub. The Android app fetches it. A web page isn't allowed to, so there the browser downloads the zip and you pick it.
+
+An upgrade takes 10 to 40 minutes, depending on the device. The Android app goes on while you use other apps, and puts the finished game in Downloads.
+
+## How it works
+
+1. `host.js` starts Python (Pyodide) with the code of `upc/` in it and runs the ordinary `upc port` on files in memory.
+2. `upc/build_plan.py` lists what `make` would do, in rounds of small jobs.
+3. `tool-worker.js` runs those jobs: GCC, the assembler, the linker and the engine's own tools, all compiled to WebAssembly.
+
+Nothing of a game is in the app. `app/web/base/` has the names and addresses of the original's routines and where in the ROM its pictures are; the pictures are cut out of the
+player's own copy, and the source files of pret/pokefirered that the converter reads are fetched from GitHub.
+
+## Building it
+
+You need Emscripten 3.1.74, a normal gcc, `arm-none-eabi-gcc` 13.2, and a machine that has run `upc port` once (its cache is used).
+
+```sh
+# the programs, once (gnu.sh takes about half an hour; its comment says which sources it wants)
+app/toolchain/gnu.sh WORK programs
+app/toolchain/tools.sh ~/.cache/upc/pokeemerald-expansion-* programs
+
+# the addresses of the original games, only when pret/pokefirered's build changes
+python3 app/tools/make_base.py ~/.cache/upc/pokefirered app/web/base
+
+# the page: npm pack pyodide and @fontsource/jersey-10 first
+python3 app/tools/make_app.py programs pyodide/package jersey-10-latin-400-normal.woff2 site
+
+# the Android app
+KEYPASS=... app/android/build.sh ANDROID_SDK site my.jks upgrade.apk
+```
+
+`site` works on any plain web server. Service workers and the hash function need `https` (or `localhost`).
+
+## Licences
+
+GCC and the binutils are under the GPL, version 3. Their sources are the plain releases from ftp.gnu.org (gcc 13.2.0, binutils 2.42, gmp 6.2.1, mpfr 4.2.1, mpc 1.3.1), and
+`gnu.sh` has every change. Pyodide is under the MPL 2.0, newlib under its BSD licences, Jersey 10 under the SIL Open Font Licence.

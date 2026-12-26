@@ -1,24 +1,15 @@
 # Known gaps
 
-What does not work or does not come across. Written on 6 December 2026, with later sections dated; corrected on 23 December 2026. `upc doctor` and the export report tell
+What does not work or does not come across. Written on 6 December 2026, with later sections dated; corrected on 26 December 2026. `upc doctor` and the export report tell
 you which of these your ROM runs into.
 
 ## The hack ports
 
-Odyssey 4.1.1, Ash Gray 4.5.3 (as released, and with patrickfcarey's community bug-fix patch, which `matrix.py`
-fetches and applies), Rocket Edition and Unbound 2.1.1 build and boot; `docs/matrix.md` has the latest run of each, with screenshots. None has been played through. The boot
-check is mGBA pressing buttons automatically for about four minutes of game time, and this is what it ran into:
+Odyssey 4.1.1, Ash Gray 4.5.3, Rocket Edition, Unbound 2.1.1, Radical Red, Ghost Grey and both Jessie & James versions build, boot and are compared with the original
+screen by screen: start-up, menus, the first frames of every script, battles, shops, saves. Nobody has played any of them to the end, and nobody has listened to all of the sound.
 
-- Unbound: the new game intro now runs through to the overworld (8 December 2026; it used to stop on the intro background).
-  The room it lands in is small with black around it, and I have not walked around it or checked that it is the right place.
-  See also "Variables and flags past the end of the save" below.
-- Rocket Edition: the developer build (`make firered`) stops in the hideout briefing on the expansion's blue error screen
-  (`scrcmd.c`, a movement applied to local id 1, an object the hack hides with a flag). The old engine ignored that. A
-  `RELEASE=1` build runs the whole scene, so build that to play. Other hacks can hit the same screen; Start continues it.
-- Odyssey: a run that also pressed Start ended on the first Help System screen, which further presses did not leave. I
-  have not checked whether this happens when a person plays. Ash Gray (the build with the helpers below) gets through
-  Oak's speech and the player's name and into the bedroom with scripted presses.
-- Sound has not been listened to. Cries and music are checked only by building and booting.
+- Rocket Edition: the developer build (`make firered`) stops in the hideout briefing on the engine's blue error screen (a movement for somebody the hack hides). A
+  `RELEASE=1` build, which the app makes too, runs the whole scene.
 
 ## Code
 
@@ -62,6 +53,13 @@ check is mGBA pressing buttons automatically for about four minutes of game time
   Unbound passes it with only about 34 KB to spare.
 - If maps and music alone are too big, the export warns but does not trim anything.
 - Sound effects and sound driver changes are not carried.
+
+## The app
+
+- The app (`app/`, docs/APP.md) makes the same ROM as `python3 -m upc build`, byte for byte. That is not the ROM `make` gives by default: link time optimisation needs the whole
+  game in memory at once, so the app leaves it out. The game plays the same and is about as large.
+- It takes FireRed, LeafGreen and their hacks. Emerald hacks, the CSV of Hard teams and single `--keep` switches are for the command line.
+- It wants about 1.5 GB of free memory. On a phone with 3 GB or less Android may close it.
 
 ## Games and revisions
 
@@ -283,15 +281,20 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - FireRed's shop, item PC, boxes menu, option screen, special lists (badges, Silph Co. lift, berry powder), money and coins boxes and the Teachy TV
   are FireRed's code in every port. The Teachy TV shows its programmes without their demonstration battles. The board of link battle results
   stays empty: the port's save has no room for the opponents.
-- The option screen is the hack's. Radical Red has both its pages and R opens what is chosen there. Unbound has its three pages, but only the 20 settings
-  the port follows. Missing: Audio Quality, Item Restrictions, Quick Run, Team Preview, Last Used Ball, Fast Messages, Take Wild Item and Auto Item
-  Sort, and the choices Semi-Shift and Capped Exp. Share. On the bike and the water, L does not switch Unbound's extra speed.
+- The option screen is the hack's. Radical Red has both its pages and R opens what is chosen there. Unbound has its three pages with all 28 settings, and each does what it
+  does in the original (`upc/unbound_settings.py`, since the evening of 26 December 2026). Quality "Low" and "Medium" change the mixer's rate; they save no visible time in an emulator.
+- Experience in Unbound and Radical Red is CFRU's own sum, which rounds down at every step, with the hack's yields, Lucky Egg and bonuses (`upc/cfru_exp.py`).
+- Who obeys is the hack's rule (`upc/obedience.py`). Ports made before the evening of 26 December 2026 followed the newest games: a Pokemon you caught yourself could disobey for
+  want of badges. They should be made again. `--keep B_OBEDIENCE_MECHANICS` gives the new rule back.
+- Trainer classes 2 to 56 have the hack's names (Hive Cultist, Terror Granbull, Team Rocket). Before that hundreds of trainers had the name of an Emerald class, and those on the
+  places of Team Aqua and Team Magma got their emblem and song. Emblems and the song after a win are the hack's now (`upc/trainer_battles.py`).
+- Unbound's battle backgrounds go by map, ground and time of day (`upc/battle_places.py`). It has no picture for water in a cave; the port shows the cave there.
 - Exp. Share for the whole party is always on, but for Unbound, where it follows Exp. Gain in its settings.
 - Battle music in Unbound and Radical Red is what their own routine answers for each trainer, trainer class and wild Pokemon (`read_played_music`).
   The random song of battle facilities is not carried.
 - L and R open FireRed's help screen only in games that kept it (Ash Gray, of the ones tried here).
 - Scripts the engine itself starts (the PC, waking up after a whiteout, surfing, waterfalls, eggs, the Safari game) are the hack's
-  (`upc/export_engine_scripts.py`). Unbound's other whiteout messages ("nearest healer", the dream) are not carried.
+  (`upc/export_engine_scripts.py`), and so is what Unbound says after a whiteout (the nearest healer, the dream).
 - Item prices are the ROM's. Ports of Unbound, Radical Red and Odyssey made before the evening of 26 December 2026 had 85 wrong ones (X Attack at 500
   for 1000) and should be made again.
 - Females have the hack's picture, icon and palette. Unbound and Radical Red number a few females apart (Unfezant, Frillish, Jellicent, Pyroar,

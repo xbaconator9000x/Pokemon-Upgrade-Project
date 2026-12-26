@@ -93,3 +93,12 @@ def test_around_a_battle():
 def test_level_caps():
     caps = dict(unbound_settings.level_caps(rom("unbound")))
     assert [s[2] for s in caps[0]] == [20, 26, 32, 36, 40, 45, 52, 57, 61, 75] and [s[2] for s in caps[1]][:3] == [15, 22, 29]
+
+
+@needs("unbound")
+def test_background_goes_by_place():
+    from upc import battle_places
+    d = rom("unbound")
+    heads = battle_places._headers(d)
+    rows = battle_places.ask(d, {k: heads[k] for k in ((3, 1),)})
+    assert rows[3, 1] == [0, 1, 2, 6, 43, 43, 4, 44, 44, 43]          # tall grass, long grass, sand, ... then the place's own two
