@@ -5,7 +5,7 @@ The converter as a web page and as an Android app. Both are the same files; ever
 ## What the player needs
 
 - The hack (`.gba`).
-- An untouched copy of the game it was made from: FireRed 1.0, FireRed 1.1, LeafGreen 1.0 or LeafGreen 1.1. The app says which.
+- An untouched copy of the game it was made from: FireRed 1.0 or 1.1, LeafGreen 1.0 or 1.1, or Emerald. The app says which.
 - The engine, once: 60 MB from GitHub. The Android app fetches it. A web page isn't allowed to, so there the browser downloads the zip and you pick it.
 
 An upgrade takes 10 to 40 minutes, depending on the device. The Android app goes on while you use other apps, and puts the finished game in Downloads.
@@ -25,7 +25,7 @@ round at once in Ash Gray, which still played a battle; that says nothing about 
 3. `tool-worker.js` runs those jobs: GCC, the assembler, the linker and the engine's own tools, all compiled to WebAssembly.
 
 Nothing of a game is in the app. `app/web/base/` has the names and addresses of the original's routines and where in the ROM its pictures are; the pictures are cut out of the
-player's own copy, and the source files of pret/pokefirered that the converter reads are fetched from GitHub.
+player's own copy, and the source files of pret/pokefirered and pret/pokeemerald that the converter reads are fetched from GitHub.
 
 ## Building it
 
@@ -36,8 +36,9 @@ You need Emscripten 3.1.74, a normal gcc, `arm-none-eabi-gcc` 13.2, and a machin
 app/toolchain/gnu.sh WORK programs
 app/toolchain/tools.sh ~/.cache/upc/pokeemerald-expansion-* programs
 
-# the addresses of the original games, only when pret/pokefirered's build changes
+# the addresses of the original games, only when pret's builds change
 python3 app/tools/make_base.py ~/.cache/upc/pokefirered app/web/base
+python3 app/tools/make_base.py ~/.cache/upc/pokeemerald app/web/base
 
 # the page: npm pack pyodide and @fontsource/jersey-10 first
 python3 app/tools/make_app.py programs pyodide/package jersey-10-latin-400-normal.woff2 site
@@ -57,4 +58,5 @@ of that emulator doesn't start without hardware help, not even with an empty pag
 ## Licences
 
 GCC and the binutils are under the GPL, version 3. Their sources are the plain releases from ftp.gnu.org (gcc 13.2.0, binutils 2.42, gmp 6.2.1, mpfr 4.2.1, mpc 1.3.1), and
-`gnu.sh` has every change. Pyodide is under the MPL 2.0, newlib under its BSD licences, Jersey 10 under the SIL Open Font Licence.
+`gnu.sh` has every change. Pyodide is under the MPL 2.0, newlib under its BSD licences, Jersey 10 under the SIL Open Font Licence. The Hard mode's sets come from
+Pokemon Showdown (MIT, `THIRD_PARTY.md`, in the app as `third-party.txt`).

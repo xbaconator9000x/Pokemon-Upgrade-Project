@@ -20,7 +20,7 @@ def cache(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("name,code,message", [
-    ("hack.zip", b"BPRE", "zip"), ("hack.bps", b"BPRE", "patch"), ("e.gba", b"BPEE", "Emerald hacks go through"),
+    ("hack.zip", b"BPRE", "zip"), ("hack.bps", b"BPRE", "patch"), ("r.gba", b"AXVE", "Ruby or Sapphire"),
     ("x.gba", b"AAAA", "not FireRed"), ("gone.gba", None, "ROM not found")])
 def test_bad_roms_are_explained(tmp_path, capsys, name, code, message):
     path = str(tmp_path / name)

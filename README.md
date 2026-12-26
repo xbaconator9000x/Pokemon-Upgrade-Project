@@ -2,8 +2,8 @@
 
 Upgrade your romhack to a superior engine!
 
-I'm building a tool that takes a FireRed or LeafGreen game, or a hack of one, and moves it onto
-[pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion) in its FireRed mode. You give it your ROM. It reads
+I'm building a tool that takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto
+[pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion). You give it your ROM. It reads
 it, writes what it understands into a fresh copy of the expansion, and builds that into a new ROM. You get the newer engine
 without rebuilding your game by hand.
 
@@ -22,8 +22,9 @@ minutes. Under Options you pick things like day and night, a Pokémon that follo
 - Python 3.10 or newer, git, make, and the ARM build tools. `upc check-env` lists what's missing and gives you the install line
   for Debian or Ubuntu, macOS and Windows WSL. On Debian or Ubuntu it's:
   `sudo apt-get install build-essential git binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`
-- Your own FireRed or LeafGreen game or hack as a plain `.gba` file (not a zip, not a patch). Revisions v1.0 and v1.1 are the ones it knows.
-- The internet the first time, and about 2 GB of disk. The tool downloads the expansion and pret/pokefirered itself, builds the
+- Your own FireRed, LeafGreen or Emerald game or hack as a plain `.gba` file (not a zip, not a patch). For FireRed and LeafGreen it knows
+  v1.0 and v1.1. Emerald support is newer and has been tried on far fewer hacks. Hacks that were compiled from source can't be converted.
+- The internet the first time, and about 2 GB of disk. The tool downloads the expansion and pret/pokefirered or pret/pokeemerald itself, builds the
   vanilla game it compares your hack against, and keeps all of that in a cache folder (`~/.cache/upc` on Linux) so the next
   conversion doesn't repeat it.
 
@@ -181,3 +182,8 @@ python3 -m upc gui                                                       # small
 
 `upc settings` with no options shows what is saved. Options on the command line win over the saved ones. The window only
 listens on your own computer and nothing is uploaded anywhere.
+
+## Thanks
+
+RHH for pokeemerald-expansion, pret for the decompilations, and the Pokémon Showdown team, whose random battle sets the Hard mode's team
+builder learns its roles and movesets from. Their licence is in [THIRD_PARTY.md](THIRD_PARTY.md).

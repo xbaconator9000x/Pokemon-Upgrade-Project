@@ -25,6 +25,7 @@ for f in sorted(programs.glob("*")):
 for n in ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"):
     shutil.copy(pyodide / n, out / "python" / n)
 shutil.copy(font, out / "jersey10.woff2")
+shutil.copy(root / "THIRD_PARTY.md", out / "third-party.txt")
 subprocess.run([sys.executable, str(root / "app/tools/pack_code.py"), str(out / "code.zip")], check=True)
 
 # the parts of the C library the engine is compiled with and linked to
