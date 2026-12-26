@@ -22,6 +22,24 @@ TRAINER_BATTLE_TYPES = {
     8: "TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE_NO_MUSIC", 9: "TRAINER_BATTLE_EARLY_RIVAL",
 }
 
+# The battle types CFRU adds, and the ones it gives a new meaning: what follows the type byte. The rest of the engine calls the first
+# trainer "trainer" and the texts "pointer1" and on, in the order the command has them. FireRed takes any type it does not know for an
+# ordinary battle.
+CFRU_BATTLES = {
+    10: ("trainer:2 trainer_b:2 partner:2 back_pic:2 local_id:2", 2),               # two opponents, and a partner at the player's side
+    11: ("trainer:2 trainer_b:2 object_a:1 object_b:1 local_id:2", 6),              # two opponents standing on the map
+    12: ("trainer:2 partner:2 back_pic:2 local_id:2", 1),                           # a partner against one opponent
+    13: ("trainer:2 local_id:2", 2), 14: ("trainer:2 local_id:2", 3), 15: ("trainer:2 local_id:2", 1),    # 0, 4 and 3, with teams that grow
+    16: ("trainer:2 trainer_b:2 object_a:1 object_b:1 local_id:2", 6),              # 11 again, as a rematch
+}
+
+
+def cfru_battles(rom: Rom) -> bool:
+    """Is the hook on BattleSetup_ConfigureTrainerBattle CFRU's?"""
+    from . import trainer_builds
+    return getattr(rom, "game_code", "") == "BPRE" and trainer_builds.hooked(rom.data)
+
+
 # Commands that end a straight-line run, and commands that jump to a script pointer.
 TERMINATORS = {"end", "return", "goto", "gotostd", "endram", "returnram"}
 SCRIPT_JUMPS = {"goto": "destination", "call": "destination",
@@ -89,6 +107,18 @@ def decode_command(rom: Rom, o: int, defs: dict[int, dict]) -> tuple[dict, int]:
     if c is None or c["fields"] is None or c["name"] in ("nop1",) and op != 1:
         raise ScriptError(f"unknown opcode 0x{op:02x} at 0x{o:x}")
     p = o + 1
+    if c["name"] == "trainerbattle" and rom.u8(p) > 9:
+        t = rom.u8(p)
+        head, texts = CFRU_BATTLES[t] if t in CFRU_BATTLES and cfru_battles(rom) else CFRU_BATTLES[13]
+        p, got = p + 1, {"type": t}
+        for f in head.split() + [f"pointer{i + 1}:4" for i in range(texts)]:
+            k, w = f.split(":")
+            if p + int(w) > rom.size:
+                raise ScriptError(f"script runs off the ROM at 0x{o:x}")
+            got[k], p = {"1": rom.u8, "2": rom.u16, "4": rom.u32}[w](p), p + int(w)
+        if not (t in CFRU_BATTLES and cfru_battles(rom)):
+            got["type"] = 0
+        return {"offset": o, "opcode": op, "name": c["name"], "args": got}, p
     args: dict[str, int] = dict(c.get("fixed") or {})
     pos = 0
 
@@ -143,10 +173,16 @@ def decode_script(rom: Rom, start: int, defs: dict[int, dict], limit: int = 4000
 
     Returns (commands, jump_targets) where jump_targets are file offsets of further scripts.
     """
+    if start < 0x200:
+        raise ScriptError(f"0x{start:x} is the cartridge's header")
     cmds: list[dict] = []
     targets: set[int] = set()
     o = start
     for _ in range(limit):
+        if cmds and rom.u8(o) >= SCRIPT_TABLE_SIZE and rom.u8(o) not in defs:
+            # past the end of the command table: FireRed's script engine stops there, so what comes before it still runs
+            cmds.append({"offset": o, "opcode": 2, "name": "end", "args": {}})
+            break
         cmd, nxt = decode_command(rom, o, defs)
         cmds.append(cmd)
         name, a = cmd["name"], cmd["args"]

@@ -85,8 +85,14 @@ def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
         held = _const("items", mon["held_item"], valid, report) if mon.get("held_item") else None
         lines.append(sp + (" @ " + held if held else ""))
         lines.append(f"Level: {mon['level']}")
-        iv = mon["iv"] * 31 // 255
-        lines.append("IVs: " + " / ".join(f"{iv} {s}" for s in ("HP", "Atk", "Def", "SpA", "SpD", "Spe")))
+        if mon.get("build"):
+            from . import trainer_builds
+            from .export_species import ST
+            ability = ST["abilities"].get(str(mon["build"].get("ability_id")))
+            lines += trainer_builds.lines(mon["build"], ability if not valid.get("abilities") or ability in valid["abilities"] else None)
+        else:
+            iv = mon["iv"] * 31 // 255
+            lines.append("IVs: " + " / ".join(f"{iv} {s}" for s in ("HP", "Atk", "Def", "SpA", "SpD", "Spe")))
         for m in mon.get("moves", []):
             mv = _const("moves", m, valid, report) if m else None
             if mv:
@@ -137,7 +143,8 @@ def export_trainers(trainers: list[dict], tree: Path) -> dict:
     added = add_trainer_slots(trainers, tree)
     valid = {"species": expansion_constants(tree, "species.h", "SPECIES_"),
              "moves": expansion_constants(tree, "moves.h", "MOVE_"),
-             "items": expansion_constants(tree, "items.h", "ITEM_")}
+             "items": expansion_constants(tree, "items.h", "ITEM_"),
+             "abilities": expansion_constants(tree, "abilities.h", "ABILITY_")}
     order = trainer_order(tree)
     wanted = set(order)
     by_const = {TABLES["trainers"].get(str(t["id"])): t for t in trainers}

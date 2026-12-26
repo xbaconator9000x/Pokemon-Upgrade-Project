@@ -150,6 +150,81 @@ void UpcPartnerTeamOut(void)
 """
 
 
+SECOND = """
+// UPC: two trainers who stand on the map and fight together: the second one speaks after the first
+void UpcSecondTrainerSpeaks(void)
+{
+    SetMapVarsToTrainerB();
+    gApproachingTrainers[1].objectEventId = gSelectedObjectEvent;
+    gNoOfApproachingTrainers = 2;
+    gApproachingTrainerId = 1;
+}
+
+void UpcSecondTrainerSpoke(void)
+{
+    gApproachingTrainerId = 0;
+    SetMapVarsToTrainerA();
+}
+
+"""
+SNIPPET = """
+UpcEventSnippet_SecondTrainer::
+	special UpcSecondTrainerSpeaks
+	faceplayer
+	special ShowTrainerIntroSpeech
+	waitmessage
+	waitbuttonpress
+	special UpcSecondTrainerSpoke
+	return
+"""
+
+
+def second_variable(rom) -> int | None:
+    """The variable that holds the second opponent: the one scripts fill right after they set the TWO_OPPONENTS flag."""
+    from collections import Counter
+
+    from . import export_cfru, firered, scripts
+    if hasattr(rom, "_second_variable"):
+        return rom._second_variable
+    two, var = export_cfru.read_battle_flags(rom.data).get("TWO_OPPONENTS"), None
+    if two == 0x909:                    # CFRU's published config, where the variables are published too
+        var = 0x5010
+    elif two:
+        rom._second_variable = None     # decoding asks for nothing here, but should it ever
+        seen: Counter = Counter()
+        for cmds in scripts.decode_all(rom, firered.read_maps(rom))["scripts"].values():
+            for a, b in zip(cmds, cmds[1:]):
+                if a["name"] == "setflag" and two in a["args"].values() and b["name"] == "setvar":
+                    seen[b["args"]["destination"]] += 1
+        var = next((v for v, _ in seen.most_common(1) if v >= 0x5000), None)
+    rom._second_variable = var
+    return var
+
+
+def two_on_the_map(tree: Path, text: str) -> list[str] | None:
+    """CFRU's battle type 11: both trainers are named by one command. The expansion's command has room for the second trainer, but its
+    talk before the battle leaves the second one out."""
+    tree = Path(tree)
+    if not re.search(r"\ttrainerbattle [^,\n]+, \w+, \w+, \w+, \w+, [^,\n]+, TRAINER_(?!NONE)\w+, (?!NULL)", text):
+        return None
+    p, sc, sp = tree / "src/battle_setup.c", tree / "data/scripts/trainer_battle.inc", tree / "data/specials.inc"
+    t = p.read_text()
+    if "UpcSecondTrainerSpeaks" in t:
+        return []
+    talk = "    PUSH_IF_ELSE(EventSnippet_DoRematchTrainerBattle, EventSnippet_DoTrainerBattle, battleParams->params.isRematch)\n"
+    seen = "        PUSH_IF_SET(EventSnippet_ShowTrainerIntroMsg, battleParams->params.introTextB)\n    }\n"
+    at = "#define PUSH(script) ScriptStackPush(scrStack, script);\n"
+    if any(t.count(x) != 1 for x in (talk, seen, at)):
+        return ["src/battle_setup.c"]
+    push = "PUSH(UpcEventSnippet_SecondTrainer)"
+    t = t.replace(talk, f"    if (battleParams->params.opponentB != 0 && battleParams->params.introTextB != NULL) // UPC\n    {{\n        {push}\n    }}\n" + talk)
+    t = t.replace(seen, seen + f"    else if (battleParams->params.opponentB != 0 && battleParams->params.introTextB != NULL) // UPC\n    {{\n        {push}\n    }}\n")
+    p.write_text(t.replace(at, "extern const u8 UpcEventSnippet_SecondTrainer[];\n" + SECOND + at))
+    sc.write_text(sc.read_text().rstrip("\n") + "\n" + SNIPPET)
+    sp.write_text(sp.read_text().rstrip("\n") + "\n\tdef_special UpcSecondTrainerSpeaks\n\tdef_special UpcSecondTrainerSpoke\n")
+    return []
+
+
 def team(tree: Path) -> list[str]:
     """Install the three-Pokemon rule: into the party when a partner's party is made, out of it when the battle is over."""
     tree = Path(tree)
@@ -220,12 +295,13 @@ def install(tree: Path, rom) -> dict:
     tree = Path(tree)
     flags = export_cfru.read_battle_flags(rom.data)
     text = _scripts(tree)
+    pairs_failed = two_on_the_map(tree, text)
     got = variables(text, flags["TWO_OPPONENTS"]) if "TWO_OPPONENTS" in flags else None
     if not got and "UpcSecondTrainerText" not in text:
         return {"skipped": "no such battles in the scripts", **({"failed": bad} if (tree / "src/upc_raids.c").exists() and (bad := team(tree)) else {})}
     var, seconds, partners = got or (0x5010, set(), {})         # CFRU's published number
     partners = {**picked(text, var, rom.data), **partners}
-    rep: dict = {"second_opponents": [], "partners": []}
+    rep: dict = {"second_opponents": [], "partners": [], **({"two_on_the_map": pairs_failed or "yes"} if pairs_failed is not None else {})}
     valid = {"species": expansion_constants(tree, "species.h", "SPECIES_"), "moves": expansion_constants(tree, "moves.h", "MOVE_"),
              "items": expansion_constants(tree, "items.h", "ITEM_")}
     have = expansion_constants(tree, "opponents_frlg.h", "TRAINER_")

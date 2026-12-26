@@ -215,7 +215,8 @@ LOCALID_COMMANDS = {"applymovement", "addobject", "removeobject", "copyobjectxyt
 # trainerbattle pointer fields by type: text or script
 _TB_KINDS = {0: ["text", "text"], 1: ["text", "text", "script"], 2: ["text", "text", "script"], 3: ["text"],
              4: ["text", "text", "text"], 5: ["text", "text"], 6: ["text", "text", "text", "script"],
-             7: ["text", "text", "text"], 8: ["text", "text", "text", "script"], 9: ["text", "text"]}
+             7: ["text", "text", "text"], 8: ["text", "text", "text", "script"], 9: ["text", "text"],
+             10: ["text", "text"], 11: ["text"] * 6, 12: ["text"], 13: ["text", "text"], 14: ["text"] * 3, 15: ["text"], 16: ["text"] * 6}
 _PTR_KIND = {"destination": "script", "text": "text", "movements": "movement", "products": "mart", "msg": "braille"}
 
 
@@ -225,8 +226,8 @@ def pointer_args(cmd: dict, rom: Rom) -> list[tuple[str, int, str]]:
     name, a = cmd["name"], cmd["args"]
     out = []
     if name == "trainerbattle":
-        fields = _TB[a["type"]][1]
-        for f, k in zip(fields, _TB_KINDS[a["type"]]):
+        for i, k in enumerate(_TB_KINDS[a["type"]]):
+            f = f"pointer{i + 1}"
             if rom.is_ptr(a.get(f, 0)):
                 out.append((f, a[f], k))
         return out
@@ -263,7 +264,12 @@ _TB = {
     7: ("trainerbattle_rematch_double", ["pointer1", "pointer2", "pointer3"], {}),
     8: ("trainerbattle_double", ["pointer1", "pointer2", "pointer3", "pointer4"], {"music": "FALSE"}),
     9: ("trainerbattle_earlyrival", ["pointer1", "pointer2"], {}),
+    10: ("trainerbattle_no_intro", ["pointer1"], {}),
+    12: ("trainerbattle_no_intro", ["pointer1"], {}),
 }
+# CFRU's own types with the expansion's full command: intro, defeat, cannot battle; double, goes on with the script after it (and so asks
+# for no flag and turns to nobody), rematch
+_TB_FULL = {13: (1, 2, 0, 0, 0, 0), 14: (1, 2, 3, 1, 0, 0), 15: (0, 1, 0, 0, 1, 0), 11: (1, 3, 5, 1, 0, 0), 16: (1, 3, 5, 1, 0, 1)}
 
 
 @dataclass
@@ -274,6 +280,20 @@ class Result:
 
     def count(self, k: str) -> None:
         self.stats[k] = self.stats.get(k, 0) + 1
+
+
+def _at_your_side(rom: Rom, a: dict, second_text: str | None) -> str:
+    """What CFRU's battle types 10 and 12 set up before the battle, as its scripts do it for an ordinary battle (see partners.py)."""
+    from . import export_cfru, partners
+    flags, var = export_cfru.read_battle_flags(rom.data), partners.second_variable(rom)
+    if var is None or "TAG_BATTLE" not in flags or "TWO_OPPONENTS" not in flags:
+        return ""
+    out = f"\tsetflag {flags['TAG_BATTLE']:#x}\n\tsetvar {var + 1:#x}, {a['partner']}\n\tsetvar {var + 2:#x}, {a['back_pic']}\n"
+    if "trainer_b" in a:
+        out += f"\tsetflag {flags['TWO_OPPONENTS']:#x}\n\tsetvar {var:#x}, {a['trainer_b']}\n"
+        if second_text:
+            out += f"\tloadword 0, {second_text}\n\tcallnative UpcSecondTrainerText\n"
+    return out
 
 
 def _fmt(rom: Rom, v: int) -> str:
@@ -328,7 +348,7 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
 
     if name == "trainerbattle":
         t = a["type"]
-        mac, fields, extra = _TB[t]
+        mac, fields, extra = _TB.get(t, (None, [], {}))
         if a["local_id"] and t != 9 and a["local_id"] > 255:
             res.count("trainerbattle_flag_id")   # no object event has an id this large: the hack uses the field for its own purpose
         elif a["local_id"] and t != 9:
@@ -352,6 +372,25 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
             return "\tspecial UpcFacilityBattle\n\twaitstate\n\tspecialvar VAR_RESULT, UpcFacilityLost"
         if tname is None:
             issue("unmapped", f"trainer id {a['trainer']} has no known constant")
+        if t in _TB_FULL:
+            res.count("trainerbattle")
+            res.count(f"cfru_battle_{t}")
+            intro, lose, cannot, double, on, again = _TB_FULL[t]
+            tx = lambda i: fmt(f"pointer{i}", a[f"pointer{i}"]) if i and rom.is_ptr(a.get(f"pointer{i}", 0)) else "NULL"
+            yes = lambda v: "TRUE" if v else "FALSE"
+            who = lambda k: ctx.localid(a[k]) if ctx and ctx.localid and a.get(k) else str(a.get(k, 0))
+            second = ["LOCALID_NONE", "TRAINER_NONE", "NULL", "NULL"]
+            if "trainer_b" in a:
+                b = _TRAINER_NAMES.get(str(a["trainer_b"]))
+                if b is None:
+                    issue("unmapped", f"trainer id {a['trainer_b']} has no known constant")
+                second = [who("object_b"), b or str(a["trainer_b"]), tx(2), tx(4)]
+            return pre + "\ttrainerbattle " + ", ".join(
+                [who("object_a") if "object_a" in a else "LOCALID_NONE", tname or str(a["trainer"]), tx(intro), tx(lose), "NULL", *second, "NULL", "NULL", tx(cannot),
+                 yes(double), "TRUE", "FALSE", yes(again), yes(on), yes(not on), "FALSE", yes(on), "0x80"])
+        if t in (10, 12):
+            pre = _at_your_side(rom, a, fmt("pointer2", a["pointer2"]) if t == 10 and rom.is_ptr(a["pointer2"]) else None) + pre
+            res.count(f"cfru_battle_{t}")
         args = [tname or str(a["trainer"])]
         if t == 9:
             args.append(_fmt(rom, a["local_id"]))

@@ -450,6 +450,8 @@ def read_trainers(rom: Rom, count: int = NUM_TRAINERS) -> list[dict]:
                 "party": party,
             }
         )
+    from . import trainer_builds
+    trainer_builds.attach(rom, out)
     return out
 
 
