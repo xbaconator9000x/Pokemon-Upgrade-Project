@@ -34,6 +34,7 @@ public final class MainActivity extends Activity implements Server.Phone {
     private WebView page;
     private ValueCallback<Uri[]> picking;
     private boolean busy, front;
+    private int died;                                                     // times the page's process was closed while it had nothing to do
 
     @Override protected void onCreate(Bundle old) {
         super.onCreate(old);
@@ -80,10 +81,16 @@ public final class MainActivity extends Activity implements Server.Phone {
             }
 
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                boolean idle = !busy;
                 working(false);
                 ((android.view.ViewGroup) v.getParent()).removeView(v);
                 v.destroy();
+                if (idle && ++died >= 3) {
+                    broken();
+                    return true;
+                }
                 open();
+                if (idle) return true;
                 android.widget.Toast.makeText(MainActivity.this, "Android closed the upgrade, most likely because memory ran out. Close other apps and try again.", android.widget.Toast.LENGTH_LONG).show();
                 return true;
             }
@@ -106,6 +113,20 @@ public final class MainActivity extends Activity implements Server.Phone {
         all.addView(page);
         setContentView(all);
         page.loadUrl(server.address());
+    }
+
+    /** The page won't stay open on this phone: say so, rather than try for ever. */
+    private void broken() {
+        page = null;
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setText("The page this app runs in keeps closing on this phone.\n\nUpdate “Android System WebView” and Chrome in the Play Store, then open the app again.");
+        t.setTextSize(18);
+        t.setTextColor(0xFFFFFFFF);
+        t.setBackgroundColor(0xFF30506E);
+        t.setGravity(android.view.Gravity.CENTER);
+        int edge = (int) (32 * getResources().getDisplayMetrics().density);
+        t.setPadding(edge, edge, edge, edge);
+        setContentView(t);
     }
 
     @Override protected void onActivityResult(int what, int result, Intent data) {
@@ -133,7 +154,7 @@ public final class MainActivity extends Activity implements Server.Phone {
     @Override protected void onDestroy() {
         working(false);
         server.stop();
-        page.destroy();
+        if (page != null) page.destroy();
         super.onDestroy();
     }
 
