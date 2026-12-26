@@ -214,7 +214,7 @@ def _export(a: argparse.Namespace) -> int:
     if a.rules:
         from . import export_rules as rules
         run(rules, [("type_chart", "export_type_chart"), ("type_names", "export_type_names"), ("shiny_odds", "export_shiny_odds"),
-                         ("enemy_elevation", "export_enemy_elevation"), ("battle_music", "export_battle_music"),
+                         ("enemy_elevation", "export_enemy_elevation"), ("battle_music", "export_battle_music"), ("eye_music", "export_eye_music"),
                     ("avatar_override", "export_avatar_override"), ("scripted_moveset", "export_scripted_moveset"), ("bag_capacity", "export_bag_capacity"), ("map_music", "export_map_music"), ("seconds_counter", "export_seconds_counter"), ("field_rules", "export_field_rules")])
     if a.maps:
         from . import export_cfru

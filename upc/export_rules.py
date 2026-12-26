@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 from collections import Counter
 from pathlib import Path
 
@@ -307,6 +308,72 @@ def _song_expr(sid: int) -> tuple[str, list[str]]:
     name = cats.get(str(sid)) or export_music.NEW_SONGS.get(sid) or f"MUS_UPC_{sid}"
     cands = [name] if name.startswith("MUS_UPC_") else list(dict.fromkeys([name, (name if name.startswith("MUS_RG_") else name.replace("MUS_", "MUS_RG_", 1)), name.replace("MUS_RS_", "MUS_", 1), f"MUS_UPC_{sid}"]))
     return f"UPC_SONG_{sid}", cands
+
+
+def _trainer_class(tree: Path, cid: int) -> str | None:
+    """The tree's constant for the hack's trainer class."""
+    from .export import TABLES
+    label = TABLES["trainer_class"].get(str(cid))
+    if not label:
+        return None
+    consts = (Path(tree) / "include/constants/trainers.h").read_text()
+    n = "TRAINER_CLASS_" + label.upper().replace(" ", "_")
+    return next((c for c in (n, n + "_FRLG") if re.search(rf"\b{c}\b", consts)), None)
+
+
+def _song_guards(songs: dict[int, list[str]]) -> str:
+    return "\n".join(
+        f"#ifndef UPC_SONG_{sid}\n" + "".join(
+            f"#ifdef {c}\n#define UPC_SONG_{sid} {c}\n#else\n" for c in cands) + f"#define UPC_SONG_{sid} 0\n" + "#endif\n" * len(cands) + "#endif"
+        for sid, cands in sorted(songs.items()))
+
+
+EYE_MUSIC_HOOK = 0x80628            # FireRed 1.0: SetUpTrainerEncounterMusic
+
+
+def read_eye_music(d: bytes) -> list[int] | None:
+    """CFRU with ENCOUNTER_MUSIC_BY_CLASS: the song that plays when a trainer sees the player, by trainer class (0: the boys' one).
+    Without it the song goes by a number in the trainer's data, as in FireRed, which such a hack need not have kept in order."""
+    if d[0xAC:0xB0] != b"BPRE" or len(d) < 0x1000000 or d[EYE_MUSIC_HOOK + 1:EYE_MUSIC_HOOK + 4] != b"\x48\x00\x47":
+        return None
+    at = struct.unpack_from("<I", d, ((EYE_MUSIC_HOOK + 4) & ~3) + 4 * d[EYE_MUSIC_HOOK])[0] - 0x08000001
+    if not 0 < at < len(d) - 0x80:
+        return None
+    for o in range(at, at + 0x60, 2):
+        a, b, c, e = struct.unpack_from("<4H", d, o)
+        if (a, c, e) == (0x7843, 0x005B, 0x5A98) and b >> 8 == 0x4A:       # ldrb r3, [trainer, #1]; ldr r2, =table; lsls r3, #1; ldrh r0, [r3, r2]
+            t = struct.unpack_from("<I", d, ((o + 6) & ~3) + 4 * (b & 0xFF))[0] - 0x08000000
+            return list(struct.unpack_from("<256H", d, t)) if 0 < t < len(d) - 512 else None
+    return None
+
+
+def export_eye_music(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    tree, rep = Path(tree), {"difference_counts": {}}
+    table = read_eye_music(rom.data)
+    p = tree / "src/battle_setup.c"
+    src = p.read_text()
+    old = "    music = gTrainerApproachMusicStyles[musicStyle];\n"
+    head = "void PlayTrainerEncounterMusic(void)\n{\n"
+    if table is None or "UpcEyeMusic" in src:
+        return {**rep, "skipped": "by each trainer's own number, as in FireRed"}
+    if src.count(old) != 1 or src.count(head) != 1:
+        return {**rep, "failed": ["src/battle_setup.c"]}
+    songs, lines, seen = {}, [], set()
+    for cid in range(107):
+        c, sid = _trainer_class(tree, cid), table[cid]
+        if c is None or c in seen or not 0 < sid < 0x400:
+            continue
+        seen.add(c)
+        n, songs[sid] = _song_expr(sid)
+        lines.append(f"    case {c}: return {n};")
+    first, songs[0x11D] = _song_expr(0x11D)
+    code = (f"// UPC: the song a trainer of this class comes with\n{_song_guards(songs)}\n\nstatic u32 UpcEyeMusic(u32 trainerClass)\n{{\n    switch (trainerClass)\n    {{\n"
+            + "\n".join(lines) + f"\n    }}\n    return {first};\n}}\n\n")
+    src = src.replace(old, old + "    if (UpcEyeMusic(GetTrainerClassFromId(trainerId)) != 0)\n        music = UpcEyeMusic(GetTrainerClassFromId(trainerId));\n").replace(head, code + head)
+    if not dry_run:
+        p.write_text(src)
+    rep["classes"], rep["difference_counts"]["eye_music"] = len(lines), 1
+    return rep
 
 
 def export_battle_music(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
