@@ -399,6 +399,24 @@ def _stats(tree: Path) -> dict[str, tuple]:
 HAS_FORMS = re.compile(r"SPECIES_(UNOWN|CASTFORM|DEOXYS|NINCADA|SHEDINJA|EGG|NONE)")
 
 
+class _Looks:
+    """The hack's pictures, read when they are asked for, and the species the expansion draws a female of."""
+    def __init__(self, rom: Rom, tree: Path):
+        self.rom, self.pics = rom, None
+        text = "".join(p.read_text() for p in sorted((tree / "src/data/pokemon/species_info").glob("gen_*_families.h")))
+        self.sexes = {m[1] for m in re.finditer(r"^    \[(SPECIES_\w+)\] =\n    \{\n(.*?)^    \},", text, re.S | re.M) if re.search(r"\.(?:front|icon)\w*Female", m[2])}
+
+    def differ(self, a: int, b: int) -> bool:
+        if self.pics is None:
+            from . import firered_gfx
+            try:
+                self.pics = firered_gfx.read_species_graphics(self.rom, firered.species_count(self.rom))
+            except (RomError, IndexError, struct.error, ValueError):
+                self.pics = {}
+        x, y = (self.pics.get(i, {}).get("front") for i in (a, b))
+        return x is not None and y is not None and x != y
+
+
 def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts: set[str], own: set[int], rep: dict) -> None:
     """No two ids may share a constant. Forms carry their species' name, so types and stats say which form an id is. A species of the
     hack's own whose slot now belongs to another id gets the constant of a species the hack dropped."""
@@ -418,7 +436,7 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
             LOST[i] = ""
     if not twice:
         return
-    stats = _stats(tree)
+    stats, looks = _stats(tree), _Looks(rom, tree)
     try:
         rows = {s["id"]: s for s in firered.read_species(rom, max(names) + 1)}
     except (RomError, IndexError):
@@ -455,7 +473,10 @@ def _tell_apart(rom: Rom, tree: Path, names: dict[int, str], table: dict, consts
             best = min(sorted(fit - {c}), key=lambda x: (far(i, x), not x.endswith("_GMAX")), default=None)
             here, there = far(i, c), far(i, best) if best else 999
             if i >= firered.NUM_SPECIES and here <= 20 and here <= there and not (best and here == there and best.endswith("_GMAX")):
-                continue                               # it only looks different: it stays the species
+                if best and here == there and c not in looks.sexes and looks.differ(ids[0], i):
+                    here += 1                          # the same numbers under another picture: a form that only looks different (Toxtricity's)
+                else:
+                    continue                           # a second number for the same Pokemon, or the female
             if here < there:
                 there = 999
             if there <= 100 or len(free - {c}) == 1 and there <= 300:

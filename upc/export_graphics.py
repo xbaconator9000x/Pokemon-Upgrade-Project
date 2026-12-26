@@ -30,7 +30,7 @@ from .rom import Rom
 
 KINDS = ("front", "back", "pal", "shiny", "icon", "icon_pal", "footprint")
 SYMBOLS = {"front": "frontPic", "back": "backPic", "pal": "palette", "shiny": "shinyPalette", "icon": "iconSprite", "footprint": "footprint",
-           "frontf": "frontPicFemale", "backf": "backPicFemale"}
+           "frontf": "frontPicFemale", "backf": "backPicFemale", "palf": "paletteFemale", "shinyf": "shinyPaletteFemale", "iconf": "iconSpriteFemale"}
 
 
 def bits_to_png(fp: bytes) -> bytes:
@@ -108,14 +108,17 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     paths = _paths(tree)
     rep: dict = {"not_in_tree": [], "no_file": {}}
     diff: dict[str, list[str]] = {}
-    by_name = {}
+    by_name, female = {}, {}
     for sid, g in gfx.items():
         n = TABLES["species"].get(str(sid))
         if n and n != "SPECIES_NONE" and (sid in species_names.RENUMBERED or not 252 <= sid <= 276):  # the old Unown placeholder slots have no species of their own
-            by_name.setdefault(al.get(n, n), g)          # a female that only looks different has the number of a species of its own in some hacks
+            if by_name.setdefault(c := al.get(n, n), g) is not g and any(k in paths.get(c, {}) for k in ("frontf", "iconf", "palf")):
+                female.setdefault(c, g)          # a female that only looks different has the number of a species of its own in some hacks
+    if female:
+        rep["females"] = sorted(female)
     seen = set()
     taken: dict[str, str] = {}      # some forms use the plain Pokemon's picture in the expansion (the starter Pikachu): the first one owns the file
-    for name, g in by_name.items():
+    for name, g, sexes in [*((n, g, ("", "f") if n not in female else ("",)) for n, g in by_name.items()), *((n, g, ("f",)) for n, g in female.items())]:
         if name not in paths:
             rep["not_in_tree"].append(name)
             continue
@@ -124,11 +127,11 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
         for kind in ("front", "back", "pal", "shiny", "icon", "footprint"):
             if kind not in g:
                 continue
-            files = paths[name].get(kind)
-            if kind in ("front", "back"):
-                # FireRed has no female pictures; the expansion's own are drawn for its own palette order and come out
-                # in the wrong colours (a red female Rattata), so they take the hack's picture too
-                files = list(files or []) + list(paths[name].get(kind + "f") or [])
+            # FireRed has no female pictures; the expansion's own are drawn for its own palette order and come out in the wrong
+            # colours (a red female Rattata) or show another Pokemon (Ghost Grey's Gorochu had a Pikachu's icon), so they take the hack's too
+            files = [f for s in sexes for f in paths[name].get(kind + s) or []]
+            if not files and sexes == ("f",):
+                continue
             if not files:
                 rep["no_file"].setdefault(kind, []).append(name)
                 continue
@@ -177,6 +180,7 @@ def export_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
             if g is None or "icon_pal" not in g or "icon" not in g:
                 continue
             body = _set(text[a:b], "iconPalIndex", str(g["icon_pal"]), rep.setdefault("_r", {}), "species", name, g["icon_pal"], env, dry_run)
+            body = re.sub(r"(\.iconPalIndexFemale\s*=\s*)\d+", lambda m: m[1] + str(female.get(name, g).get("icon_pal", g["icon_pal"])), body)
             out_t.append(text[pos:a] + body)
             pos = b
         out_t.append(text[pos:])
