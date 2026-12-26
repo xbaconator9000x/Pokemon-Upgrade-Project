@@ -551,7 +551,7 @@ u32 {N}(void)
 {
     static const u16 sFaces[] = {/*FACES*/};
     static const struct { s16 x, y; u8 facing; } sPlaces[] = {/*PLACES*/};
-    u32 i, j, chance = ({C:9EB92A0}() & 0xFF) ? 25 : 50;
+    u32 was = gSpecialVar_Result, i, j, chance = ({C:9EB92A0}() & 0xFF) ? 25 : 50;
 
     for (i = 0; i < ARRAY_COUNT(sPlaces); i++)
     {
@@ -568,6 +568,7 @@ u32 {N}(void)
             }
         }
     }
+    gSpecialVar_Result = was;
     return 0;
 }
 """

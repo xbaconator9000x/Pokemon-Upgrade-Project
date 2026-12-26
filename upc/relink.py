@@ -212,7 +212,7 @@ const struct SpritePalette *UpcFr_MonPalette(u16 species, u32 otId, u32 personal
     bool32 shiny = GET_SHINY_VALUE(otId, personality) < SHINY_ODDS;
 
     sPalette.data = GetMonSpritePalFromSpeciesAndPersonality(UpcSpecies(species), shiny, personality);
-    sPalette.tag = species + (shiny ? 10000 : 0);
+    sPalette.tag = UpcSpecies(species);          // the port loads a Pokemon's colours under its number
     return &sPalette;
 }
 """),
@@ -623,7 +623,7 @@ u32 UpcFr_InitCursor(u8 window, u8 font, u8 left, u8 top, u8 height, u8 choices,
     "CreateMonPicSprite_HandleDeoxys": ("UpcFr_MonPic", """
 u32 UpcFr_MonPic(u16 species, u32 otId, u32 personality, bool8 front, s16 x, s16 y, u8 palette, u16 tag)
 {
-    return CreateMonPicSprite(UpcSpecies(species), GET_SHINY_VALUE(otId, personality) < SHINY_ODDS, personality, front, x, y, palette, tag);
+    return CreateMonPicSprite(UpcSpecies(species), GET_SHINY_VALUE(otId, personality) < SHINY_ODDS, personality, front, x, y, palette, tag == TAG_NONE ? TAG_NONE : UpcSpecies(species));
 }
 """),
     "LZDecompressVram": ("UpcFr_LzVram", "\nvoid UpcFr_LzVram(const u32 *from, void *to)\n{\n    DecompressDataWithHeaderVram(from, to);\n}\n"),
@@ -1111,6 +1111,21 @@ def leaf(d: bytes, o: int, most: int = 80) -> bool:
     return False
 
 
+_ENDS: list | None = None
+
+
+def fr_end(o: int) -> int:
+    """Where the FireRed table that o lies in ends (o when it is in none): data/fr_sizes.json, starts as steps from the one before, and lengths."""
+    global _ENDS
+    if _ENDS is None:
+        raw, at, _ENDS = json.loads((Path(__file__).parent / "data/fr_sizes.json").read_text()), 0, []
+        for step, size in zip(raw[::2], raw[1::2]):
+            at += step
+            _ENDS.append((at, at + size))
+    i = bisect.bisect_right(_ENDS, (o, 1 << 30)) - 1
+    return _ENDS[i][1] if i >= 0 and o < _ENDS[i][1] else o
+
+
 def mon_thunk(i: tuple) -> str:
     _, load, rd, rb, ro, imm, off, size, signed = i
     return f"UpcMon{'Get' if load else 'Set'}_r{rd}_r{rb}_{'r' + str(ro) if ro is not None else imm}_{off}_{size}{'s' if signed else ''}"
@@ -1417,12 +1432,13 @@ class Linker:
                 elif op == 0:
                     v = regs[rs]
                     k = h >> 6 & 31
-                    regs[rd] = ("#", v[1] << k & 0xFFFFFFFF) if v and v[0] == "#" else v if k == 0 else None
+                    regs[rd] = ("#", v[1] << k & 0xFFFFFFFF) if v and v[0] == "#" else v if k == 0 else ("row", 1 << k) if k < 8 else None
                 elif op in (1, 2):
                     regs[rd] = None
                 elif h >> 10 == 0x10:                                # alu
                     if h >> 6 & 15 not in (8, 10, 11):
-                        regs[rd] = None
+                        n = next((x[1] for x in (regs[rd], regs[rs]) if x and x[0] == "#"), 0) if h >> 6 & 15 == 13 else 0
+                        regs[rd] = ("row", n) if 0 < n < 256 else None
                 elif 0x0A <= op <= 0x13:                             # loads and stores
                     self._access(o, h, op, regs, ins)
                 elif h >> 12 == 0xB:
@@ -1603,6 +1619,10 @@ class Linker:
                 raise Refused(f"uses a table of unknown size at {ROM + o:#x}")
             if not packed and o not in self.known:
                 size = self.run_on(o, size)
+        if not text and 0x1E9000 <= o < 0x760000:            # one of FireRed's own, where it was: as long as it is there
+            end = fr_end(o)
+            if end - o > size and self.d[o:end] == self.base[o:end]:
+                size = end - o
         syms: dict[int, str] = {}
         if not text and o not in self.known:
             # colours and tile numbers: halfwords that all begin with 08 or 09 (`08C308C3`) are no addresses
@@ -1887,7 +1907,10 @@ class Linker:
                     else:
                         out += [f"\tadds r{rb}, #32", f"\tldrb r{rd}, [r{rb}, #{off - 32}]"] + ([] if rd == rb else [f"\tsubs r{rb}, #32"])
                 elif i[0] == "mon":
-                    out.append(f"\tbl {mon_thunk(i)}")
+                    kept = any(x[0] == "raw" and x[1] >> 8 == 0xB5 and a < o for a, x in f["ins"].items())
+                    # before the routine has put its way back on the stack a call would lose it
+                    out += [f"\tbl {mon_thunk(i)}"] if kept else ["\tpush {r0, lr}", f"\tbl {mon_thunk(i)}", "\tpush {r0}", "\tldr r0, [sp, #8]", "\tmov lr, r0",
+                                                                  "\tpop {r0}", "\tadd sp, #8"]
                 elif i[0] == "bcc":
                     # the other way round a plain branch, which reaches further
                     out += [f"\tb{cond[i[1] ^ 1]} 1f", f"\t{go(o, i[2])} {L(i[2])}", "1:"]

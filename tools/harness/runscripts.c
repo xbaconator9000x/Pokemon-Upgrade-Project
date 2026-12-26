@@ -41,7 +41,7 @@ static void frame(void)
         uint32_t pc = cpu->gprs[15], sp = cpu->gprs[13];
         if (cpu->privilegeMode == MODE_SYSTEM && sp < low) { low = sp; lowpc = pc; }
         if (ringstop && pc - ringstop < 32) stopped = 1; /* RINGSTOP=address: keep the jumps that led to a routine (a crash screen) */
-        if (pc - last > 8 && pc >= 0x08000000 && !stopped) ring[rp++ & 511] = pc;
+        if (pc - last > 8 && pc >= 0x08000000 && !stopped && pc != ring[(rp - 1) & 511]) ring[rp++ & 511] = pc;
         last = pc; core->step(core);
         if (watch) { uint32_t v = core->busRead32(core, watch); if (v != seen) { if (watching) { printf("  %08x: %08x -> %08x at pc %08x lr %08x, r0-r13", watch, seen, v, pc, cpu->gprs[14]); for (int i = 0; i < 14; i++) printf(" %x", cpu->gprs[i]); printf(", jumps:"); for (int i = 0; i < 512; i++) printf(" %x", ring[(rp + i) & 511]); puts(""); } seen = v; } watching = 1; }
     }

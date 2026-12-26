@@ -86,7 +86,7 @@ def test_naming_screens_a_hack_added():
         pytest.skip("needs the ROM")
     from upc import naming_kinds
     got = naming_kinds.kinds((ROMS / "unbound.gba").read_bytes())
-    assert [k["title"] for k in got][:3] == ["Enter a Number", "Enter a Phrase", "Enter Password"] and got[0]["most"] == 4 and got[0]["page"] == 1
+    assert [k["title"] for k in got][:3] == ["Enter a Number", "Enter a Phrase", "Enter Password"] and got[0]["most"] == 4 and got[0]["page"] == 0
     assert naming_kinds.kinds((ROMS / "ghostgrey.gba").read_bytes()) == []
 
 

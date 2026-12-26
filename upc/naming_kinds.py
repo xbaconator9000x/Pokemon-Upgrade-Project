@@ -23,6 +23,8 @@ def kinds(rom: bytes) -> list[dict]:
         old, most, icon, gender, page, _, _, title = struct.unpack_from("<8BI", rom, p - 0x08000000)[:6] + (0, struct.unpack_from("<I", rom, p - 0x08000000 + 8)[0])
         if old > 1 or not 0 < most <= 15 or icon not in ICONS or gender > 1 or page > 2 or not 0x08000000 < title < 0x08000000 + len(rom):
             break
+        if i == 5:          # the public engine's number screen opens with the digits
+            page = 0
         out.append({"old": old, "most": most, "icon": ICONS[icon], "gender": gender, "page": page, "title": decode(rom[title - 0x08000000:rom.index(b"\xff", title - 0x08000000)])})
     return out
 
