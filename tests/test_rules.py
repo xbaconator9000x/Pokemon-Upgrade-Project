@@ -180,3 +180,11 @@ def test_elevation_added_where_the_expansion_has_none_and_zero_is_left_out(tmp_p
     # a hack that changes a vanilla 0 to 0 or lands on the expansion's own default changes nothing
     er.export_enemy_elevation(rom_with_elevation({}), tmp_path)
     assert f2.read_text() == before and van16 == 0
+
+
+def test_a_value_that_hangs_on_a_config_is_written_as_the_number():
+    from upc.export_species import _set
+    body, rep = "        .price = (I_PRICE >= GEN_7) ? 1000 : 500,\n", {}
+    assert _set(body, "price", "1000", rep, "items", "ITEM_X_ATTACK", 1000, {"I_PRICE": 9, "GEN_7": 7}, False) == "        .price = 1000,\n"
+    assert "differences" not in rep
+    assert _set("        .price = 20,\n", "price", "20", rep, "items", "ITEM_X", 20, {}, False) == "        .price = 20,\n"

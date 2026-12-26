@@ -171,7 +171,8 @@ def _set(body: str, field: str, value: str, report: dict, kind: str, name: str, 
             differs = True
     if differs:
         report.setdefault("differences", {}).setdefault(field, []).append(name)
-    if dry or not differs:
+    # "the same" by a config's choice of generation is only the same until a later step changes that config: the number itself is written
+    if dry or not differs and (rom_value is None or all(m[2].strip() == value or re.fullmatch(r"-?\d+", m[2].strip()) for m in lines)):
         return body
     return re.sub(r"^( {1,8}\." + field + r"\s*=\s*)(.*?)(,[ \t]*)$", lambda m: m[1] + value + m[3], body, flags=re.M)
 
