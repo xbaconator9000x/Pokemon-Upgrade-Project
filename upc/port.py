@@ -174,7 +174,7 @@ def run(rom: str, tree: str, base: str | None = None, map_file: str | None = Non
 LABELS = [  # (report key, what it is), in the order they are shown
     ("maps", "maps written"), ("trainers", "trainers written"), ("species", "species data changes"),
     ("moves", "move changes"), ("items", "item changes"), ("move_effects", "move effect changes"),
-    ("level_up", "level-up move lists changed"), ("egg_moves", "egg move lists changed"), ("tmhm_moves", "TM and HM list changes"),
+    ("level_up", "level-up move lists changed"), ("egg_moves", "egg move lists changed"), ("tmhm_moves", "TM and HM list changes"), ("tm_prices", "TM prices changed"),
     ("teachables", "TM, HM and tutor compatibility changes"), ("evolutions", "evolution changes"), ("encounters", "wild encounter tables changed"),
     ("species_text", "species text changes"), ("moves_text", "move text changes"), ("items_text", "item text changes"),
     ("abilities_text", "ability text changes"), ("classes", "trainer class changes"), ("mapsec_names", "map section name changes"),

@@ -127,11 +127,122 @@ def trades(o, tree: Path, species, item, dry_run: bool = False) -> str | None:
     return f"trades in people's houses: {len(changed)} are the hack's ({', '.join(changed[:9])})"
 
 
+_MUSEUM = """// The museum's fossils: a picture in a frame while the words about it are read. The expansion has the two specials without the code.
+#define UPC_TAG_FOSSIL 7000
+#define tState data[0]
+#define tWindow data[1]
+#define tSprite data[2]
+
+static const u16 sUpcKabutopsGfx[] = INCBIN_U16("graphics/upc/museum_kabutops.bin");
+static const u16 sUpcKabutopsPal[] = INCBIN_U16("graphics/upc/museum_kabutops_pal.bin");
+static const u16 sUpcAerodactylGfx[] = INCBIN_U16("graphics/upc/museum_aerodactyl.bin");
+static const u16 sUpcAerodactylPal[] = INCBIN_U16("graphics/upc/museum_aerodactyl_pal.bin");
+
+static const struct OamData sUpcFossilOam =
+{
+    .shape = SPRITE_SHAPE(64x64),
+    .size = SPRITE_SIZE(64x64),
+};
+
+static const struct SpriteTemplate sUpcFossilTemplate =
+{
+    .tileTag = UPC_TAG_FOSSIL,
+    .paletteTag = TAG_NONE,
+    .oam = &sUpcFossilOam,
+    .anims = gDummySpriteAnimTable,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static void Task_UpcMuseumFossil(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+
+    if (task->tState == 1)
+    {
+        DestroySprite(&gSprites[task->tSprite]);
+        FreeSpriteTilesByTag(UPC_TAG_FOSSIL);
+        task->tState++;
+    }
+    else if (task->tState == 2)
+    {
+        ClearToTransparentAndRemoveWindow(task->tWindow);
+        DestroyTask(taskId);
+    }
+}
+
+bool8 OpenMuseumFossilPic(void)
+{
+    struct SpriteSheet sheet = {sUpcKabutopsGfx, sizeof(sUpcKabutopsGfx), UPC_TAG_FOSSIL};
+    const u16 *palette = sUpcKabutopsPal;
+    u8 taskId;
+
+    if (FindTaskIdByFunc(Task_UpcMuseumFossil) != TASK_NONE)
+        return FALSE;
+    if (gSpecialVar_0x8004 == SPECIES_AERODACTYL)
+    {
+        sheet.data = sUpcAerodactylGfx;
+        palette = sUpcAerodactylPal;
+    }
+    else if (gSpecialVar_0x8004 != SPECIES_KABUTOPS)
+    {
+        return FALSE;
+    }
+    LoadSpriteSheet(&sheet);
+    LoadPalette(palette, OBJ_PLTT_ID(13), PLTT_SIZE_4BPP);
+    taskId = CreateTask(Task_UpcMuseumFossil, 80);
+    gTasks[taskId].tSprite = CreateSprite(&sUpcFossilTemplate, gSpecialVar_0x8005 * 8 + 40, gSpecialVar_0x8006 * 8 + 40, 0);
+    gSprites[gTasks[taskId].tSprite].oam.paletteNum = 13;
+    gTasks[taskId].tWindow = CreateWindowFromRect(gSpecialVar_0x8005, gSpecialVar_0x8006, 8, 8);
+    gTasks[taskId].tState = 0;
+    SetStandardWindowBorderStyle(gTasks[taskId].tWindow, TRUE);
+    ScheduleBgCopyTilemapToVram(0);
+    return TRUE;
+}
+
+bool8 CloseMuseumFossilPic(void)
+{
+    u8 taskId = FindTaskIdByFunc(Task_UpcMuseumFossil);
+
+    if (taskId == TASK_NONE)
+        return FALSE;
+    gTasks[taskId].tState = 1;
+    return TRUE;
+}
+
+#undef tState
+#undef tWindow
+#undef tSprite
+"""
+
+
+def museum(o, tree: Path, dry_run: bool = False) -> str | None:
+    """The fossil pictures of the museum, by the hack's own art. (The expansion's specials for them do nothing.)"""
+    f = Path(tree) / "src/script_menu.c"
+    if not f.exists() or not o.symbols.get("sMuseumKabutopsSprTiles"):
+        return None
+    t = f.read_text()
+    m = re.search(r"#define FOSSIL_PIC_PAL_NUM  13\n\nbool8 OpenMuseumFossilPic\(void\)\n\{\n    //.*?^\}\n\nbool8 CloseMuseumFossilPic\(void\)\n\{.*?^\}\n", t, re.M | re.S)
+    if not m:
+        return None
+    if not dry_run:
+        out = Path(tree) / "graphics/upc"
+        out.mkdir(parents=True, exist_ok=True)
+        for name in ("Kabutops", "Aerodactyl"):
+            for part, ext, ours in (("Tiles", "4bpp", ""), ("Palette", "gbapal", "_pal")):
+                (out / f"museum_{name.lower()}{ours}.bin").write_bytes(o.picture(f"sMuseum{name}Spr{part}", f"graphics/script_menu/{name.lower()}_fossil.{ext}"))
+        t = t[:m.start()] + _MUSEUM + t[m.end():]
+        if '"constants/species.h"' not in t:
+            t = t.replace('#include "constants/songs.h"\n', '#include "constants/songs.h"\n#include "constants/species.h"\n', 1)
+        f.write_text(t)
+    return "the museum's fossil pictures are shown"
+
+
 def apply(o, rom, tree: Path, dry_run: bool = False) -> list[str]:
     from .export_learnsets import _maps
     species, _, item = _maps(rom, Path(tree))
     trade_order(tree, dry_run)
-    return [s for s in (pc_items(o, tree, item, dry_run), trades(o, tree, species, item, dry_run), pictures(o, tree, dry_run)) if s]
+    return [s for s in (pc_items(o, tree, item, dry_run), trades(o, tree, species, item, dry_run), museum(o, tree, dry_run), pictures(o, tree, dry_run)) if s]
 
 
 def easy_chat(o, tree: Path, dry_run: bool = False) -> str | None:

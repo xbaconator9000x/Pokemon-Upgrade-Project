@@ -61,3 +61,33 @@ def test_a_call_into_fireds_own_code_keeps_its_name():
     assert native.firered_routine(Fake, 0x08054815) == "PlayTimeCounter_Reset"
     Fake.data[0x54814] ^= 1                                    # the hack changed it: not the same routine any more
     assert native.firered_routine(Fake, 0x08054815) is None
+
+
+@pytest.mark.skipif(not (ROM / "fr10.gba").exists(), reason="needs the ROMs")
+def test_museum_fossils(tmp_path):
+    from tests.test_own_opening import _o
+    (tmp_path / "src").mkdir()
+    f = tmp_path / "src/script_menu.c"
+    f.write_text("""#include "constants/songs.h"
+#define FOSSIL_PIC_PAL_NUM  13
+
+bool8 OpenMuseumFossilPic(void)
+{
+    // u8 spriteId;
+    return TRUE;
+}
+
+bool8 CloseMuseumFossilPic(void)
+{
+    // u8 taskId;
+    return TRUE;
+}
+
+static void After(void) {}
+""")
+    assert I.museum(_o("fr10"), tmp_path)
+    t = f.read_text()
+    assert t.count("bool8 OpenMuseumFossilPic(void)") == 1 and "SPECIES_AERODACTYL" in t and "static void After(void) {}" in t
+    assert (tmp_path / "graphics/upc/museum_kabutops.bin").stat().st_size == 2048
+    assert (tmp_path / "graphics/upc/museum_aerodactyl_pal.bin").stat().st_size == 32
+    assert I.museum(_o("fr10"), tmp_path) is None      # once

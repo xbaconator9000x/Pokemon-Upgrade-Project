@@ -59,7 +59,8 @@ _LIT = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 def reflow_item_descriptions(tree: Path, dry_run: bool = False, maxw: int = BAG_DESCRIPTION_WIDTH,
                              max_lines: int = BAG_DESCRIPTION_LINES) -> dict:
-    """Re-break every item description with a line wider than the bag's description box. Returns
+    """Re-break every item description with a line wider than the bag's description box, or more lines than it shows
+    (FireRed's TM Case has narrow lines and more of them). Returns
     {"reflowed": n, "too_long": [first words of descriptions that need more than max_lines lines]}."""
     tree = Path(tree)
     f = tree / "src/data/items.h"
@@ -76,7 +77,7 @@ def reflow_item_descriptions(tree: Path, dry_run: bool = False, maxw: int = BAG_
         if "{" in text or "\\l" in text or "\\p" in text:
             return m.group(0)   # placeholders and paging: widths unknown, left as written
         lines = text.split("\\n")
-        if all(text_width(x, cmap, widths) <= maxw for x in lines):
+        if len(lines) <= max_lines and all(text_width(x, cmap, widths) <= maxw for x in lines):
             return m.group(0)
         new = wrap(text.replace("\\n", " "), maxw, cmap, widths)
         if len(new) > max_lines:

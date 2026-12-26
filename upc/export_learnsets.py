@@ -603,6 +603,36 @@ def export_tmhm_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     return _finish(rep)
 
 
+def tm_items(tree: Path) -> dict[str, str]:
+    """FireRed's name of a TM or HM item (ITEM_TM21) -> the tree's, which names it by the move it teaches (ITEM_TM_ICY_WIND)."""
+    f, out = Path(tree) / "include/constants/tms_hms.h", {}
+    if f.exists():
+        for kind, body in re.findall(r"#define FOREACH_(TM|HM)\(F\)((?:.*\\\n)*.*)", f.read_text()):
+            moves = re.findall(r"F\((\w+)\)", body)
+            out |= {f"ITEM_{kind}{k + 1:02d}": f"ITEM_{kind}_{m}" for k, m in enumerate(moves)}
+    return out
+
+
+def export_tm_prices(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    """What each TM and HM costs, by the hack's own item of that number (after export_tmhm_moves: the items are named by their moves)."""
+    from . import firered
+    path, tms, rep = Path(tree) / "src/data/items.h", tm_items(tree), {}
+    text = path.read_text()
+    for it in firered.read_items(rom, firered.item_count(rom)):
+        name = tms.get(TABLES["items"].get(str(it["id"])))
+        span = name and _block_span(text, name)
+        if not span:
+            continue
+        body = text[span[0]:span[1]]
+        new = re.sub(r"(?m)^(        \.price = )[^\n]*(,)$", lambda m: f"{m[1]}{it['price']}{m[2]}", body, count=1)
+        if new != body:
+            _diff(rep, "price", name)
+            text = text[:span[0]] + new + text[span[1]:]
+    if not dry_run:
+        path.write_text(text)
+    return _finish(rep)
+
+
 def _block_span(text: str, header: str):
     """(start, end) of the `    [HEADER] =\\n    {...},\\n` entry, or None. Braces are counted, so nested initialisers are fine."""
     m = re.search(r"^    \[" + re.escape(header) + r"\] =\s*\n    \{", text, re.M)

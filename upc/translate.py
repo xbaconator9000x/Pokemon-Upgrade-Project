@@ -475,6 +475,11 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                     out_args.append(helper)
                     i += 1
                     continue
+                if nm in FIRERED_ARGUMENTS and getattr(rom, "is_firered_family", False):
+                    res.count("special_hack_helper")
+                    out_args.append(FIRERED_ARGUMENTS[nm])
+                    i += 1
+                    continue
                 if nm == "ChooseBattleTowerPlayerParty" and name == "special":
                     res.count("special_hack_helper")
                     return "\tspecial UpcFacilityChooseParty"   # the expansion's Battle Frontier party select
@@ -484,9 +489,6 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if nm == "ShowEasyChatMessage" and name == "special":
                     res.count("easy_chat_message_helper")
                     return "\tspecial UpcShowEasyChatMessage"   # installed by export_scripts.install_helpers
-                if nm == "AnimatePcTurnOn" and name == "special" and em_name:
-                    # the expansion's effect reads which PC it is from VAR_0x8004; FireRed's took no argument
-                    return "\tsetvar VAR_0x8004, PC_LOCATION_OTHER\n\tspecial " + em_name
                 if em_name is None and nm and name == "special" and (nm.startswith("HelpSystem_") or nm in IGNORED_SPECIALS):
                     res.count("special_ignored")   # the expansion has no help system or quest log: nothing to call, nothing lost
                     return f"\tnop @ {nm}: FRLG help system / quest log, not in the expansion"
@@ -537,11 +539,28 @@ SETVAR_FAMILIES = {
               "INGAME_TRADE_NIDORINOA", "INGAME_TRADE_LICKITUNG", "INGAME_TRADE_ELECTRODE", "INGAME_TRADE_TANGELA",
               "INGAME_TRADE_SEEL"],
     "fanclub": [f"FANCLUB_MEMBER{n}" for n in range(1, 9)],
-    # FireRed counts its tutor moves from 0 (MOVETUTOR_*); the expansion's FRLG scripts pass the move itself.
-    "tutor": ["MOVE_" + n for n in ("MEGA_PUNCH", "SWORDS_DANCE", "MEGA_KICK", "BODY_SLAM", "DOUBLE_EDGE", "COUNTER",
-                                    "SEISMIC_TOSS", "MIMIC", "METRONOME", "SOFT_BOILED", "DREAM_EATER", "THUNDER_WAVE",
-                                    "EXPLOSION", "ROCK_SLIDE", "SUBSTITUTE", "FRENZY_PLANT", "BLAST_BURN", "HYDRO_CANNON")],
 }
+# Specials the expansion has under the same or another name, but that find what they work on in other variables, or count it
+# another way, than FireRed's: each goes through a helper of the same meaning as FireRed's (export_scripts.HELPERS).
+FIRERED_ARGUMENTS = {"ChooseMonForMoveTutor": "UpcMoveTutor", "GetInGameTradeSpeciesInfo": "UpcTradeInfo",
+                     "GetTradeSpecies": "UpcTradeSpecies", "CreateInGameTradePokemon": "UpcTradeCreate",
+                     "AnimatePcTurnOn": "UpcPcScreenOn", "AnimatePcTurnOff": "UpcPcScreenOff"}
+
+# FireRed counts its tutor moves from 0 (MOVETUTOR_*); the expansion's FRLG scripts pass the move itself (see UpcMoveTutor).
+TUTORS = ["MOVE_" + n for n in ("MEGA_PUNCH", "SWORDS_DANCE", "MEGA_KICK", "BODY_SLAM", "DOUBLE_EDGE", "COUNTER",
+                                    "SEISMIC_TOSS", "MIMIC", "METRONOME", "SOFT_BOILED", "DREAM_EATER", "THUNDER_WAVE",
+                                    "EXPLOSION", "ROCK_SLIDE", "SUBSTITUTE", "FRENZY_PLANT", "BLAST_BURN", "HYDRO_CANNON")]
+
+
+def tutor_moves(rom: Rom) -> list[str]:
+    """The move behind each of the hack's tutor numbers: it may have changed FireRed's, or have more of them."""
+    from .export import TABLES
+    from .firered_data import read_tutors, special_tutors
+    try:
+        moves = [TABLES["moves"].get(str(m)) for m in read_tutors(rom)[0] + special_tutors(rom)]
+    except Exception:  # noqa: BLE001 - a table of a shape not known here: FireRed's names
+        moves = []
+    return [m or "MOVE_NONE" for m in moves] + TUTORS[len(moves):]
 
 
 def _calls_special(rom: Rom, ptr: int, special: str, depth: int = 3) -> bool:
@@ -573,9 +592,6 @@ def _setvar_family(cmds: list[dict], i: int, rom: Rom | None = None) -> str | No
     if var == 0x8008 and nxt["name"] == "call" and c["args"]["value"] < len(SETVAR_FAMILIES["trade"]) and rom is not None \
             and _calls_special(rom, nxt["args"]["destination"], "GetInGameTradeSpeciesInfo"):
         return "trade"  # call EventScript_GetInGameTradeSpeciesInfo
-    if var == 0x8005 and nxt["name"] == "call" and c["args"]["value"] < len(SETVAR_FAMILIES["tutor"]) and rom is not None \
-            and _calls_special(rom, nxt["args"]["destination"], "ChooseMonForMoveTutor"):
-        return "tutor"
     if var == 0x8004 and nxt["name"] in ("special", "specialvar") and c["args"]["value"] < 8:
         nm = specials.fr_name(nxt["args"].get("special_id", -1))
         if nm and "FanClub" in nm:
@@ -709,7 +725,16 @@ def _dynamic_multichoice(out: list[str], res) -> list[str]:
     return text[:-1].split("\n")
 
 
-REWRITTEN_COMMANDS = {"lock_faceplayer": ["\tlock", "\tfaceplayer"], "lock_player": ["\tlockall"], "close_braille": ["\tclosebraillemessage"]}
+REWRITTEN_COMMANDS = {"lock_faceplayer": ["\tlock", "\tfaceplayer"], "lock_player": ["\tlockall"], "close_braille": ["\tclosebraillemessage"],
+                      "fade_keep": ["\tfadescreenswapbuffers {mode}"], "hide_map_name": ["\tcallnative HideMapNamePopUpWindow"],
+                      "has_coins": ["\tsetvar VAR_0x8007, {coins}", "\tspecialvar VAR_RESULT, UpcHasCoins"]}
+MANY_COINS, MAX_COINS = 999_999_999, 9999
+
+
+def _coins(amount: int) -> int:
+    """An amount of a hack with room for a billion Coins, where the port's Coin Case ends at 9999. A script asks for nearly the most there
+    can be to see whether more fit: that stays as far from the end."""
+    return amount if amount <= MAX_COINS else max(0, MAX_COINS - (MANY_COINS - amount))
 
 
 def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], res: Result, ctx: Ctx | None = None) -> list[str]:
@@ -842,7 +867,7 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
         if c["name"] in REWRITTEN_COMMANDS:            # a hack's own meaning for the opcode (see scripts.REWRITTEN)
             res.count(f"own_command_{c['name']}")
             if c["name"] != "close_braille" or braille_open:      # waitbuttonpress has already closed it otherwise
-                out += REWRITTEN_COMMANDS[c["name"]]
+                out += [x.format(**c["args"], coins=_coins(c["args"].get("amount", 0))) for x in REWRITTEN_COMMANDS[c["name"]]]
             braille_open = braille_open and c["name"] != "close_braille"
             i += 1
             continue

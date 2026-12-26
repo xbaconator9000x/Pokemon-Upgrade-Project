@@ -195,6 +195,37 @@ def read_tmhm_learnsets(rom: Rom) -> dict[int, list[int]]:
     return out
 
 
+def special_tutors(rom: Rom) -> list[int]:
+    """CFRU's tutors past the table (Draco Meteor, the pledges and the like): GetExpandedTutorMove returns their moves from a `switch`."""
+    d = rom.data
+    if not machines(rom) or d[0x120BA8:0x120BAC] != bytes.fromhex("00490847"):
+        return []
+    f = struct.unpack_from("<I", d, 0x120BAC)[0] - 0x08000001
+    w = machines(rom)["tutors"]
+    if not 0 < f < len(d) - 0x60 or d[f:f + 3] != b"\x03\x00" + bytes([w]) or d[f + 3] != 0x3B or d[f + 7] != 0x2B:
+        return []                       # movs r3, r0; subs r3, #tutors; push {lr}; cmp r3, #last; bhi; movs r0, r3; bl switch
+    n, table, out = d[f + 6] + 1, f + 16, []
+    for i in range(n):
+        o, r3 = table + 2 * d[table + i], 0
+        for _ in range(8):
+            h = struct.unpack_from("<H", d, o)[0]
+            o += 2
+            if h >> 8 == 0x23:
+                r3 = h & 0xFF
+            elif h >> 8 == 0x33:
+                r3 += h & 0xFF
+            elif h >> 11 == 0 and h & 0x3F == 0x1B:
+                r3 <<= h >> 6 & 31
+            elif h >> 8 == 0x4B:
+                r3 = struct.unpack_from("<I", d, ((o + 2) & ~3) + 4 * (h & 0xFF))[0]
+            elif h >> 11 == 0x1C:
+                o += 2 + 2 * ((h & 0x7FF) - ((h & 0x400) << 1))
+            else:
+                break
+        out.append(r3 if 0 < r3 < 1024 else 0)
+    return out
+
+
 def read_tutors(rom: Rom) -> tuple[list[int], dict[int, list[int]]]:
     if w := machines(rom):
         moves = [rom.u16(w["tutor_moves"] + 2 * i) for i in range(w["tutors"])]

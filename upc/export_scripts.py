@@ -950,6 +950,79 @@ void UpcTrainerFromVar(void)
     gUpcTrainerVar = id < ARRAY_COUNT(sTrainers) ? sTrainers[id] : TRAINER_NONE;
 }
 """,
+    "UpcHasCoins": """
+u16 UpcHasCoins(void)
+{
+    return GetCoins() >= gSpecialVar_0x8007;
+}
+""",
+    "UpcTradeInfo": """
+// FireRed's in-game trades keep the trade's number in VAR_0x8004 and the party slot in VAR_0x8005: the expansion's the other way round.
+u16 GetInGameTradeSpeciesInfo(void);
+u16 UpcTradeInfo(void)
+{
+    u16 other = gSpecialVar_0x8005;
+    u16 species;
+
+    gSpecialVar_0x8005 = gSpecialVar_0x8004;
+    species = GetInGameTradeSpeciesInfo();
+    gSpecialVar_0x8005 = other;
+    return species;
+}
+""",
+    "UpcTradeSpecies": """
+enum Species GetTradeSpecies(void);
+u16 UpcTradeSpecies(void)
+{
+    u16 other = gSpecialVar_0x8004;
+    u16 species;
+
+    gSpecialVar_0x8004 = gSpecialVar_0x8005;
+    species = GetTradeSpecies();
+    gSpecialVar_0x8004 = other;
+    return species;
+}
+""",
+    "UpcTradeCreate": """
+void CreateInGameTradePokemon(void);
+// Left the expansion's way round: the trade scene that follows reads them too.
+void UpcTradeCreate(void)
+{
+    u16 trade = gSpecialVar_0x8004;
+
+    gSpecialVar_0x8004 = gSpecialVar_0x8005;
+    gSpecialVar_0x8005 = trade;
+    CreateInGameTradePokemon();
+}
+""",
+    "UpcPcScreenOn": """
+// FireRed's PCs: 0 is a Pokémon Center's, 1 and 2 the one in the player's room.
+void DoPCTurnOnEffect(void);
+void UpcPcScreenOn(void)
+{
+    gSpecialVar_0x8004 = (gSpecialVar_0x8004 == 1 || gSpecialVar_0x8004 == 2) ? PC_LOCATION_PLAYER_HOUSE_FRLG : PC_LOCATION_OTHER;
+    DoPCTurnOnEffect();
+}
+""",
+    "UpcPcScreenOff": """
+void DoPCTurnOffEffect(void);
+void UpcPcScreenOff(void)
+{
+    gSpecialVar_0x8004 = (gSpecialVar_0x8004 == 1 || gSpecialVar_0x8004 == 2) ? PC_LOCATION_PLAYER_HOUSE_FRLG : PC_LOCATION_OTHER;
+    DoPCTurnOffEffect();
+}
+""",
+    "UpcMoveTutor": """
+// A move tutor: VAR_0x8005 is the tutor's number, by the hack's own table; the expansion's screen wants the move.
+void UpcMoveTutor(void)
+{
+    static const u16 sTutors[] = {/*TUTORS*/};
+
+    if (gSpecialVar_0x8005 < ARRAY_COUNT(sTutors))
+        gSpecialVar_0x8005 = sTutors[gSpecialVar_0x8005];
+    ChooseMonForMoveTutor();
+}
+""",
     "UpcMathAdd": """
 // Variable VAR_0x8004 += VAR_0x8005 (each may name a variable). Returns TRUE if it was capped at 0xFFFF.
 u16 UpcMathAdd(void)
@@ -1995,6 +2068,14 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         body = body.replace("/*TRAINERS*/", ", ".join(c if c in have else "TRAINER_NONE" for c in names))
         if '"constants/opponents.h"' not in head:
             head += '#include "constants/opponents.h"\n'
+    if "UpcHasCoins" in used and '"coins.h"' not in head:
+        head += '#include "coins.h"\n'
+    if any(n in used for n in ("UpcPcScreenOn", "UpcPcScreenOff")) and '"constants/field_specials.h"' not in head:
+        head += '#include "constants/field_specials.h"\n'
+    if "UpcMoveTutor" in used:
+        moves = set(re.findall(r"\bMOVE_\w+", (tree / "include/constants/moves.h").read_text()))
+        body = body.replace("/*TUTORS*/", ", ".join(m if m in moves else "MOVE_NONE" for m in translate.tutor_moves(rom)))
+        head += "".join(f'#include "{h}"\n' for h in ("constants/moves.h", "party_menu.h") if f'"{h}"' not in head)
     if "UpcListMenuPush" in used:
         body = body.replace("/*LISTS*/", _cfru_list_table())
         head += "".join(f'#include "{h}"\n' for h in ("list_menu.h", "malloc.h", "script_menu.h", "string_util.h") if f'"{h}"' not in head)

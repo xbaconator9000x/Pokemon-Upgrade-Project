@@ -133,3 +133,12 @@ def test_trainer_block_drops_garbage_party_entries():
     from upc import export
     import inspect
     assert "bad_party_entries" in inspect.getsource(export.trainer_block)
+
+
+def test_tm_items_are_found_by_number(tmp_path):
+    from upc.export_learnsets import tm_items
+    f = tmp_path / "include/constants/tms_hms.h"
+    f.parent.mkdir(parents=True)
+    f.write_text("#define FOREACH_TM(F) \\\n    F(CLOSE_COMBAT) \\\n    F(ICY_WIND)\n\n#define FOREACH_HM(F) \\\n    F(CUT)\n\n"
+                 "#define FOREACH_TMHM(F) \\\n    FOREACH_TM(F) \\\n    FOREACH_HM(F)\n")
+    assert tm_items(tmp_path) == {"ITEM_TM01": "ITEM_TM_CLOSE_COMBAT", "ITEM_TM02": "ITEM_TM_ICY_WIND", "ITEM_HM01": "ITEM_HM_CUT"}

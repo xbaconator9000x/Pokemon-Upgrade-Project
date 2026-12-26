@@ -64,6 +64,13 @@ REWRITTEN = {
     (0xB510, 0x0004, 0x2150, 0x4B05, 0x4805, 0xF004, 0xFEF5, 0x0020): ("lock_player", []),
     # Unbound: takes the braille window away
     (0xB510, 0x4C06, 0x2101, 0x7820, 0x4B05, 0xF000, 0xF969, 0x7820): ("close_braille", []),
+    # Unbound: FireRed's `showcontestpainting` is a fade that lets the screen change in the dark
+    (0xB5F8, 0x6883, 0x1C5A, 0x6082, 0x781D, 0x0004, 0x4F0D, 0x4E0E): ("fade_keep", [{"kind": "arg", "width": 1, "name": "mode"}]),
+    # Unbound, Radical Red: takes the map's name away
+    (0xB510, 0x4B08, 0xF000, 0xF963, 0x2800, 0xD008, 0x2200, 0x4B06): ("hide_map_name", []),
+    (0xB510, 0x4B08, 0xF000, 0xF9E5, 0x2800, 0xD008, 0x2200, 0x4B06): ("hide_map_name", []),
+    # Unbound: up to 999,999,999 Coins, and `checkcoins` asks whether there are that many
+    (0x4B07, 0xB510, 0xF000, 0xF875, 0x4B06, 0x681A, 0x4B06, 0x4290): ("has_coins", [{"kind": "arg", "width": 4, "name": "amount"}]),
     # Unbound: fades out to a screen of its own
     (0xB510, 0x2100, 0x2001, 0x4B05, 0xF000, 0xF80E, 0x4804, 0x2100): ("own_screen", []),
 }
@@ -173,7 +180,7 @@ def decode_script(rom: Rom, start: int, defs: dict[int, dict], limit: int = 4000
 
     Returns (commands, jump_targets) where jump_targets are file offsets of further scripts.
     """
-    if start < 0x200:
+    if start < 0xC0:
         raise ScriptError(f"0x{start:x} is the cartridge's header")
     cmds: list[dict] = []
     targets: set[int] = set()

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import firered, firered_data as fd, species_names
 from .export import TABLES
-from .export_learnsets import _diff, _finish, _maps, _species_blocks
+from .export_learnsets import _diff, _finish, _maps, _species_blocks, tm_items
 from .export_species import _blocks, _set, aliases, config_values
 from .rom import Rom
 
@@ -225,12 +225,14 @@ def export_items_text(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     sp, mv, it = _maps(rom, tree)
     rep: dict = {}
     desc = fd.read_item_descriptions(rom)
-    rows = {}
+    rows, tms = {}, tm_items(tree)
     for i in firered.read_items(rom, firered.item_count(rom)):
         n = it(i["id"])
         if i["id"] >= firered.NUM_ITEMS and not (n or "").startswith("ITEM_UPC_"):
             continue
-        if n and i["name"] and not i["name"].startswith("?"):
+        if (tm := tms.get(TABLES["items"].get(str(i["id"])))) and i["name"]:
+            rows[tm] = (None, desc.get(i["id"]))        # the item keeps the name the tree gives it: its number
+        elif n and i["name"] and not i["name"].startswith("?"):
             rows[n] = (None if i["id"] in species_names.SHORTENED.get("items", ()) else i["name"], desc.get(i["id"]))
     seen = _table_text(rom, tree, "items.h", "ITEM_", tree / "src/data/items.h", rows, rep, dry_run, "ITEM_NAME")
     rep["items_matched"] = len(seen)

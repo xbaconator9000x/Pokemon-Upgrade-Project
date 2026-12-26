@@ -1,4 +1,8 @@
 from upc import resolve_newgame as rn
+from pathlib import Path
+
+import pytest
+
 
 
 def test_start_map_needing_native_code(tmp_path):
@@ -125,3 +129,40 @@ def test_trainer_from_variable_uses_helper():
     from upc.export_scripts import HELPERS
     assert "VarGet(gSpecialVar_0x8007)" in HELPERS["UpcTrainerFromVar"] and "/*TRAINERS*/" in HELPERS["UpcTrainerFromVar"]
     assert res.issues == [] and res.stats["trainer_from_var"] == 1
+
+
+def _special(name, i=0, var=None):
+    from upc import translate
+
+    class FakeRom:
+        is_firered_family = True
+
+        def is_ptr(self, v):
+            return False
+    ids = {translate.specials.fr_name(k): k for k in range(0x1A0)}
+    args = {"special_id": ids[name]} | ({"output": var} if var else {})
+    cmd = {"name": "specialvar" if var else "special", "args": args, "offset": 0x10}
+    return translate.translate_command(FakeRom(), cmd, {"special": ["special_id"], "specialvar": ["output", "special_id"]}, translate.Result())
+
+
+def test_specials_that_look_elsewhere_for_their_numbers():
+    """FireRed's trades, tutors and PCs keep their numbers in other variables than the expansion's specials of the same name."""
+    from upc.export_scripts import HELPERS
+    from upc.translate import FIRERED_ARGUMENTS
+    assert set(FIRERED_ARGUMENTS.values()) <= set(HELPERS)
+    assert "UpcTradeInfo" in _special("GetInGameTradeSpeciesInfo", var=0x800D)
+    assert "UpcTradeCreate" in _special("CreateInGameTradePokemon")
+    assert "UpcMoveTutor" in _special("ChooseMonForMoveTutor")
+    assert _special("AnimatePcTurnOff").split() == ["special", "UpcPcScreenOff"]
+
+
+def test_cfru_tutors_past_the_table():
+    from upc import firered, firered_data as fd
+    from upc.rom import Rom
+    f = Path("/home/claude/rom/unbound.gba")
+    if not f.exists():
+        pytest.skip("needs Unbound")
+    rom = Rom(f.read_bytes())
+    rom._item_count, rom._move_count = 700, 900
+    names = {m["id"]: m["name"] for m in firered.read_moves(rom, 900)}
+    assert [names[m] for m in fd.special_tutors(rom)][:4] == ["Draco Meteor", "Secret Sword", "Relic Song", "Volt Tackle"]

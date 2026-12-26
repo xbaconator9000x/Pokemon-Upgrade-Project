@@ -205,7 +205,7 @@ def _export(a: argparse.Namespace) -> int:
     if a.learnsets or a.evolutions:
         from . import export_learnsets as el
         if a.learnsets:
-            run(el, [(k, "export_" + k) for k in ("level_up", "egg_moves", "tmhm_moves", "teachables")])
+            run(el, [(k, "export_" + k) for k in ("level_up", "egg_moves", "tmhm_moves", "tm_prices", "teachables")])
         if a.evolutions:
             run(el, [("evolutions", "export_evolutions")])
     if a.encounters:
