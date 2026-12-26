@@ -185,6 +185,7 @@ static u8 UpcTurnPage(u32 page)
         return 0;
     PlaySE(SE_SELECT);
     sOptionMenuPtr->page = page;
+    sOptionMenuPtr->cursorPos = 0;
     LoadOptionMenuItemNames();
     for (i = 0; i < MENUITEM_COUNT; i++)
         BufferOptionMenuString(i);
