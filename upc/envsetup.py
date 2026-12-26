@@ -285,6 +285,9 @@ def make_tree(dest: Path, plain: bool = False, source: Path | None = None, say=p
 
 # ---------------------------------------------------------------------------------------------------------------- pokefirered
 
+EMERALD_SHA1 = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+
+
 def vanilla_names(game: bytes, rev: int) -> tuple[str, str]:
     """(make target, file stem) of the pokefirered build for this game and revision."""
     target = VANILLA_TARGETS.get((game, rev))
@@ -302,6 +305,39 @@ def ensure_pokeemerald(say=print) -> Path:
         shutil.rmtree(root, ignore_errors=True)
         git(["clone", "-q", "--depth", "1", POKEEMERALD_URL, str(root)], None, cache_dir() / "logs" / "pokeemerald-clone.log", "cloning pret/pokeemerald")
     return root
+
+
+def _agbcc(root: Path, say=print) -> None:
+    """The compiler the original games were made with, put into a pret checkout."""
+    logs = cache_dir() / "logs"
+    if not (root / "tools" / "agbcc" / "bin" / "agbcc").is_file():
+        say("      building agbcc, the compiler this source needs to match retail (a minute or two, once)")
+        agb = cache_dir() / "agbcc"
+        if not (agb / "build.sh").is_file():
+            shutil.rmtree(agb, ignore_errors=True)
+            git(["clone", "-q", "--depth", "1", AGBCC_URL, str(agb)], None, logs / "agbcc-clone.log", "cloning pret/agbcc")
+        for step in (["sh", "build.sh"], ["sh", "install.sh", str(root)]):
+            if run_logged(step, agb, logs / f"agbcc-{step[1]}.log", f"agbcc {step[1]}", say):
+                raise SetupError(f"agbcc {step[1]} failed. See {logs / ('agbcc-' + step[1] + '.log')}. It needs gcc and make.")
+
+
+def ensure_emerald(say=print, jobs: int | None = None) -> tuple[Path, Path]:
+    """(clean Emerald, linker map) built from pret/pokeemerald with agbcc, kept in the cache; checked against the retail checksum."""
+    root = cache_dir() / "pokeemerald"
+    rom, mp = root / "pokeemerald.gba", root / "pokeemerald.map"
+    if (root / ".upc-built").is_file() and rom.is_file() and mp.is_file():
+        return rom, mp
+    ensure_pokeemerald(say)
+    _agbcc(root, say)
+    say("      building the clean Emerald ROM with agbcc (a few minutes, once)")
+    log = cache_dir() / "logs" / "pokeemerald.log"
+    if run_logged(["make", f"-j{jobs or os.cpu_count() or 2}"], root, log, "pokeemerald", say):
+        raise SetupError(f"building pokeemerald failed: {_error_lines(log)}. See {log}")
+    import hashlib
+    if hashlib.sha1(rom.read_bytes()).hexdigest() != EMERALD_SHA1:
+        raise SetupError("the pokeemerald that was built does not match retail Emerald. It cannot serve as a base.")
+    (root / ".upc-built").write_text("ok")
+    return rom, mp
 
 
 def ensure_generated(tree: Path, say=print) -> None:
@@ -331,15 +367,7 @@ def ensure_vanilla(game: bytes, rev: int, say=print, jobs: int | None = None) ->
         say("      cloning pret/pokefirered (once)")
         shutil.rmtree(root, ignore_errors=True)
         git(["clone", "-q", "--depth", "1", POKEFIRERED_URL, str(root)], None, logs / "pokefirered-clone.log", "cloning pret/pokefirered")
-    if not (root / "tools" / "agbcc" / "bin" / "agbcc").is_file():
-        say("      building agbcc, the compiler pokefirered needs to match retail (a minute or two, once)")
-        agb = cache_dir() / "agbcc"
-        if not (agb / "build.sh").is_file():
-            shutil.rmtree(agb, ignore_errors=True)
-            git(["clone", "-q", "--depth", "1", AGBCC_URL, str(agb)], None, logs / "agbcc-clone.log", "cloning pret/agbcc")
-        for step in (["sh", "build.sh"], ["sh", "install.sh", str(root)]):
-            if run_logged(step, agb, logs / f"agbcc-{step[1]}.log", f"agbcc {step[1]}", say):
-                raise SetupError(f"agbcc {step[1]} failed. See {logs / ('agbcc-' + step[1] + '.log')}. It needs gcc and make.")
+    _agbcc(root, say)
     say(f"      building the vanilla {target} ROM with agbcc (a few minutes, once)")
     j = str(jobs or os.cpu_count() or 2)
     log = logs / f"pokefirered-{target}.log"

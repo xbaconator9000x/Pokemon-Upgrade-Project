@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .build_plan import EMERALD, party_file
+
 
 HEADER = """#ifndef GUARD_UPC_DIFFICULTY_MENU_H
 #define GUARD_UPC_DIFFICULTY_MENU_H
@@ -100,7 +102,7 @@ def _set_var(tree: Path, var: str) -> bool:
 
 
 def has_hard(tree: Path) -> bool:
-    p = tree / "src/data/trainers_frlg.party"
+    p = party_file(tree)
     return p.exists() and "Difficulty: Hard" in p.read_text()
 
 
@@ -161,6 +163,10 @@ def apply(tree: Path, mode: str = "menu", dry_run: bool = False) -> dict:
                 t = t.replace('#include "upc_battle_mode_menu.h"\n', '#include "upc_battle_mode_menu.h"\n#include "upc_difficulty_menu.h"\n', 1)
                 bm.write_text(t)
             done.append("Difficulty screen after Battle Mode")
+        elif (tree / EMERALD).exists():
+            hooks.append(("the new game path to the screen", "src/main_menu.c", "SetMainCallback2(CB2_UpcDifficultyMenu);",
+                          r"(static void Task_NewGameBirchSpeech_Cleanup\([^)]*\)\s*\{(?:(?!\n\}).)*?)SetMainCallback2\(CB2_NewGame\);",
+                          lambda m: m.group(1) + "SetMainCallback2(CB2_UpcDifficultyMenu);"))
         else:
             # a hack that skips the Oak intro starts from the generated function; otherwise the screen follows the speech
             oak = tree / "src/oak_speech.c"

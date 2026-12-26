@@ -92,11 +92,13 @@ class Maps:
                 count = max(count, self.ref.size(was["metatiles"]) // 16)
             count = min(count, MAX_METATILES)
             try:
-                tiles = decode_tiles(self.hack, h)
-                old_tiles = decode_tiles(self.base, was) if was else None
+                tiles = decode_tiles(self.hack, h)[:32 * 512]
+                old_tiles = decode_tiles(self.base, was)[:32 * 512] if was else None
             except ValueError as e:
                 self.rep["issues"].append(f"tileset {n}: {e}")
                 continue
+            if was and not h["compressed"] and not was["compressed"]:   # nothing says where uncompressed tiles end but the next thing's name
+                tiles, old_tiles = tiles[:self.ref.size(was["tiles"])], old_tiles[:self.ref.size(was["tiles"])]
             now = {"tiles": tiles, "palettes": self.hack.raw(h["palettes"], 512), "metatiles": self.hack.raw(h["metatiles"], 16 * count), "attributes": self.hack.raw(h["attributes"], 2 * count)}
             size = lambda k: self.ref.size(was[k])
             then = {"tiles": old_tiles, "palettes": self.base.raw(was["palettes"], 512), "metatiles": self.base.raw(was["metatiles"], min(16 * count, size("metatiles"))),

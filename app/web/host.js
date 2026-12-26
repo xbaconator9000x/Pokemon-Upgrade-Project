@@ -101,9 +101,9 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   FS.writeFile('/base.gba', new Uint8Array(base), { canOwn: true });
   FS.writeFile('/engine.zip', new Uint8Array(engineZip), { canOwn: true });
   FS.writeFile('/sources.json', sources);
-  FS.writeFile('/list.json', await bytesOf('base/list.json'));
   const which = python.runPython('import json\nfrom pathlib import Path\nfrom upc import app\napp.game_of(Path("/base.gba").read_bytes()[:0x200])');
-  if (!which) throw new Error('That base game is not FireRed or LeafGreen.');
+  if (!which) throw new Error('That base game is not FireRed, LeafGreen or Emerald.');
+  FS.writeFile('/list.json', await bytesOf(which === 'BPEE0' ? 'base/list-emerald.json' : 'base/list.json'));
   FS.writeFile('/index.gz', await bytesOf(`base/${which}.json.gz`));
   say('stage', { stage: 'convert' });
   python.globals.set('options_json', JSON.stringify(options));
@@ -151,7 +151,7 @@ app.rounds("${GAME}")
     say('step', { done: of, total: 1 });
   }
   pool.stop();
-  const rom = tree.get('pokefirered-release.gba').slice();
+  const rom = tree.get(python.runPython(`app.rom_file("${GAME}")`)).slice();
   let savemap = null;
   try { savemap = python.runPython(`app.save_map("${GAME}")`); } catch (e) { note('save converter: ' + String(e).split('\n').slice(-2)[0]); }
   if (savemap) say('savemap', { savemap });

@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from . import resolve
+from .build_plan import EMERALD
 from .rom import Rom, RomError
 
 TREE_MARKER = "include/constants/opponents_frlg.h"
@@ -39,7 +40,7 @@ def build_target(rom: Rom) -> str:
     return "leafgreen" if rom.game_code == "BPGE" else "firered"
 
 
-def _load(path: str, what: str) -> Rom:
+def _load(path: str, what: str, emerald: bool = False) -> Rom:
     p = Path(path)
     if not p.is_file():
         raise PortError(f"{what} not found: {path}")
@@ -47,7 +48,7 @@ def _load(path: str, what: str) -> Rom:
         rom = Rom.load(p)
     except (RomError, OSError) as e:
         raise PortError(f"cannot read {what} {path}: {e}") from e
-    if not rom.is_firered_family:
+    if not rom.is_firered_family and not (emerald and rom.game_code == "BPEE"):
         raise PortError(f"{what} {path} has game code {rom.game_code!r}. Only FireRed (BPRE) and LeafGreen (BPGE) work.")
     return rom
 
@@ -201,7 +202,7 @@ def run(rom: str, tree: str, base: str | None = None, map_file: str | None = Non
 
 LABELS = [  # (report key, what it is), in the order they are shown
     ("maps", "maps written"), ("trainers", "trainers written"), ("species", "species data changes"),
-    ("moves", "move changes"), ("items", "item changes"), ("move_effects", "move effect changes"),
+    ("moves", "move changes"), ("items", "items with the game’s own prices and data"), ("move_effects", "move effect changes"),
     ("level_up", "level-up move lists changed"), ("egg_moves", "egg move lists changed"), ("tmhm_moves", "TM and HM list changes"), ("tm_prices", "TM prices changed"),
     ("teachables", "TM, HM and tutor compatibility changes"), ("evolutions", "evolution changes"), ("encounters", "wild encounter tables changed"),
     ("species_text", "species text changes"), ("moves_text", "move text changes"), ("items_text", "item text changes"),
@@ -209,14 +210,16 @@ LABELS = [  # (report key, what it is), in the order they are shown
     ("graphics", "species pictures changed"), ("trainer_graphics", "trainer pictures changed"), ("item_graphics", "item icons changed"),
     ("trainer_back_pictures", "trainer back pictures changed"), ("object_graphics", "overworld sprites changed"),
     ("type_chart", "type chart entries changed"), ("type_names", "type names changed"),
+    ("pictures", "pictures of the menus, people and trainers changed"), ("strings", "texts of the menus and battles changed"), ("region_map", "places on the region map changed"),
+    ("heal_locations", "places to wake up changed"), ("new_game", "changes to how a new game starts"), ("trades", "trades changed"),
 ]
 
 
 def _count(key: str, v: dict) -> int:
     if key == "maps":
-        return int(v.get("maps_written") or 0)
+        return int(v.get("maps_written") or (v.get("difference_counts") or {}).get("maps") or 0)
     if key == "trainers":
-        return int(v.get("trainers_written") or 0)
+        return int(v.get("trainers_written") or v.get("changed_count") or 0)
     if key == "type_chart":
         return len(v.get("changed") or [])
     if key == "type_names":
@@ -240,6 +243,10 @@ def carried_lines(report: dict) -> list[str]:
     nm = (m.get("new_maps") or {}).get("new_maps") if isinstance(m.get("new_maps"), dict) else 0
     if nm:
         out.append(f"{nm} new maps your hack added")
+    dc = m.get("difference_counts") or {}                   # an Emerald port
+    out += [f"{dc[k]} {w}" for k, w in (("new_maps", "new maps your hack added"), ("layouts", "map layouts changed"), ("new_layouts", "new map layouts"), ("tilesets", "tilesets changed")) if dc.get(k)]
+    dc = (report.get("scripts") or {}).get("difference_counts") or {}
+    out += [f"{n} {w}" for w, n in dc.items() if n]
     mu = report.get("music") or {}
     if mu.get("new") or mu.get("edited"):
         out.append(f"music: {len(mu.get('new') or [])} songs added, {len(mu.get('edited') or [])} edited")
@@ -269,6 +276,15 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
     for key, label in (("species_names", "unmatched"), ("move_ability_names", None)):
         if key == "species_names" and n(key, label):
             out.append(f"{n(key, label)} hack species with no match in the expansion")
+    kept = (report.get("scripts") or {}).get("kept") or []
+    if kept:
+        out.append(f"{len(kept)} scripts that work through code of the hack's own: the original's stay ({', '.join(k.split(':')[0] for k in kept[:4])}{' ...' if len(kept) > 4 else ''})")
+    own = sum(((report.get("scripts") or {}).get("own_code") or {}).values())
+    if own:
+        out.append(f"{own} calls of the hack's own routines in its scripts")
+    left = (report.get("left_behind") or {}).get("tables") or []
+    if left:
+        out.append("changed, but not carried yet: " + ", ".join(x.split(" (")[0] for x in left))
     um = sum(n(k, "unmapped") for k in ("level_up", "egg_moves", "teachables", "encounters", "evolutions"))
     if um:
         out.append(f"{um} moves, species or encounters that could not be matched (see the export report)")
@@ -284,6 +300,17 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
         out.append("title screen, interface graphics, new game changes and rewritten engine text (the resolve step did not finish: see resolve.log in the reports folder)")
     out.append("custom code: new battle mechanics, engine features, inserted routines. See docs/limits.md and docs/gaps.md")
     return out
+
+
+MAKE = {b"BPRE": "firered", b"BPGE": "leafgreen", b"BPEE": "emerald"}
+COMPILED = ("{} was compiled from Emerald's source code (like every hack made with pokeemerald or pokeemerald-expansion), not made by editing the original ROM. "
+            "Its engine can only be upgraded in its own source: there is nothing here to convert.")
+
+
+def compiled_anew(hack: bytes, base: bytes) -> bool:
+    """Does the ROM have the original's code where the original has it? One that was compiled again does not, whatever its header says."""
+    spots = range(0x1000, 0x1C0000, 0x400)
+    return sum(hack[o:o + 32] == base[o:o + 32] for o in spots) < 0.5 * len(spots)
 
 
 def real_size(path: Path) -> int:
@@ -354,20 +381,20 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         r = Rom.load(p)
     except (RomError, OSError) as e:
         return _fail(f"cannot read {rom} as a GBA ROM: {e}", 2)
-    if r.is_rse_family:
-        return _fail(f"{rom} is a Ruby, Sapphire or Emerald ROM (game code {r.game_code}). `upc port` only does FireRed and LeafGreen. "
-                     "Emerald hacks go through `upc export`: see docs/USING.md.", 2)
+    emerald = r.game_code == "BPEE"
+    if r.is_rse_family and not emerald:
+        return _fail(f"{rom} is a Ruby or Sapphire ROM (game code {r.game_code}). FireRed, LeafGreen and Emerald are supported.", 2)
     if r.source_built:
         return _fail(f"{rom} was compiled from the {r.source_built} source code (game code {r.game_code}), not made by editing the original ROM. "
                      "Its engine can only be upgraded in its own source: there is nothing here to convert.", 2)
-    if not r.is_firered_family:
-        return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE) or LeafGreen (BPGE). That is the only thing the tool supports.", 2)
+    if not r.is_firered_family and not emerald:
+        return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE), LeafGreen (BPGE) or Emerald (BPEE). That is the only thing the tool supports.", 2)
     game = r.game_code.encode() if isinstance(r.game_code, str) else r.game_code
     try:
-        target_v, stem = es.vanilla_names(game, r.revision)
+        target_v, stem = ("emerald", "pokeemerald") if emerald else es.vanilla_names(game, r.revision)
     except es.SetupError as e:
         return _fail(f"{e}. Revisions 0 and 1 of FireRed and LeafGreen are supported.", 2)
-    name = {"BPRE": "FireRed", "BPGE": "LeafGreen"}[game.decode()]
+    name = {"BPRE": "FireRed", "BPGE": "LeafGreen", "BPEE": "Emerald"}[game.decode()]
     print(f"      {name} revision {r.revision} ({target_v})")
 
     out = Path(out_dir)
@@ -378,12 +405,14 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         return _fail(f"{out_dir} is not empty and is not an expansion tree. Give me a new or empty folder.", 2)
     if base:
         try:
-            b = _load(base, "base ROM")
+            b = _load(base, "base ROM", emerald)
         except PortError as e:
             return _fail(str(e), 2)
         wrong = resolve.base_mismatch(r.data, b.data)
         if wrong:
             return _fail(wrong, 2)
+        if emerald and compiled_anew(r.data, b.data):
+            return _fail(COMPILED.format(rom), 2)
 
     # tools: the build needs them, and so does making a vanilla base
     need_vanilla = not (base and map_file) and not decomp
@@ -411,15 +440,26 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             print(f"[2/{steps}] making the expansion tree in {out_dir}")
             fresh = not out.exists()
             try:
-                es.make_tree(out, source=Path(expansion) if expansion else None, say=print)
+                es.make_tree(out, plain=emerald, source=Path(expansion) if expansion else None, say=print)
             except es.SetupError:
                 if fresh or not any(out.iterdir()):   # never leave a half made tree that the next run would refuse
                     shutil.rmtree(out, ignore_errors=True)
                 raise
         rep.mkdir(parents=True, exist_ok=True)
+        if emerald != (out / EMERALD).exists():
+            if existing:
+                return _fail(f"{out_dir} holds the port of a {'FireRed or LeafGreen' if emerald else 'Emerald'} game. Choose another folder.", 2)
+            (out / EMERALD).write_text("This is the port of an Emerald game (upc).\n")
         # 3. the vanilla base
         print(f"[3/{steps}] vanilla {name} base (for songs, cries and the resolve step)")
-        if decomp:
+        if emerald:
+            if not (base and map_file):
+                vrom, vmap = es.ensure_emerald(say=print, jobs=jobs)
+                base, map_file = base or str(vrom), map_file or str(vmap)
+            decomp = decomp or str(Path(map_file).parent)
+            if compiled_anew(r.data, Path(base).read_bytes()):
+                return _fail(COMPILED.format(rom), 2)
+        elif decomp:
             pl = plan(rom, str(out), base, map_file, decomp)
             base, map_file = pl["base"], pl["map"]
         elif not (base and map_file):
@@ -438,6 +478,8 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     print(f"[4/{steps}] exporting your game into the tree (about a minute)")
     (rep / "export.json").unlink(missing_ok=True)
     argv = ["export", rom, str(out), "--all", "--report", str(rep / "export.json"), "--base", base]
+    if emerald:
+        argv += ["--decomp", decomp]
     if keep_cries:
         argv.append("--no-cries")
     if keep_all_species:
@@ -499,20 +541,32 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         except _options.OptionError as e:
             return _fail(str(e), 2)
 
+    if emerald:
+        try:
+            from . import emerald as _em
+            (rep / "audit.md").write_text(_em.audit(Path(base).read_bytes(), Path(rom).read_bytes(), Path(map_file).read_text(), report))
+            print(f"      code audit: see {rep / 'audit.md'}")
+        except Exception as e:  # noqa: BLE001 - never stops a port
+            print(f"      code audit skipped: {e}")
+
     # code audit: which routines the hack changed that nothing carries
     try:
+        if emerald:
+            raise StopIteration
         from . import audit as _audit
         arep = _audit.audit(Path(base).read_bytes(), Path(rom).read_bytes(), Path(map_file).read_text())
         (rep / "audit.md").write_text(_audit.markdown(arep))
         sm = _audit.summary(arep)
         print(f"      code audit: {sm['carried']} routines carried as data, {sm['handled']} handled, {sm['review']} not carried (see {rep / 'audit.md'})")
+    except StopIteration:
+        pass
     except Exception as e:  # never stops a port
         print(f"      code audit skipped: {e}")
 
     # 5. build
     built: Path | None = None
     if not no_build:
-        mk = "leafgreen" if game == b"BPGE" else "firered"
+        mk = MAKE[game]
         j = jobs or os.cpu_count() or 2
         print(f"[5/{steps}] building {name} with {j} jobs ({'developer' if dev else 'release'} build; the first one takes 10 to 40 minutes)")
         cmd = ["make", mk, f"-j{j}"] + ([] if dev else ["RELEASE=1"])
@@ -532,7 +586,11 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
 
     # save converter: needs the built tree (the build generates the map constants)
     if built or (out / "include/constants/map_groups.h").is_file():
-        write_save_converter(rom, out, map_file)
+        if emerald:
+            from . import emerald as _em
+            _em.write_save_converter(r, out, decomp)
+        else:
+            write_save_converter(rom, out, map_file)
     else:
         print("      save converter: not written (build the tree first, then run: python3 -m upc savecv --help)")
 
@@ -555,7 +613,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         print(f"    uses {used / 1048576:.1f} MB of 32 MB ({used * 100 // limit}%), {(limit - used) / 1048576:.1f} MB free")
         print("    Boot it in mGBA or on hardware to try it. None of this is a promise it plays through.")
     elif no_build:
-        mk = "leafgreen" if game == b"BPGE" else "firered"
+        mk = MAKE[game]
         print(f"  Not built (--no-build). To build: cd {shlex.quote(str(out))} && make {mk} -j4 RELEASE=1")
     print(f"  Reports and logs: {rep}")
     print(f"  Took {int((time.time() - t0) // 60)} min {int((time.time() - t0) % 60)} s" + ("" if not status else ". There were problems, listed above."))

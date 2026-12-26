@@ -349,6 +349,18 @@ def beginning(ref: Ref, tree: Path, map_name, species, dry: bool = False) -> dic
         _diff(rep, "money", str(m1))
     if new != t and not dry:
         f.write_text(new)
+    c = ref.at["CB2_NewGame"]                                      # what plays while the first map comes up: the ride in the truck, unless the hack named another
+    for o in range(c, c + ref.size(c) - 3, 2):
+        if ref.base.u32(o) == 0x08000001 + ref.at["ExecuteTruckSequence"] and not o & 3 and ref.hack.u32(o) != ref.base.u32(o):
+            to = next((n for n in ref.names.get((ref.hack.u32(o) & ~1) - 0x08000000, []) if n.startswith("FieldCB_")), None) if ref.hack.u32(o) >> 24 == 8 else None
+            g = tree / "src/overworld.c"
+            t = g.read_text()
+            if to and re.search(rf"\b{to}\b", t + (tree / "include/field_screen_effect.h").read_text()):
+                _diff(rep, "start", f"no ride in the truck ({to})")
+                if not dry:
+                    g.write_text(t.replace("        gFieldCallback = ExecuteTruckSequence;", f"        gFieldCallback = {to};", 1))
+            else:
+                rep.setdefault("unmapped", []).append("a new game begins with a scene of the hack's own code")
     a, b = ref.at["sStarterMon"], ref.symbol("sStarterMon")
     if ref.base.raw(a, 6) != ref.hack.raw(b, 6):
         three = [species(ref.hack.u16(b + 2 * i)) for i in range(3)]

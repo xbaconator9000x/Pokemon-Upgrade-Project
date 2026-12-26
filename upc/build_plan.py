@@ -26,6 +26,11 @@ OWN_FLAGS = {"src/librfu_intr.c": ["-mthumb-interwork", "-O2", "-mabi=apcs-gnu",
              "src/agb_flash.c": CFLAGS + ["-fno-toplevel-reorder"] + SPLIT}
 
 
+def party_file(tree: Path) -> Path:
+    """The trainers of the game this tree is for."""
+    return Path(tree) / ("src/data/trainers.party" if (Path(tree) / EMERALD).exists() else "src/data/trainers_frlg.party")
+
+
 class Game:
     """What differs between the two builds of the engine."""
 

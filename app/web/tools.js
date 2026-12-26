@@ -131,7 +131,7 @@ function runJob(job, files, sys) {
     } else if (job.kind === 'link') {
       const [elf, gba, map] = job.outputs, up = '../../';
       const r = step('ld', ['-Map', up + map, '--print-memory-usage', '--gc-sections', '-T', up + 'ld_script_modern.ld', '-o', up + elf, ...job.objects, '-L', '/sys/lib', '-lc', '-lnosys', '-lgcc', '-lagbsyscall'],
-        { cwd: 'build/firered-release', outputs: [elf, map], sys });
+        { cwd: job.folder, outputs: [elf, map], sys });
       job.usage = r.said + r.err;
       step('gbafix', [elf, ...job.fix], { outputs: [elf] });
       step('objcopy', ['-O', 'binary', elf, gba], { outputs: [gba] });

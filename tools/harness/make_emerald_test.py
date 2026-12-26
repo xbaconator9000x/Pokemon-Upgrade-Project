@@ -112,6 +112,9 @@ def make(clean: bytes, decomp: Path) -> tuple[bytes, dict]:
             d[o:o + 2] = struct.pack("<H", 0x2000)
         if clean[o:o + 2] == struct.pack("<H", 0x2128):         # mov r1, #40
             d[o:o + 2] = struct.pack("<H", 0x2139)
+    scene = at["CB2_NewGame"]
+    i = clean.index(struct.pack("<I", P + at["ExecuteTruckSequence"] + 1), scene, scene + ref.size(scene))
+    d[i:i + 4] = struct.pack("<I", P + at["FieldCB_WarpExitFadeFromBlack"] + 1)
     # Littleroot's song is one of its own: the Oldale one in its place
     song = at["gSongTable"]
     d[song + 8 * 420:song + 8 * 420 + 4] = clean[song + 8 * 405:song + 8 * 405 + 4]

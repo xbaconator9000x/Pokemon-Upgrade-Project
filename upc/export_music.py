@@ -161,11 +161,11 @@ def emit_asm(r: bytes, regions, slots, entry_labels: dict[str, int], shared: dic
     return "\n".join(out) + "\n"
 
 
-def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: bool = False, vanilla: int = VANILLA_IDS, names: dict | None = None) -> dict:
-    """`vanilla`, `names`: how many songs the original has and their names, for a game that is not FireRed."""
+def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: bool = False, vanilla: int = VANILLA_IDS, names: dict | None = None, tables: tuple | None = None) -> dict:
+    """`vanilla`, `names`: how many songs the original has and their names, for a game that is not FireRed; `tables`: (where, how many) of the hack and of the original."""
     rep: dict = {"table": None, "new": [], "edited": [], "skipped": []}
     NEW_SONGS.clear()  # constants of an earlier ROM in this process must not leak into this one
-    off, count = find_song_table(rom)
+    off, count = tables[0] if tables else find_song_table(rom)
     if not count:
         rep["skipped"].append("no song table found")
         return rep
@@ -178,7 +178,7 @@ def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: boo
 
     van, channel = {}, {}
     if base is not None:
-        boff, bcount = find_song_table(base)
+        boff, bcount = tables[1] if tables else find_song_table(base)
         for i in range(min(bcount, vanilla)):
             p, was, _ = struct.unpack_from("<IHH", base, boff + 8 * i)
             p -= 0x08000000

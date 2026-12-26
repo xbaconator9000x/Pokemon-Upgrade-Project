@@ -32,7 +32,7 @@ SECTIONS = [
               ("engine", "New engine", "Shows the engine makers’ splash screen first.", {"keep_intro": True})),
     ]},
     {"key": "world", "label": "The world", "help": "Day and night, followers, items and getting around.", "options": [
-        _o("day_night", "Day and night", ("auto", "Auto", "The world darkens at night if your game tells the time. Other games stay as they were drawn."),
+        _o("day_night", "Day and night", ("auto", "Auto", "The world darkens at night if your hack has a day and night. Other games stay as they were drawn."),
            ("off", "Off", "The same light all day.", {"OW_ENABLE_DNS": "FALSE"}),
            ("clock", "Real time", "Follows the real clock. Your emulator has to have its clock (RTC) turned on.", {"OW_ENABLE_DNS": "TRUE", "OW_USE_FAKE_RTC": "FALSE"}),
            ("played", "Play time", "A day goes by in 72 minutes of play. Works in any emulator.", {"OW_ENABLE_DNS": "TRUE", "OW_USE_FAKE_RTC": "TRUE"})),

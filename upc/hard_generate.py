@@ -15,7 +15,7 @@ from . import hard_moves
 
 LEVEL_PCT = 12
 BOSS_PCT = 15
-BOSS_CLASSES = {"Leader", "Leader Frlg", "Elite Four", "Elite Four Frlg", "Champion", "Champion Frlg", "Boss Frlg",
+BOSS_CLASSES = {"Aqua Leader", "Magma Leader", "Aqua Admin", "Magma Admin", "Leader", "Leader Frlg", "Elite Four", "Elite Four Frlg", "Champion", "Champion Frlg", "Boss Frlg",
                 "Aqua Leader", "Magma Leader", "Aqua Admin", "Magma Admin", "Rival Late Frlg"}
 # the rival is a boss for movesets from the first fight; levels, items and AI treat the early rival as before
 MOVESET_BOSS_CLASSES = BOSS_CLASSES | {"Rival", "Rival Early Frlg"}
@@ -65,7 +65,8 @@ def apply(tree: Path, members: bool = True) -> dict:
     """members=False keeps every line-up as the hack has it."""
     from . import hard_teams
     from .export import expansion_constants
-    path = Path(tree) / "src/data/trainers_frlg.party"
+    from .build_plan import party_file
+    path = party_file(tree)
     text = path.read_text()
     if "Difficulty: Hard" in text:
         return {"hard_trainers": 0, "note": "already has Hard trainers"}

@@ -59,6 +59,8 @@ class Scripts:
         self.new: dict[tuple[str, int], str] = {}
         self.code: dict[int, tuple[list[dict], bytes]] = {}
         self.queue: list[tuple[str, int]] = []
+        self.roots: set[tuple[str, int]] = set()                # what something outside the scripts names
+        self.following = False
         self.map_name = lambda g, n: None                       # set by the maps exporter
         self.layout_name = lambda i: name("layouts", i)
         self.rep: dict = {"changed": [], "new": 0, "issues": [], "own_code": Counter(), "difference_counts": {}}
@@ -67,6 +69,8 @@ class Scripts:
     def label(self, kind: str, off: int, owner: str | None, hint: str = "") -> str:
         """The label for what the hack has at `off`; it is written later when it is not what the original has there."""
         key = (kind, off)
+        if not self.following:
+            self.roots.add(key)
         if key in self.nodes:
             if self.owner[key] != owner:
                 self.owner[key] = None
@@ -176,6 +180,11 @@ class Scripts:
         return out
 
     def follow(self) -> None:
+        self.following = True
+        self._follow()
+        self.following = False
+
+    def _follow(self) -> None:
         while self.queue:
             kind, off = self.queue.pop()
             owner = self.owner[(kind, off)]
@@ -194,6 +203,55 @@ class Scripts:
                 for _, _, p in self.entries(off):
                     if p is not None:
                         ask("script", p, owner)
+
+    def own_code(self, off: int) -> bool:
+        """Does this script run a routine of the hack's own?"""
+        for c in self._decode(self.hack, off)[0]:
+            if c["name"] in ("callnative", "gotonative"):
+                o = (c["args"]["func"] & ~1) - 0x08000000
+                if o >= 0 and not self.ref.names.get(o):
+                    return True
+            elif c["name"] in ("special", "specialvar") and (c["args"]["special_id"] >= len(NAMES["specials"]) or not self._same_special(c["args"]["special_id"])):
+                return True
+        return False
+
+    def _next(self, key: tuple[str, int]) -> list[tuple[str, int]]:
+        kind, off = key
+        if kind == "script" and off in self.code:
+            return [("mart" if k == "decor" else k, self.hack.off(v)) for c in self.code[off][0] for _, v, k in self.pointers(c)]
+        if kind == "table":
+            return [("script", p) for _, _, p in self.entries(off) if p is not None]
+        if kind == "map_scripts":
+            return [("table" if t in scr.MAP_SCRIPT_TABLE_TYPES else "script", p) for t, p in self._map_tables[self.nodes[key]] if p is not None]
+        return []
+
+    def _reach(self, start, stop=()) -> set[tuple[str, int]]:
+        seen, todo = set(start), list(start)
+        while todo:
+            for n in self._next(todo.pop()):
+                if n in self.nodes and n not in seen and n not in stop:
+                    seen.add(n)
+                    todo.append(n)
+        return seen
+
+    def choose(self) -> None:
+        """A script of the original that the hack made the way into code of its own (a menu that a hundred routines answer) would come out as one that
+        does nothing: the original's stays then. What only it leads to is not written either."""
+        kept = set()
+        for lab, key in self.replace.items():
+            if key[0] != "script" or lab not in self.where_defined:
+                continue
+            mine = [n for n in self._reach([key]) if n[0] == "script" and (n in self.new or self.nodes[n] in self.replace)]
+            own = sum(n[1] in self.code and self.own_code(n[1]) for n in mine)
+            if 5 * own >= len(mine) and own:
+                kept.add(key)
+                self.rep.setdefault("kept", []).append(f"{lab}: the hack's runs {own} routines of its own")
+        self.replace = {l: k for l, k in self.replace.items() if k not in kept}
+        roots = [k for k in self.roots | set(self.replace.values()) if k in self.nodes and k not in kept]
+        # a replaced label counts when something still leads to it; the game's own labels and the maps' are such ends by themselves
+        live = self._reach([k for k in roots if k in self.roots or k[0] == "map_scripts"], kept)
+        self.replace = {l: k for l, k in self.replace.items() if k in live}
+        self.new = {k: l for k, l in self.new.items() if k in live}
 
     def entries(self, off: int) -> list[tuple[int, int, int | None]]:
         out, r = [], self.hack
@@ -219,6 +277,7 @@ class Scripts:
         if now != then:
             lab = f"{map_}_MapScripts"
             self.replace[lab] = ("map_scripts", off if off is not None else -1)
+            self.roots.add(self.replace[lab])
             self.nodes[("map_scripts", off if off is not None else -1)], self.owner[("map_scripts", off if off is not None else -1)] = lab, map_
             self._map_tables = {**getattr(self, "_map_tables", {}), lab: now}
 
@@ -243,6 +302,7 @@ class Scripts:
                         self.queue.append((kind, v))
                         continue
                     key = (kind, v)
+                    self.roots.add(key)
                     self.replace[n] = key
                     if key not in self.nodes:
                         self.nodes[key], self.owner[key] = n, None
@@ -447,10 +507,11 @@ class Scripts:
 
     def write(self, dry_run: bool = False) -> dict:
         self.follow()
+        self.choose()
         was = translate.specials.fr
         translate.specials.fr = NAMES["specials"]
         try:
-            code = {o: c for (k, o) in self.nodes if k == "script" and o in self.code for c in [self.code[o][0]]}
+            code = {o: c for (k, o) in self.nodes if k == "script" and o in self.code and ((k, o) in self.new or self.nodes[(k, o)] in self.replace) for c in [self.code[o][0]]}
             self.families = idflow.families(self.hack, code)
         finally:
             translate.specials.fr = was

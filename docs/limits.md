@@ -65,13 +65,12 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 
 - The app (`app/`, docs/APP.md) makes the same ROM as `python3 -m upc build`, byte for byte. That is not the ROM `make` gives by default: link time optimisation needs the whole
   game in memory at once, so the app leaves it out. The game plays the same and is about as large.
-- It takes FireRed, LeafGreen and their hacks. Emerald hacks and the CSV of Hard teams are for the command line.
+- It takes FireRed, LeafGreen, Emerald and their hacks. The CSV of Hard teams is for the command line.
 - It wants about 1.5 GB of free memory. On a phone with 3 GB or less Android may close it.
 
 ## Games and revisions
 
-- Only FireRed and LeafGreen can be exported. On Ruby, Sapphire and Emerald, `upc doctor` only reads the main tables.
-  Emerald based hacks (Polished TRE, Monomyth) do not port.
+- Ruby and Sapphire hacks do not port. Emerald hacks made with map and hex editors do; see "Emerald hacks" below. Hacks compiled from source (Polished TRE, Monomyth) are refused: their engine is upgraded in their own source.
 - Real hacks tested so far are built on FireRed 1.0, plus the Jessie & James work. LeafGreen and FireRed 1.1 are covered by
   clean ROMs and synthetic hacks.
 
@@ -322,3 +321,25 @@ Unbound and Radical Red use CFRU's own team builder and battle commands (`upc/tr
   has them), and best-stat EVs for some classes on the hardest setting.
 - Unbound's sideways stairs patch: steps that walk backwards or diagonally are written as the expansion's with the facing locked. The fastest diagonal
   ones (12 frames) run at the ordinary speed (16).
+
+## Emerald hacks
+
+The engine is built on Emerald, so an Emerald port is the engine's own Hoenn plus whatever the hack changed against the clean game (`upc/emerald*.py`). A clean Emerald changes nothing
+but the prices, which are the GBA games'.
+
+Carried: maps, layouts and tilesets (changed and new), warps, people, signs, hidden items, scripts, texts, movements, shops, wild Pokemon, trainers (teams, class, picture, music), stats,
+moves, learnsets, evolutions, TMs, egg moves, names and descriptions, trainer classes, type chart, region map, places to wake up, starters, trades, start of a new game, songs, cries, and every
+picture the original's source names (Pokemon, trainers, people, items, menus, title screen).
+
+Not carried:
+
+- Code. Menus, battle mechanics and features written in the hack's own machine code stay behind, and unlike with FireRed hacks nothing here moves small routines over. `upc-reports/audit.md`
+  names every routine of the original that the hack changed, and every routine its scripts call.
+- A script that the hack rewrote to run through its own code keeps the original's version when a fifth or more of what it leads to is such code. The report lists them.
+- The Battle Frontier's trainers and Pokemon, contests, berries, decorations, match call, rematch teams, what Pickup finds, the lottery, move animations, battle scripts, growth rates, natures and
+  field effects. The report says which of these the hack changed.
+- New overworld people (numbers the original does not have) become a boy, and the report says so. Changed ones are carried.
+- "Look" does nothing for Emerald hacks: they get the engine's menus, which are close to Emerald's.
+
+Tried with: a clean Emerald, a hack made for the test with one change of each kind (`tools/harness/make_emerald_test.py`), and Better Pokemon Emerald v94. Better Emerald is nearly all code, so what
+comes over is its tilesets and one map; its features do not. No large Emerald story hack has been tried.

@@ -2,7 +2,7 @@
 
 It reuses the name based anchors of upc/firered.py, since the species (11 byte), move and ability (13 byte) names, items
 (44 bytes), base stats, move data, trainer and map header layouts are the ones FireRed has. Only the table lengths differ.
-Nothing is exported from these games yet.
+Below it, the export of an Emerald hack into the expansion (its own game: what the hack changed against the clean ROM).
 """
 
 from __future__ import annotations
@@ -112,8 +112,8 @@ TABLES = {
 
 def report(rom: Rom, rep: dict) -> dict:
     """Fill a doctor report for a Ruby, Sapphire or Emerald ROM."""
-    rep["info"] = ["Ruby/Sapphire/Emerald support is a reader only: nothing is exported from this game yet, "
-                   "and scripts, learnsets, evolutions, graphics and encounters are not checked"]
+    can = "`upc port` can take it" if rom.game_code == "BPEE" else "nothing can be exported from Ruby and Sapphire"
+    rep["info"] = [can, "scripts, learnsets, evolutions, graphics and encounters are not checked here"]
     if rom.size > 0x1000000:
         rep["hack_signs"].append(f"ROM is {rom.size // 1024 // 1024} MB, the original is 16 MB (expanded ROM)")
     if not rom.known_name:
@@ -137,13 +137,13 @@ def report(rom: Rom, rep: dict) -> dict:
     rep["not_exported"] = []
     found = sum(t["found"] for t in rep["tables"].values())
     if found < len(TABLES):
-        rep["verdict"] = f"partly readable: {found} of {len(TABLES)} tables found; nothing can be exported yet"
+        rep["verdict"] = f"partly readable: {found} of {len(TABLES)} tables found"
     elif rep["hack_signs"]:
-        rep["verdict"] = "all tables found, with signs of changes; nothing can be exported yet"
+        rep["verdict"] = "all tables found, with signs of changes; " + can
     elif rom.known_name:
-        rep["verdict"] = "clean retail ROM, all tables found; nothing can be exported yet"
+        rep["verdict"] = "clean retail ROM, all tables found; " + can
     else:
-        rep["verdict"] = "all tables found; nothing can be exported yet"
+        rep["verdict"] = "all tables found; " + can
     return rep
 
 
@@ -228,6 +228,7 @@ def cmd_export(a, rom: Rom) -> int:
         step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=base))     # like FireRed, always
         if base is not None and decomp and (decomp / "pokeemerald.map").is_file() and (a.all or a.maps):
             everything(a, rom, base, decomp, tree, dry, step)
+            finish(a, rom, base, tree, dry, step)
         elif a.all or a.maps:
             report["maps"] = {"skipped": "maps, scripts, texts, pictures and music need --base (a clean Emerald) and --decomp (pret/pokeemerald, built)", "difference_counts": {}}
     finally:
@@ -251,7 +252,10 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step) -> None:
     ref = Ref(rom, base, decomp)
     species, move, item = learn._maps(rom, tree)
     rom.emerald_tutors, base.emerald_tutors = data.tutors(ref, "hack"), data.tutors(ref, "base")
-    step("music", lambda: export_music.export_music(rom.data, tree, base=base.data, dry_run=dry, vanilla=610, names=NAMES["songs"]))
+    songs, n = ref.symbol("gSongTable"), 610
+    while songs != ref.at["gSongTable"] and n < 2000 and rom.ptr_at(songs + 8 * n) is not None and rom.u16(songs + 8 * n + 4) < 4 and rom.u16(songs + 8 * n + 6) < 8:
+        n += 1
+    step("music", lambda: export_music.export_music(rom.data, tree, base=base.data, dry_run=dry, vanilla=610, names=NAMES["songs"], tables=((songs, n), (ref.at["gSongTable"], 610))))
     scripts, held = Scripts(ref, tree), {}
     def maps():
         held["maps"] = Maps(ref, tree, scripts)
@@ -288,6 +292,62 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step) -> None:
         return {**{k: v[:40] if isinstance(v, list) else v for k, v in r.items()}, "difference_counts": {"interface texts": len(r["written"])}}
     step("strings", strings)
     step("left_behind", lambda: {"tables": data.left_behind(ref), "difference_counts": {}})
+
+
+def finish(a, rom: Rom, base: Rom, tree, dry: bool, step) -> None:
+    """What comes last, as for FireRed: families nobody has, the harder trainers, and the cries where they fit."""
+    from . import export_music, prune_species, romsize
+    if dry:
+        return
+    if not getattr(a, "keep_all_species", False):
+        listed = lambda k: tuple(x.strip() for x in (getattr(a, k, "") or "").split(",") if x.strip())
+        step("species_pruned", lambda: prune_species.apply(rom, tree, include_gens=prune_species.parse_gens(getattr(a, "include_gens", "") or ""), include_forms=listed("include_forms"), include_species=listed("include_species")))
+    if getattr(a, "hard_generate", False):
+        from . import hard_generate
+        step("hard_mode", lambda: hard_generate.apply(tree, getattr(a, "hard_generate", "full") != "own"))
+    if not getattr(a, "no_cries", False):
+        step("cries", lambda: export_music.export_cries(rom.data, tree, base.data, dry_run=dry))
+
+
+def audit(base: bytes, hack: bytes, map_text: str, report: dict) -> str:
+    """Which of the original's routines the hack changed: none of its code comes along, so this is what to look at by hand."""
+    from . import codediff
+    diff = codediff.diff(base, hack, map_text)
+    rows = sorted(((k, v) for k, v in diff.items() if v["functions"]), key=lambda x: -len(x[1]["functions"]))
+    total = sum(len(v["functions"]) for _, v in rows)
+    out = ["# Code of the hack's own", "", f"{total} routines of the original were changed. Their code is not carried: the expansion does these things its own way.", ""]
+    out += [f"- `{k}`: {', '.join(v['functions'][:40])}" + (f" and {len(v['functions']) - 40} more" if len(v["functions"]) > 40 else "") for k, v in rows]
+    s = report.get("scripts") or {}
+    if s.get("kept"):
+        out += ["", "## Scripts that stay the original's", "", *[f"- {k}" for k in s["kept"]]]
+    if s.get("own_code"):
+        out += ["", "## Routines of its own that its scripts call", "", *[f"- {k}: {n}" for k, n in s["own_code"].items()]]
+    return "\n".join(out) + "\n"
+
+
+def resolve(a) -> int:
+    """`upc resolve` for an Emerald tree: the export has written what the hack changed; this sets the engine's switches the way the original plays."""
+    import re
+    from pathlib import Path
+    from . import difficulty_menu, resolve as fr_resolve
+    tree, dry = Path(a.tree), a.dry_run
+    res = difficulty_menu.apply(tree, getattr(a, "difficulty", "menu"), dry)
+    for d in res["applied"]:
+        print(f"difficulty: {d}")
+    for d in res["failed"]:
+        print(f"difficulty: failed: {d}")
+    keep = tuple(getattr(a, "keep", None) or ()) + (("EXPANSION_INTRO",) if getattr(a, "keep_intro", False) else ())
+    for c in fr_resolve.resolve_engine_defaults(tree, dry, keep=keep, hack=b""):       # Emerald tells the time but looks the same all day
+        print(f"engine default: {c}")
+    g = tree / "include/config/general.h"
+    if not dry and not getattr(a, "keep_intro", False):         # "Start-up: the game's own"
+        g.write_text(re.sub(r"(#define EXPANSION_INTRO\s+)TRUE", r"\1FALSE", g.read_text()))
+    f, odds = tree / "include/constants/pokemon.h", getattr(a, "shiny_odds", 16) or 16
+    new = re.sub(r"^(#define SHINY_ODDS\s+)\d+", lambda m: f"{m[1]}{odds}", f.read_text(), count=1, flags=re.M)
+    if not dry:
+        f.write_text(new)
+    print(f"engine: shiny odds {odds} of 65536")
+    return 0
 
 
 def _label(kind: str, v: int) -> str | None:

@@ -4,7 +4,7 @@ const ENGINE = { sha: 'ENGINE_SHA', repo: 'rh-hideout/pokeemerald-expansion', mb
 ENGINE.url = `https://codeload.github.com/${ENGINE.repo}/zip/${ENGINE.sha}`;
 const ORIGINALS = {
   '41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc': ['BPRE0', 'FireRed 1.0'], 'dd5945db9b930750cb39d00c84da8571feebf417': ['BPRE1', 'FireRed 1.1'],
-  '574fa542ffebb14be69902d1d36f1ec0a4afd71e': ['BPGE0', 'LeafGreen 1.0'], '7862c67bdecbe21d1d69ce082ce34327e1c6ed5e': ['BPGE1', 'LeafGreen 1.1'] };
+  '574fa542ffebb14be69902d1d36f1ec0a4afd71e': ['BPGE0', 'LeafGreen 1.0'], '7862c67bdecbe21d1d69ce082ce34327e1c6ed5e': ['BPGE1', 'LeafGreen 1.1'], 'f3ae088181bf583e55daf962a92bb46f4f1d07b7': ['BPEE0', 'Emerald'] };
 const SKIP_SWITCHES = 'SWITCHES_LEFT_OUT'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
@@ -17,7 +17,7 @@ const store = (() => {
   return { get: k => ask('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => ask('readwrite', s => s.put(v, k)).catch(() => undefined) };
 })();
 
-const state = { game: null, need: null, originals: {}, engine: false, sources: false, choices: {}, switches: {}, saves: {} };
+const state = { game: null, need: null, originals: {}, engine: false, sources: {}, choices: {}, switches: {}, saves: {} };
 let SECTIONS = [];                                              // options.json, the converter's own list
 
 // ---- the text box and the menus --------------------------------------------------------------------------------------------------
@@ -74,18 +74,21 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 
 // ---- home ------------------------------------------------------------------------------------------------------------------------------
 const need = () => state.need || 'BPRE0';
+const emerald = () => need() === 'BPEE0';
+const notes = () => emerald() ? 'sources emerald' : 'sources';          // the original's source, which the converter reads names from
+const gotEngine = () => state.engine && state.sources[notes()];
 function home(at) {
   show('home'); Route.mood('idle');
-  const g = state.game, base = state.originals[need()], ready = g && base && state.engine && state.sources;
+  const g = state.game, base = state.originals[need()], ready = g && base && gotEngine();
   const rows = [
-    { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed or LeafGreen hack you want to upgrade. It has to be a .gba file.' },
+    { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed, LeafGreen or Emerald hack you want to upgrade. It has to be a .gba file.' },
     { label: NAME[need()], value: base ? 'Ready' : 'Pick it', todo: !base, act: pickBase, help: base ? 'The untouched original. Remembered on this device.' : `Your own untouched copy of ${NAME[need()]}. Your game gets compared with it. You only pick it once.` },
-    { label: 'New engine', value: state.engine && state.sources ? 'Ready' : `Get it, ${ENGINE.mb} MB`, todo: !(state.engine && state.sources), act: getEngine, help: state.engine && state.sources ? 'pokeemerald-expansion by RHH. Remembered on this device.' : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
+    { label: 'New engine', value: gotEngine() ? 'Ready' : state.engine ? 'Get the notes' : `Get it, ${ENGINE.mb} MB`, todo: !gotEngine(), act: getEngine, help: gotEngine() ? 'pokeemerald-expansion by RHH. Remembered on this device.' : state.engine ? `The engine is here. This game also needs the notes on ${NAME[need()]}, a few MB, once.` : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
     { label: 'Options', value: changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more.' },
     { label: 'Convert a save', act: chooseSave, off: !Object.keys(state.saves).length, help: 'Moves an old save file over to a game you upgraded here.' },
     { label: 'Start', act: start, off: !ready, line: true, help: 'Takes 10 to 40 minutes. Nothing you picked gets changed or sent anywhere.' },
   ];
-  if (at === undefined) at = !g ? 0 : !base ? 1 : !(state.engine && state.sources) ? 2 : 5;
+  if (at === undefined) at = !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
   menu($('menu'), rows, at);
   tell(typeof rows[at].help === 'function' ? rows[at].help() : rows[at].help);
 }
@@ -95,7 +98,7 @@ async function pickGame() {
   if (!f) return;
   const bytes = await f.arrayBuffer(), b = new Uint8Array(bytes), code = String.fromCharCode(...b.subarray(0xAC, 0xB0));
   if (b.length < 0x100000 || b[0xB2] !== 0x96) return tell(`${f.name} isn’t a GBA game. If it’s a .zip, unpack it first.`);
-  if (!/^BP[RG]E$/.test(code)) return tell(code.startsWith('BPE') ? 'That’s an Emerald hack. This only does FireRed and LeafGreen for now.' : `That game’s code is ${code}. This only does English FireRed, LeafGreen and their hacks.`);
+  if (!/^BP[RGE]E$/.test(code)) return tell(`That game’s code is ${code}. This only does English FireRed, LeafGreen, Emerald and their hacks.`);
   const sum = hex(await crypto.subtle.digest('SHA-1', bytes));
   state.need = code + (b[0xBC] ? 1 : 0);
   state.game = { name: f.name.replace(/\.gba$/i, ''), bytes, title: ORIGINALS[sum] ? `The original ${ORIGINALS[sum][1]}` : `A hack of ${NAME[state.need]}` };
@@ -124,7 +127,7 @@ async function download(url, step) {
 const rightEngine = bytes => new TextDecoder('latin1').decode(new Uint8Array(bytes.slice(-40))) === ENGINE.sha;
 
 async function getEngine() {
-  if (state.engine && state.sources) return;
+  if (gotEngine()) return;
   try {
     if (!state.engine) {
       let bytes = null;
@@ -138,13 +141,13 @@ async function getEngine() {
       state.engine = true;
       navigator.storage && navigator.storage.persist && navigator.storage.persist();
     }
-    const list = await (await fetch('base/list.json')).json(), files = {};
+    const kept = notes(), from = emerald() ? 'pokeemerald' : 'pokefirered', list = await (await fetch(emerald() ? 'base/list-emerald.json' : 'base/list.json')).json(), files = {};
     let next = 0, done = 0;
     await Promise.all(Array.from({ length: 10 }, async () => {
       while (next < list.files.length) {
         const p = list.files[next++];
         for (let go = 0; ; go++) {
-          const r = await fetch(`https://raw.githubusercontent.com/pret/pokefirered/${list.commit}/${p}`).catch(() => null);
+          const r = await fetch(`https://raw.githubusercontent.com/pret/${from}/${list.commit}/${p}`).catch(() => null);
           if (r && r.ok) { files[p] = await r.text(); break; }
           if (go > 3) throw new Error(p);
           await new Promise(w => setTimeout(w, 700 * (go + 1)));
@@ -152,8 +155,8 @@ async function getEngine() {
         tell(`Getting the notes on ${NAME[need()]}. ${++done} of ${list.files.length}.`);
       }
     }));
-    await store.set('sources', JSON.stringify(files));
-    state.sources = true;
+    await store.set(kept, JSON.stringify(files));
+    state.sources[kept] = true;
     home();
   } catch (e) { home(2); tell('The download stopped. Check your connection and try again.'); }
 }
@@ -173,7 +176,7 @@ function engineByHand() {
 // ---- options -----------------------------------------------------------------------------------------------------------------------------
 const changed = () => Object.keys(state.choices).length + Object.keys(state.switches).length;
 const chosen = o => o.many ? state.choices[o.key] || [] : o.text ? state.choices[o.key] || '' : Math.max(0, o.choices.findIndex(c => c.value === state.choices[o.key]));
-const ownScreens = () => !state.choices.look;                   // the game keeps its own summary screen
+const ownScreens = () => !emerald() && !state.choices.look;                   // the game keeps its own summary screen
 function choose(key, value, standard) {                         // only what differs from the standard is kept
   if (standard) delete state.choices[key]; else state.choices[key] = value;
   store.set('choices', state.choices);
@@ -206,6 +209,7 @@ function section(s, at) {
     if (o.many) return { label: o.label, value: chosen(o).length ? chosen(o).map(v => o.many.find(m => m[0] === v)[1].replace(' forms', '')).join(', ') : 'Nothing', act: () => several(s, i, 0), help: o.help };
     if (o.text) return { label: o.label, text: chosen(o), set: v => choose(o.key, v, !v), help: o.help };
     if (o.screens && ownScreens()) return { label: o.label, value: 'Needs Look', todo: true, act: () => {}, help: 'Your game keeps its own summary screen. Change Look under The game to use this.' };
+    if (o.key === 'look' && emerald()) return { label: o.label, value: 'New engine', todo: true, act: () => {}, help: 'The new engine is built on Emerald, so its menus are close to your game’s already. Other looks are for FireRed games.' };
     const n = chosen(o);
     return { label: o.label, value: o.choices[n].label, help: o.choices[n].help,
       pick: d => { const m = (n + d + o.choices.length) % o.choices.length; choose(o.key, o.choices[m].value, m === 0); section(s, i); } };
@@ -290,7 +294,7 @@ async function start() {
   const finish = () => { clearInterval(timer); timer = 0; away(false); if (host) host.terminate(); host = null; };
   timer = setInterval(clock, 1000); clock(); away(true);
   const cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 4, workers = Math.max(1, Math.min(memory <= 2 ? 1 : memory <= 4 ? 2 : 4, cores - 1 || 1));
-  const [base, engineZip, sources] = await Promise.all([store.get('original ' + need()), store.get('engine'), store.get('sources')]);
+  const [base, engineZip, sources] = await Promise.all([store.get('original ' + need()), store.get('engine'), store.get(notes())]);
   const w = helper();
   w.onerror = e => wrong(e.message, '');
   const wrong = (text, log) => { finish(); trouble(g.name, text, (log || lines.join('\n')) + `\n${text}`); };
@@ -379,7 +383,7 @@ async function convertSave(name) {
   state.switches = await store.get('switches') || {};
   state.saves = await store.get('saves') || {};
   for (const k of Object.keys(NAME)) if (await store.get('original ' + k)) state.originals[k] = true;
-  state.engine = !!await store.get('engine'); state.sources = !!await store.get('sources');
+  state.engine = !!await store.get('engine'); for (const n of ['sources', 'sources emerald']) state.sources[n] = !!await store.get(n);
   home();
   if (!inApp && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();

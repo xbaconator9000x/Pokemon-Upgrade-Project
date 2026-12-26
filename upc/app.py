@@ -5,7 +5,7 @@ import gzip
 import json
 from pathlib import Path
 
-GAMES = {(b"BPRE", 0): "BPRE0", (b"BPRE", 1): "BPRE1", (b"BPGE", 0): "BPGE0", (b"BPGE", 1): "BPGE1"}
+GAMES = {(b"BPRE", 0): "BPRE0", (b"BPRE", 1): "BPRE1", (b"BPGE", 0): "BPGE0", (b"BPGE", 1): "BPGE1", (b"BPEE", 0): "BPEE0"}
 
 
 def game_of(rom: bytes) -> str | None:
@@ -65,6 +65,12 @@ def install(tool) -> None:
     which, usage = shutil.which, shutil.disk_usage
     shutil.which = lambda name, *a, **k: name if name in PROGRAMS else which(name, *a, **k)
     shutil.disk_usage = lambda p: type(usage("/"))(1 << 40, 0, 1 << 40)
+
+
+def rom_file(tree: str) -> str:
+    """The finished ROM's name in the tree."""
+    from .build_plan import Game
+    return Game(Path(tree)).rom + ".gba"
 
 
 # ---- what host.js calls ----------------------------------------------------------------------------------------------------------------------------------
@@ -152,7 +158,7 @@ def summary(tree: str) -> str:
     from . import port
     f = Path(tree) / "upc-reports/export.json"
     report = json.loads(f.read_text()) if f.is_file() else {}
-    return json.dumps({"carried": port.carried_lines(report), "left": port.not_carried_lines(report, True), "size": port.real_size(Path(tree) / "pokefirered-release.gba"),
+    return json.dumps({"carried": port.carried_lines(report), "left": port.not_carried_lines(report, True), "size": port.real_size(Path(tree) / rom_file(tree)),
             "failed": port.export_summary(report)[0]})
 
 
@@ -161,6 +167,8 @@ def save_map(tree: str) -> str | None:
     from . import savemap
     from .rom import Rom
     maps = [p for p in Path("/orig").glob("*.map")]
+    if maps and maps[0].stem == "pokeemerald":
+        return json.dumps(savemap.build(Rom.load("/hack.gba"), Path(tree), Path("/orig"), "EMERALD"))
     return json.dumps(savemap.build(Rom.load("/hack.gba"), Path(tree), Path("/orig"), map_file=maps[0])) if maps else None
 
 
