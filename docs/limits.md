@@ -280,6 +280,20 @@ settings a new game starts with and the credits. `--look words|expansion` change
   battle (`upc/own_character.py`). 
 - People whose sprite a script picks through variables 0x4080 to 0x408F (page 255 of a CFRU sprite table) are carried since 25 December 2026; before
   that they had the FireRed sprite of the same number, often the player's.
+- FireRed's shop, item PC, boxes menu, option screen, special lists (badges, Silph Co. lift, berry powder), money and coins boxes and the Teachy TV
+  are FireRed's code in every port. The Teachy TV shows its programmes without their demonstration battles. The board of link battle results
+  stays empty: the port's save has no room for the opponents.
+- The option screen is the hack's. Radical Red has both its pages and R opens what is chosen there. Unbound has its three pages, but only the 20 settings
+  the port follows. Missing: Audio Quality, Item Restrictions, Quick Run, Team Preview, Last Used Ball, Fast Messages, Take Wild Item and Auto Item
+  Sort, and the choices Semi-Shift and Capped Exp. Share. On the bike and the water, L does not switch Unbound's extra speed.
+- Exp. Share for the whole party is always on, but for Unbound, where it follows Exp. Gain in its settings.
+- Battle music in Unbound and Radical Red is what their own routine answers for each trainer, trainer class and wild Pokemon (`read_played_music`).
+  The random song of battle facilities is not carried.
+- L and R open FireRed's help screen only in games that kept it (Ash Gray, of the ones tried here).
+- Scripts the engine itself starts (the PC, waking up after a whiteout, surfing, waterfalls, eggs, the Safari game) are the hack's
+  (`upc/export_engine_scripts.py`). Unbound's other whiteout messages ("nearest healer", the dream) are not carried.
+- Females have the hack's picture, icon and palette. Unbound and Radical Red number a few females apart (Unfezant, Frillish, Jellicent, Pyroar,
+  Hippopotas, Hippowdon), and those pictures are used.
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.
 - The day and night tint (`OW_ENABLE_DNS`) is only on in a port of a hack that reads the cartridge clock.
 - Messages only the expansion has (newer moves and abilities) are in the expansion's words.
