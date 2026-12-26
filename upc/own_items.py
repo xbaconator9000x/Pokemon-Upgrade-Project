@@ -92,6 +92,34 @@ def trade_order(tree: Path, dry_run: bool = False) -> bool:
     return bool(m)
 
 
+def short_trades(o) -> list[bytes] | None:
+    """Radical Red keeps its trades in a table of its own: the same fields in 44 bytes a row, with pointers to the two names, read by the
+    routine it put in the place of FireRed's. Told back in FireRed's 60 bytes a row."""
+    if "GetInGameTradeSpeciesInfo" not in o.symbols:
+        return None
+    h, a = o.hack, o.symbols["GetInGameTradeSpeciesInfo"][0] - 0x08000000 & ~1
+    if h[a + 1] != 0x48 or h[a + 3] != 0x47:          # ldr rN, [pc]; bx rN
+        return None
+    to = struct.unpack_from("<I", h, a + 4)[0] - 0x08000001
+    if not 0 < to < len(h) - 0xC0:
+        return None
+    inside = lambda p: 0x08000000 < p < 0x08000000 + len(h) - 16
+    for i in range(to & ~3, to + 0xC0, 4):
+        at = struct.unpack_from("<I", h, i)[0] - 0x08000000
+        rows = []
+        while 0 < at < len(h) - 44 and len(rows) < 9:
+            r = h[at:at + 44]
+            nick, ot = (struct.unpack_from("<I", r, k)[0] for k in (0, 36))
+            if not inside(nick) or not inside(ot) or max(r[6:12]) > 31 or not 0 < struct.unpack_from("<H", r, 4)[0] < 2000:
+                break
+            name = lambda p, n: h[p - 0x08000000:h.find(b"\xff", p - 0x08000000)][:n - 1].ljust(n, b"\xff")
+            rows.append(name(nick, 11) + b"\0" + r[4:12] + r[12:16] + r[16:20] + r[20:25] + b"\0\0\0" + r[28:32] + r[32:34] + r[34:35] + name(ot, 11) + r[40:42] + r[42:44] + b"\0\0")
+            at += 44
+        if len(rows) == 9:
+            return rows
+    return None
+
+
 def trades(o, tree: Path, species, item, dry_run: bool = False) -> str | None:
     """The nine Pokemon people trade, by the hack's own table (a hack that trades more keeps its rows after them)."""
     from .own_menus import _esc, decode
@@ -100,9 +128,9 @@ def trades(o, tree: Path, species, item, dry_run: bool = False) -> str | None:
         return None
     h, at = o.hack, o.follow(o.symbols["sInGameTrades"][0])
     t = u = f.read_text()
-    changed = []
+    changed, own = [], short_trades(o)
     for i, name in enumerate(TRADES):
-        r = h[at + 60 * i:at + 60 * i + 60]
+        r = own[i] if own else h[at + 60 * i:at + 60 * i + 60]
         m = re.search(rf"    \[INGAME_TRADE_{name}\] = ?\n    \{{\n.*?^    \}},?\n", u, re.M | re.S)
         if not m or len(r) < 60:
             return None

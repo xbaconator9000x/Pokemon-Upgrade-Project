@@ -91,3 +91,10 @@ static void After(void) {}
     assert (tmp_path / "graphics/upc/museum_kabutops.bin").stat().st_size == 2048
     assert (tmp_path / "graphics/upc/museum_aerodactyl_pal.bin").stat().st_size == 32
     assert I.museum(_o("fr10"), tmp_path) is None      # once
+
+
+def test_radical_reds_short_trades():
+    from tests.test_own_opening import _o
+    r = I.short_trades(_o("radicalred"))
+    assert len(r) == 9 and all(len(x) == 60 for x in r)
+    assert [struct.unpack_from("<H", x, 0x38)[0] for x in r[:3]] == [162, 1164, 811]      # Furret, Snom, Carbink
