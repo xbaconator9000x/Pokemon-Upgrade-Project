@@ -34,7 +34,12 @@ def help_texts(o, t: str) -> tuple[str, str | None]:
     if "upc: start menu help" not in t or "sStartMenuDescPointers" not in o.symbols:
         return t, None
     table, n = o.follow(o.symbols["sStartMenuDescPointers"][0]), 0
+    action = o.follow(o.symbols["sStartMenuActionTable"][0]) if "sStartMenuActionTable" in o.symbols else None
+    names = dict(_ENTRIES)
+    names[0x0806F555] = HELP[-1]
     for i, k in enumerate(HELP):
+        if action is not None and action + 8 * i + 8 <= len(o.hack):    # Rocket keeps the entries in another order, and their texts with them
+            k = names.get(_word(o.hack, action + 8 * i + 4), k)
         w = _words(o, _word(o.hack, table + 4 * i) - 0x08000000)
         if w:
             t, c = re.subn(rf'(sUpcStartHelp_{k}\[\] = _\()"(?:[^"\\]|\\.)*"', lambda m: f'{m[1]}"{_esc(w)}"', t, count=1)
