@@ -223,6 +223,8 @@ def _export(a: argparse.Namespace) -> int:
         step("cfru_battle_flags", lambda: export_cfru.export_battle_flags(rom, tree, dry))
         from . import partners
         step("two_trainer_battles", lambda: {"skipped": "dry run"} if dry else partners.install(tree, rom))
+        from . import string_vars
+        step("text_variables", lambda: string_vars.install(tree, rom, dry))
         from . import trainer_builds
         step("trainer_levels", lambda: {"skipped": "dry run"} if dry else trainer_builds.install(tree, rom))
     if a.region_map:

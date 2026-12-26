@@ -69,3 +69,9 @@ def test_backwards_and_diagonal_steps():
     assert m[0xB7] == ["face_up", "lock_facing_direction", "walk_fast_down", "unlock_facing_direction"]
     assert m[0xC9][2] == "walk_slow_diag_northeast"
     assert export_scripts.more_moves(rom("radicalred"), every) == {}
+
+
+def test_text_variables():
+    from upc import string_vars
+    assert string_vars.read(rom("unbound").data) == [0, 32, 64, 96, 128, 160, 260]
+    assert string_vars.read(rom("odyssey").data) is None
