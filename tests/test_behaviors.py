@@ -77,3 +77,22 @@ def test_whiteout_map_numbers(tmp_path):
     from upc import export_heal as h
     s = h.map_switch(_rom("ashgray"), tmp_path)
     assert "case 0x10: return MAP_ROUTE4_POKEMON_CENTER_1F;" in s                   # raw, 0x10 is Sidney's room in the expansion
+
+
+def test_furniture_says_firereds_words(tmp_path):
+    from upc.export_behaviors import furniture
+    f = tmp_path / "src/field_control_avatar.c"
+    f.parent.mkdir()
+    f.write_text('#include "global.h"\n#include "metatile_behavior.h"\n\nstatic void A(void)\n{\n        return EventScript_BookShelf;\n        return EventScript_ShopShelf;\n}\n')
+    assert furniture(tmp_path) == 2
+    t = f.read_text()
+    assert "return IS_FRLG ? EventScript_Bookshelf : EventScript_BookShelf;" in t and "extern const u8 EventScript_PokeMartShelf[];" in t
+    assert furniture(tmp_path) == 0
+
+
+def test_behaviour_numbers_name_the_same_thing():
+    """FireRed's shop shelf, impressive machine and grassy slope: the numbers the expansion gives their names (its own maps use others)."""
+    import json
+    from pathlib import Path
+    m = json.loads((Path(__file__).parent.parent / "upc/data/metatile_behaviors.json").read_text())["map"]
+    assert (m["130"], m["160"], m["209"]) == (0xE5, 0xAF, 0xC9)

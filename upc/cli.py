@@ -369,6 +369,12 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     print(f"text: {len(sres['written'])} strings the hack rewrote {'would be' if a.dry_run else 'are'} carried over, "
           f"{len(sres['kept'])} kept (the expansion words them differently), {len(sres['missing'])} have no matching string in the expansion "
           f"({len(sres['ambiguous'])} of those match several unrelated places and are left alone)")
+    if look != "expansion":
+        said = resolve_strings.apply_scripts(Path(a.tree), resolve_strings.script_texts(hack, base, Path(a.map).read_text()), a.dry_run)
+        print(f"text: {len(said)} texts of the shared scripts (shelves, signs, aides, the Safari Zone) in the hack's own words")
+    from . import export_behaviors
+    if n_ := export_behaviors.furniture(Path(a.tree), a.dry_run):
+        print(f"tiles: {n_} kinds of furniture say FireRed's words, not Emerald's")
     from . import bag_skin, reflow, party_skin
     for q_ in party_skin.apply(hack, base, Path(a.map).read_text(), Path(a.tree), a.dry_run):
         print(f"engine: {q_}")

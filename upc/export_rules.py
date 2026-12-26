@@ -948,6 +948,7 @@ RUN_ALWAYS = bytes.fromhex("02200540002d29d00c480120c046")            # the flag
 RUN_AUTO = bytes.fromhex("0e4812f04dfe0006002803d102200540002d23d0")   # flag set: run without B; clear: hold B
 NATIONAL_DEX = 0x6E25C       # IsNationalPokedexEnabled
 TEXT_SPEED = 0xF78A8         # GetTextSpeedSetting
+RUN_TEXT_PRINTERS = 0x2DE8
 WAIT_KEYS = 0x6B898          # the A or B wait after ScrCmd_closemessage
 TRY_RUN = 0x16748
 CREATE_BOX_MON = 0x3DAC4
@@ -1015,6 +1016,9 @@ def read_field_rules(data: bytes) -> dict:
         out["national_dex"] = True
     if data[TEXT_SPEED + 0x28:TEXT_SPEED + 0x2A] == b"\x01\x20":              # the delay read replaced by 1
         out["text_speed"] = 1
+    for t in _hook_near(data, RUN_TEXT_PRINTERS, 8):
+        if TEXT_SPEED + 0x08000001 in _words(data, t, 0x120) and b"\x01\x28" in data[t:t + 0x40]:
+            out["fast_is_instant"] = True                                    # goes on printing until the box is full when the speed is Fast
     for t in _hook_near(data, WAIT_KEYS, 0x10):
         if data[t + 2:t + 8] == b"\xc1\x8d\x00\x29\x03\xd0" and {0x030030F0, 0x020370B8} <= _words(data, t, 0x30):
             out["wait_keys"] = True                                          # any new key ends the wait and lands in VAR_0x8000
@@ -1063,6 +1067,10 @@ def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     if "text_speed" in rules:
         edits.append(("text_speed", "src/text.c", "GetPlayerTextSpeedDelay(void)\n{\n",
                       "GetPlayerTextSpeedDelay(void)\n{\n    if (TRUE) // UPC: the hack prints at one speed\n        return 1;\n"))
+    if "fast_is_instant" in rules:
+        edits.append(("fast_is_instant", "src/text.c", "    return gSaveBlock2Ptr->optionsTextSpeed;\n",
+                      "    if (gSaveBlock2Ptr->optionsTextSpeed == OPTIONS_TEXT_SPEED_FAST) // UPC: Fast fills the box at once in this hack\n"
+                      "        return OPTIONS_TEXT_SPEED_INSTANT;\n    return gSaveBlock2Ptr->optionsTextSpeed;\n"))
     if "wait_keys" in rules:
         edits.append(("wait_keys", "src/scrcmd.c", "static bool8 WaitForAorBPress(void)\n{\n",
                       "static bool8 WaitForAorBPress(void)\n{\n    if (gMain.newKeys) // UPC: any key, and the script can read which\n    {\n"

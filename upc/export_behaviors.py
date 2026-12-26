@@ -308,6 +308,24 @@ def install(tree: Path, found: dict) -> tuple[dict[int, int], dict]:
     return table, rep
 
 
+def furniture(tree: Path, dry_run: bool = False) -> int:
+    """Shelves and bins say FireRed's words: the expansion has those scripts, but its field code runs Emerald's."""
+    f = Path(tree) / "src/field_control_avatar.c"
+    if not f.exists():
+        return 0
+    t, n = f.read_text(), 0
+    for theirs, ours in (("EventScript_BookShelf", "EventScript_Bookshelf"), ("EventScript_ShopShelf", "EventScript_PokeMartShelf"),
+                         ("EventScript_EmptyTrashCan", "EventScript_TrashBin")):
+        t, k = re.subn(rf"return {theirs};", f"return IS_FRLG ? {ours} : {theirs};", t)
+        n += k
+    if n and "extern const u8 EventScript_Bookshelf[];" not in t:
+        i = t.index("\n\n", t.rindex("#include")) + 1
+        t = t[:i] + "\nextern const u8 EventScript_Bookshelf[];\nextern const u8 EventScript_PokeMartShelf[];\n" + t[i:]
+    if n and not dry_run:
+        f.write_text(t)
+    return n
+
+
 def _stairs(ev: Path, have: set[str]) -> bool:
     cases = ""
     for b, (west, east) in STAIRS.items():

@@ -160,6 +160,73 @@ def changed_strings(hack: bytes, base: bytes, map_text: str) -> list[dict]:
     return out
 
 
+_SCRIPT_SYM = re.compile(r"^\s+0x0*([0-9a-f]{8})\s+((?:\w+_)?Text_\w+)\s*$", re.M)
+
+
+def _script_references(base: bytes, offs: set[int]) -> dict[int, list[int]]:
+    """Every place in the vanilla ROM, aligned or not (scripts are not), that points at one of these texts."""
+    out: dict[int, list[int]] = {}
+    for shift in range(4):
+        words = memoryview(base[shift:shift + ((len(base) - shift) & ~3)]).cast("I")
+        for i, v in enumerate(words):
+            if v - 0x08000000 in offs:
+                out.setdefault(v - 0x08000000, []).append(i * 4 + shift)
+    return out
+
+
+def script_texts(hack: bytes, base: bytes, map_text: str) -> list[dict]:
+    """What the hack says for each text the original's own shared scripts say (the bookshelf, the signs, the aides, the Safari Zone):
+    [{name, old, new}], the unchanged ones left out."""
+    syms = [(int(m[1], 16) - 0x08000000, m[2]) for m in _SCRIPT_SYM.finditer(map_text) if 0x08000000 <= int(m[1], 16) < 0x0A000000]
+    refs, out = _script_references(base, {o for o, _ in syms}), []
+    for off, name in syms:
+        b = _bytes_at(base, off)
+        if not b or len(b) < 3:
+            continue
+        there = [int.from_bytes(hack[i:i + 4], "little") - 0x08000000 for i in refs.get(off, [])]
+        if off in there or not there:
+            h = _bytes_at(hack, off)
+        else:
+            news = Counter(h for v in there if 0 < v < len(hack) and _is_text(hack, v + 0x08000000) and (h := _bytes_at(hack, v)))
+            h = news.most_common(1)[0][0] if news else None
+        if not h or len(h) < 3 or h == b:
+            continue
+        (was, bad), (new, worse) = text.to_source(b), text.to_source(h)
+        if bad or worse or _KANA.search(was) or _KANA.search(new) or set(_VARS.findall(new)) - set(_VARS.findall(was)):
+            continue
+        out.append({"name": name, "old": was, "new": new})
+    return out
+
+
+def apply_scripts(tree: Path, changed: list[dict], dry_run: bool = False) -> list[str]:
+    """Put them where the tree's own scripts still say FireRed's: by label, or by the words when only one text has them."""
+    tree, by_name, by_words = Path(tree), {c["name"]: c for c in changed}, {}
+    for c in changed:
+        by_words.setdefault(_loose(c["old"]), []).append(c)
+    done = []
+    label = re.compile(r'^(\w+)(::?[^\n]*\n)((?:[ \t]*\.string[ \t]+"(?:[^"\\]|\\.)*"[^\n]*\n)+)', re.M)
+
+    def put(m):
+        said = "".join(re.findall(r'\.string[ \t]+"((?:[^"\\]|\\.)*)"', m[3]))
+        if not said.endswith("$"):
+            return m[0]
+        now, c = _loose(said[:-1]), by_name.get(m[1])
+        if c is None or _loose(c["old"]) != now:
+            same = by_words.get(now, []) if len(now) >= 12 else []
+            c = same[0] if same and len({x["new"] for x in same}) == 1 else None
+        if c is None or _VARS.findall(c["old"]) != _VARS.findall(said):
+            return m[0]
+        done.append(m[1])
+        return m[1] + m[2] + "\n".join(_inc_lines(_esc(c["new"]))) + "\n"
+    for f in [*sorted((tree / "data/text").glob("*.inc")), *sorted((tree / "data/scripts").glob("*.inc")), tree / "data/event_scripts.s"]:
+        if f.exists() and not _OTHER_TEXT.search(f.name):
+            t = f.read_text()
+            u = label.sub(put, t)
+            if u != t and not dry_run:
+                f.write_text(u)
+    return done
+
+
 def _esc(s: str) -> str:
     """Source text from to_source already has its escapes (\\n, \\p); only a bare double quote needs one."""
     return re.sub(r'(?<!\\)"', r'\\"', s)
