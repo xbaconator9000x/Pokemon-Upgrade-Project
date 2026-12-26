@@ -51,7 +51,7 @@ KEYPASS=... app/android/build.sh ANDROID_SDK site my.jks upgrade.apk
 
 ## What was tested
 
-The page was run from start to finish in Chrome on Linux with Ghost Grey and Radical Red; both games came out byte for byte like the ones built without the app. The Android part (the
+The page was run from start to finish in Chrome on Linux with Ghost Grey and Radical Red; both games came out byte for byte like the ones built without the app. So did the Emerald test hack. The Android part (the
 server, the work in the background, its notification, saving to Downloads) ran in an Android 15 emulator. The page inside the app has not been run on a phone yet: the browser part
 of that emulator doesn't start without hardware help, not even with an empty page.
 
