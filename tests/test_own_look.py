@@ -130,7 +130,7 @@ def test_message_box_bag_and_colours(tmp_path):
     tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/"))), None)
     if not tree:
         pytest.skip("no expansion here")
-    for f in ("src/battle_bg.c", "src/battle_message.c", "src/item_menu.c", "src/pokemon.c", "include/battle_message.h", "graphics/text_window/text_pal2.pal"):
+    for f in ("src/battle_bg.c", "src/battle_anim.c", "src/battle_message.c", "src/item_menu.c", "src/pokemon.c", "include/battle_message.h", "graphics/text_window/text_pal2.pal"):
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / f).write_bytes((tree / f).read_bytes())
     rom = bytearray(BASE.read_bytes())

@@ -525,7 +525,14 @@ def message_box(o: Original, tree: Path, dry_run: bool = False) -> str:
     if not (n and k and j and i):
         raise ValueError(f"{what}: the expansion's source is not what this expects")
     h = re.sub(r"(#define BATTLE_MSG_MAX_WIDTH\s+)208", r"\g<1>220", h)
+    # The wider box ends with tile 0xFF, the one a Pokemon drawn as background is surrounded by: the whole screen turned to the box's colour
+    # in many move animations. Tile 0 is the empty one.
+    anim = tree / "src/battle_anim.c"
+    a = anim.read_text() if anim.exists() else ""
+    a = _once(a, "RequestDma3Fill(0xFF, (void *)(BG_SCREEN_ADDR(28)), 0x1000, 0);", "RequestDma3Fill(0, (void *)(BG_SCREEN_ADDR(28)), 0x1000, 1); // UPC", what)
+    a = _once(a, "CpuFill16(0xFF, animBg.bgTilemap, 0x800);", "CpuFill16(IsContest() ? 0xFF : 0, animBg.bgTilemap, 0x800); // UPC", what)
     if not dry_run:
+        anim.write_text(a)
         bg.write_text(b)
         msg.write_text(m)
         head.write_text(h)
