@@ -538,13 +538,13 @@ SETVAR_FAMILIES = {
     "trade": ["INGAME_TRADE_MR_MIME", "INGAME_TRADE_JYNX", "INGAME_TRADE_NIDORAN", "INGAME_TRADE_FARFETCHD",
               "INGAME_TRADE_NIDORINOA", "INGAME_TRADE_LICKITUNG", "INGAME_TRADE_ELECTRODE", "INGAME_TRADE_TANGELA",
               "INGAME_TRADE_SEEL"],
-    "fanclub": [f"FANCLUB_MEMBER{n}" for n in range(1, 9)],
 }
 # Specials the expansion has under the same or another name, but that find what they work on in other variables, or count it
 # another way, than FireRed's: each goes through a helper of the same meaning as FireRed's (export_scripts.HELPERS).
 FIRERED_ARGUMENTS = {"ChooseMonForMoveTutor": "UpcMoveTutor", "GetInGameTradeSpeciesInfo": "UpcTradeInfo",
                      "GetTradeSpecies": "UpcTradeSpecies", "CreateInGameTradePokemon": "UpcTradeCreate",
-                     "AnimatePcTurnOn": "UpcPcScreenOn", "AnimatePcTurnOff": "UpcPcScreenOff"}
+                     "AnimatePcTurnOn": "UpcPcScreenOn", "AnimatePcTurnOff": "UpcPcScreenOff",
+                     "ChangeBoxPokemonNickname": "UpcNameBoxMon"}
 
 # FireRed counts its tutor moves from 0 (MOVETUTOR_*); the expansion's FRLG scripts pass the move itself (see UpcMoveTutor).
 TUTORS = ["MOVE_" + n for n in ("MEGA_PUNCH", "SWORDS_DANCE", "MEGA_KICK", "BODY_SLAM", "DOUBLE_EDGE", "COUNTER",
@@ -592,10 +592,6 @@ def _setvar_family(cmds: list[dict], i: int, rom: Rom | None = None) -> str | No
     if var == 0x8008 and nxt["name"] == "call" and c["args"]["value"] < len(SETVAR_FAMILIES["trade"]) and rom is not None \
             and _calls_special(rom, nxt["args"]["destination"], "GetInGameTradeSpeciesInfo"):
         return "trade"  # call EventScript_GetInGameTradeSpeciesInfo
-    if var == 0x8004 and nxt["name"] in ("special", "specialvar") and c["args"]["value"] < 8:
-        nm = specials.fr_name(nxt["args"].get("special_id", -1))
-        if nm and "FanClub" in nm:
-            return "fanclub"
     return None
 
 

@@ -271,7 +271,7 @@ def easy_chat(o, tree: Path, dry_run: bool = False) -> str | None:
     for k, w in new.items():
         if k in old and old[k] != w:
             change.setdefault(old[k], set()).add(w)
-    change = {k: v.pop() for k, v in change.items() if len(v) == 1}
+    change = {k.replace("’", "'"): v.pop() for k, v in change.items() if len(v) == 1}
     if not lower and not change:
         return None
     for f in d.glob("easy_chat_group_*.h"):
@@ -279,7 +279,7 @@ def easy_chat(o, tree: Path, dry_run: bool = False) -> str | None:
 
         def one(m):
             nonlocal n
-            w = change.get(m[1])
+            w = change.get(m[1].replace("’", "'"))
             n += w is not None
             return m[0] if w is None else f'.text = COMPOUND_STRING("{_esc(w)}")'
         u = re.sub(r'\.text = COMPOUND_STRING\("([^"]*)"\)', one, t)

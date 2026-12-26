@@ -995,6 +995,15 @@ void UpcTradeCreate(void)
     CreateInGameTradePokemon();
 }
 """,
+    "UpcNameBoxMon": """
+// FireRed's special of its own for a Pokémon that went to a box: the expansion has one for both, told by VAR_0x8004.
+void ChangePokemonNickname(void);
+void UpcNameBoxMon(void)
+{
+    gSpecialVar_0x8004 = PC_MON_CHOSEN;
+    ChangePokemonNickname();
+}
+""",
     "UpcPcScreenOn": """
 // FireRed's PCs: 0 is a Pokémon Center's, 1 and 2 the one in the player's room.
 void DoPCTurnOnEffect(void);
@@ -2070,6 +2079,8 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
             head += '#include "constants/opponents.h"\n'
     if "UpcHasCoins" in used and '"coins.h"' not in head:
         head += '#include "coins.h"\n'
+    if "UpcNameBoxMon" in used and '"constants/party_menu.h"' not in head:
+        head += '#include "constants/party_menu.h"\n'
     if any(n in used for n in ("UpcPcScreenOn", "UpcPcScreenOff")) and '"constants/field_specials.h"' not in head:
         head += '#include "constants/field_specials.h"\n'
     if "UpcMoveTutor" in used:
