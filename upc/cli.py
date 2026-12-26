@@ -481,6 +481,11 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"engine: {q_}")
     for q_ in resolve.resolve_whiteout_vars(Path(a.tree), hack, base, Path(a.map).read_text(), a.dry_run):
         print(f"engine: {q_}")
+    from . import cfru_exp
+    for q_ in cfru_exp.apply(Path(a.tree), hack, a.dry_run):
+        print(f"engine: {q_}")
+    for q_ in resolve.resolve_whiteout_words(Path(a.tree), hack, a.dry_run):
+        print(f"engine: {q_}")
     for q_ in resolve.resolve_chosen_modern(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_faceplayer(Path(a.tree), a.dry_run):
@@ -742,6 +747,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--decomp")
     p.add_argument("--reports")
     p.set_defaults(fn=cmd_port_tree)
+    p = sub.add_parser("build", help="build a finished tree without make's link time optimisation (the way the app does it)")
+    p.add_argument("tree")
+    p.add_argument("--jobs", type=int)
+    p.set_defaults(fn=lambda a: __import__("upc.build_plan", fromlist=["build"]).build(a.tree, a.jobs))
     p = sub.add_parser("check-env", help="report which build tools are missing and how to install them")
     p.set_defaults(fn=cmd_check_env)
     p = sub.add_parser("inspect", help="identify a ROM")

@@ -39,11 +39,11 @@ def bard(tree: Path) -> bool:
     t = p.read_text() if p.exists() else ""
     if not t or "UPC_BARD" in t:
         return False
-    for name, table in (("pokemon", "sBardSoundTemplates_Pokemon"), ("moves", "sBardSoundTemplates_Moves")):
+    for name, table, words in (("pokemon", "sBardSoundTemplates_Pokemon", "const enum Species gNumBardWords_Species = NUM_SPECIES;"), ("moves", "sBardSoundTemplates_Moves", "const enum Move gNumBardWords_Moves = MOVES_COUNT;")):
         inc, use = f'#include "data/bard_music/{name}.h"\n', f"        ptr = {table};\n"
         if inc not in t or use not in t:
             return False
-        t = t.replace(inc, f"#if UPC_BARD\n{inc}#endif\n", 1).replace(use, f"#if UPC_BARD\n{use}#else\n        return sEmptyPhonemeTemplate;\n#endif\n", 1)
+        t = t.replace(inc, f"#if UPC_BARD\n{inc}#else\n{words}\n#endif\n", 1).replace(use, f"#if UPC_BARD\n{use}#else\n        return sEmptyPhonemeTemplate;\n#endif\n", 1)
     first = t.index('#include "data/bard_music/') if t.index('#include "data/bard_music/') < t.index("#if UPC_BARD") else t.index("#if UPC_BARD")
     t = t[:first] + "#define UPC_BARD FALSE // the bard of Mauville sings every species and move: 120 KB\n" + t[first:]
     p.write_text(t)

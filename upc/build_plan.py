@@ -1,0 +1,309 @@
+"""What `make firered RELEASE=1` does, as a list of small jobs, for places where there is no make (the app).
+
+`steps(tree)` is a generator of rounds. The jobs of a round do not depend on each other, so a round can be spread over as many workers as there are; the next one is
+only worked out when it is done, because the later rounds read files the earlier ones make. A job is a dict:
+
+  kind     tool (argv: the program and its arguments), cat (inputs in a row), python (argv: a script of the tree), cc (C to object), asm (assembler to object),
+           link (the objects to the ROM), put (text)
+  inputs   the files it reads, as far as they are known          outputs  the files it writes
+
+The rules are the engine's: the ones for pictures, sounds and songs are read from its .mk files, the others are the Makefile's, without link time optimisation (that
+needs the whole game in memory at once). `python3 -m upc build TREE` runs the same jobs on a computer; the ROM is the one make gives with USE_LTO_ON_RELEASE=0."""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ASSETS, OBJ = "build/assets", "build/firered-release"
+CPP = ["-iquote", "include", "-Wno-trigraphs", "-DMODERN=1", "-DTESTING=0", "-DFIRERED", "-std=gnu17", "-DRELEASE"]
+AS = ["-mcpu=arm7tdmi", "-march=armv4t", "-meabi=5", "--defsym", "MODERN=1", "--defsym", "FIRERED=1"]
+SPLIT = ["-ffunction-sections", "-fdata-sections", "-fno-asynchronous-unwind-tables"]
+CFLAGS = ["-mthumb", "-mthumb-interwork", "-O2", "-mabi=apcs-gnu", "-mtune=arm7tdmi", "-march=armv4t", "-std=gnu17", "-Wno-strict-aliasing", "-w"]
+OWN_FLAGS = {"src/librfu_intr.c": ["-mthumb-interwork", "-O2", "-mabi=apcs-gnu", "-mtune=arm7tdmi", "-march=armv4t", "-fno-toplevel-reorder", "-w"],
+             "src/agb_flash.c": CFLAGS + ["-fno-toplevel-reorder"] + SPLIT}
+HEADER = ["-tPOKEMON FIRE", "-cBPRE", "-m01", "-r0", "--silent"]
+
+
+# ---- the .mk files ----------------------------------------------------------------------------------------------------------------------
+class Rules:
+    """The rules that name their target, from the engine's rule files."""
+
+    def __init__(self, tree: Path):
+        self.var = {"GFX": "gbagfx", "DATA_ASM_SUBDIR": "data", "DATA_SRC_SUBDIR": "src/data", "MID_SUBDIR": "sound/songs/midi"}
+        self.rule: dict[str, tuple[list[str], str, list[str]]] = {}
+        for f in ("graphics_file_rules.mk", "spritesheet_rules.mk"):
+            if (tree / f).exists():
+                self._read((tree / f).read_text())
+
+    def expand(self, s: str) -> str:
+        def one(m):
+            name, _, sub = m[1].partition(":")
+            value = self.var.get(name, "")
+            if sub:
+                a, b = sub.split("=", 1)
+                pre, suf = a.split("%", 1)
+                b = self.expand(b)
+                value = " ".join(b.replace("%", w[len(pre):len(w) - len(suf) or None]) for w in value.split() if w.startswith(pre) and w.endswith(suf))
+            return value
+        while (t := re.sub(r"\$\(((?:[^()$]|\$\([^()]*\))+)\)", one, s)) != s:
+            s = t
+        return s
+
+    def _read(self, text: str) -> None:
+        lines = text.replace("\\\n", " ").splitlines()
+        for i, line in enumerate(lines):
+            if m := re.match(r"(\w+)\s*:?=\s*(.*)$", line):
+                self.var[m[1]] = self.expand(m[2]).strip()
+            elif line[:1] not in ("\t", "#", " ", "") and ":" in line and i + 1 < len(lines) and lines[i + 1].startswith("\t"):
+                head = re.sub(r"\$\((\w+):", r"$(\1\0", line)                                       # the : of $(name:%=...) is not the rule's
+                parts = [self.expand(p.replace("\0", ":")).split() for p in head.split(":")]
+                recipe = lines[i + 1].strip().lstrip("@")
+                for target in parts[0]:
+                    deps = parts[-1]
+                    if len(parts) == 3:                                                             # target: %.a: %.b
+                        pre, suf = parts[1][0].split("%", 1)
+                        deps = [d.replace("%", target[len(pre):len(target) - len(suf) or None]) for d in deps]
+                    if recipe.startswith("cat "):
+                        self.rule[target] = (deps, "cat", [])
+                    elif recipe.startswith("$(GFX)"):
+                        self.rule[target] = (deps, "gbagfx", self.expand(recipe.split("$@", 1)[1]).split())
+
+    def read_scan(self, text: str) -> None:
+        """The pictures a source names together with their options, as scaninc writes them down for make."""
+        for m in re.finditer(r"^(\S+): (\S+)\n\t@mkdir[^\n]*\n\t\$\((GFX|SMOL|SMOLTM)\) (?:-w )?\$< \$@ ?(.*)$", text, re.M):
+            self.rule[m[1]] = ([m[2]], {"GFX": "gbagfx", "SMOL": "compresSmol", "SMOLTM": "compresSmolTilemap"}[m[3]], m[4].split())
+
+
+def _tool(out: str, dep: str, *argv: str) -> dict:
+    return {"kind": "tool", "argv": list(argv), "inputs": [dep], "outputs": [out]}
+
+
+def _make(out: str, rules: Rules, tree: Path, songs: dict) -> tuple[list[str], dict] | None:
+    """(what it is made from, the job) of a file nobody wrote by hand; None = there is no rule."""
+    if out in rules.rule:
+        deps, what, more = rules.rule[out]
+        return (deps, {"kind": "cat", "inputs": deps, "outputs": [out]}) if what == "cat" else (deps, _tool(out, deps[0], what, *(["-w"] if what == "compresSmol" else []), deps[0], out, *more))
+    stem, _, ext = out.rpartition(".")
+    if ext in ("lz", "rl"):
+        return [stem], _tool(out, stem, "gbagfx", stem, out)
+    if ext == "smol":
+        return [stem], _tool(out, stem, "compresSmol", "-w", stem, out)
+    if ext == "fastSmol":
+        return [stem], _tool(out, stem, "compresSmol", "-w", stem, out, "false", "false", "false")
+    if ext == "smolTM":
+        return [stem], _tool(out, stem, "compresSmolTilemap", stem, out)
+    if ext in ("1bpp", "4bpp", "8bpp"):
+        return [stem + ".png"], _tool(out, stem + ".png", "gbagfx", stem + ".png", out)
+    if ext == "gbapal":
+        src = stem + (".pal" if (tree / (stem + ".pal")).exists() else ".png")
+        return [src], _tool(out, src, "gbagfx", src, out)
+    if out.startswith("sound/") and ext == "bin":
+        cry = ["-c", "-l", "1", "--no-pad"] if out.startswith("sound/direct_sound_samples/cries/") else []
+        return [stem + ".wav"], _tool(out, stem + ".wav", "wav2agb", "-b", *cry, stem + ".wav", out)
+    if out.startswith("sound/songs/midi/") and ext == "s":
+        name = stem.rsplit("/", 1)[1]
+        return ([stem + ".mid"], _tool(out, stem + ".mid", "mid2agb", stem + ".mid", out, *songs[name])) if name in songs else None
+    return None
+
+
+# ---- the rounds --------------------------------------------------------------------------------------------------------------------------
+def _songs(tree: Path) -> dict:
+    out = {}
+    for line in (tree / "sound/songs/midi/midi.cfg").read_text().splitlines():
+        w = line.split()
+        if w and w[0].endswith(".mid:"):
+            out[w[0][:-5]] = w[1:]
+    return out
+
+
+def _newer(tree: Path, job: dict) -> bool:
+    """Everything it writes is there and younger than what it reads."""
+    try:
+        made = min(os.stat(tree / o).st_mtime_ns for o in job["outputs"])
+        return all(os.stat(tree / i).st_mtime_ns <= made for i in job["inputs"])
+    except (OSError, ValueError):
+        return False
+
+
+def _generated(tree: Path):
+    maps = sorted(p.parent.name for p in (tree / "data/maps").glob("*/map.json"))
+    jsons = [f"data/maps/{m}/map.json" for m in maps]
+    layouts, const = "data/layouts/layouts.json", "include/constants"
+    heal, enc, sections = "src/data/heal_locations", "src/data/wild_encounters", "src/data/region_map/region_map_sections"
+    def proc(a, b, c):
+        return {"kind": "tool", "argv": ["jsonproc", a, b, c], "inputs": [a, b], "outputs": [c]}
+    yield "maps and tables", [
+        {"kind": "tool", "argv": ["mapjson", "groups", "firered", "data/maps/map_groups.json", *jsons, "data/maps", const], "inputs": ["data/maps/map_groups.json", *jsons],
+         "outputs": ["data/maps/connections.inc", "data/maps/groups.inc", "data/maps/events.inc", "data/maps/headers.inc", const + "/map_groups.h", "src/data/map_group_count.h"]},
+        {"kind": "tool", "argv": ["mapjson", "layouts", "firered", layouts, "data/layouts", const], "inputs": [layouts],
+         "outputs": ["data/layouts/layouts.inc", "data/layouts/layouts_table.inc", const + "/layouts.h"]},
+        {"kind": "tool", "argv": ["mapjson", "event_constants", "emerald", *jsons, const + "/map_event_ids.h"], "inputs": jsons, "outputs": [const + "/map_event_ids.h"]},
+        proc(enc + ".json", enc + ".constants.json.txt", const + "/wild_encounter.h"),
+        proc(sections + ".json", "src/data/region_map/region_map_sections.json.txt", "src/data/region_map/region_map_entries.h"),
+        proc(sections + ".json", "src/data/region_map/region_map_sections.constants.json.txt", const + "/region_map_sections.h"),
+        proc(heal + ".json", heal + ".json.txt", heal + ".h"),
+        proc(heal + ".json", heal + ".constants.json.txt", const + "/heal_locations.h"),
+        *[{"kind": "tool", "argv": ["mapjson", "map", "emerald", f"data/maps/{m}/map.json", layouts, f"data/maps/{m}"], "inputs": [f"data/maps/{m}/map.json", layouts],
+           "outputs": [f"data/maps/{m}/{x}.inc" for x in ("header", "events", "connections")]} for m in maps]]
+    helpers, build = "tools/learnset_helpers", "tools/learnset_helpers/build"
+    (tree / build).mkdir(parents=True, exist_ok=True)
+    py = lambda *argv, inputs=(), outputs=(): {"kind": "python", "argv": list(argv), "inputs": list(inputs), "outputs": list(outputs)}
+    texts = [p.relative_to(tree).as_posix() for p in (tree / "data").rglob("*.inc")]
+    families = [p.relative_to(tree).as_posix() for p in (tree / "src/data/pokemon/species_info").glob("*_families.h")]
+    yield "tables", [
+        py("tools/wild_encounters/wild_encounters_to_header.py", inputs=[enc + ".json", "include/config/overworld.h", "include/config/dexnav.h"], outputs=[enc + ".h"]),
+        py("tools/misc/make_scr_cmd_constants.py", inputs=["data/script_cmd_table.inc"], outputs=[const + "/script_commands.h"]),
+        py(helpers + "/make_tutors.py", build + "/all_tutors.json", inputs=texts, outputs=[build + "/all_tutors.json"]),
+        py(helpers + "/make_teaching_types.py", build + "/all_teaching_types.json", inputs=families, outputs=[build + "/all_teaching_types.json"])]
+    learn, special = "src/data/pokemon/all_learnables.json", "src/data/pokemon/special_movesets.json"
+    if not (tree / learn).exists():
+        yield "tables", [py(helpers + "/make_learnables.py", helpers + "/porymoves_files", learn, outputs=[learn])]
+    yield "tables", [
+        py(helpers + "/make_teachables.py", build, inputs=[learn, special, const + "/tms_hms.h", "include/config/pokemon.h", "include/config/pokedex_plus_hgss.h"],
+           outputs=["src/data/pokemon/teachable_learnsets.h"]),
+        py(helpers + "/make_teachables.py", "--tutors", build, inputs=[special], outputs=["src/data/tutor_moves.h"])]
+    parties = [p for p in ("src/data/trainers", "src/data/trainers_frlg", "src/data/battle_partners", "src/data/debug_trainers") if (tree / (p + ".party")).exists()]
+    yield "trainers", [{"kind": "party", "source": p + ".party", "inputs": [p + ".party"], "outputs": [p + ".h"], "cpp": CPP} for p in parties]
+
+
+def sources(tree: Path) -> list[str]:
+    out = []
+    for pattern in ("src/*.c", "src/*/*.c", "src/*/*/*.c", "src/*.s", "src/*/*.s", "asm/*.s", "data/*.s"):
+        out += [p.relative_to(tree).as_posix() for p in tree.glob(pattern) if not p.name.endswith(".inc.c")]
+    return sorted(out)
+
+
+def _object(s: str) -> str:
+    return f"{OBJ}/{s[:-2]}.o"
+
+
+def _scanned(tree: Path, s: str) -> list[str]:
+    text = (tree / f"{OBJ}/{s[:-2]}.d").read_text()
+    m = re.search(r"^\S+\.o:(.*)$", text, re.M)
+    return [d for d in (m[1].split() if m else [])]
+
+
+def steps(tree: Path | str, force: bool = False):
+    """Rounds as (what is being made, jobs). The jobs' files are relative to the tree."""
+    tree = Path(tree)
+    def todo(jobs):
+        return jobs if force else [j for j in jobs if not _newer(tree, j)]
+    for title, jobs in _generated(tree):
+        yield title, todo(jobs)
+    srcs = sources(tree)
+    yield "looking through the source", [
+        {"kind": "tool", "argv": ["scaninc", "-M", f"{OBJ}/{s[:-2]}.d", "-g", ASSETS, "-I", "include", "-I", "tools/agbcc/include" if s.endswith(".c") else "", s],
+         "inputs": [s], "outputs": [f"{OBJ}/{s[:-2]}.d"], "reads": "tree"} for s in srcs]
+    rules, songs = Rules(tree), _songs(tree)
+    needs = {}
+    for s in srcs:
+        rules.read_scan((tree / f"{OBJ}/{s[:-2]}.d").read_text())
+        needs[s] = _scanned(tree, s)
+    mids = [f"sound/songs/midi/{n}.s" for n in sorted(songs) if (tree / f"sound/songs/midi/{n}.mid").exists()]
+    # every made file goes one round after what it is made from
+    level: dict[str, int] = {}
+    jobs: dict[str, dict] = {}
+    def can(f: str) -> bool:
+        if (tree / f).exists():
+            return True
+        made = _make(f, rules, tree, songs)
+        return made is not None and all(can(d) for d in made[0])
+    def place(f: str) -> int:
+        if f in level:
+            return level[f]
+        level[f] = 0
+        made = _make(f, rules, tree, songs)
+        if made is None or not all(can(d) for d in made[0]):                                        # written by hand (or by the port), whatever its name
+            return 0
+        level[f] = 1 + max(place(d) for d in made[0])
+        jobs[f] = made[1]
+        return level[f]
+    for f in {d for ds in needs.values() for d in ds} | set(mids):
+        place(f)
+    for n in range(1, max(level.values(), default=0) + 1):
+        yield "pictures and sounds", todo([jobs[f] for f, l in sorted(level.items()) if l == n and f in jobs])
+    work = []
+    for s in srcs:
+        deps = list(dict.fromkeys(d for d in needs[s] if (tree / d).exists()))
+        if s.endswith(".c"):
+            work.append({"kind": "cc", "source": s, "inputs": [s, "charmap.txt", *deps], "outputs": [_object(s)], "cpp": CPP, "flags": OWN_FLAGS.get(s, CFLAGS + SPLIT), "as": AS})
+        elif s.startswith("asm/"):
+            work.append({"kind": "asm", "source": s, "inputs": [s, *deps], "outputs": [_object(s)], "as": AS, "plain": True})
+        else:
+            work.append({"kind": "asm", "source": s, "inputs": [s, "charmap.txt", *deps], "outputs": [_object(s)], "cpp": CPP + ["-I", "include"], "as": AS,
+                         "first": ["-s"] if s.startswith("data/") else []})
+    for s in mids:
+        work.append({"kind": "asm", "source": s, "inputs": [s, "sound/MPlayDef.s"], "outputs": [f"{OBJ}/{s[:-2]}.o"], "as": AS + ["-I", "sound"], "plain": True})
+    size = lambda j: sum((tree / i).stat().st_size for i in j["inputs"] if (tree / i).exists())
+    yield "compiling", sorted(todo(work), key=size, reverse=True)
+    objects = [_object(s) for s in srcs if s.endswith(".c")] + [_object(s) for s in srcs if s.startswith("src/") and s.endswith(".s")] + \
+              [_object(s) for s in srcs if s.startswith("asm/")] + [_object(s) for s in srcs if s.startswith("data/")] + [f"{OBJ}/{s[:-2]}.o" for s in mids]
+    yield "putting the ROM together", [{"kind": "link", "objects": [o[len(OBJ) + 1:] for o in objects], "inputs": ["ld_script_modern.ld", *objects],
+                                        "outputs": ["pokefirered-release.elf", "pokefirered-release.gba", "pokefirered-release.map"], "fix": HEADER}]
+
+
+# ---- on a computer -----------------------------------------------------------------------------------------------------------------------
+def run_job(tree: Path, job: dict) -> None:
+    """One job with the programs of this computer (the tree's own tools must be built: make -f make_tools.mk)."""
+    t = lambda name: str(tree / "tools" / ("compresSmol" if name.startswith("compresSmol") else name) / name)
+    def sh(argv, data=None):
+        r = subprocess.run(argv, cwd=tree, input=data, capture_output=True)
+        if r.returncode:
+            raise RuntimeError(f"{' '.join(map(str, argv))[:300]}: {r.stderr.decode(errors='replace')[-1500:]}")
+        return r.stdout
+    for o in job["outputs"]:
+        (tree / o).parent.mkdir(parents=True, exist_ok=True)
+    k, out = job["kind"], job["outputs"][0]
+    if k == "tool":
+        sh([t(job["argv"][0]), *job["argv"][1:]])
+    elif k == "cat":
+        (tree / out).write_bytes(b"".join((tree / i).read_bytes() for i in job["inputs"]))
+    elif k == "python":
+        sh([sys.executable, *job["argv"]])
+    elif k == "party":
+        text = sh(["arm-none-eabi-cpp", *job["cpp"], "-traditional-cpp", "-"], (tree / job["source"]).read_bytes())
+        sh([t("trainerproc"), "-o", out, "-i", job["source"], "-"], text)
+    elif k == "cc":
+        text = sh([t("preproc"), "-i", "-g", ASSETS, job["source"], "charmap.txt"], sh(["arm-none-eabi-cpp", *job["cpp"], job["source"]]))
+        cc1 = subprocess.run(["arm-none-eabi-gcc", "-print-prog-name=cc1"], capture_output=True, text=True).stdout.strip()
+        text = sh([cc1, "-quiet", *job["flags"], "-o", "-", "-"], text)
+        sh(["arm-none-eabi-as", *job["as"], "-o", out, "-"], text + b".text\n\t.align\t2, 0\n")
+    elif k == "asm" and job.get("plain"):
+        sh(["arm-none-eabi-as", *job["as"], "-o", out, job["source"]])
+    elif k == "asm":
+        text = sh([t("preproc"), *job["first"], job["source"], "charmap.txt"])
+        text = sh([t("preproc"), "-ie", job["source"], "charmap.txt"], sh(["arm-none-eabi-cpp", *job["cpp"], "-"], text))
+        sh(["arm-none-eabi-as", *job["as"], "-o", out], text)
+    elif k == "link":
+        elf, gba, mp = job["outputs"]
+        lib = []
+        for name in ("libgcc.a", "libnosys.a", "libc.a"):
+            p = subprocess.run(["arm-none-eabi-gcc", "-mthumb", f"-print-file-name={name}"], capture_output=True, text=True).stdout.strip()
+            lib += ["-L", str(Path(p).parent)]
+        sh(["make", "-C", "libagbsyscall", "MODERN=1"])
+        print(subprocess.run(["arm-none-eabi-ld", "-Map", f"../../{mp}", "--print-memory-usage", "--gc-sections", "-T", "../../ld_script_modern.ld", "-o", f"../../{elf}", *job["objects"], *lib,
+                              "-lc", "-lnosys", "-lgcc", "-L../../libagbsyscall", "-lagbsyscall"], cwd=tree / OBJ, check=True, capture_output=True, text=True).stdout)
+        sh([t("gbafix"), elf, *job["fix"]])
+        sh(["arm-none-eabi-objcopy", "-O", "binary", elf, gba])
+        sh([t("gbafix"), gba, "-p", "--silent"])
+
+
+def build(tree: Path | str, jobs: int | None = None, say=print) -> int:
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    tree = Path(tree)
+    subprocess.run(["make", "-f", "make_tools.mk"], cwd=tree, check=True, capture_output=True)
+    with ThreadPoolExecutor(jobs or os.cpu_count()) as pool:
+        for title, work in steps(tree):
+            began, bad = time.time(), []
+            for job, f in [(j, pool.submit(run_job, tree, j)) for j in work]:
+                if f.exception():
+                    bad.append(f"{job['outputs'][0]}: {f.exception()}")
+            say(f"{title}: {len(work)} files, {time.time() - began:.0f} s")
+            if bad:
+                say("\n".join(bad[:20]))
+                return 1
+    return 0

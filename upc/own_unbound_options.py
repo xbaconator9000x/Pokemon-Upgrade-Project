@@ -2,9 +2,8 @@
 
 The port had FireRed's six settings; the rest could not be reached, and with them Skip Cutscenes, Puzzle Difficulty, Save Prompts, Quick HMs and
 the battle difficulty, which the scripts and the trainers' teams do ask for. The words, choices, themes and pictures come out of the ROM; where each
-setting is kept (variables and flags) is Unbound's, so a converted save keeps its settings. Settings this engine has nothing for are left out rather
-than shown without effect: Audio Quality, Item Restrictions, Quick Run, Team Preview, Last Used Ball, Fast Messages, Take Wild Item, Auto Item Sort,
-and the choices Semi-Shift, Capped Exp. Share and those of L beyond L=A."""
+setting is kept (variables and flags) is Unbound's, so a converted save keeps its settings. What they do outside this screen is in
+unbound_settings. (L has more choices in the ROM's list than the hack offers.)"""
 from __future__ import annotations
 
 import re
@@ -19,9 +18,12 @@ THEMES = {"Map": (0x1FB3CC4, 8, 96), "Wild": (0x1FB3B74, 12, 28), "Trainer": (0x
 PICTURES = {"tiles": 0x1FC2E2C, "map": 0x1FC2F90, "pal": 0x1FC3088, "arrow": 0x1FC30AC, "arrow_pal": 0x1FC30C8}
 # page, row in the ROM's table, how many choices to offer (0: all it has), kind, number. The kinds are the C code's.
 SETTINGS = [
-    (0, 0, 4, "RBUTTON", 0x506D), (0, 1, 2, "LBUTTON", 0), (0, 2, 2, "FLAG", 0x901), (0, 3, 3, "VAR", 0x5045), (0, 4, 2, "NOTFLAG", 0x16E3), (0, 6, 2, "FLAG", 0x902), (0, 7, 0, "FRAME", 0),
-    (1, 0, 2, "SCENE", 0), (1, 1, 2, "STYLE", 0), (1, 2, 4, "DIFFICULTY", 0x50DF), (1, 4, 2, "EXP", 0x9F2), (1, 9, 2, "FLAG", 0x2F6), (1, 10, 2, "FLAG", 0x1705),
-    (2, 0, 0, "MAP_THEME", 0x506E), (2, 1, 0, "WILD_THEME", 0x506F), (2, 2, 0, "TRAINER_THEME", 0x5070), (2, 4, 2, "SOUND", 0), (2, 5, 2, "FLAG", 0x904), (2, 6, 2, "FLAG", 0x905), (2, 7, 2, "FLAG", 0x1703),
+    (0, 0, 4, "RBUTTON", 0x506D), (0, 1, 2, "LBUTTON", 0), (0, 2, 2, "FLAG", 0x901), (0, 3, 3, "VAR", 0x5045), (0, 4, 2, "NOTFLAG", 0x16E3), (0, 5, 4, "VAR", 0x50E4), (0, 6, 2, "FLAG", 0x902),
+    (0, 7, 0, "FRAME", 0),
+    (1, 0, 2, "SCENE", 0), (1, 1, 3, "STYLE", 0x9F1), (1, 2, 4, "DIFFICULTY", 0x50DF), (1, 3, 4, "VAR", 0x50E6), (1, 4, 3, "EXP", 0x9F2), (1, 5, 2, "VAR", 0x50E3), (1, 6, 2, "FLAG", 0x16EB),
+    (1, 7, 3, "LASTBALL", 0x1704), (1, 8, 2, "FLAG", 0x903), (1, 9, 2, "FLAG", 0x2F6), (1, 10, 2, "FLAG", 0x1705), (1, 11, 3, "VAR", 0x50E5),
+    (2, 0, 0, "MAP_THEME", 0x506E), (2, 1, 0, "WILD_THEME", 0x506F), (2, 2, 0, "TRAINER_THEME", 0x5070), (2, 3, 3, "QUALITY", 0x50E2), (2, 4, 2, "SOUND", 0), (2, 5, 2, "FLAG", 0x904), (2, 6, 2, "FLAG", 0x905),
+    (2, 7, 2, "FLAG", 0x1703),
 ]
 
 CODE = r"""// Unbound's Game Settings, put over the expansion's option menu by upc.own_unbound_options
@@ -59,7 +61,7 @@ CODE = r"""// Unbound's Game Settings, put over the expansion's option menu by u
 #define PAGES 3
 #define SHOWN_FONT @FONT@
 
-enum { KIND_DONE, KIND_VAR, KIND_FLAG, KIND_NOTFLAG, KIND_RBUTTON, KIND_LBUTTON, KIND_FRAME, KIND_SCENE, KIND_STYLE, KIND_DIFFICULTY, KIND_EXP, KIND_SOUND, KIND_MAP_THEME, KIND_WILD_THEME, KIND_TRAINER_THEME };
+enum { KIND_DONE, KIND_VAR, KIND_FLAG, KIND_NOTFLAG, KIND_RBUTTON, KIND_LBUTTON, KIND_FRAME, KIND_SCENE, KIND_STYLE, KIND_DIFFICULTY, KIND_EXP, KIND_LASTBALL, KIND_QUALITY, KIND_SOUND, KIND_MAP_THEME, KIND_WILD_THEME, KIND_TRAINER_THEME };
 enum { WIN_MESSAGE, WIN_CHOICE, WIN_TITLE, WIN_ABOUT, WIN_NAMES, WIN_VALUES };
 enum { TAG_DOT = 0x2710, TAG_SCROLL, TAG_SIDES };
 
@@ -196,17 +198,21 @@ static u32 ReadSetting(const struct Setting *s)
         v = gSaveBlock2Ptr->optionsBattleSceneOff;
         break;
     case KIND_STYLE:
-        v = gSaveBlock2Ptr->optionsBattleStyle;
+        v = FlagGet(s->id) ? 2 : gSaveBlock2Ptr->optionsBattleStyle;
         break;
     case KIND_SOUND:
         v = gSaveBlock2Ptr->optionsSound;
         break;
+    case KIND_QUALITY:               // here Medium is 0
     case KIND_DIFFICULTY:            // the variable has 0 for Difficult, which the game calls normal, and 1 for Vanilla
         v = VarGet(s->id);
         v = v == 0 ? 1 : v == 1 ? 0 : v;
         break;
     case KIND_EXP:
-        v = FlagGet(s->id);
+        v = FlagGet(s->id) ? 1 + FlagGet(0x16E0) : 0;
+        break;
+    case KIND_LASTBALL:
+        v = FlagGet(s->id) ? 1 + FlagGet(0x8D7) : 0;
         break;
     case KIND_MAP_THEME:
         v = VarGet(s->id);
@@ -254,17 +260,28 @@ static void WriteSetting(const struct Setting *s, u32 v)
         gSaveBlock2Ptr->optionsBattleSceneOff = v;
         break;
     case KIND_STYLE:
-        gSaveBlock2Ptr->optionsBattleStyle = v;
+        gSaveBlock2Ptr->optionsBattleStyle = v & 1;
+        SetFlag(s->id, v == 2);
         break;
     case KIND_SOUND:
         gSaveBlock2Ptr->optionsSound = v;
         break;
+    case KIND_QUALITY:
+        VarSet(s->id, v == 0 ? 1 : v == 1 ? 0 : v);
+        break;
     case KIND_DIFFICULTY:
         VarSet(s->id, v == 0 ? 1 : v == 1 ? 0 : v);
         FlagSet(0x16DC);                 // it was not one difficulty all the way
+        if (v > 2 && !FlagGet(0x16DB))   // Insane has no Semi-Shift
+            FlagClear(0x9F1);
         break;
     case KIND_EXP:
         SetFlag(s->id, v != 0);
+        SetFlag(0x16E0, v == 2);
+        break;
+    case KIND_LASTBALL:
+        SetFlag(s->id, v != 0);
+        SetFlag(0x8D7, v == 2);
         break;
     case KIND_WILD_THEME:
     case KIND_TRAINER_THEME:
@@ -842,23 +859,29 @@ DECLARE = "u32 UpcSettings_MapSong(void);\nbool32 UpcSettings_RideMusic(void);\n
 RIDE = "static bool32 IsRideMusic(u32 song)\n{\n    return song == MUS_RG_CYCLING || song == MUS_CYCLING || song == MUS_RG_SURF || song == MUS_SURF;\n}\n\n"
 BACK = "    SetMainCallback2(CB2_ReturnToFieldWithOpenMenu);\n"
 RUN_TEXTS = 0x9A460E, 0x9A4620        # where the two scripts L starts have their message
-AUTO_RUN = """extern const u8 EventScript_UpcAutoRunOn[];
-extern const u8 EventScript_UpcAutoRunOff[];
+AUTO_RUN = """extern const u8 EventScript_UpcAutoRunOn[], EventScript_UpcAutoRunOff[], EventScript_UpcBikeOn[], EventScript_UpcBikeOff[], EventScript_UpcSurfOn[], EventScript_UpcSurfOff[];
 
-static bool32 UpcAutoRun(void)          // L on foot: running by itself, on and off
+static bool32 UpcAutoRun(void)          // L: running by itself, or the extra speed on the bike and the water, on and off
 {
-    if (!JOY_NEW(L_BUTTON) || gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_L_EQUALS_A || gPlayerAvatar.tileTransitionState == T_TILE_TRANSITION
-     || !TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_ON_FOOT))
+    static const struct { u16 flag; const u8 *on; const u8 *off; } sSwitches[] = {
+        { FLAG_SYS_B_DASH, EventScript_UpcAutoRunOn, EventScript_UpcAutoRunOff },
+        { 0x8F1, EventScript_UpcBikeOn, EventScript_UpcBikeOff },
+        { 0x8EC, EventScript_UpcSurfOn, EventScript_UpcSurfOff },
+    };
+    u32 which;
+
+    if (!JOY_NEW(L_BUTTON) || gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_L_EQUALS_A || gPlayerAvatar.tileTransitionState == T_TILE_TRANSITION)
         return FALSE;
-    if (FlagGet(FLAG_SYS_B_DASH))
+    which = TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_MACH_BIKE | PLAYER_AVATAR_FLAG_ACRO_BIKE) ? 1 : TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING) ? 2 : 0;
+    if (FlagGet(sSwitches[which].flag))
     {
-        FlagClear(FLAG_SYS_B_DASH);
-        ScriptContext_SetupScript(EventScript_UpcAutoRunOff);
+        FlagClear(sSwitches[which].flag);
+        ScriptContext_SetupScript(sSwitches[which].off);
     }
     else
     {
-        FlagSet(FLAG_SYS_B_DASH);
-        ScriptContext_SetupScript(EventScript_UpcAutoRunOn);
+        FlagSet(sSwitches[which].flag);
+        ScriptContext_SetupScript(sSwitches[which].on);
     }
     return TRUE;
 }
@@ -881,7 +904,10 @@ def effects(tree: Path, d: bytes) -> list[str]:
         except ValueError:
             for p, t in was.items():
                 p.write_text(t)
-    step("Exp. Gain", [("src/battle_util.c", "    return TRUE; // upc: Exp. Share on the whole party, always", "    return FlagGet(0x9F2); // upc: Exp. Gain in the settings")])
+    share = "    if (I_EXP_SHARE_FLAG <= TEMP_FLAGS_END)\n        return FALSE;\n\n    return FlagGet(I_EXP_SHARE_FLAG);"           # resolve makes it "always" later, for the games that leave it to the engine
+    if share not in (src / "battle_util.c").read_text():
+        share = "    return TRUE; // upc: Exp. Share on the whole party, always"
+    step("Exp. Gain", [("src/battle_util.c", share, "    return FlagGet(0x9F2); // upc: Exp. Gain in the settings")])
     step("Type Icons", [("src/type_icons.c", '#include "global.h"\n', '#include "global.h"\n#include "event_data.h"\n'), ("src/type_icons.c", "    if (B_SHOW_TYPES == SHOW_TYPES_NEVER\n", "    if (!FlagGet(0x2F6)) // upc: Type Icons in the settings\n        return;\n    if (B_SHOW_TYPES == SHOW_TYPES_NEVER\n")])
     step("Nickname Offer", [("data/battle_scripts_2.s", "BattleScript_TryNicknameCaughtMon::\n\tprintstring STRINGID_GIVENICKNAMECAPTURED\n\twaitstate\n\tsetbyte gBattleCommunication, 0\n\ttrygivecaughtmonnick\n",
                              "BattleScript_TryNicknameCaughtMon::\n\tcallnative BS_UpcOfferNickname\n\t.4byte BattleScript_UpcNoNickname\n\tprintstring STRINGID_GIVENICKNAMECAPTURED\n\twaitstate\n"
@@ -923,8 +949,10 @@ def effects(tree: Path, d: bytes) -> list[str]:
             code = code.replace("    default:\n", "    case 3:\n        sUpcROpens = UpcMissions_Open;\n        break;\n    default:\n").replace("static EWRAM_DATA MainCallback", "void UpcMissions_Open(void);\nstatic EWRAM_DATA MainCallback", 1)
         code += AUTO_RUN
         s = src.parent / "data/event_scripts.s"
+        from .unbound_settings import turbo_texts
+        said = {f"AutoRun{k}": _text(d, struct.unpack_from("<I", d, at)[0]) for k, at in zip(("On", "Off"), RUN_TEXTS)} | turbo_texts(d)
         s.write_text(s.read_text().rstrip("\n") + "\n" + "".join(
-            f"\nEventScript_UpcAutoRun{k}::\n\tplayse {se}\n\tmsgbox Text_UpcAutoRun{k}, MSGBOX_SIGN\n\tend\n\nText_UpcAutoRun{k}:\n\t.string \"{_esc(_text(d, struct.unpack_from("<I", d, at)[0]))}$\"\n" for k, se, at in (("On", "SE_PC_LOGIN", RUN_TEXTS[0]), ("Off", "SE_PC_OFF", RUN_TEXTS[1]))))
+            f"\nEventScript_Upc{k}::\n\tplayse {'SE_PC_LOGIN' if k.endswith('On') else 'SE_PC_OFF'}\n\tmsgbox Text_Upc{k}, MSGBOX_SIGN\n\tend\n\nText_Upc{k}:\n\t.string \"{_esc(w)}$\"\n" for k, w in said.items()))
         i = c.index(head)
         c = (c[:i] + code + c[i:]).replace(call, "    if (UpcAutoRun())\n        return TRUE;\n\n    if (input->pressedRButton && UpcRButton())", 1)
         for inc in ("event_object_movement.h", "field_screen_effect.h", "field_weather.h", "item_menu.h", "item_use.h", "menu.h", "overworld.h", "palette.h", "pokemon.h", "task.h"):
@@ -935,6 +963,8 @@ def effects(tree: Path, d: bytes) -> list[str]:
         if "CB2_UpcPartyFromField" not in pm.read_text():
             pm.write_text(pm.read_text().rstrip("\n") + "\n" + PARTY)
         done.append("R-Button Mode")
+    from . import unbound_settings
+    unbound_settings.install(tree, d, step)
     return done
 
 
@@ -962,4 +992,7 @@ def apply(o, tree: Path, dry_run: bool = False) -> str | None:
         (at / n).write_bytes(raw[k])
     f.write_text(code)
     done = effects(tree, o.hack)
-    return f"the option screen: the hack's own settings ({len(SETTINGS)} of them; in the engine: {', '.join(done)})"
+    from .unbound_settings import NAMES
+    lost = [n for n in NAMES if n not in done]
+    return (f"the option screen: the hack's own settings ({len(SETTINGS)} of them; in the engine: {', '.join(done)})"
+            + (f"; WITHOUT EFFECT, the engine's code is not as expected: {', '.join(lost)}" if lost else ""))

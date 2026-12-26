@@ -835,6 +835,40 @@ def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, d
     return ["Ash Gray whiteout: respawn warp read from variables 0x405A/0x405B/0x405C (standard table when 0x405A is 0)"]
 
 
+DREAM_FLAG, WHITEOUT_WORDS = 0x15C9, {"Dream": 0x1F11D89, "Healer": 0x1F11D25}
+WHITEOUT_CHOICE = 0x1EC211C, bytes.fromhex("474f484b3a68d45c")          # where Unbound picks what is said on the way back
+
+
+def resolve_whiteout_words(tree: Path, hack: bytes, dry_run: bool = False) -> list[str]:
+    """Unbound says something else after a whiteout when the place comes from its variables: that it was a dream (once, while a story flag is set),
+    or that the player went to the nearest healer, for there is no Pokemon Center in those places."""
+    from .export_maps import T
+    from .own_menus import _esc, decode
+    if hack[WHITEOUT_CHOICE[0]:WHITEOUT_CHOICE[0] + 8] != WHITEOUT_CHOICE[1]:
+        return []
+    f = tree / "src/field_screen_effect.c"
+    t = f.read_text()
+    head = "static const u8 *GenerateRecoveryMessage(u8 taskId)\n{\n"
+    leave = "        gTasks[taskId].tState = WHITEOUT_CUTSCENE_HEAL_SCRIPT;\n        break;\n"
+    turn = "            ObjectEventTurn(&gObjectEvents[gPlayerAvatar.objectEventId], DIR_NORTH);\n            gTasks[taskId].tState = WHITEOUT_CUTSCENE_LEAVE_MSG_SCREEN;\n"
+    if "sText_UpcDream" in t:
+        return []
+    if any(t.count(x) != 1 for x in (head, leave, turn)) or "UpcRespawnFromVars" not in t:
+        return ["whiteout words: the engine's cutscene is not in the expected shape, left alone"]
+    said = {k: _esc(decode(hack[a:a + 200])) for k, a in WHITEOUT_WORDS.items()}
+    west = T["mapsec"].get("109", "MAPSEC_NONE")
+    t = t.replace(head, "".join(f'static const u8 sText_Upc{k}[] = _("{w}");\n' for k, w in said.items()) + "\n" + head
+                  + f"    if (UpcRespawnFromVars()) // upc: a place of the hack's own\n        return FlagGet({DREAM_FLAG:#x}) ? sText_UpcDream : sText_UpcHealer;\n\n", 1)
+    t = t.replace(leave, f"        FlagClear({DREAM_FLAG:#x});\n" + leave, 1)
+    t = t.replace("DIR_NORTH);\n            gTasks[taskId].tState = WHITEOUT_CUTSCENE_LEAVE_MSG_SCREEN;\n",
+                  f"!UpcRespawnFromVars() ? DIR_NORTH : FlagGet({DREAM_FLAG:#x}) ? DIR_EAST : gMapHeader.regionMapSectionId == {west} ? DIR_WEST : DIR_NORTH);\n            gTasks[taskId].tState = WHITEOUT_CUTSCENE_LEAVE_MSG_SCREEN;\n", 1)
+    if '"event_data.h"' not in t:
+        t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "event_data.h"\n', 1)
+    if not dry_run:
+        f.write_text(t)
+    return ["whiteout: the hack's own words where it has no Pokemon Center (the nearest healer, a dream)"]
+
+
 # Ash Gray's Light Ball also doubles Pikachu's Attack (Gen 4 rule): a hook in CalculateBaseDamage, found by its bytes.
 ASH_LIGHT_BALL = {"offset": 0x728950, "length": 0x30, "sha1": "afaed80824085483607b87b98e4a93ba8dbfb33c"}
 
