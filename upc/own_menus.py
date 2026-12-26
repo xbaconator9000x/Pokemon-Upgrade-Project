@@ -397,7 +397,7 @@ def fonts(o: Original, tree: Path, dry_run: bool = False) -> str:
             if not dry_run:
                 (tree / f"graphics/fonts/upc_{m.group(1)}.bin").write_bytes(_flat(sheet))
     h = tree / "include/text.h"
-    ht = _once(h.read_text(), "    FONT_SHORT_NARROWER,\n};", f"    FONT_SHORT_NARROWER,\n    {FONT}, // FONT_NORMAL with FireRed's line spacing\n}};", what)
+    ht = _once(h.read_text(), "    FONT_SHORT_NARROWER,\n};", f"    FONT_SHORT_NARROWER,\n    {FONT}, // FONT_NORMAL with FireRed's line spacing\n}};\n#define UPC_FONT_OWN {FONT}", what)
     x = _once(x, "    { FONT_NORMAL,         GetGlyphWidth_Normal },\n", f"    {{ FONT_NORMAL,         GetGlyphWidth_Normal }},\n    {{ {FONT},            GetGlyphWidth_Normal }},\n", what)
     m = re.search(r"    \[FONT_NORMAL\] = \{\n        \.fontFunction.*?\n    \},\n", x, re.S)
     if not m:

@@ -201,7 +201,7 @@ void UpcFr_SetMonData(struct Pokemon *mon, s32 field, const u8 *data)
     "AddWindow": ("UpcFr_AddWindow", "\nu32 UpcFr_AddWindow(const struct WindowTemplate *template)\n{\n    return AddWindow(template);\n}\n"),
     "SetWindowTemplateFields": ("UpcFr_WindowTemplate", "\nstruct WindowTemplate UpcFr_WindowTemplate(u8 bg, u8 left, u8 top, u8 width, u8 height, u8 pal, u16 block)\n{\n    return CreateWindowTemplate(bg, left, top, width, height, pal, block);\n}\n"),
     "AddTextPrinterParameterized": ("UpcFr_AddText", "\nu32 UpcFr_AddText(u8 window, u8 font, const u8 *str, u8 x, u8 y, u8 speed, void (*callback)(struct TextPrinterTemplate *, u16))\n{\n"
-                                    "    return AddTextPrinterParameterized(window, font == 0 ? FONT_SMALL : FONT_NORMAL, str, x, y, speed, callback);\n}\n"),
+                                    "    return AddTextPrinterParameterized(window, font == 0 ? FONT_SMALL : UPC_FONT_OWN, str, x, y, speed, callback);\n}\n"),
     "CreateSprite": ("UpcFr_CreateSprite", "\nu32 UpcFr_CreateSprite(const struct SpriteTemplate *template, s16 x, s16 y, u8 subpriority)\n{\n    return CreateSprite(template, x, y, subpriority);\n}\n"),
     "CreateSpriteAtEnd": ("UpcFr_CreateSpriteAtEnd", "\nu32 UpcFr_CreateSpriteAtEnd(const struct SpriteTemplate *template, s16 x, s16 y, u8 subpriority)\n{\n    return CreateSpriteAtEnd(template, x, y, subpriority);\n}\n"),
     "IndexOfSpritePaletteTag": ("UpcFr_PaletteIndex", "\nu32 UpcFr_PaletteIndex(u16 tag)\n{\n    return IndexOfSpritePaletteTag(tag);\n}\n"),
@@ -268,14 +268,21 @@ bool32 UpcFr_SetHeldMovement(struct ObjectEvent *object, u8 action)
     return ObjectEventSetHeldMovement(object, action < ARRAY_COUNT(sActions) ? sActions[action] : action);
 }
 """),
-    "GetStringWidth": ("UpcFr_StringWidth", "\ns32 UpcFr_StringWidth(u8 font, const u8 *str, s16 spacing)\n{\n    return GetStringWidth(font == 0 ? FONT_SMALL : FONT_NORMAL, str, spacing);\n}\n"),
+    "GetStringWidth": ("UpcFr_StringWidth", "\ns32 UpcFr_StringWidth(u8 font, const u8 *str, s16 spacing)\n{\n    return GetStringWidth(font == 0 ? FONT_SMALL : UPC_FONT_OWN, str, spacing);\n}\n"),
     "GetBoxMonDataAt": ("UpcFr_GetBoxMonDataAt", "\nu32 UpcFr_GetBoxMonDataAt(u8 box, u8 slot, s32 field)\n{\n    u8 text[32];\n\n    return UpcFr_GetMonData((struct Pokemon *)GetBoxedMonPtr(min(box, TOTAL_BOXES_COUNT - 1), slot), field, text);\n}\n"),
     "SetBoxMonDataAt": ("UpcFr_SetBoxMonDataAt", "\nvoid UpcFr_SetBoxMonDataAt(u8 box, u8 slot, s32 field, const u8 *data)\n{\n    UpcFr_SetMonData((struct Pokemon *)GetBoxedMonPtr(min(box, TOTAL_BOXES_COUNT - 1), slot), field, data);\n}\n"),
     "LockPlayerFieldControls": ("LockPlayerFieldControls", ""), "UnlockPlayerFieldControls": ("UnlockPlayerFieldControls", ""),
     "SetSpritePosToOffsetMapCoords": ("SetSpritePosToOffsetMapCoords", ""), "CB2_ReturnToFieldContinueScript": ("CB2_ReturnToFieldContinueScript", ""),
     "CB2_ReturnToField": ("CB2_ReturnToField", ""), "CB2_ReturnToFieldContinueScriptPlayMapMusic": ("CB2_ReturnToFieldContinueScriptPlayMapMusic", ""),
     "FieldCB_ContinueScriptHandleMusic": ("FieldCB_ContinueScriptHandleMusic", ""), "ScheduleBgCopyTilemapToVram": ("ScheduleBgCopyTilemapToVram", ""),
-    "SaveMapView": ("SaveMapView", ""), "FreezeObjectEvents": ("FreezeObjectEvents", ""), "m4aMPlayStop": ("m4aMPlayStop", ""), "BlendPalette": ("UpcFr_BlendPalette", "\nvoid UpcFr_BlendPalette(u16 offset, u16 count, u8 coeff, u16 color)\n{\n    BlendPalette(offset, count, coeff, color);\n}\n"),
+    "SaveMapView": ("SaveMapView", ""),
+    "CleanupOverworldWindowsAndTilemaps": ("UpcFr_CleanupOverworld", """
+void UpcFr_CleanupOverworld(void)         // before a screen of the hack's own: see-through sprites start out solid, as FireRed's map leaves them
+{
+    CleanupOverworldWindowsAndTilemaps();
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 0));
+}
+"""), "FreezeObjectEvents": ("FreezeObjectEvents", ""), "m4aMPlayStop": ("m4aMPlayStop", ""), "BlendPalette": ("UpcFr_BlendPalette", "\nvoid UpcFr_BlendPalette(u16 offset, u16 count, u8 coeff, u16 color)\n{\n    BlendPalette(offset, count, coeff, color);\n}\n"),
     "Random": ("UpcFr_Random", "\nu32 UpcFr_Random(void)\n{\n    return Random();\n}\n"),
     "AllocZeroed": ("UpcFr_AllocZeroed", "\nvoid *UpcFr_AllocZeroed(u32 size)\n{\n    return AllocZeroed(size);\n}\n"), "Alloc": ("UpcFr_Alloc", "\nvoid *UpcFr_Alloc(u32 size)\n{\n    return Alloc(size);\n}\n"),
     "Free": ("UpcFr_Free", "\nvoid UpcFr_Free(void *p)\n{\n    Free(p);\n}\n"),
@@ -410,9 +417,9 @@ WRAPPERS.update({
     "ClearStdWindowAndFrameToTransparent": _PASS("ClearStdWindowAndFrameToTransparent", "u8 window, bool8 copy", "window, copy"),
     "SetStdWindowBorderStyle": ("UpcFr_StdWindow", "\nvoid UpcFr_StdWindow(u8 window, bool8 copy)\n{\n    DrawStdWindowFrame(window, copy);\n}\n"),
     "AddTextPrinterParameterized3": ("UpcFr_AddText3", "\nvoid UpcFr_AddText3(u8 window, u8 font, u8 x, u8 y, const u8 *color, s8 speed, const u8 *str)\n{\n"
-                                     "    AddTextPrinterParameterized3(window, font == 0 ? FONT_SMALL : FONT_NORMAL, x, y, color, speed, str);\n}\n"),
+                                     "    AddTextPrinterParameterized3(window, font == 0 ? FONT_SMALL : UPC_FONT_OWN, x, y, color, speed, str);\n}\n"),
     "AddTextPrinterParameterized4": ("UpcFr_AddText4", "\nvoid UpcFr_AddText4(u8 window, u8 font, u8 x, u8 y, u8 letters, u8 lines, const u8 *color, s8 speed, const u8 *str)\n{\n"
-                                     "    AddTextPrinterParameterized4(window, font == 0 ? FONT_SMALL : FONT_NORMAL, x, y, letters, lines, color, speed, str);\n}\n"),
+                                     "    AddTextPrinterParameterized4(window, font == 0 ? FONT_SMALL : UPC_FONT_OWN, x, y, letters, lines, color, speed, str);\n}\n"),
     "LZDecompressWram": ("UpcFr_Unpack", "\nvoid UpcFr_Unpack(const void *src, void *dst)\n{\n    LZ77UnCompWram(src, dst);\n}\n"),
     "LoadCompressedPalette": ("UpcFr_LoadPackedPalette", "\nvoid UpcFr_LoadPackedPalette(const u32 *src, u16 offset, u16 size)\n{\n    void *buffer = Alloc(src[0] >> 8);\n\n    if (buffer == NULL)\n        return;\n"
                               "    LZ77UnCompWram(src, buffer);\n    LoadPalette(buffer, offset, size);\n    Free(buffer);\n}\n"),
@@ -449,7 +456,7 @@ u32 UpcFr_ListMenuInit(const struct UpcFrListMenu *from, u16 scroll, u16 row)
     menu.lettersSpacing = from->lettersSpacing;
     menu.itemVerticalPadding = from->itemVerticalPadding;
     menu.scrollMultiple = from->scrollMultiple;
-    menu.fontId = from->fontId == 0 ? FONT_SMALL : FONT_NORMAL;
+    menu.fontId = from->fontId == 0 ? FONT_SMALL : UPC_FONT_OWN;
     menu.cursorKind = from->cursorKind;
     return ListMenuInit(&menu, scroll, row);
 }
@@ -583,7 +590,7 @@ u32 UpcFr_AddTextPrinter(const struct UpcFrTextPrinter *from, u8 speed, TextPrin
     printer.currentChar = from->text;
     printer.type = WINDOW_TEXT_PRINTER;
     printer.windowId = from->windowId;
-    printer.fontId = from->fontId == 0 ? FONT_SMALL : FONT_NORMAL;
+    printer.fontId = from->fontId == 0 ? FONT_SMALL : UPC_FONT_OWN;
     printer.x = from->x;
     printer.y = from->y;
     printer.currentX = from->currentX;
@@ -600,19 +607,19 @@ u32 UpcFr_AddTextPrinter(const struct UpcFrTextPrinter *from, u8 speed, TextPrin
     "AddTextPrinterParameterized2": ("UpcFr_AddText2", """
 u32 UpcFr_AddText2(u8 window, u8 font, const u8 *str, u8 speed, TextPrinterCallback callback, u8 fg, u8 bg, u8 shadow)
 {
-    return AddTextPrinterParameterized2(window, font == 0 ? FONT_SMALL : FONT_NORMAL, str, speed, callback, fg, bg, shadow);
+    return AddTextPrinterParameterized2(window, font == 0 ? FONT_SMALL : UPC_FONT_OWN, str, speed, callback, fg, bg, shadow);
 }
 """),
     "BlendPalettes": ("UpcFr_BlendPalettes", "\nvoid UpcFr_BlendPalettes(u32 which, u8 coeff, u16 color)\n{\n    BlendPalettes(which, coeff, color);\n}\n"),
     "TintPalette_GrayScale": ("UpcFr_Gray", "\nvoid UpcFr_Gray(u16 *palette, u16 count)\n{\n    TintPalette_GrayScale(palette, count);\n}\n"),
     "ClearDialogWindowAndFrame": ("UpcFr_ClearDialog", "\nvoid UpcFr_ClearDialog(u8 window, bool8 copy)\n{\n    ClearDialogWindowAndFrame(window, copy);\n}\n"),
     "CopyMon": ("UpcFr_CopyMon", "\nvoid UpcFr_CopyMon(void *to, const void *from, u32 size)\n{\n    memcpy(to, from, size);\n}\n"),
-    "GetFontAttribute": ("UpcFr_FontAttribute", "\nu32 UpcFr_FontAttribute(u8 font, u8 what)\n{\n    return GetFontAttribute(font == 0 ? FONT_SMALL : FONT_NORMAL, what);\n}\n"),
-    "GetMenuCursorDimensionByFont": ("UpcFr_CursorDimension", "\nu32 UpcFr_CursorDimension(u8 font, u8 which)\n{\n    return GetMenuCursorDimensionByFont(font == 0 ? FONT_SMALL : FONT_NORMAL, which);\n}\n"),
+    "GetFontAttribute": ("UpcFr_FontAttribute", "\nu32 UpcFr_FontAttribute(u8 font, u8 what)\n{\n    return GetFontAttribute(font == 0 ? FONT_SMALL : UPC_FONT_OWN, what);\n}\n"),
+    "GetMenuCursorDimensionByFont": ("UpcFr_CursorDimension", "\nu32 UpcFr_CursorDimension(u8 font, u8 which)\n{\n    return GetMenuCursorDimensionByFont(font == 0 ? FONT_SMALL : UPC_FONT_OWN, which);\n}\n"),
     "Menu_InitCursor": ("UpcFr_InitCursor", """
 u32 UpcFr_InitCursor(u8 window, u8 font, u8 left, u8 top, u8 height, u8 choices, u8 cursor)
 {
-    return InitMenuNormal(window, font == 0 ? FONT_SMALL : FONT_NORMAL, left, top, height, choices, cursor);
+    return InitMenuNormal(window, font == 0 ? FONT_SMALL : UPC_FONT_OWN, left, top, height, choices, cursor);
 }
 """),
     "GetIconSpecies": ("UpcFr_IconSpecies", "\nu32 UpcFr_IconSpecies(u16 species, u32 personality)\n{\n    return species;\n}\n"),
@@ -950,6 +957,10 @@ HEAD = """// Written by upc.relink: what the hack's own routines (asm/upc_relink
 #include "constants/moves.h"
 #include "constants/region_map_sections.h"
 #include "constants/songs.h"
+
+#ifndef UPC_FONT_OWN
+#define UPC_FONT_OWN FONT_NORMAL
+#endif
 
 static const u16 sSpecies[] = {/*SPECIES*/};
 static const u16 sItems[] = {/*ITEMS*/};

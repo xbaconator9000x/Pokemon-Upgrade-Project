@@ -43,7 +43,17 @@ def apply(rom: bytes, tree: Path) -> dict:
     a, n1 = re.subn(r"^    \[NAMING_SCREEN_RIVAL\]( +)= &sRivalNamingScreenTemplate,\n", lambda m: m[0] + "".join(
         f"    [NAMING_SCREEN_RIVAL + {i + 1}] = &{x},\n" for i, x in enumerate(names)), t.replace(head, made + head), flags=re.M)
     b, n2 = re.subn(r"^    \[NAMING_SCREEN_RIVAL\]( +)= DrawNormalTextEntryBox,?\n", lambda m: f"    [NAMING_SCREEN_RIVAL ... NAMING_SCREEN_RIVAL + {n}] = DrawNormalTextEntryBox,\n", a, flags=re.M)
-    if n1 != 1 or n2 != 1:
+    b, n3 = re.subn(r"    sNamingScreen->currentPage = KBPAGE_LETTERS_UPPER;\n(    DrawBgTilemap\(2, )gNamingScreenKeyboardLower_Tilemap\);\n(    DrawBgTilemap\(1, )gNamingScreenKeyboardUpper_Tilemap\);\n"
+                    r"(    PrintKeyboardKeys\(sNamingScreen->windows\[WIN_KB_PAGE_2\], )KEYBOARD_LETTERS_LOWER\);\n(    PrintKeyboardKeys\(sNamingScreen->windows\[WIN_KB_PAGE_1\], )KEYBOARD_LETTERS_UPPER\);\n",
+                    lambda m: f"""    bool32 digits = sNamingScreen->template->initialPage == KBPAGE_SYMBOLS; // the hack's number screen
+
+    sNamingScreen->currentPage = sNamingScreen->template->initialPage;
+{m[1]}digits ? gNamingScreenKeyboardUpper_Tilemap : gNamingScreenKeyboardLower_Tilemap);
+{m[2]}digits ? gNamingScreenKeyboardSymbols_Tilemap : gNamingScreenKeyboardUpper_Tilemap);
+{m[3]}digits ? KEYBOARD_LETTERS_UPPER : KEYBOARD_LETTERS_LOWER);
+{m[4]}digits ? KEYBOARD_SYMBOLS : KEYBOARD_LETTERS_UPPER);
+""", b)
+    if n1 != 1 or n2 != 1 or n3 != 1:
         return {"kinds": 0, "failed": "naming_screen.c looks different"}
     c.write_text(b)
     h.write_text(h.read_text().replace("extern void BattleMainCB2", f"#define UPC_NAMING_KINDS {n} // the hack's own, after NAMING_SCREEN_RIVAL\n\nextern void BattleMainCB2", 1))
