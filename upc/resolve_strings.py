@@ -227,6 +227,103 @@ def apply_scripts(tree: Path, changed: list[dict], dry_run: bool = False) -> lis
     return done
 
 
+_WORD = re.compile(r"\{[^}]*\}|\\[nlp]|[A-Za-zÉé]+(?:[’'][A-Za-z]+)?")
+
+
+def spelling(changed: list[dict]) -> dict[str, str]:
+    """How the hack writes the words FireRed has in capitals (POKéMON -> Pokémon), learnt from the texts it only respelled. A word is in
+    when nine of ten times it is written the one way, and often."""
+    seen: dict[str, Counter] = {}
+    for c in changed:
+        a, b = _WORD.findall(_norm(c["old"])), _WORD.findall(_norm(c["new"]))
+        if len(a) != len(b) or any(x.lower() != y.lower() for x, y in zip(a, b)):
+            continue
+        for x, y in zip(a, b):
+            if len(x) > 2 and x == x.upper().replace("É", "é") and x[0] not in "{\\":
+                seen.setdefault(x, Counter())[y] += 1
+    out = {}
+    for x, n in seen.items():
+        y, k = n.most_common(1)[0]
+        if k >= 8 and k >= 0.9 * sum(n.values()) and y != x:
+            out[x] = y
+    return out
+
+
+# names out of the hack's own tables, and texts written from the hack: as they are
+_NAMES = re.compile(r"/(?:upc_\w+\.\w|region_map_entries\.h|types_info\.h|battle_main\.c|items\.h|moves_info\.h|abilities\.h|trainers\w*\.h|trade\.h"
+                    r"|credits\w*\.[ch]|debug\.c)$|/pokemon/|/map_group_count")
+
+
+def respell(tree: Path, words: dict[str, str], keep: set[str], dry_run: bool = False) -> int:
+    """The expansion's own texts, which no text of the hack stands for, with the hack's spelling of those words. `keep`: the words of
+    every text the hack has (one it left in capitals stays so)."""
+    if "POKéMON" not in words:
+        return 0
+    n, everywhere = 0, len(words) >= 40      # a hack that writes every name in small letters does so with names of Hoenn too
+    capital = re.compile("[A-ZÉé]{2,}")
+
+    def one(m):
+        w = m[0]
+        if w in words or w[0] in "{\\":
+            return words.get(w, w)
+        stem, _, end = _norm(w).partition("'")
+        if end and stem in words:
+            return words[stem] + "’" + end.lower()
+        return w[0] + w[1:].lower() if everywhere and (len(w) > 3 or w in ("SP", "DAY", "BUG", "ICE", "OLD", "ROD", "MAX", "MR", "DR", "SEA")) and w.isalpha() and capital.fullmatch(w) else w
+
+    def said(s: str) -> str:
+        if _loose(s.rstrip("$")) in keep:
+            return s
+        found = [w for w in _WORD.findall(s) if w[0] not in "{\\" and len(w) > 1]
+        if all(capital.fullmatch(w) for w in found) and not all(w in words for w in found):
+            return s                         # a label in capitals, of words the hack has not shown how it writes
+        return _WORD.sub(one, s)
+
+    def literal(m):
+        nonlocal n
+        new = said(m[2])
+        n += new != m[2]
+        return m[0] if new == m[2] else f'{m[1]}"{new}"{m[3]}'
+
+    def block(m):
+        nonlocal n
+        line = re.compile(r'(\.string[ \t]+")((?:[^"\\]|\\.)*)"')
+        parts = [x[1] for x in line.findall(m[0])]
+        new = said("\0".join(parts)).split("\0")
+        if _loose("".join(parts).rstrip("$")) in keep or len(new) != len(parts):
+            return m[0]
+        left = iter(new)
+        new = line.sub(lambda k: k[1] + next(left) + '"', m[0])
+        n += new != m[0]
+        return new
+    tree = Path(tree)
+    for f in sorted((tree / "src").rglob("*.[ch]")):
+        t = f.read_text(errors="surrogateescape")
+        if not _OTHER_TEXT.search(str(f)) and not _NAMES.search(str(f)) and ("_(" in t or "COMPOUND_STRING(" in t):
+            u = _LITERAL.sub(literal, t)
+            if u != t and not dry_run:
+                f.write_text(u, errors="surrogateescape")
+    for f in [*sorted((tree / "data/text").glob("*.inc")), *sorted((tree / "data/scripts").glob("*.inc")), tree / "data/event_scripts.s"]:
+        if f.exists() and not _OTHER_TEXT.search(f.name) and not f.name.startswith("upc_"):
+            t = f.read_text()
+            u = re.sub(r'(?:^[ \t]*\.string[ \t]+"(?:[^"\\]|\\.)*"[^\n]*\n)+', block, t, flags=re.M)
+            if u != t and not dry_run:
+                f.write_text(u)
+    return n
+
+
+def all_texts(hack: bytes, base: bytes, map_text: str, changed: list[dict]) -> set[str]:
+    """The words of every text of the original the hack still has, and of the ones it changed."""
+    out = {_loose(c["new"]) for c in changed}
+    new = {c["name"] for c in changed}
+    for off, name in {*string_symbols(map_text), *((int(m[1], 16) - 0x08000000, m[2]) for m in _SCRIPT_SYM.finditer(map_text))}:
+        if name not in new and 0 <= off < len(base) and (b := _bytes_at(base, off)):
+            s, bad = text.to_source(b)
+            if not bad:
+                out.add(_loose(s))
+    return out
+
+
 def _esc(s: str) -> str:
     """Source text from to_source already has its escapes (\\n, \\p); only a bare double quote needs one."""
     return re.sub(r'(?<!\\)"', r'\\"', s)

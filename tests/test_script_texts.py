@@ -26,3 +26,23 @@ def test_carried_from_a_real_hack():
         pytest.skip("needs the ROMs")
     c = {x["name"]: x["new"] for x in rs.script_texts((rom / "jj_official_v12.gba").read_bytes(), (rom / "fr10.gba").read_bytes(), mp.read_text())}
     assert c["Text_PlayedPokeFlute"].startswith("James played")
+
+
+def test_spelling_is_learnt_and_used(tmp_path):
+    told = [{"name": f"Text_{i}", "old": "The POKéMON of a TRAINER", "new": "The Pokémon of a Trainer"} for i in range(9)] + \
+           [{"name": "Text_x", "old": "BAG and all", "new": "Something quite different"}]
+    words = rs.spelling(told)
+    assert words == {"POKéMON": "Pokémon", "TRAINER": "Trainer"}
+    (tmp_path / "src/data").mkdir(parents=True)
+    (tmp_path / "data/text").mkdir(parents=True)
+    c = tmp_path / "src/strings.c"
+    c.write_text('const u8 a[] = _("Release a POKéMON\\nand {STR_VAR_1}!");\nconst u8 b[] = _("POKéMON");\nconst u8 d[] = _("BATTLE POKéMON");\n')
+    names = tmp_path / "src/data/items.h"
+    names.write_text('_("TRAINER X")')
+    inc = tmp_path / "data/text/a.inc"
+    inc.write_text('A::\n\t.string "Hello, POKéMON\\n"\n\t.string "TRAINER!$"\n')
+    assert rs.respell(tmp_path, words, {rs._loose("POKéMON")}) == 2
+    t = c.read_text()
+    assert "a Pokémon\\nand {STR_VAR_1}" in t and '_("POKéMON")' in t and '_("BATTLE POKéMON")' in t      # one the hack kept, one it never wrote
+    assert names.read_text() == '_("TRAINER X")'
+    assert inc.read_text().count("Trainer!$") == 1
