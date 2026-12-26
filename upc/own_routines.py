@@ -1447,3 +1447,6 @@ u32 {N}(void)
     return 0;
 }
 """)
+
+# tables of the hacks' own that nothing in the ROM gives the length of: address -> (the first 48 bytes, bytes)
+LENGTHS = {0x8A7FBA3: ("cf696f736b52", 3 * 1294)}      # what each species is banned from

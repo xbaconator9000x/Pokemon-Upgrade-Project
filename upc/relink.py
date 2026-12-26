@@ -14,6 +14,7 @@ A routine that touches anything else is refused, with the reason, and stays a ga
 from __future__ import annotations
 
 import bisect
+import hashlib
 import json
 import re
 import struct
@@ -1478,12 +1479,20 @@ class Linker:
                 return t, dests
         return None
 
+    def border(self, base: int, o: int) -> int:
+        """Where what stands at o ends: the next place something points at. gcc puts all of a file's tables behind one address and one more every 128
+        bytes after it, wherever that falls, so those are no borders."""
+        t = self.targets()
+        i = bisect.bisect_right(t, o)
+        while base >= 0x760000 and i < len(t) and t[i] > base and (t[i] - base) % 128 == 0 and t[i] - base <= 0x1000:
+            i += 1
+        return t[i] if i < len(t) else len(self.d)
+
     def _reaches(self, base: int, at: int) -> None:
         """A routine works from the address `base` and uses what is at `at`. Compilers put many tables behind one address, so all
         in between, and the table there, has to stay where it is."""
-        t, o = self.targets(), at - ROM
-        i = bisect.bisect_right(t, o)
-        end = t[i] if i < len(t) else len(self.d)
+        o = at - ROM
+        end = self.border(base - ROM, o)
         if 0 <= at - base < 0x1000:
             self.reach[base - ROM] = max(self.reach.get(base - ROM, 0), min(end, o + 0x800) - (base - ROM))
 
@@ -1610,9 +1619,7 @@ class Linker:
         size, packed = self.text_size(o), 0
         text = bool(size)
         if not size:
-            t = self.targets()
-            i = bisect.bisect_right(t, o)
-            size = (t[i] if i < len(t) else len(self.d)) - o
+            size = self.border(o, o) - o
             packed = lz_size(self.d, o)
             size = max(self.known.get(o, packed or size), self.reach.get(o, 0))
             if size > MAX_DATA and o not in self.known:
@@ -2098,6 +2105,9 @@ def begin(rom, base: bytes | None = None) -> None:
         known, reach = moved_tables(rom, base)
         LINKER.known = {**known, **known_tables(rom)}
         LINKER.reach.update(reach)
+        from . import own_routines
+        LINKER.known.update({a - ROM: n for a, (sig, n) in own_routines.LENGTHS.items()
+                             if hashlib.sha1(rom.data[a - ROM:a - ROM + 48]).hexdigest()[:12] == sig})
 
 
 def entry(addr: int) -> str | None:
