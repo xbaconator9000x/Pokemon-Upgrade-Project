@@ -77,6 +77,8 @@ def trainer_block(t: dict, const: str, valid: dict, report: dict) -> str:
         lines.append("Items: " + " / ".join(items))
     lines.append("Double Battle: " + ("Yes" if t["double_battle"] else "No"))
     ai = [T["ai_flag_names"][str(b)] for b in range(32) if t["ai_flags"] >> b & 1 and str(b) in T["ai_flag_names"]]
+    if t.get("cfru") and t["ai_flags"] & 6:      # CFRU's flags: 2 plays well and switches, 4 does all it can
+        ai = ["Smart Trainer"] if t["ai_flags"] & 4 else ["Basic Trainer", "Smart Switching", "Smart Mon Choices"]
     if ai:
         lines.append("AI: " + " / ".join(ai))
     pic = next(l[5:] for l in lines if l.startswith("Pic: "))

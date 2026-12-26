@@ -23,6 +23,9 @@ SCALES = bytes([0, 19, 15, 26, 20, 32, 25, 36, 30, 45, 38, 54, 47, 58, 51, 63, 5
 FLAG_GET, BATTLE_FLAGS = 0x0806E6D1, 0x02022B4C
 NATURES = ("Hardy Lonely Brave Adamant Naughty Bold Docile Relaxed Impish Lax Timid Hasty Serious Jolly Naive Modest Mild Quiet Bashful Rash Calm "
            "Gentle Sassy Careful Quirky").split()
+BALLS = ("Master Ultra Great Poke Safari Net Dive Nest Repeat Timer Luxury Premier Dusk Heal Quick Cherish Park Fast Level Lure Heavy Love Friend Moon "
+         "Sport Beast Dream").split()
+CLASS_BALL = 254                                 # in a spread's row; 255 is any ball
 DIFFICULTY_VAR = 0x50DF                          # Unbound: 0 normal, 1 easy, 2 hard, 3 hardest
 BOSS_CLASSES = {0x02, 0x18, 0x53, 0x54, 0x57, 0x59, 0x5A}      # Unbound, as its routine at 0x9C2E28 compares them
 ALWAYS_SCALED = {0x223}                          # Unbound: a trainer that keeps up on easy too
@@ -53,7 +56,20 @@ def hidden_power_ivs(kind: int) -> list[int]:
 
 class Builds:
     def __init__(self, d: bytes):
-        self.rows, self.class_ivs = self._rows(d), self._class_ivs(d)
+        self.rows, self.class_ivs, self.class_balls = self._rows(d), self._class_ivs(d), self._class_balls(d)
+
+    @staticmethod
+    def _class_balls(d: bytes) -> bytes:
+        """SetMonData(mon, 38, &table[trainer->class]): ldrb r2, [trainer, #1]; ldr r3, =T; then adds r2, r2, r3 and movs r1, #38"""
+        for m in re.finditer(rb"[\x42-\x7f]\x78[\x00-\xff]\x4b", d):
+            o = m.start()
+            h = struct.unpack_from("<5H", d, o) if not o & 1 and o + 10 <= len(d) else (0,) * 5
+            if h[0] & 0xFFC7 == 0x7842 and {0x18D2, 0x2126} <= set(h[2:]):
+                t = _pool(d, o + 2) - 0x08000000
+                row = d[t:t + 107] if t > 0 else b""
+                if len(row) == 107 and max(row) < len(BALLS):
+                    return row
+        return b""
 
     @staticmethod
     def _rows(d: bytes) -> list[dict]:
@@ -67,12 +83,13 @@ class Builds:
             for i in range(1, 256):
                 r = list(d[o + (i - 1) * w:o + i * w])
                 hp = r.pop(1) if w == 11 else 0
-                nature, iv, *ev, _ball, ability = r
+                nature, iv, *ev, ball, ability = r
                 if len(r) < 10 or nature > 24 or iv > 31 or ability > 4 or hp > 17:
                     break
                 ivs = hidden_power_ivs(hp) if hp not in (0, 9) else [iv] * 6
                 h, a, de, sp, sa, sd = ev
-                out.append({"nature": NATURES[nature], "ivs": ivs if iv or hp else None, "evs": [h, a, de, sa, sd, sp], "ability": ability})
+                out.append({"nature": NATURES[nature], "ivs": ivs if iv or hp else None, "evs": [h, a, de, sa, sd, sp], "ability": ability,
+                            "ball": BALLS[ball] if ball < len(BALLS) else None})
             return out
         return []
 
@@ -100,6 +117,8 @@ class Builds:
         k = trainer["trainer_class"]
         iv = min(self.class_ivs[k], 31) if k < len(self.class_ivs) else 0
         out = {"ivs": [iv or STANDARD_IV] * 6}
+        if k < len(self.class_balls):
+            out["ball"] = BALLS[self.class_balls[k]]
         n, wide = mon["iv"] & 0xFF, self.of_all
         if 0 < n < len(self.rows) and (wide and trainer["party_flags"] & 1 or trainer["party_flags"] & 3 == 3 and trainer["ai_flags"] > 1):
             r = self.rows[n]
@@ -127,6 +146,7 @@ def attach(rom, trainers: list[dict]) -> None:
     from . import firered
     species: list[dict] = []
     for t in trainers:
+        t["cfru"] = True
         for m in t["party"]:
             x = b.of(t, m)
             slot = x.get("ability")
@@ -148,6 +168,8 @@ def lines(build: dict, ability: str | None) -> list[str]:
         out.append(f"{build['nature']} Nature")
     if ability:
         out.append(f"Ability: {ability}")
+    if build.get("ball"):
+        out.append(f"Ball: {build['ball']}")
     return out
 
 
