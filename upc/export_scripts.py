@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 from pathlib import Path
 
 from . import firered
@@ -155,6 +156,43 @@ for _n in ("raise_hand_and_stop", "raise_hand_and_jump", "raise_hand_and_swim"):
 
 SCRIPT_LAYOUTS: set[int] = set()     # the layouts scripts put in place, for the map exporter
 STEP_CALLBACKS = {0: "STEP_CB_DUMMY", 2: "STEP_CB_DUMMY", 3: "STEP_CB_DUMMY", 5: "STEP_CB_DUMMY", 6: "STEP_CB_DUMMY", 1: "STEP_CB_ASH", 4: "STEP_CB_ICEFALL_CAVE", 7: "STEP_CB_CRACKED_FLOOR"}    # FireRed's ice is 4, which is Sootopolis's in the expansion; 2, 3, 5 and 6 do nothing in FireRed
+
+MOVE_TABLE_REF, FR_MOVES = 0x645B4, 0xAA         # FireRed 1.0: where its table of movement actions is named, and how many it has
+
+
+def more_moves(rom, macros) -> dict[int, list[str]]:
+    """Movements a hack added after FireRed's. Unbound has the sideways stairs patch: sixteen steps that walk backwards at four speeds,
+    then the diagonal ones, eight to a speed; each faces one way and goes another (measured in the original: see docs/limits.md)."""
+    d = rom.data
+    if getattr(rom, "game_code", "") != "BPRE" or getattr(rom, "revision", 0) != 0:
+        return {}
+    at = struct.unpack_from("<I", d, MOVE_TABLE_REF)[0] - 0x08000000 + 4 * FR_MOVES
+    if not 0 < at < len(d) - 0x100:
+        return {}
+    step = struct.unpack_from("<I", d, at)[0] - 0x08000000
+    if not 0 < step < len(d) - 0x10:
+        return {}
+    code = struct.unpack_from("<I", d, step)[0] - 0x08000001
+    if not 0 < code < len(d) - 0x10 or d[code:code + 8] != bytes.fromhex("30b5041c0d1c0122"):
+        return {}
+    face = ("down", "up", "left", "right")
+    ways = ("southwest", "northwest", "southwest", "southeast", "southeast", "northeast", "northwest", "northeast")
+    out: dict[int, list[str]] = {}
+
+    def add(n: int, looks: str, step: str) -> None:
+        steps = [f"face_{looks}", "lock_facing_direction", step, "unlock_facing_direction"]
+        if set(steps) <= set(macros):
+            out[n] = steps
+    for speed, first in enumerate((0x08, 0x0C, 0x10, 0x1D)):         # the same steps forwards
+        for i in range(4):
+            step = MOVE["macro"][str(first + (i ^ 1))]
+            other = step.replace("slow_", "slow_stairs_")
+            add(0xAA + 4 * speed + i, face[i], other if step.startswith("walk_slow_") and other in macros else step)
+    for speed, walk in enumerate(("walk_slow_diag", "walk_diag", "walk_diag", "walk_diag")):
+        for i in range(8):
+            add(0xC2 + 8 * speed + i, face[i % 4], f"{walk}_{ways[i]}")
+    return out
+
 
 class Plan:
     """Partition and name everything reachable from the maps' script roots."""
@@ -690,6 +728,11 @@ class Plan:
             out.append('\t.string "$"')
         return out + [""]
 
+    def _more_moves(self) -> dict[int, list[str]]:
+        if not hasattr(self, "_moves"):
+            self._moves = more_moves(self.rom, self.exp_move_macros)
+        return self._moves
+
     def _render_movement(self, label: str, off: int) -> list[str]:
         raw = self._slice_to(off, 0xFE)
         out = [f"{label}::"]
@@ -714,6 +757,8 @@ class Plan:
                     out.append("\tdelay_1")
             elif const and const in self.exp_move_consts:
                 out.append(f"\t.byte {const}")
+            elif b >= FR_MOVES and b in self._more_moves():
+                out += [f"\t{x}" for x in self._more_moves()[b]]
             else:
                 self.rep.setdefault("unmapped_movement", []).append(f"{label}: {name or const or hex(b)}")
                 out.append(f"\t@ UNMAPPED movement {name or const or hex(b)}")

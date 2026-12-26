@@ -288,9 +288,10 @@ def _at_your_side(rom: Rom, a: dict, second_text: str | None) -> str:
     flags, var = export_cfru.read_battle_flags(rom.data), partners.second_variable(rom)
     if var is None or "TAG_BATTLE" not in flags or "TWO_OPPONENTS" not in flags:
         return ""
-    out = f"\tsetflag {flags['TAG_BATTLE']:#x}\n\tsetvar {var + 1:#x}, {a['partner']}\n\tsetvar {var + 2:#x}, {a['back_pic']}\n"
+    put = lambda v: "copyvar" if v >= 0x4000 else "setvar"
+    out = f"\tsetflag {flags['TAG_BATTLE']:#x}\n\t{put(a['partner'])} {var + 1:#x}, {a['partner']}\n\tsetvar {var + 2:#x}, {a['back_pic']}\n"
     if "trainer_b" in a:
-        out += f"\tsetflag {flags['TWO_OPPONENTS']:#x}\n\tsetvar {var:#x}, {a['trainer_b']}\n"
+        out += f"\tsetflag {flags['TWO_OPPONENTS']:#x}\n\t{put(a['trainer_b'])} {var:#x}, {a['trainer_b']}\n"
         if second_text:
             out += f"\tloadword 0, {second_text}\n\tcallnative UpcSecondTrainerText\n"
     return out
