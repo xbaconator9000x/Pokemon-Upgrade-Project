@@ -658,14 +658,6 @@ u32 {N}(void)
     return 0;
 }
 """)
-_add(0x9EB47F4, "dd8223afad92", """
-// notes float up around the player; the scene goes on without them
-u32 {N}(void)
-{
-    gSpecialVar_Result = 0xFFFF;
-    return 0;
-}
-""")
 _add(0x9EB7224, "cb704e6d0eb2", """
 // picks the party for the Battle Tower
 void UpcFacilityChooseParty(void);
@@ -673,104 +665,6 @@ void UpcFacilityChooseParty(void);
 u32 {N}(void)
 {
     UpcFacilityChooseParty();
-    return 0;
-}
-""")
-_add(0x9EB32EC, "dfd288749939", """
-// a page of text on a black screen (the hack's opening words): the text is the one `loadword 0` named
-static EWRAM_DATA u8 *sUpcPageTilemap = NULL;
-
-static void {N}_VBlank(void)
-{
-    LoadOam();
-    ProcessSpriteCopyRequests();
-    TransferPlttBuffer();
-}
-
-static void {N}_Main(void)
-{
-    RunTasks();
-    AnimateSprites();
-    BuildOamBuffer();
-    DoScheduledBgTilemapCopiesToVram();
-    UpdatePaletteFade();
-    if (gPaletteFade.active)
-        return;
-    if (gMain.state == 0)
-    {
-        if (JOY_NEW(A_BUTTON | B_BUTTON | START_BUTTON))
-        {
-            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
-            gMain.state = 1;
-        }
-        return;
-    }
-    SetVBlankCallback(NULL);
-    FreeAllWindowBuffers();
-    Free(sUpcPageTilemap);
-    sUpcPageTilemap = NULL;
-    SetMainCallback2(CB2_ReturnToFieldContinueScript);
-}
-
-static void {N}_Open(void)
-{
-    static const struct BgTemplate sBg = {.bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .priority = 0};
-    static const struct WindowTemplate sWindows[] = {{.bg = 0, .tilemapLeft = 0, .tilemapTop = 2, .width = 30, .height = 18, .paletteNum = 15, .baseBlock = 1}, DUMMY_WIN_TEMPLATE};
-    static const u8 sColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_TRANSPARENT};
-    u32 i;
-
-    SetVBlankCallback(NULL);
-    SetGpuReg(REG_OFFSET_DISPCNT, 0);
-    DmaFill16(3, 0, VRAM, VRAM_SIZE);
-    DmaFill32(3, 0, OAM, OAM_SIZE);
-    DmaFill16(3, 0, PLTT, PLTT_SIZE);
-    ResetPaletteFade();
-    ResetTasks();
-    ResetSpriteData();
-    FreeAllSpritePalettes();
-    ScanlineEffect_Stop();
-    ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, &sBg, 1);
-    sUpcPageTilemap = AllocZeroed(BG_SCREEN_SIZE);
-    SetBgTilemapBuffer(0, sUpcPageTilemap);
-    InitWindows(sWindows);
-    DeactivateAllTextPrinters();
-    for (i = 0; i < PLTT_BUFFER_SIZE; i++)
-        gPlttBufferUnfaded[i] = gPlttBufferFaded[i] = RGB_BLACK;
-    LoadPalette(gStandardMenuPalette, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
-    FillWindowPixelBuffer(0, PIXEL_FILL(0));
-    PutWindowTilemap(0);
-    StringExpandPlaceholders(gStringVar4, (const u8 *)sGlobalScriptContext.data[0]);
-    for (i = 0; gStringVar4[i] != EOS; i++)
-    {
-        if (gStringVar4[i] == CHAR_PROMPT_CLEAR || gStringVar4[i] == CHAR_PROMPT_SCROLL)
-            gStringVar4[i] = CHAR_NEWLINE;
-    }
-    AddTextPrinterParameterized4(0, FONT_NORMAL, DISPLAY_WIDTH / 2 - GetStringWidth(FONT_NORMAL, gStringVar4, 0) / 2, 4, 0, (u8)-2, sColors, TEXT_SKIP_DRAW, gStringVar4) /* in the middle, lines 14 apart, as the hack has it */;
-    CopyWindowToVram(0, COPYWIN_FULL);
-    CopyBgTilemapBufferToVram(0);
-    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
-    ShowBg(0);
-    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
-    gMain.state = 0;
-    SetVBlankCallback({N}_VBlank);
-    SetMainCallback2({N}_Main);
-}
-
-static void {N}_Task(u8 taskId)
-{
-    if (!gPaletteFade.active)
-    {
-        CleanupOverworldWindowsAndTilemaps();
-        SetMainCallback2({N}_Open);
-        DestroyTask(taskId);
-    }
-}
-
-u32 {N}(void)
-{
-    FadeScreen(FADE_TO_BLACK, 0);
-    CreateTask({N}_Task, 0);
     return 0;
 }
 """)

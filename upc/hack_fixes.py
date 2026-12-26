@@ -47,6 +47,24 @@ ENGINE = [
     ("src/union_room.c", "    if (sUnionRoomPlayerName[0] != EOS)\n    {\n        StringCopy(gStringVar1, sUnionRoomPlayerName);",
      "    if (sUnionRoomPlayerName[0] != EOS && sUnionRoomPlayerName[0] != 0) // UPC: nobody yet\n    {\n        StringCopy(gStringVar1, sUnionRoomPlayerName);",
      "healing before anyone has used the Union Room no longer writes over memory"),
+    # FireRed's `hidemoneybox` only takes a window away, so hacks use it with no money box open. Here it also deletes the sprite of the
+    # money label, whose number is 0 then: the player's own sprite went, and the next command that turned the player crashed
+    # (found in Unbound, after a mission notice).
+    ("src/money.c", "void HideMoneyBox(void)\n{\n    RemoveMoneyLabelObject();",
+     "void HideMoneyBox(void)\n{\n    if (!gSprites[sMoneyLabelSpriteId].inUse || gSprites[sMoneyLabelSpriteId].template != &sSpriteTemplate_MoneyLabel) // UPC: none is open\n        return;\n    RemoveMoneyLabelObject();",
+     "hiding a money box that is not open no longer deletes the player's sprite"),
+    # A movement for someone who is not on the map (or too far from the player to be there) is nothing in FireRed, and `waitmovement 0`
+    # after it goes straight on. Here the wait still looked at whoever moved last, and with no movement going on at all it read past the
+    # task list, so a scene could stop for good at its first step (found in Unbound's Polder Town and six more of its scenes).
+    ("src/scrcmd.c", '        errorf("Trying to apply movement for local id %d on current map but no object found", localId);\n',
+     '        errorf("Trying to apply movement for local id %d on current map but no object found", localId);\n        sMovingNpcId = localId; // UPC: nobody to wait for\n',
+     "a movement for someone who is not there no longer stops the scene"),
+    ("src/scrcmd.c", '        errorf("Trying to apply movement for local id %d on map %d but no object found", localId, (mapNum | mapGroup << 8));\n',
+     '        errorf("Trying to apply movement for local id %d on map %d but no object found", localId, (mapNum | mapGroup << 8));\n        sMovingNpcId = localId; // UPC: nobody to wait for\n',
+     "the same for a movement on another map"),
+    ("src/script_movement.c", "    taskId = GetMoveObjectsTaskId();\n    moveScrId = GetMovementScriptIdFromObjectEventId(taskId, objEventId);\n    if (moveScrId == OBJECT_EVENTS_COUNT)\n        return TRUE;\n    return IsMovementScriptFinished",
+     "    taskId = GetMoveObjectsTaskId();\n    if (taskId == TASK_NONE) // UPC: nobody is moving\n        return TRUE;\n    moveScrId = GetMovementScriptIdFromObjectEventId(taskId, objEventId);\n    if (moveScrId == OBJECT_EVENTS_COUNT)\n        return TRUE;\n    return IsMovementScriptFinished",
+     "waiting for a movement when nobody moves no longer reads past the task list"),
 ]
 
 
@@ -55,7 +73,7 @@ def apply_engine_fixes(tree: Path, dry_run: bool = False) -> list[str]:
     for name, old, new, why in ENGINE:
         f = Path(tree) / name
         t = f.read_text() if f.exists() else ""
-        if old in t:
+        if old in t and new not in t:
             if not dry_run:
                 f.write_text(t.replace(old, new, 1))
             done.append(why)
