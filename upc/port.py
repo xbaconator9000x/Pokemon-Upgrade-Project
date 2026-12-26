@@ -321,7 +321,7 @@ def write_save_converter(rom: str, tree: Path, map_file: str | None) -> bool:
 
 def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | None = None, decomp: str | None = None,
              reports: str | None = None, no_build: bool = False, dev: bool = False, keep_cries: bool = False,
-             keep_all_species: bool = False, look: str = 'auto', include_gens: str = '', include_forms: str = '', include_species: str = '', expansion: str | None = None, jobs: int | None = None, hard_roster: str = '', difficulty: str = 'menu', hard_generate: bool = False, native_results: str = '', modernise: bool = False, keep_intro: bool = False, keep: tuple = (), shiny_odds: int = 16,
+             keep_all_species: bool = False, look: str = 'auto', include_gens: str = '', include_forms: str = '', include_species: str = '', expansion: str | None = None, jobs: int | None = None, hard_roster: str = '', difficulty: str = 'menu', hard_generate: bool | str = False, native_results: str = '', modernise: bool = False, keep_intro: bool = False, keep: tuple = (), shiny_odds: int = 16,
              choices: dict | None = None, switches: dict | None = None) -> int:
     """`upc port ROM OUT_DIR`: detect, make the tree, get the vanilla base, export, resolve, build, summarise."""
     from . import envsetup as es
@@ -454,7 +454,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     if hard_roster:
         argv += ["--hard-roster", hard_roster]
     elif hard_generate:
-        argv.append("--hard-generate")
+        argv.append("--hard-generate=" + ("own" if hard_generate == "own" else "full"))
     code, _ = _run(argv, rep / "export.log")
     if not (rep / "export.json").is_file():
         return _fail(f"the export did not finish. The tree may be partly written. See {rep / 'export.log'}", code or 1)

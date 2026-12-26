@@ -50,6 +50,14 @@ class Species:
     types: tuple
     level_up: list = field(default_factory=list)  # (level, MOVE_X)
     taught: set = field(default_factory=set)      # TM and HM moves
+    learnable: set = field(default_factory=set)   # everything it can learn at all: tutors and later games too
+    abilities: tuple = ()
+    evolves: list = field(default_factory=list)   # (level it evolves at, or 0 for another way, SPECIES_X)
+    rare: bool = False                            # legendary, mythical and the like
+
+    @property
+    def total(self) -> int:
+        return self.hp + self.atk + self.defence + self.spa + self.spd + self.spe
 
 
 @dataclass
@@ -62,6 +70,7 @@ class Move:
     priority: int = 0
     hits: int = 1
     drawback: bool = False  # recharge or self KO
+    recoil: bool = False
 
 
 @dataclass
@@ -69,6 +78,7 @@ class Data:
     species: dict
     moves: dict
     chart: dict  # (attacking type, defending type) -> multiplier, only where it is not 1
+    pre: dict = field(default_factory=dict)  # SPECIES_X -> (what it comes from, the level it did so)
 
 
 # ------------------------------------------------------------------------------------------------------------- reading
@@ -114,7 +124,7 @@ def read_moves(text: str) -> dict:
                          category=cat.removeprefix("DAMAGE_CATEGORY_"), accuracy=_int(b, "accuracy", defines, 100),
                          effect=effect.removeprefix("EFFECT_"), priority=_int(b, "priority", defines, 0),
                          hits=_int(b, "strikeCount", defines, 1) or 1,
-                         drawback="MOVE_EFFECT_RECHARGE" in b or ".explosion" in b)
+                         drawback="MOVE_EFFECT_RECHARGE" in b or ".explosion" in b, recoil="recoilPercentage" in b)
     return out
 
 
@@ -177,9 +187,14 @@ def load(tree: Path) -> Data | None:
             lu = _field(b, "levelUpLearnset", defines)
             name = m[1].removeprefix("SPECIES_")
             species[m[1]] = Species(*stats, types=tuple(dict.fromkeys(types)), level_up=arrays.get(lu, []),
-                                    taught=tms & set(learnables.get(name, [])))
+                                    taught=tms & set(learnables.get(name, [])), learnable=set(learnables.get(name, [])),
+                                    abilities=tuple(a for a in re.findall(r"ABILITY_\w+", _field(b, "abilities", defines) or "") if a != "ABILITY_NONE"),
+                                    evolves=[(int(lv) if kind == "LEVEL" else 0, to) for kind, lv, to in
+                                             re.findall(r"\{\s*EVO_(\w+),\s*(\w+),\s*(SPECIES_\w+)", (re.search(r"\.evolutions\s*=\s*EVOLUTION\((.*?)\),\s*\n", b, re.S) or [0, ""])[1]) if lv.isdigit() or kind != "LEVEL"],
+                                    rare=bool(re.search(r"\.is(?:Restricted|Sub)?Legendary\s*=|\.is(?:Mythical|UltraBeast|Paradox)\s*=", b)))
     chart = read_chart(types_h.read_text()) if types_h.exists() else {}
-    return Data(species, read_moves(moves_h.read_text()), chart)
+    pre = {to: (name, lv) for name, sp in species.items() for lv, to in sp.evolves if to in species}
+    return Data(species, read_moves(moves_h.read_text()), chart, pre)
 
 
 # ------------------------------------------------------------------------------------------------------------ choosing

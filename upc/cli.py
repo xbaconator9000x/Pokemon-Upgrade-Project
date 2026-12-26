@@ -250,7 +250,7 @@ def _export(a: argparse.Namespace) -> int:
         step("hard_mode", lambda: export_hard.apply_from_rom(rom, tree))
     elif getattr(a, "hard_generate", False) and not dry:
         from . import hard_generate
-        step("hard_mode", lambda: hard_generate.apply(tree))
+        step("hard_mode", lambda: hard_generate.apply(tree, getattr(a, "hard_generate", "full") != "own"))
     from . import romsize
     if not dry and (getattr(a, "prune_hoenn", False) or romsize.estimate(tree) > romsize.LIMIT - 512 * 1024):      # by itself when it is this tight
         from . import prune_maps
@@ -756,7 +756,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep-cries", action="store_true", help="keep the expansion's own cries instead of carrying the hack's")
     p.add_argument("--keep-all-species", action="store_true", help="keep every species the expansion has (otherwise families the hack has no member of are switched off to save space)")
     p.add_argument("--native-results", help="JSON of hack routine address to the number it should leave in VAR_RESULT, e.g. {\"0x09EC7B69\": 0}; see native_calls_export.json")
-    p.add_argument("--hard-generate", action="store_true", help="make Hard trainers from rules (levels, IVs, items, AI) when the hack has no Hard roster")
+    p.add_argument("--hard-generate", nargs="?", const="full", default="", choices=["full", "own"], help="make Hard trainers from rules when the hack has no Hard roster: full may add Pokemon to a team, own keeps every line-up")
     p.add_argument("--hard-roster", default="", help="CSV of Hard mode teams: adds Hard trainers and a Difficulty screen")
     p.add_argument("--difficulty", default="menu", choices=["menu", "normal", "hard"], help="with Hard trainers: ask at new game (default), or fix the difficulty")
     p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
@@ -838,7 +838,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--include-gens", default="", help="with species pruning: keep these generations whole, e.g. 4,5 or 4-9 or all")
     p.add_argument("--include-forms", default="", help="keep every family that has these forms: regional,mega,gmax,tera")
     p.add_argument("--native-results", help="JSON of hack routine address to the number it should leave in VAR_RESULT, e.g. {\"0x09EC7B69\": 0}; see native_calls_export.json")
-    p.add_argument("--hard-generate", action="store_true", help="make Hard trainers from rules (levels, IVs, items, AI) when the hack has no Hard roster")
+    p.add_argument("--hard-generate", nargs="?", const="full", default="", choices=["full", "own"], help="make Hard trainers from rules when the hack has no Hard roster: full may add Pokemon to a team, own keeps every line-up")
     p.add_argument("--hard-roster", help="CSV of Hard mode teams (one row per party member); adds a Difficulty: Hard version of each trainer")
     p.add_argument("--hard-set", default="Modern", choices=["Modern", "Classic"], help="which rule set of the roster to use")
     p.add_argument("--include-species", default="", help="keep the family of these species, comma separated, e.g. Persian,Lucario")

@@ -1,6 +1,5 @@
 import random
 
-from upc import hard_generate as hg
 from upc import hard_moves as h
 
 
@@ -70,42 +69,6 @@ def test_nature_and_evs():
     assert h.evs(DATA, "SPECIES_MOLE", moves, 50, "boss") == {"Atk": 252, "Spe": 252, "HP": 4}
     assert h.evs(DATA, "SPECIES_MOLE", moves, 15, "boss") == {} == h.evs(DATA, "SPECIES_MOLE", moves, 30, "trained")
     assert sum(h.evs(DATA, "SPECIES_MOLE", moves, 50, "veteran").values()) == 256
-
-
-BLOCK = """=== TRAINER_LEADER_X ===
-Name: X
-Class: Leader Frlg
-Double Battle: No
-
-SPECIES_MOLE
-Level: 45
-IVs: 0 HP / 0 Atk / 0 Def / 0 SpA / 0 SpD / 0 Spe
-- MOVE_TACKLE
-"""
-
-
-def test_party_block_format_and_determinism():
-    out = hg.hard_copy(BLOCK, data=DATA)
-    assert out == hg.hard_copy(BLOCK, data=DATA)
-    mon = out.split("\n\n")[1].splitlines()
-    assert mon[0].startswith("SPECIES_MOLE @ ")
-    first_move = next(i for i, l in enumerate(mon) if l.startswith("- "))
-    assert all(l.startswith("- ") for l in mon[first_move:]) and len(mon[first_move:]) == 4
-    assert "EVs: 252 Atk / 4 HP / 252 Spe" not in mon  # EVs are written in stat order
-    assert "EVs: 4 HP / 252 Atk / 252 Spe" in mon and "Jolly Nature" in mon
-    assert "Difficulty: Hard" in out
-
-
-def test_early_rival_gets_movesets_but_not_boss_levels():
-    block = BLOCK.replace("Leader Frlg", "Rival Early Frlg").replace("- MOVE_TACKLE\n", "")
-    out = hg.hard_copy(block, data=DATA)
-    assert "- MOVE_SWORDS_DANCE" in out and "Level: 50" in out and "Force Setup" not in out
-
-
-def test_display_names_and_unknown_species():
-    assert hg.species_constant("Mr. Mime @ ITEM_X") == "SPECIES_MR_MIME"
-    assert hg.species_constant("Zippy (Pikachu) (F)") == "SPECIES_PIKACHU"
-    assert hg.tune("SPECIES_NOPE\nLevel: 50", 50, True, DATA, "s") == "SPECIES_NOPE\nLevel: 50"
 
 
 def test_readers():

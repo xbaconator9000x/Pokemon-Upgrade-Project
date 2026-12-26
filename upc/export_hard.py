@@ -156,6 +156,9 @@ def is_placeholder(row: dict) -> bool:
 
 
 def ai_names(flags: int) -> list[str]:
+    if flags >> 10 & 1:                 # the pack's own small Radical Red style scripts: the expansion plays that way by itself (docs/difficulty/TEAMS.md)
+        boss = flags & 0x308
+        return (["Smart Trainer", "Prediction"] if boss else ["Basic Trainer", "Move Omniscience", "Smart Mon Choices", "Smart Switching"]) + ([AI_BITS[6]] if flags >> 6 & 1 else [])
     return [n for b, n in AI_BITS.items() if flags >> b & 1]
 
 
