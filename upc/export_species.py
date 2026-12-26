@@ -22,7 +22,7 @@ import json
 import re
 from pathlib import Path
 
-from .export import TABLES
+from .export import TABLES, second_item
 from .rom import Rom
 
 ST = json.loads((Path(__file__).parent / "data" / "species_tables.json").read_text())
@@ -388,7 +388,7 @@ def export_items(rom: Rom, tree: Path, dry_run: bool = False, base: Rom | None =
     bit = {i["id"]: i for i in firered.read_items(base)} if base else {}
     for it in firered.read_items(rom, firered.item_count(rom)):
         n = TABLES["items"].get(str(it["id"]))
-        if n and n != "ITEM_NONE":
+        if n and n != "ITEM_NONE" and not second_item(it["id"]):
             by_name[al.get(n, n)] = it
     path = tree / "src/data/items.h"
     text = path.read_text()

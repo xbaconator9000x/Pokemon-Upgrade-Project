@@ -12,6 +12,15 @@ import re
 from pathlib import Path
 
 TABLES = json.loads((Path(__file__).parent / "data" / "frlg_tables.json").read_text())
+ITEMS0 = dict(TABLES["items"])          # as FireRed numbers them; the hack's names change the other one
+
+
+def second_item(i: int) -> bool:
+    """Is there another item with the same name that is meant first: FireRed's own number, else the lowest? (Unbound has a second Poke Ball
+    that costs nothing, and its price went to the real one.)"""
+    c = TABLES["items"].get(str(i))
+    same = [int(k) for k, v in TABLES["items"].items() if v == c]
+    return len(same) > 1 and i != min(same, key=lambda k: (ITEMS0.get(str(k)) != c, k))
 # The expansion enables battle-transition mugshots for the Elite Four and the Champion; FireRed has no such data.
 MUGSHOTS = {"Elite Four Lorelei Frlg": "Purple", "Elite Four Bruno Frlg": "Green",
             "Elite Four Agatha Frlg": "Pink", "Elite Four Lance Frlg": "Blue"}

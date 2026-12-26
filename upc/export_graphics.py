@@ -24,6 +24,7 @@ from pathlib import Path
 from . import firered, firered_gfx, literals, species_names
 from .export_rules import SLOTS
 from .export_species import TABLES, _blocks, _set, _summarise, aliases, config_values
+from .export import second_item
 from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_palette, png_to_tiles, read_png, tiles_to_png
 from .rom import Rom
 
@@ -339,7 +340,7 @@ def export_item_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     seen = 0
     for iid, g in gfx.items():
         name = TABLES["items"].get(str(iid))
-        if not name or name == "ITEM_NONE":
+        if not name or name == "ITEM_NONE" or second_item(iid):
             continue
         name = al.get(name, name)
         m = re.search(r"\[" + name + r"\]\s*=\s*\{.*?\.iconPic\s*=\s*(\w+),\s*\.iconPalette\s*=\s*(\w+),", items, re.S)
