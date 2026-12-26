@@ -5,6 +5,7 @@ FireRed only traded ones do, and it is the second, fourth, sixth and eighth badg
 badges. The rule is read from the ROM."""
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
@@ -38,8 +39,28 @@ def _rungs(d: bytes, a: int, end: int) -> list[tuple[int | None, int]]:
     return out
 
 
+def _limit(d: bytes) -> dict | None:
+    """Radical Red: nothing above the level its bosses beaten allow does as it is told, whoever caught it."""
+    from . import level_cap
+    cap = level_cap.find(d)
+    if not cap:
+        return None
+    n = len(cap["levels"])
+    for f in range(0x1000000, min(len(d), 0x1400000) - 16, 2):              # push; bl count; ldr r3, =table; ldrb r0, [r3, r0]; pop
+        if _h(d, f) == 0xB510 and _h(d, f + 6) >> 8 == 0x4B and _h(d, f + 8) == 0x5C18 and _h(d, f + 10) == 0xBD10 and _bl(d, f + 2) is not None:
+            table = (_lit(d, f + 6) or 0) - 0x08000000
+            if not 0 < table < len(d) - n or list(d[table:table + n]) != sorted(d[table:table + n]) or d[table + n - 1] != 100:
+                continue
+            for c in level_cap._calls_to(d, f):
+                if any(_h(d, x) & 0xF8FF == 0x2864 for x in range(c + 4, c + 0x20, 2)):                  # cmp rX, #100
+                    free = [v for x in range(c - 0x30, c, 2) if _h(d, x) >> 8 == 0x48 and (v := _lit(d, x)) and 0x200 < v < 0x4000]      # ldr r0, =flag
+                    return {"bosses": cap["count"], "clear": cap["clear"], "levels": list(d[table:table + n]), "free": free}
+    return None
+
+
 def read(d: bytes) -> dict:
-    """{always: True} or {flags: [(flag, level)], base} or {count: [level by number of badges 0..7]}."""
+    """{always: True} or {flags: [(flag, level)], base} or {count: [level by number of badges 0..7], traders: those of in-game trades obey} or
+    {bosses: flags, clear, levels: by bosses beaten, free: flags}, a limit for every Pokemon."""
     if d[0xAC:0xAF] == b"BPE":                                             # Emerald has FireRed's ladder
         return {"base": 10, "flags": [(0x821, 30), (0x823, 50), (0x825, 70)]}
     command = _w(d, _w(d, COMMANDS) - 0x08000000)
@@ -56,7 +77,10 @@ def read(d: bytes) -> dict:
                         to = table + 2 * struct.unpack_from("b", d, table + n)[0]
                         levels.append(_h(d, to) & 0xFF if _h(d, to) >> 11 == 4 else None)
                     if None not in levels:
-                        return {"count": levels}
+                        first = next((x for x in range(use + 4, use + 0x14, 2) if _h(d, x) >> 11 == 9), None)      # a second question before the badges
+                        return {"count": levels, "traders": bool(first and _bl(d, first + 2) is not None and _h(d, first + 6) == 0x2800 and _h(d, first + 8) >> 8 == 0xD1)}
+        if limit := _limit(d):
+            return limit
         return {"always": True}
     if _h(d, CHECK) >> 11 == 0x1C:                                         # b instead of beq
         return {"always": True}
@@ -85,6 +109,21 @@ def apply(tree: Path, d: bytes, dry_run: bool = False, keep: tuple = ()) -> list
     if t.count(head) != 1 or t.count(tail) != 1 or c.count(old) != 1:
         return ["obedience: the engine's code is not in the expected shape, left alone"]
     r = read(d)
+    if "bosses" in r:
+        from .export_rules import flag_const
+        name = lambda v: flag_const(tree, v)
+        ask = "    if (B_OBEDIENCE_MECHANICS < GEN_8 && !IsOtherTrainer("
+        if t.count(ask) != 1:
+            return ["obedience: the engine's code is not in the expected shape, left alone"]
+        new = ("    { // upc: whom the hack lets disobey: everything over the level its beaten bosses allow\n"
+               f"        static const u16 sUpcBosses[] = {{{', '.join(map(name, r['bosses']))}}};\n        static const u8 sUpcLevels[] = {{{', '.join(map(str, r['levels']))}}};\n"
+               "        u32 i, beaten = 0;\n\n        for (i = 0; i < ARRAY_COUNT(sUpcBosses); i++)\n            beaten += FlagGet(sUpcBosses[i]) != 0;\n"
+               + (f"        if (FlagGet({name(r['clear'][0])}))\n            beaten = {r['clear'][1]};\n" if r["clear"] else "")
+               + f"        if (gBattleMons[gBattlerAttacker].level <= sUpcLevels[beaten]{''.join(f' || FlagGet({name(v)})' for v in r['free'])})\n            return OBEYS;\n"
+               "        return DISOBEYS_LOAFS;\n    }\n\n")
+        if not dry_run:
+            f.write_text(t.replace(ask, new + ask, 1))
+        return [f"obedience: nothing over level {r['levels'][0]} to {r['levels'][-2]} obeys, one step for each of {len(r['bosses'])} bosses"]
     if r.get("always"):
         new, said = "    return OBEYS; // upc: whom the hack lets disobey: nobody\n\n    obedienceLevel = 10;\n", "every Pokemon obeys, as in the hack"
     elif "count" in r:
@@ -97,6 +136,20 @@ def apply(tree: Path, d: bytes, dry_run: bool = False, keep: tuple = ()) -> list
             f"    if (FlagGet(FLAG_BADGE{x - BADGE1 + 1:02}_GET))\n        obedienceLevel = {l};\n" for x, l in r["flags"])
         said = f"traded Pokemon only, up to level {r['base']}" + "".join(f", {l} with badge {x - BADGE1 + 1}" for x, l in r["flags"])
     a, b = t.index(head), t.index(tail)
+    trade = tree / "src/trade.c"
+    if r.get("traders") and trade.exists() and "static void CreateInGameTradePokemonInternal(" in (tr := trade.read_text()):
+        new = "    if (UpcIsInGameTradeMon(&GetBattlerParty(gBattlerAttacker)[gBattlerPartyIndexes[gBattlerAttacker]]))\n        return OBEYS; // upc: what a trader in the game gave\n\n" + new
+        body = ("// upc: did somebody in the game trade this one?\nbool32 UpcIsInGameTradeMon(struct Pokemon *mon)\n{\n    u32 i, id = GetMonData(mon, MON_DATA_OT_ID);\n    u8 name[PLAYER_NAME_LENGTH + 1];\n\n"
+                "    GetMonData(mon, MON_DATA_OT_NAME, name);\n    for (i = 0; i < ARRAY_COUNT(sIngameTrades); i++)\n    {\n        if (sIngameTrades[i].otId == id && !StringCompare(sIngameTrades[i].otName, name))\n            return TRUE;\n    }\n    return FALSE;\n}\n\n")
+        if not dry_run:
+            tr = re.sub(r"^static void CreateInGameTradePokemonInternal\([^;{]*\)\n\{", lambda m: body + m[0], tr, count=1, flags=re.M)
+            trade.write_text(tr)
+            h = tree / "include/trade.h"
+            h.write_text(h.read_text().replace("#endif", "bool32 UpcIsInGameTradeMon(struct Pokemon *mon);\n\n#endif", 1))
+            if '#include "trade.h"' not in t:
+                t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "trade.h"\n', 1)
+                a, b = t.index(head), t.index(tail)
+        said += "; those of traders in the game always obey"
     if not dry_run:
         f.write_text(t[:a] + new + "\n" + t[b:])
         conf.write_text(c.replace(old, "#define B_OBEDIENCE_MECHANICS           GEN_3     ", 1))

@@ -57,8 +57,10 @@ def test_picture_rules(tmp_path):
 def test_who_obeys():
     ladder = {"base": 10, "flags": [(0x821, 30), (0x823, 50), (0x825, 70)]}
     assert obedience.read(rom("fr10")) == ladder
-    assert obedience.read(rom("unbound")) == {"count": [20, 26, 32, 36, 45, 52, 57, 61]}
-    assert obedience.read(rom("radicalred")) == obedience.read(rom("rocket")) == {"always": True}
+    assert obedience.read(rom("unbound")) == {"count": [20, 26, 32, 36, 45, 52, 57, 61], "traders": True}
+    assert obedience.read(rom("rocket")) == {"always": True}
+    red = obedience.read(rom("radicalred"))
+    assert red["levels"][:3] == [16, 24, 29] and red["free"] == [0x104B, 0x1042, 0x1033] and len(red["bosses"]) == len(red["levels"]) - 2
     assert obedience.read(rom("odyssey"))["base"] == 100
 
 
@@ -102,3 +104,11 @@ def test_background_goes_by_place():
     heads = battle_places._headers(d)
     rows = battle_places.ask(d, {k: heads[k] for k in ((3, 1),)})
     assert rows[3, 1] == [0, 1, 2, 6, 43, 43, 4, 44, 44, 43]          # tall grass, long grass, sand, ... then the place's own two
+
+
+def test_song_list(tmp_path):
+    from upc.build_plan import _songs
+    d = tmp_path / "sound/songs/midi"
+    d.mkdir(parents=True)
+    (d / "midi.cfg").write_text("mus_a.mid:  -E -R50\nmus_b:   -E -G_x\n\n")
+    assert _songs(tmp_path) == {"mus_a": ["-E", "-R50"], "mus_b": ["-E", "-G_x"]}

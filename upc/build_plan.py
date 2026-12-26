@@ -115,8 +115,8 @@ def _songs(tree: Path) -> dict:
     out = {}
     for line in (tree / "sound/songs/midi/midi.cfg").read_text().splitlines():
         w = line.split()
-        if w and w[0].endswith(".mid:"):
-            out[w[0][:-5]] = w[1:]
+        if w and w[0].endswith(":"):
+            out[w[0][:-1].removesuffix(".mid")] = w[1:]                                     # one line of the engine's has no .mid
     return out
 
 
