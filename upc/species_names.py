@@ -209,6 +209,7 @@ def _own(kind: str, ids: set[int], known: int) -> None:
     OWN[kind] = ids if len(ids) <= known else set()
 SHORT = json.loads((Path(__file__).parent / "data/cfru_names.json").read_text())
 ALIAS = json.loads((Path(__file__).parent / "data/name_aliases.json").read_text())
+BLANK: set[int] = set()                      # item numbers the hack left without a name: another number may hold the item itself
 SHORTENED: dict[str, set[int]] = {}          # kind -> ids whose name is a short form: the port keeps the full one
 UNMATCHED: dict[str, dict[int, str]] = {}   # kind -> {id: name} of what the expansion does not have (upc/export_new.py makes entries for them)
 
@@ -326,6 +327,24 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
                 lost[i] = nm
                 table.pop(str(i))
                 r["unmatched"].append(f"{i} {nm}")
+        if kind == "items":
+            BLANK.clear()
+            BLANK.update(int(i) for i in table if int(i) < cap and norm(names.get(int(i), "")) in ("", "nop"))
+            # a treasure and a key item of one name (Odyssey's Sapphire and FireRed's) are two items
+            try:
+                pocket = {x["id"]: x["pocket"] for x in firered.read_items(rom, firered.item_count(rom))}
+            except (RomError, IndexError, struct.error):
+                pocket = {}
+            first: dict[str, int] = {}
+            for i in sorted(names, key=lambda i: (TABLES0["items"].get(str(i)) != table.get(str(i)), i)):
+                c = table.get(str(i))
+                if c is None or i in lost or i in BLANK:
+                    continue
+                j = first.setdefault(c, i)
+                if j != i and (pocket.get(i) == 2) != (pocket.get(j) == 2):
+                    lost[i] = names[i]
+                    table.pop(str(i))
+                    r["unmatched"].append(f"{i} {names[i]} (another item than {j})")
         r["renumbered"], r["unmatched"] = r["renumbered"][:300], r["unmatched"][:200]
     return rep
 

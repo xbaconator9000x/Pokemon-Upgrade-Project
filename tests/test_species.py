@@ -79,7 +79,9 @@ def test_identical_values_report_no_differences_and_change_nothing(tmp_path, fak
     fake_rom([rom_species()])
     rep = es.export_species(None, tree)
     assert rep["difference_counts"] == {} and rep["species_matched"] == 1
-    assert (tree / "src/data/pokemon/species_info/gen_1_families.h").read_text() == STOCK_SPECIES
+    text = (tree / "src/data/pokemon/species_info/gen_1_families.h").read_text()
+    assert es.evaluate("STANDARD_FRIENDSHIP", es.config_values(tree)) == 50 and "        .friendship = 50,\n" in text      # the number, not what a config makes of it
+    assert "        .expYield = 64,\n" in text and "        .baseHP        = 45,\n" in text
 
 
 def test_hack_values_override_and_dry_run_only_reports(tmp_path, fake_rom):

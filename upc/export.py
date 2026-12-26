@@ -18,9 +18,11 @@ ITEMS0 = dict(TABLES["items"])          # as FireRed numbers them; the hack's na
 def second_item(i: int) -> bool:
     """Is there another item with the same name that is meant first: FireRed's own number, else the lowest? (Unbound has a second Poke Ball
     that costs nothing, and its price went to the real one.)"""
-    c = TABLES["items"].get(str(i))
-    same = [int(k) for k, v in TABLES["items"].items() if v == c]
-    return len(same) > 1 and i != min(same, key=lambda k: (ITEMS0.get(str(k)) != c, k))
+    from .species_names import BLANK
+    plain = lambda c: (c or "").replace("_", "")          # ITEM_UP_GRADE is ITEM_UPGRADE  # noqa: E731
+    c = plain(TABLES["items"].get(str(i)))
+    same = [int(k) for k, v in TABLES["items"].items() if plain(v) == c]
+    return bool(c) and len(same) > 1 and i != min(same, key=lambda k: (k in BLANK, plain(ITEMS0.get(str(k))) != c, k))
 # The expansion enables battle-transition mugshots for the Elite Four and the Champion; FireRed has no such data.
 MUGSHOTS = {"Elite Four Lorelei Frlg": "Purple", "Elite Four Bruno Frlg": "Green",
             "Elite Four Agatha Frlg": "Pink", "Elite Four Lance Frlg": "Blue"}
