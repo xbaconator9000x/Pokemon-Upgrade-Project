@@ -80,14 +80,14 @@ def _from_source(f: Path, kind: str, bpp: int) -> bytes | None:
         return None
 
 
-def decomp_assets(decomp: Path, base: bytes, map_text: str) -> tuple[list[dict], list[str]]:
+def decomp_assets(decomp: Path, base: bytes, map_text: str, owners: tuple = OTHER_OWNERS) -> tuple[list[dict], list[str]]:
     """Every interface asset of the decomp, located in the vanilla ROM: [{symbol, path, kind, bpp, lz, off, data}] with `data`
     the vanilla asset, decompressed. Also the names that could not be located, with the reason."""
     syms = {n: a for a, n in codediff.parse_symbols(map_text)}
     out, lost, seen = [], [], set()
     for symbol, source, built in declarations(decomp):
         k = kind_of(built)
-        if built.startswith(OTHER_OWNERS) or not k or built in seen:
+        if built.startswith(owners) or not k or built in seen:
             continue
         seen.add(built)
         kind, bpp, lz = k
@@ -141,12 +141,12 @@ def hack_location(base: bytes, hack: bytes, off: int) -> list[int]:
     return sorted(found) or [off]
 
 
-def changed_assets(base: bytes, hack: bytes, assets: list[dict]) -> tuple[list[dict], list[str]]:
+def changed_assets(base: bytes, hack: bytes, assets: list[dict], where=None) -> tuple[list[dict], list[str]]:
     """The assets whose data differs in the hack, each with `new` (the hack's data) and `at`; and what could not be read."""
     out, bad = [], []
     for a in assets:
         results = {}
-        for at in hack_location(base, hack, a["off"]):
+        for at in ([where(a["off"])] if where else hack_location(base, hack, a["off"])):
             try:
                 new = lz77_decompress(hack, at) if a["lz"] else hack[at:at + len(a["data"])]
                 unit = {"tiles": 32 if a["bpp"] == 4 else 64, "pal": 2, "map": 1}[a["kind"]]
@@ -284,15 +284,19 @@ def with_palette(f: Path, data: bytes) -> bytes:
 class Tree:
     """The graphics source files of an expansion checkout, read as they are asked for."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, owners: tuple = OTHER_OWNERS, near: list[dict] | None = None):
+        """`near`: only the folders where these assets can be (by symbol or path), not every picture of the game."""
         self.root = root
         files = [f for f in sorted((root / "graphics").rglob("*")) if f.suffix in (".png", ".pal", ".bin") and f.is_file()]
         self.files = {f.relative_to(root).as_posix(): f for f in files
-                      if not f.relative_to(root).as_posix().startswith(OTHER_OWNERS)}
+                      if not f.relative_to(root).as_posix().startswith(owners)}
         self.symbols: dict[str, str] = {}
         for symbol, source, built in declarations(root):
             if symbol:
                 self.symbols[symbol] = source or built
+        if near is not None:
+            folders = {str(Path(p).parent) for a in near for p in (a["path"], self.symbols.get(a["symbol"] or "", "")) if p}
+            self.files = {r: f for r, f in self.files.items() if str(Path(r).parent) in folders}
         self._tiles: dict[int, dict] = {}
         self._pals = None
 
@@ -406,15 +410,15 @@ def _already(tree: Tree, a: dict, rel: str, layout: tuple[int, int]) -> bool:
     return have.rstrip(b"\0") == a["new"].rstrip(b"\0") and len(have) >= len(a["new"])
 
 
-def resolve_interface(hack: bytes, base: bytes, map_text: str, tree_root: Path, decomp: Path, dry_run: bool = False) -> dict:
+def resolve_interface(hack: bytes, base: bytes, map_text: str, tree_root: Path, decomp: Path, dry_run: bool = False, owners: tuple = OTHER_OWNERS, where=None) -> dict:
     """Write every interface asset the hack changed into the tree. Returns {assets, changed, written, unchanged, skipped,
     not_located}."""
-    assets, lost = decomp_assets(decomp, base, map_text)
-    changed, skipped = changed_assets(base, hack, assets)
+    assets, lost = decomp_assets(decomp, base, map_text, owners)
+    changed, skipped = changed_assets(base, hack, assets, where)
     rep = {"assets": len(assets), "changed": len(changed), "written": [], "unchanged": [], "skipped": skipped, "not_located": lost}
     if not changed:
         return rep
-    tree = Tree(tree_root)
+    tree = Tree(tree_root, owners, changed if where else None)
     plans: dict[tuple[str, str], list] = {}
     chosen = [(a, *choose(tree, a)) for a in changed]
     # a screen is a tilemap, its tiles and its colours: when the expansion's of that name is another drawing, none of them fits

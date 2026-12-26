@@ -160,12 +160,17 @@ def export_egg_moves(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {"unmapped": []}
     eggs = {}
     rom_eggs = fd.read_egg_moves(rom)
-    for sid in _same_as_base(fd.read_egg_moves, rom_eggs, lambda v: {"moves": v}):
+    never: set[int] = set()              # without egg moves in the original as well: the expansion's stay
+    if BASE is not None:
+        old = fd.read_egg_moves(BASE)
+        never = {sid for sid in range(1, firered.NUM_SPECIES) if sid not in rom_eggs and (b := species_names.before("species", sid)) is not None and b not in old}
+    same = _same_as_base(fd.read_egg_moves, rom_eggs, lambda v: {"moves": v})
+    for sid in same:
         rom_eggs.pop(sid)
     ids = species_names.data_ids(rom, tree, sp, rom_eggs)
     # clear added species' egg moves only when the list read is one that covers added species
     longer = any(i >= firered.NUM_SPECIES for i in rom_eggs)
-    covered = {n for i, n in ids.items() if i < firered.NUM_SPECIES or longer}
+    covered = {n for i, n in ids.items() if (i < firered.NUM_SPECIES or longer) and i not in never and (BASE is None or i in rom_eggs or i not in same)}
     for sid, lst in rom_eggs.items():
         n = ids.get(sid)
         if n:

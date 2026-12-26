@@ -227,6 +227,8 @@ def special_tutors(rom: Rom) -> list[int]:
 
 
 def read_tutors(rom: Rom) -> tuple[list[int], dict[int, list[int]]]:
+    if hasattr(rom, "emerald_tutors"):
+        return rom.emerald_tutors
     if w := machines(rom):
         moves = [rom.u16(w["tutor_moves"] + 2 * i) for i in range(w["tutors"])]
         return moves, _rows(rom, w["tutor_learn"], w["tutor_row"], moves)

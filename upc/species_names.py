@@ -301,7 +301,7 @@ def apply_moves(rom: Rom, tree: Path) -> dict:
             if const is None:
                 if set(nm) <= {"."} or nm.startswith("TM") and nm[2:].isdigit() or nm.startswith("HM") and nm[2:].isdigit():
                     continue
-                if re.match(r"FREE ?SPACE|PLACEHOLDER|DON.?T USE|NOP$", nm.strip("- ").upper()):
+                if re.match(r"FREE ?SPACE|PLACEHOLDER|DON.?T USE|NOP$|CACOPHONY$", nm.strip("- ").upper()):
                     continue
                 if i < cap and norm((table.get(str(i)) or "_").split("_", 1)[-1]) == norm(nm):       # FireRed's own (Cacophony)
                     continue

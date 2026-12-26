@@ -161,7 +161,8 @@ def emit_asm(r: bytes, regions, slots, entry_labels: dict[str, int], shared: dic
     return "\n".join(out) + "\n"
 
 
-def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: bool = False) -> dict:
+def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: bool = False, vanilla: int = VANILLA_IDS, names: dict | None = None) -> dict:
+    """`vanilla`, `names`: how many songs the original has and their names, for a game that is not FireRed."""
     rep: dict = {"table": None, "new": [], "edited": [], "skipped": []}
     NEW_SONGS.clear()  # constants of an earlier ROM in this process must not leak into this one
     off, count = find_song_table(rom)
@@ -178,7 +179,7 @@ def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: boo
     van, channel = {}, {}
     if base is not None:
         boff, bcount = find_song_table(base)
-        for i in range(min(bcount, VANILLA_IDS)):
+        for i in range(min(bcount, vanilla)):
             p, was, _ = struct.unpack_from("<IHH", base, boff + 8 * i)
             p -= 0x08000000
             channel[i] = was
@@ -192,7 +193,7 @@ def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: boo
         if s.problems:
             rep["skipped"].append(f"song {i}: {s.problems[0]}")
             continue
-        if i >= VANILLA_IDS:
+        if i >= vanilla:
             todo.append((i, s, ms, me, "new"))
         elif i in van and (van[i] != song_signature(rom, s) or ms != channel[i] and ms < 4):
             # the channel only where the hack changed it: a jingle's slot used for looping music plays as music, or it never
@@ -210,12 +211,12 @@ def export_music(rom: bytes, tree: Path, base: bytes | None = None, dry_run: boo
     if dry_run:
         return rep
     (tree / ASM).write_text(emit_asm(rom, regions, slots, labels, shared))
-    _register(tree, todo, rep)
+    _register(tree, todo, rep, names)
     return rep
 
 
-def _register(tree: Path, todo, rep: dict) -> None:
-    names = json.loads((Path(__file__).parent / "data" / "script_values.json").read_text())["categories"]["song"]
+def _register(tree: Path, todo, rep: dict, names: dict | None = None) -> None:
+    own, names = names, names or json.loads((Path(__file__).parent / "data" / "script_values.json").read_text())["categories"]["song"]
     tbl = tree / "sound/song_table.inc"
     text = tbl.read_text()
     hdr = tree / "include/constants/songs.h"
@@ -240,7 +241,7 @@ def _register(tree: Path, todo, rep: dict) -> None:
             continue
         nm = names.get(str(i))
         low = (nm or "").lower()
-        cands = ["mus_rg_" + low[4:] if low.startswith("mus_") else low, low, low.replace("_rs_", "_")]
+        cands = ["mus_rg_" + low[4:] if low.startswith("mus_") and own is None else low, low, low.replace("_rs_", "_")]
         hit = next((k for c in cands for k in idx if re.match(rf"\s*song\s+{re.escape(c)}\s*,", lines[k])), None)
         target = cands[0]
         if hit is None:

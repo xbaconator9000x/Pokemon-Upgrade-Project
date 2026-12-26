@@ -212,17 +212,26 @@ def cmd_export(a, rom: Rom) -> int:
 
     dry = a.data_dry_run
     from .export import TABLES
-    TABLES["items"] = {}  # the FireRed item numbering is not Emerald's: items are numbered by name only
+    from .emerald_base import NAMES, Ref, name
+    known = dict(TABLES)
+    TABLES["items"] = {k: v for k, v in NAMES["items"].items() if v[0] != "?"}      # FireRed's numbers are not Emerald's
     from . import unroll
-    step("species_written_out", lambda: unroll.apply(tree, dry))
-    step("species_names", lambda: species_names.apply(rom, tree))
-    step("move_ability_names", lambda: species_names.apply_moves(rom, tree))
-    step("new_entries", lambda: export_new.add(rom, tree, dry))
-    for k in ("species", "moves", "items"):
-        if getattr(a, k):
-            step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
-    if True:  # like FireRed, trainers are always exported
-        step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=base))
+    decomp = Path(a.decomp) if getattr(a, "decomp", None) else None
+    try:
+        step("species_written_out", lambda: unroll.apply(tree, dry))
+        step("species_names", lambda: species_names.apply(rom, tree))
+        step("move_ability_names", lambda: species_names.apply_moves(rom, tree))
+        step("new_entries", lambda: export_new.add(rom, tree, dry))
+        for k in ("species", "moves", "items"):
+            if getattr(a, k):
+                step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
+        step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=base))     # like FireRed, always
+        if base is not None and decomp and (decomp / "pokeemerald.map").is_file() and (a.all or a.maps):
+            everything(a, rom, base, decomp, tree, dry, step)
+        elif a.all or a.maps:
+            report["maps"] = {"skipped": "maps, scripts, texts, pictures and music need --base (a clean Emerald) and --decomp (pret/pokeemerald, built)", "difference_counts": {}}
+    finally:
+        TABLES.update(known)
     if getattr(a, "save_converter", False) or getattr(a, "decomp", None):
         write_save_converter(rom, tree, getattr(a, "decomp", None))
     text_ = json.dumps(report, indent=1, default=lambda o: sorted(o, key=str) if isinstance(o, (set, frozenset)) else str(o))
@@ -233,9 +242,67 @@ def cmd_export(a, rom: Rom) -> int:
     return 1 if failed else 0
 
 
+def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step) -> None:
+    """What needs the names of the original's source: everything but the numbers of species, moves, items and trainers."""
+    from . import emerald_data as data, emerald_graphics as pictures, export_learnsets as learn, export_music
+    from .emerald_base import NAMES, Ref, name
+    from .emerald_maps import Maps
+    from .emerald_scripts import Scripts
+    ref = Ref(rom, base, decomp)
+    species, move, item = learn._maps(rom, tree)
+    rom.emerald_tutors, base.emerald_tutors = data.tutors(ref, "hack"), data.tutors(ref, "base")
+    step("music", lambda: export_music.export_music(rom.data, tree, base=base.data, dry_run=dry, vanilla=610, names=NAMES["songs"]))
+    scripts, held = Scripts(ref, tree), {}
+    def maps():
+        held["maps"] = Maps(ref, tree, scripts)
+        held["maps"].export(dry)
+        held["scripts"] = scripts.write(dry)
+        return held["maps"].write()
+    step("maps", maps)
+    step("scripts", lambda: held["scripts"])
+    where = held["maps"].const if "maps" in held else lambda g, n: None
+    learn.BASE, before = base, learn.BASE
+    try:
+        for k in ("level_up", "egg_moves", "tmhm_moves", "teachables", "evolutions"):
+            step(k, lambda k=k: getattr(learn, "export_" + k)(rom, tree, dry_run=dry))
+    finally:
+        learn.BASE = before
+    step("encounters", lambda: data.encounters(ref, tree, species, where, dry))
+    step("species_text", lambda: data.species_text(ref, tree, species, dry))
+    step("moves_text", lambda: data.moves_text(ref, tree, move, dry))
+    step("items_text", lambda: data.items_text(ref, tree, item, dry))
+    step("abilities_text", lambda: data.abilities_text(ref, tree, dry))
+    step("classes", lambda: data.classes(ref, tree, dry))
+    step("region_map", lambda: data.region_map(ref, tree, dry))
+    step("heal_locations", lambda: data.heal_locations(ref, tree, where, dry))
+    step("new_game", lambda: data.beginning(ref, tree, where, species, dry))
+    step("trades", lambda: data.trades(ref, tree, species, item, dry))
+    if not ref.same("gTypeEffectiveness"):
+        from . import export_rules
+        step("type_chart", lambda: export_rules.export_type_chart(rom, tree, dry_run=dry))
+    step("graphics", lambda: pictures.pokemon(ref, tree, species, dry))
+    step("pictures", lambda: pictures.interface(ref, tree, dry))
+    from . import resolve_strings
+    def strings():
+        r = resolve_strings.apply(tree, resolve_strings.changed_strings(rom.data, base.data, ref.every_name), dry)
+        return {**{k: v[:40] if isinstance(v, list) else v for k, v in r.items()}, "difference_counts": {"interface texts": len(r["written"])}}
+    step("strings", strings)
+    step("left_behind", lambda: {"tables": data.left_behind(ref), "difference_counts": {}})
+
+
+def _label(kind: str, v: int) -> str | None:
+    """How trainers.party writes a class or a picture: TRAINER_CLASS_TEAM_AQUA is Team Aqua."""
+    from .emerald_base import name
+    n = name(kind, v)
+    return n and n.split("_", 2)[2].replace("_", " ").title()
+
+
+MUSIC = ["Male", "Female", "Girl", "Suspicious", "Intense", "Cool", "Aqua", "Magma", "Swimmer", "Twins", "Elite Four", "Hiker", "Interviewer", "Rich"]
+
+
 def export_trainers(rom: Rom, tree, dry_run: bool = False, base: Rom | None = None) -> dict:
     """Trainer names, items, double battle flag, AI flags and parties into src/data/trainers.party. Delta mode as for species:
-    a trainer that equals the vanilla ROM's is not touched. Class, picture and music are kept from the tree (not carried yet)."""
+    a trainer that equals the vanilla ROM's is not touched."""
     import re
     from pathlib import Path
     from . import export
@@ -270,6 +337,11 @@ def export_trainers(rom: Rom, tree, dry_run: bool = False, base: Rom | None = No
         keep = [l for l in old[0].split("\n")[1:] if not (l.split(":")[0] in fields and fields[l.split(":")[0]])]
         head = ([head_new["Name"]] if fields["Name"] else []) + keep
         head += [head_new[k] for k in ("Items", "Double Battle", "AI") if fields[k] and k in head_new]
+        g = t["gender_music"]
+        for field, key, say in (("Class", "trainer_class", _label("class", t["trainer_class"])), ("Pic", "pic", _label("pic", t["pic"])), ("Gender", "gender_music", "Female" if g & 0x80 else "Male"),
+                                ("Music", "gender_music", MUSIC[g & 0x7F] if g & 0x7F < len(MUSIC) else None)):
+            if say and diff(key):
+                head = [l for l in head if l.split(":")[0] != field] + [f"{field}: {say}"]
         party = new[1].rstrip("\n") if len(new) > 1 else ""
         if b and b["party"] == t["party"]:
             party = old[1].rstrip("\n") if len(old) > 1 else ""

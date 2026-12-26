@@ -122,6 +122,9 @@ def variants(body: str, params: list[str], consts: dict[str, int]) -> list[dict]
                 closed = True
                 case_key = None
         elif d.isidentifier() and cur is not None and not closed:
+            if d == "waitmovement":          # applywaitmovement: two commands under one name
+                cur = None
+                continue
             if d not in NESTED:
                 raise SystemExit(f"unhandled nested macro {d!r} in line {line!r}")
             target = cur["cases"][case_key] if case_key is not None else cur["fields"]

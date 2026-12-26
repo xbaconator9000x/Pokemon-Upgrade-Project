@@ -1,4 +1,4 @@
-"""What `make firered RELEASE=1` does, as a list of small jobs, for places where there is no make (the app).
+"""What `make firered RELEASE=1` (or `make emerald RELEASE=1`, for an Emerald hack's tree) does, as a list of small jobs, for places where there is no make (the app).
 
 `steps(tree)` is a generator of rounds. The jobs of a round do not depend on each other, so a round can be spread over as many workers as there are; the next one is
 only worked out when it is done, because the later rounds read files the earlier ones make. A job is a dict:
@@ -18,14 +18,25 @@ import subprocess
 import sys
 from pathlib import Path
 
-ASSETS, OBJ = "build/assets", "build/firered-release"
-CPP = ["-iquote", "include", "-Wno-trigraphs", "-DMODERN=1", "-DTESTING=0", "-DFIRERED", "-std=gnu17", "-DRELEASE"]
-AS = ["-mcpu=arm7tdmi", "-march=armv4t", "-meabi=5", "--defsym", "MODERN=1", "--defsym", "FIRERED=1"]
+ASSETS = "build/assets"
+EMERALD = ".upc-emerald"                                    # a file of this name marks the tree of an Emerald hack
 SPLIT = ["-ffunction-sections", "-fdata-sections", "-fno-asynchronous-unwind-tables"]
 CFLAGS = ["-mthumb", "-mthumb-interwork", "-O2", "-mabi=apcs-gnu", "-mtune=arm7tdmi", "-march=armv4t", "-std=gnu17", "-Wno-strict-aliasing", "-w"]
 OWN_FLAGS = {"src/librfu_intr.c": ["-mthumb-interwork", "-O2", "-mabi=apcs-gnu", "-mtune=arm7tdmi", "-march=armv4t", "-fno-toplevel-reorder", "-w"],
              "src/agb_flash.c": CFLAGS + ["-fno-toplevel-reorder"] + SPLIT}
-HEADER = ["-tPOKEMON FIRE", "-cBPRE", "-m01", "-r0", "--silent"]
+
+
+class Game:
+    """What differs between the two builds of the engine."""
+
+    def __init__(self, tree: Path):
+        self.name = "emerald" if (Path(tree) / EMERALD).exists() else "firered"
+        up = self.name.upper()
+        self.obj, self.rom = f"build/{self.name}-release", f"poke{self.name}-release"
+        self.cpp = ["-iquote", "include", "-Wno-trigraphs", "-DMODERN=1", "-DTESTING=0", f"-D{up}", "-std=gnu17", "-DRELEASE"]
+        self.asm = ["-mcpu=arm7tdmi", "-march=armv4t", "-meabi=5", "--defsym", "MODERN=1", "--defsym", f"{up}=1"]
+        self.header = ["-tPOKEMON EMER", "-cBPEE", "-m01", "-r0", "--silent"] if self.name == "emerald" else ["-tPOKEMON FIRE", "-cBPRE", "-m01", "-r0", "--silent"]
+
 
 
 # ---- the .mk files ----------------------------------------------------------------------------------------------------------------------
@@ -130,6 +141,7 @@ def _newer(tree: Path, job: dict) -> bool:
 
 
 def _generated(tree: Path):
+    game = Game(tree)
     maps = sorted(p.parent.name for p in (tree / "data/maps").glob("*/map.json"))
     jsons = [f"data/maps/{m}/map.json" for m in maps]
     layouts, const = "data/layouts/layouts.json", "include/constants"
@@ -138,11 +150,11 @@ def _generated(tree: Path):
     def proc(a, b, c):
         return {"kind": "tool", "argv": ["jsonproc", a, b, c], "inputs": [a, b], "outputs": [c]}
     yield "maps and tables", [
-        {"kind": "tool", "argv": ["mapjson", "groups", "firered", "data/maps/map_groups.json", *jsons, "data/maps", const], "inputs": ["data/maps/map_groups.json", needed, *jsons],
+        {"kind": "tool", "argv": ["mapjson", "groups", game.name, "data/maps/map_groups.json", *jsons, "data/maps", const], "inputs": ["data/maps/map_groups.json", needed, *jsons],
          "outputs": ["data/maps/connections.inc", "data/maps/groups.inc", "data/maps/events.inc", "data/maps/headers.inc", const + "/map_groups.h", "src/data/map_group_count.h",
                      "src/data/heal_locations.json"], "reads": "tree"}]                      # it also takes places nobody can wake up in out of the list
     yield "maps and tables", [
-        {"kind": "tool", "argv": ["mapjson", "layouts", "firered", layouts, "data/layouts", const], "inputs": [layouts, needed],
+        {"kind": "tool", "argv": ["mapjson", "layouts", game.name, layouts, "data/layouts", const], "inputs": [layouts, needed],
          "outputs": ["data/layouts/layouts.inc", "data/layouts/layouts_table.inc", const + "/layouts.h"], "reads": "tree"},              # looks whether each layout's files are there
         {"kind": "tool", "argv": ["mapjson", "event_constants", "emerald", *jsons, const + "/map_event_ids.h"], "inputs": [needed, "src/data/heal_locations.json", *jsons], "outputs": [const + "/map_event_ids.h"]},
         proc(enc + ".json", enc + ".constants.json.txt", const + "/wild_encounter.h"),
@@ -171,7 +183,7 @@ def _generated(tree: Path):
            outputs=["src/data/pokemon/teachable_learnsets.h"]),
         py(helpers + "/make_teachables.py", "--tutors", build, inputs=[special], outputs=["src/data/tutor_moves.h"])]
     parties = [p for p in ("src/data/trainers", "src/data/trainers_frlg", "src/data/battle_partners", "src/data/debug_trainers") if (tree / (p + ".party")).exists()]
-    yield "trainers", [{"kind": "party", "headers": True, "source": p + ".party", "inputs": [p + ".party"], "outputs": [p + ".h"], "cpp": CPP} for p in parties]
+    yield "trainers", [{"kind": "party", "headers": True, "source": p + ".party", "inputs": [p + ".party"], "outputs": [p + ".h"], "cpp": game.cpp} for p in parties]
 
 
 def sources(tree: Path) -> list[str]:
@@ -181,12 +193,12 @@ def sources(tree: Path) -> list[str]:
     return sorted(out)
 
 
-def _object(s: str) -> str:
-    return f"{OBJ}/{s[:-2]}.o"
+def _object(obj: str, s: str) -> str:
+    return f"{obj}/{s[:-2]}.o"
 
 
-def _scanned(tree: Path, s: str) -> list[str]:
-    text = (tree / f"{OBJ}/{s[:-2]}.d").read_text()
+def _scanned(tree: Path, obj: str, s: str) -> list[str]:
+    text = (tree / f"{obj}/{s[:-2]}.d").read_text()
     m = re.search(r"^\S+\.o:(.*)$", text, re.M)
     return [d for d in (m[1].split() if m else [])]
 
@@ -194,6 +206,8 @@ def _scanned(tree: Path, s: str) -> list[str]:
 def steps(tree: Path | str, force: bool = False):
     """Rounds as (what is being made, jobs). The jobs' files are relative to the tree."""
     tree = Path(tree)
+    game = Game(tree)
+    OBJ, CPP, AS = game.obj, game.cpp, game.asm
     def todo(jobs):
         return jobs if force else [j for j in jobs if not _newer(tree, j)]
     for title, jobs in _generated(tree):
@@ -206,7 +220,7 @@ def steps(tree: Path | str, force: bool = False):
     needs = {}
     for s in srcs:
         rules.read_scan((tree / f"{OBJ}/{s[:-2]}.d").read_text())
-        needs[s] = _scanned(tree, s)
+        needs[s] = _scanned(tree, OBJ, s)
     mids = [f"sound/songs/midi/{n}.s" for n in sorted(songs) if (tree / f"sound/songs/midi/{n}.mid").exists()]
     # every made file goes one round after what it is made from
     level: dict[str, int] = {}
@@ -235,11 +249,11 @@ def steps(tree: Path | str, force: bool = False):
         aside = re.findall(r'^\s*#include "\.\./([^"]+)"', (tree / s).read_text(errors="replace"), re.M)                                # scaninc looks in include/ only
         deps = list(dict.fromkeys(d for d in [*needs[s], *aside] if (tree / d).exists()))
         if s.endswith(".c"):
-            work.append({"kind": "cc", "source": s, "inputs": [s, "charmap.txt", *deps], "outputs": [_object(s)], "cpp": CPP, "flags": OWN_FLAGS.get(s, CFLAGS + SPLIT), "as": AS})
+            work.append({"kind": "cc", "source": s, "inputs": [s, "charmap.txt", *deps], "outputs": [_object(OBJ, s)], "cpp": CPP, "flags": OWN_FLAGS.get(s, CFLAGS + SPLIT), "as": AS})
         elif s.startswith("asm/"):
-            work.append({"kind": "asm", "source": s, "inputs": [s, *deps], "outputs": [_object(s)], "as": AS, "plain": True})
+            work.append({"kind": "asm", "source": s, "inputs": [s, *deps], "outputs": [_object(OBJ, s)], "as": AS, "plain": True})
         else:
-            work.append({"kind": "asm", "source": s, "inputs": [s, "charmap.txt", *deps], "outputs": [_object(s)], "cpp": CPP + ["-I", "include"], "as": AS,
+            work.append({"kind": "asm", "source": s, "inputs": [s, "charmap.txt", *deps], "outputs": [_object(OBJ, s)], "cpp": CPP + ["-I", "include"], "as": AS,
                          "first": ["-s"] if s.startswith("data/") else []})
     for s in mids:
         work.append({"kind": "asm", "source": s, "inputs": [s, "sound/MPlayDef.s"], "outputs": [f"{OBJ}/{s[:-2]}.o"], "as": AS + ["-I", "sound"], "plain": True})
@@ -248,10 +262,10 @@ def steps(tree: Path | str, force: bool = False):
         if not j.get("plain"):
             j["headers"] = True
     yield "compiling", sorted(todo(work), key=size, reverse=True)
-    objects = [_object(s) for s in srcs if s.endswith(".c")] + [_object(s) for s in srcs if s.startswith("src/") and s.endswith(".s")] + \
-              [_object(s) for s in srcs if s.startswith("asm/")] + [_object(s) for s in srcs if s.startswith("data/")] + [f"{OBJ}/{s[:-2]}.o" for s in mids]
+    objects = [_object(OBJ, s) for s in srcs if s.endswith(".c")] + [_object(OBJ, s) for s in srcs if s.startswith("src/") and s.endswith(".s")] + \
+              [_object(OBJ, s) for s in srcs if s.startswith("asm/")] + [_object(OBJ, s) for s in srcs if s.startswith("data/")] + [f"{OBJ}/{s[:-2]}.o" for s in mids]
     yield "putting the ROM together", [{"kind": "link", "objects": [o[len(OBJ) + 1:] for o in objects], "inputs": ["ld_script_modern.ld", *objects],
-                                        "outputs": ["pokefirered-release.elf", "pokefirered-release.gba", "pokefirered-release.map"], "fix": HEADER}]
+                                        "outputs": [f"{game.rom}.elf", f"{game.rom}.gba", f"{game.rom}.map"], "folder": OBJ, "fix": game.header}]
 
 
 # ---- on a computer -----------------------------------------------------------------------------------------------------------------------
@@ -294,7 +308,7 @@ def run_job(tree: Path, job: dict) -> None:
             lib += ["-L", str(Path(p).parent)]
         sh(["make", "-C", "libagbsyscall", "MODERN=1"])
         print(subprocess.run(["arm-none-eabi-ld", "-Map", f"../../{mp}", "--print-memory-usage", "--gc-sections", "-T", "../../ld_script_modern.ld", "-o", f"../../{elf}", *job["objects"], *lib,
-                              "-lc", "-lnosys", "-lgcc", "-L../../libagbsyscall", "-lagbsyscall"], cwd=tree / OBJ, check=True, capture_output=True, text=True).stdout)
+                              "-lc", "-lnosys", "-lgcc", "-L../../libagbsyscall", "-lagbsyscall"], cwd=tree / job["folder"], check=True, capture_output=True, text=True).stdout)
         sh([t("gbafix"), elf, *job["fix"]])
         sh(["arm-none-eabi-objcopy", "-O", "binary", elf, gba])
         sh([t("gbafix"), gba, "-p", "--silent"])

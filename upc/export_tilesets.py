@@ -292,6 +292,8 @@ def parse_tree(tree: Path) -> dict:
     base = tree / "src/data/tilesets"
     tiles, pals, metas, attrs = {}, {}, {}, {}
     gt = (base / "graphics.h").read_text() if (base / "graphics.h").exists() else ""
+    if (tree / "src/graphics.c").exists():           # Emerald's first tileset is kept there
+        gt += "\n" + (tree / "src/graphics.c").read_text()
     for m in re.finditer(r"gTilesetTiles_(\w+)\[\]\s*=\s*INCGFX_U32\(\"([^\"]+)\"", gt):
         tiles[m[1]] = m[2]
     for m in re.finditer(r"gTilesetPalettes_(\w+)\[\]\[16\]\s*=\s*\{(.*?)\};", gt, re.S):
