@@ -920,7 +920,7 @@
  },
  "BGMusicStopped": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "CreateTask",
    "IsNotWaitingForBGMStop",
@@ -933,7 +933,7 @@
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [
    "gScanlineEffect",
    "gSpecialVar_0x8000"
@@ -941,7 +941,7 @@
   "target": [
    "0x1ed1288"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "BackupHelpContext": {
   "area": "vanilla workarounds and removals",
@@ -2020,16 +2020,16 @@
  },
  "CB2_OptionsMenuFromStartMenu": {
   "area": "options",
-  "basis": "decoded: Unbound's own option screen (difficulty, randomiser, music, battle and field toggles in 25 flags and variables); the port has the expansion's options",
+  "basis": "decoded: Unbound's own option screen; the port has it with the settings its engine can follow",
   "calls": [],
   "cfru": [],
   "ext_refs": 1,
-  "note": "Unbound's own option screen (difficulty, randomiser, music, battle and field toggles in 25 flags and variables); the port has the expansion's options",
+  "note": "Unbound's own option screen; the port has it with the settings its engine can follow",
   "ram": [],
   "target": [
    "0x1ebdb80"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "CB2_ReturnToTradeMenuFromSummary": {
   "area": "vanilla workarounds and removals",
@@ -6743,7 +6743,7 @@
  },
  "IsFanfareTaskInactive": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "CreateTask",
    "DestroyTask",
@@ -6758,14 +6758,14 @@
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [
    "gSpecialVar_0x8000"
   ],
   "target": [
    "0x1ed1204"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "IsHMMove2": {
   "area": "bag, marts, TMs and dex",
@@ -8634,7 +8634,7 @@
  },
  "PlayFanfareByFanfareNum": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8649,16 +8649,16 @@
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [],
   "target": [
    "0x1ed1174"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "PlaySE": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "FlagGet",
    "m4aMPlayContinue",
@@ -8669,16 +8669,16 @@
   ],
   "cfru": [],
   "ext_refs": 6,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [],
   "target": [
    "0x1ed1020"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "PlaySE12WithPanning": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8690,16 +8690,16 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [],
   "target": [
    "0x1ed1048"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "PlaySE1WithPanning": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8714,16 +8714,16 @@
   ],
   "cfru": [],
   "ext_refs": 5,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [],
   "target": [
    "0x1ed10ac"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "PlaySE2WithPanning": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -8738,12 +8738,12 @@
   ],
   "cfru": [],
   "ext_refs": 4,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [],
   "target": [
    "0x1ed10fc"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "PlaySlotMachine": {
   "area": "coins",
@@ -9768,17 +9768,17 @@
  },
  "RunHelpSystemCallback": {
   "area": "help system",
-  "basis": "decoded: the L/R help screen is switched off; the port has its own handling of the help system",
+  "basis": "decoded: the L/R help screen is switched off; it is in the port too",
   "calls": [],
   "cfru": [
    "Remove Help System",
    "Save Expansion"
   ],
   "ext_refs": 0,
-  "note": "the L/R help screen is switched off; the port has its own handling of the help system",
+  "note": "the L/R help screen is switched off; it is in the port too",
   "ram": [],
   "target": [],
-  "verdict": "na"
+  "verdict": "carried"
  },
  "RunOnResumeMapScript": {
   "area": "battle, monsters and field",
@@ -9844,16 +9844,16 @@
  },
  "RunSaveFailedScreen": {
   "area": "help system",
-  "basis": "decoded: the L/R help screen is switched off; the port has its own handling of the help system",
+  "basis": "decoded: the L/R help screen is switched off; it is in the port too",
   "calls": [],
   "cfru": [
    "Save Expansion"
   ],
   "ext_refs": 0,
-  "note": "the L/R help screen is switched off; the port has its own handling of the help system",
+  "note": "the L/R help screen is switched off; it is in the port too",
   "ram": [],
   "target": [],
-  "verdict": "na"
+  "verdict": "carried"
  },
  "SafeFreeMonIconPalette": {
   "area": "species data",
@@ -10852,7 +10852,7 @@
  },
  "SetPokemonCryLength": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "DestroyTask",
    "FlagGet",
@@ -10867,12 +10867,12 @@
   ],
   "cfru": [],
   "ext_refs": 3,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [],
   "target": [
    "0x1ed114c"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "SetRoamerInactive": {
   "area": "battle, monsters and field",
@@ -12770,7 +12770,7 @@
  },
  "WaitFanfare": {
   "area": "options",
-  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "basis": "decoded: an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "calls": [
    "CreateTask",
    "DestroyTask",
@@ -12785,12 +12785,12 @@
   ],
   "cfru": [],
   "ext_refs": 2,
-  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x1703); without the option screen the flags stay clear and sound is normal",
+  "note": "an Unbound option mutes sound effects (flag 0x904) and music (0x905, 0x1703); so it does in the port",
   "ram": [],
   "target": [
    "0x1ed11b8"
   ],
-  "verdict": "gap"
+  "verdict": "carried"
  },
  "WaitFieldEffectSpriteAnim": {
   "area": "paged sprites",

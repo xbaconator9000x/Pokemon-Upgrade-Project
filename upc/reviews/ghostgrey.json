@@ -146,8 +146,8 @@
  },
  "RunHelpSystemCallback": {
   "area": "help system",
-  "basis": "the same change as in Rocket: the L/R help screen is switched off; the port has its own handling of the help system",
-  "verdict": "na"
+  "basis": "the same change as in Rocket: the L/R help screen is switched off; it is in the port too",
+  "verdict": "carried"
  },
  "SetCurrentAndNextWeather": {
   "area": "dynamic palettes",

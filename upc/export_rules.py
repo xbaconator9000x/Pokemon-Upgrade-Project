@@ -285,7 +285,7 @@ def read_battle_music(data: bytes) -> dict | None:
         var = next(w for w in words if 0x4000 <= w < 0x8000)
     except (ValueError, StopIteration):
         return None
-    if not (cls_ptr >> 24 == 8 and row_ptr >> 24 == 8):
+    if not (cls_ptr >> 24 in (8, 9) and row_ptr >> 24 in (8, 9)):
         return None
     pairs, o = [], cls_ptr & 0x1FFFFFF
     while o + 4 <= len(data):
@@ -296,9 +296,130 @@ def read_battle_music(data: bytes) -> dict | None:
         o += 4
     rows, o = [], row_ptr & 0x1FFFFFF
     while o + 10 <= len(data) and int.from_bytes(data[o:o + 2], "little") != 0xFEFE:
-        rows.append([int.from_bytes(data[o + 2 * k:o + 2 * k + 2], "little") for k in range(5)])
+        row = [int.from_bytes(data[o + 2 * k:o + 2 * k + 2], "little") for k in range(5)]
+        if any(0x400 <= s < 0xFFFF for s in row) or all(s == 0xFFFF for s in row):          # no end mark in some: what follows is something else
+            break
+        rows.append(row)
         o += 10
     return {"pairs": pairs, "rows": rows, "var": var}
+
+
+GET_BATTLE_BGM = 0x43FD4    # FireRed 1.0
+
+
+def read_played_music(data: bytes) -> dict | None:
+    """What a hack with a GetBattleBGM of its own answers for every trainer and every wild species: the routine is run on the ROM itself.
+    {"trainers": {id: (class, song)}, "wild": {species: song}, "trainer": song, "species": song}, the last two being what most of them get."""
+    from collections import Counter
+
+    from .export import TABLES
+    from .thumb import Gave, Thumb
+    if data[0xAC:0xB0] != b"BPRE" or data[0xBC] or data[GET_BATTLE_BGM + 1:GET_BATTLE_BGM + 4] != b"\x48\x00\x47":
+        return None
+
+    def play(flags: int, trainer: int = 0, species: int = 0) -> int:
+        cpu = Thumb(data)
+        cpu.write(0x02022B4C, 4, flags)
+        cpu.write(0x020386AE, 2, trainer)
+        cpu.write(0x0202402C + 32, 2, species)
+        return cpu.call(0x08000000 + GET_BATTLE_BGM, limit=20000) & 0xFFFF
+    table = struct.unpack_from("<I", data, 0xFC00)[0] - 0x08000000
+    trainers, wild = {}, {}
+    try:
+        for i in sorted(int(k) for k in TABLES["trainers"]):
+            if i and table + 40 * i + 40 <= len(data):
+                trainers[i] = (data[table + 40 * i + 1], play(8, trainer=i))
+        for s in sorted(int(k) for k in TABLES["species"]):
+            if 0 < s < 0x800:
+                wild[s] = play(0, species=s)
+    except Gave:
+        return None
+    if not trainers or not wild or any(not 0 < s < 0x400 for s in [*wild.values(), *(x for _, x in trainers.values())]):
+        return None
+    return {"trainers": trainers, "wild": wild, "species": Counter(wild.values()).most_common(1)[0][0],
+            "trainer": Counter({c: s for c, s in trainers.values()}.values()).most_common(1)[0][0]}
+
+
+def _played_music(tree: Path, heard: dict) -> tuple[str, dict]:
+    """GetBattleBGM's C code for read_played_music's answers."""
+    from collections import Counter
+
+    from .export import TABLES
+    songs: dict[int, list[str]] = {}
+
+    def song(sid: int) -> str:
+        n, songs[sid] = _song_expr(sid)
+        return n
+    heads = "".join((tree / "include/constants" / f).read_text() for f in ("opponents_frlg.h", "species.h"))
+    known = set(re.findall(r"\b((?:TRAINER|SPECIES)_\w+)", heads))
+    by_class: dict[str, Counter] = {}
+    for c, s in heard["trainers"].values():
+        if n := _trainer_class(tree, c):
+            by_class.setdefault(n, Counter())[s] += 1
+    usual = {n: k.most_common(1)[0][0] for n, k in by_class.items()}
+
+    def cases(rows: dict[str, int]) -> str:
+        by: dict[int, list[str]] = {}
+        for n, s in rows.items():
+            by.setdefault(s, []).append(n)
+        return "".join("".join(f"    case {n}:\n" for n in names) + f"        return {song(s)};\n" for s, names in sorted(by.items()))
+    own = {n: s for i, (c, s) in heard["trainers"].items() if (n := TABLES["trainers"].get(str(i))) in known and s != usual.get(_trainer_class(tree, c), heard["trainer"])}
+    from .export_species import aliases
+    same = aliases(tree, "species.h", "SPECIES_")
+    species = {same.get(n, n): s for i, s in heard["wild"].items() if (n := TABLES["species"].get(str(i))) in known and n != "SPECIES_NONE" and s != heard["species"]}
+    code = f"""
+// Battle music as the hack's own routine answers it (upc export_battle_music): by trainer, by class, by wild species.
+@GUARDS@
+
+static u32 UpcSongOfTrainer(u32 trainerId)
+{{
+    switch (trainerId)
+    {{
+{cases(own)}    default:
+        break;
+    }}
+    switch (GetTrainerClassFromId(trainerId))
+    {{
+{cases({n: s for n, s in usual.items() if s != heard["trainer"]})}    default:
+        return 0;
+    }}
+}}
+
+static u32 UpcSongOfSpecies(u32 species)
+{{
+    switch (species)
+    {{
+{cases(species)}    default:
+        return 0;
+    }}
+}}
+
+u16 GetBattleBGM(void)
+{{
+    u32 song = 0;
+
+    if (gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK | BATTLE_TYPE_LEGENDARY | BATTLE_TYPE_FRONTIER | BATTLE_TYPE_TRAINER_HILL))
+        return UpcVanillaGetBattleBGM();
+    if (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
+    {{
+        song = UpcSongOfTrainer(TRAINER_BATTLE_PARAM.opponentA);
+        if (song == 0 && gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+            song = UpcSongOfTrainer(TRAINER_BATTLE_PARAM.opponentB);
+        if (song == 0)
+            song = {song(heard["trainer"])}; // any other trainer's
+    }}
+    else
+    {{
+        song = UpcSongOfSpecies(GetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_SPECIES));
+        if (song == 0 && gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+            song = UpcSongOfSpecies(GetMonData(&gParties[B_TRAINER_OPPONENT_A][1], MON_DATA_SPECIES));
+        if (song == 0)
+            song = {song(heard["species"])}; // any other wild one's
+    }}
+    return song != 0 ? song : UpcVanillaGetBattleBGM();
+}}
+"""
+    return code.replace("@GUARDS@", _song_guards(songs)), {"classes": sum(s != heard["trainer"] for s in usual.values()), "trainers": len(own), "species": len(species)}
 
 
 def _song_expr(sid: int) -> tuple[str, list[str]]:
@@ -381,14 +502,22 @@ def export_battle_music(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     from .export import TABLES
     tree = Path(tree)
     rep: dict = {"difference_counts": {}}
+    path = tree / "src/pokemon.c"
+    src = path.read_text()
+    if "UpcVanillaGetBattleBGM" in src:
+        rep["skipped"] = "already carried"
+        return rep
+    head = "u16 GetBattleBGM(void)\n{"
+    if heard := read_played_music(rom.data):
+        code, found = _played_music(tree, heard)
+        if src.count(head) != 1:
+            return {**rep, "failed": ["src/pokemon.c: GetBattleBGM"]}
+        if not dry_run:
+            path.write_text(src.replace(head, "static u16 UpcVanillaGetBattleBGM(void)\n{", 1) + code)
+        return {**rep, **found, "difference_counts": {"battle_music": 1}}
     bgm = read_battle_music(rom.data)
     if bgm is None:
         rep["skipped"] = "no custom battle music choice in GetBattleBGM"
-        return rep
-    path = tree / "src/pokemon.c"
-    src = path.read_text()
-    if "UpcBattleBGMOverride" in src:
-        rep["skipped"] = "already carried"
         return rep
     consts = (tree / "include/constants/trainers.h").read_text()
 
@@ -949,6 +1078,7 @@ RUN_AUTO = bytes.fromhex("0e4812f04dfe0006002803d102200540002d23d0")   # flag se
 NATIONAL_DEX = 0x6E25C       # IsNationalPokedexEnabled
 TEXT_SPEED = 0xF78A8         # GetTextSpeedSetting
 RUN_TEXT_PRINTERS = 0x2DE8
+HELP_KEYS = 0x13B8C3         # RunHelpSystemCallback: the jump when neither L nor R is pressed
 WAIT_KEYS = 0x6B898          # the A or B wait after ScrCmd_closemessage
 TRY_RUN = 0x16748
 CREATE_BOX_MON = 0x3DAC4
@@ -1028,6 +1158,8 @@ def read_field_rules(data: bytes) -> dict:
     for t in _hook_near(data, CREATE_BOX_MON, 0x60):
         if data[t + 2:t + 6] == b"\x00\x78\xff\x28" and 0x020370BC in _words(data, t, 0x80):
             out["force_shiny"] = 255                                         # low byte of VAR_0x8002, once
+    if data[HELP_KEYS] == 0xE0:
+        out["no_help"] = True                                                # the test for L and R always goes to "not pressed"
     if data[TM_KEPT + 3] & 0xF8 != 0xF8 or data[TM_KEPT - 6:TM_KEPT - 4] != b"\x03\xd8":   # the call that uses the TM up is gone, or the test before it
         out["reusable_tms"] = True
     return out
@@ -1084,6 +1216,9 @@ def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
                       "bool32 ComputePlayerShinyOdds(u32 personality, u32 value)\n{\n"
                       f"    if ((u8)gSpecialVar_0x8002 == {rules['force_shiny']}) // UPC: a script asked for a shiny\n    {{\n"
                       "        gSpecialVar_0x8002 &= 0xFF00;\n        return TRUE;\n    }\n\n"))
+    if "no_help" in rules:
+        edits.append(("no_help", "src/help_system_util.c", "        if (gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_HELP)\n            return 0;\n",
+                      "        if (TRUE) // UPC: L and R open no help in this hack\n            return 0;\n        if (gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_HELP)\n            return 0;\n"))
     if "reusable_tms" in rules:
         edits.append(("reusable_tms", "include/config/item.h", "#define I_REUSABLE_TMS          FALSE ", "#define I_REUSABLE_TMS          TRUE  /* UPC: as in the hack */ "))
     done, failed = {}, []

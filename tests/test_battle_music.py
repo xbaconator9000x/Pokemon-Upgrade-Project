@@ -125,3 +125,14 @@ def test_field_rules_and_flag_moveset():
         if p.exists():
             assert r.read_field_rules(p.read_bytes()) == w, n
             assert r.read_flag_moveset(p.read_bytes()) == (0x2B4 if n == "odyssey" else None), n
+def test_rows_end_where_the_songs_do():
+    assert r.read_battle_music(_rom("ghostgrey.gba"))["rows"] == [[298, 0, 297, 296, 299]]
+    assert len(r.read_battle_music(_rom("odyssey.gba"))["rows"]) == 2
+
+
+def test_a_routine_of_its_own_is_asked():
+    b = r.read_played_music(_rom("unbound.gba"))
+    assert (b["trainer"], b["species"], b["wild"][150]) == (421, 420, 340)
+    b = r.read_played_music(_rom("radicalred.gba"))
+    assert (b["trainer"], b["species"], b["wild"][243]) == (297, 298, 330)
+    assert b["trainers"][179][1] == 331 and r.read_played_music(_rom("fr10.gba")) is None

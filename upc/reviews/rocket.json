@@ -953,17 +953,17 @@
  },
  "RunHelpSystemCallback": {
   "area": "help system",
-  "basis": "decoded: the L/R help screen is switched off; the port has its own handling of the help system",
+  "basis": "decoded: the L/R help screen is switched off; it is in the port too",
   "calls": [],
   "cfru": [
    "Remove Help System",
    "Save Expansion"
   ],
   "ext_refs": 0,
-  "note": "the L/R help screen is switched off; the port has its own handling of the help system",
+  "note": "the L/R help screen is switched off; it is in the port too",
   "ram": [],
   "target": [],
-  "verdict": "na"
+  "verdict": "carried"
  },
  "ScrCmd_givemon": {
   "area": "scripts",
