@@ -258,15 +258,32 @@ def spelling(changed: list[dict]) -> dict[str, str]:
     return out
 
 
+def labels(hack: bytes, base: bytes, map_text: str, changed: list[dict]) -> dict[str, str]:
+    """One-word labels in capitals (CANCEL, SWITCH) that the hack writes in small letters nearly everywhere FireRed has them."""
+    new, seen = {c["name"]: c["new"] for c in changed}, {}
+    for off, name in string_symbols(map_text):
+        b, h = _bytes_at(base, off), _bytes_at(hack, off)
+        was = text.to_source(b)[0] if b and 2 < len(b) < 16 else ""
+        if re.fullmatch("[A-Z]{3,}", was) and (name in new or h and len(h) > 1):          # an erased one says nothing
+            seen.setdefault(was, Counter())[new.get(name, was)] += 1
+    out = {}
+    for was, said in seen.items():
+        s, n = said.most_common(1)[0]
+        if s != was and s.upper() == was and n >= 0.75 * sum(said.values()) and (n > 1 or s == was.capitalize()):      # "EggS" is a slip
+            out[was] = s
+    return out
+
+
 # names out of the hack's own tables, and texts written from the hack: as they are
 _NAMES = re.compile(r"/(?:upc_\w+\.\w|region_map_entries\.h|types_info\.h|battle_main\.c|items\.h|moves_info\.h|abilities\.h|trainers\w*\.h|trade\.h"
                     r"|credits\w*\.[ch]|debug\.c)$|/pokemon/|/map_group_count")
 
 
-def respell(tree: Path, words: dict[str, str], keep: set[str], dry_run: bool = False) -> int:
+def respell(tree: Path, words: dict[str, str], keep: set[str], dry_run: bool = False, label: dict[str, str] | None = None) -> int:
     """The expansion's own texts, which no text of the hack stands for, with the hack's spelling of those words. `keep`: the words of
     every text the hack has (one it left in capitals stays so)."""
-    if "POKéMON" not in words:
+    label = label or {}
+    if "POKéMON" not in words and not label:
         return 0
     n, everywhere = 0, len(words) >= 40      # a hack that writes every name in small letters does so with names of Hoenn too
     capital = re.compile("[A-ZÉé]{2,}")
@@ -281,7 +298,9 @@ def respell(tree: Path, words: dict[str, str], keep: set[str], dry_run: bool = F
         return w[0] + w[1:].lower() if everywhere and (len(w) > 3 or w in ("SP", "DAY", "BUG", "ICE", "OLD", "ROD", "MAX", "MR", "DR", "SEA")) and w.isalpha() and capital.fullmatch(w) else w
 
     def said(s: str) -> str:
-        if _loose(s.rstrip("$")) in keep:
+        if s in label:
+            return label[s]
+        if "POKéMON" not in words or _loose(s.rstrip("$")) in keep:
             return s
         found = [w for w in _WORD.findall(s) if w[0] not in "{\\" and len(w) > 1]
         if all(capital.fullmatch(w) for w in found) and not all(w in words for w in found):

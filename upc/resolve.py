@@ -830,9 +830,33 @@ def resolve_whiteout_vars(tree: Path, hack: bytes, base: bytes, map_text: str, d
                 ow.write_text(o)
                 h = hh.read_text()
                 hh.write_text(h.replace("#endif", "void UpcWhiteoutVars(struct WarpData *warp);\n\n#endif", 1))
+    # such a place has no nurse in the engine's table, so the engine would take the way without words, and the last Pokemon Center instead of it
+    ow, hh = tree / "src/overworld.c", tree / "include/heal_location.h"
+    scene = "    return GetHealNpcLocalId(GetHealLocationIndexByWarpData(&gSaveBlock1Ptr->lastHealLocation)) != LOCALID_NONE;\n"
+    if ow.exists() and hh.exists() and ow.read_text().count(scene) == 1:
+        t = t.replace(a_head, "bool32 UpcWhiteoutNamed(void)\n{\n    return UpcMapFromHack(VarGet(0x405A)) != MAP_UNDEFINED;\n}\n\n" + a_head, 1)
+        if not dry_run:
+            ow.write_text(ow.read_text().replace(scene, "    if (UpcWhiteoutNamed()) // UPC\n        return TRUE;\n" + scene, 1))
+            hh.write_text(hh.read_text().replace("#endif", "bool32 UpcWhiteoutNamed(void);\n\n#endif", 1))
     if not dry_run:
         f.write_text(t)
     return ["Ash Gray whiteout: respawn warp read from variables 0x405A/0x405B/0x405C (standard table when 0x405A is 0)"]
+
+
+def resolve_no_heal_point(tree: Path, dry_run: bool = False) -> list[str]:
+    """A game that is lost before any place to wake up was set: home, as in FireRed, not map 0.0 at 0, 0 (which may not even be in the ROM)."""
+    f = tree / "src/overworld.c"
+    head = "void SetWarpDestinationToLastHealLocation(void)\n{\n"
+    t = f.read_text() if f.exists() else ""
+    if t.count(head) != 1 or "upc: nowhere set yet" in t:
+        return []
+    t = t.replace(head, head + "    struct WarpData *last = &gSaveBlock1Ptr->lastHealLocation;\n\n    if (last->mapGroup == 0 && last->mapNum == 0 && last->x == 0 && last->y == 0) // upc: nowhere set yet\n"
+                  "        SetLastHealLocationWarp(HEAL_LOCATION_PALLET_TOWN);\n", 1)
+    if '"constants/heal_locations.h"' not in t:
+        t = t.replace('#include "constants/event_objects.h"\n', '#include "constants/event_objects.h"\n#include "constants/heal_locations.h"\n', 1)
+    if not dry_run:
+        f.write_text(t)
+    return ["whiteout: home when no place to wake up was set yet"]
 
 
 DREAM_FLAG, WHITEOUT_WORDS = 0x15C9, {"Dream": 0x1F11D89, "Healer": 0x1F11D25}

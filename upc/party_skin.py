@@ -34,20 +34,37 @@ def extract(hack: bytes, base: bytes, map_text: str) -> dict[str, bytes] | None:
     return out
 
 
-def to_png(gfx: bytes, pal: bytes, path: Path) -> None:
+def status_icons(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool) -> list[str]:
+    """PSN, PAR, SLP, FRZ, BRN, PKRS, FNT: one sheet in the same order in both engines."""
+    f, got = tree / "graphics/interface/status_icons.png", []
+    for n, size in (("gStatusGfx_Icons", 1024), ("gStatusPal_Icons", 32)):
+        m = re.search(r"^\s+0x0*([0-9a-f]{8})\s+" + n + r"\s*$", map_text, re.M)
+        off = _follow(hack, base, int(m[1], 16)) if m else None
+        try:
+            got.append(lz77_decompress(hack, off) if off is not None and hack[off] == 0x10 else b"")
+        except (ValueError, IndexError):
+            got.append(b"")
+        if len(got[-1]) < size:
+            return []
+    if f.exists() and not dry_run:
+        to_png(got[0][:1024], got[1][:32], f, 4, 16)
+    return ["status icons: the hack's own"] if f.exists() else []
+
+
+def to_png(gfx: bytes, pal: bytes, path: Path, wide: int = 8, most: int = 256) -> None:
     from .export_tilesets import write_png
     tiles = len(gfx) // 32
-    rows = [bytearray(64) for _ in range((tiles + 7) // 8 * 8)]
+    rows = [bytearray(8 * wide) for _ in range((tiles + wide - 1) // wide * 8)]
     for t in range(tiles):
         for y in range(8):
             for x in range(4):
                 b = gfx[t * 32 + y * 4 + x]
-                rows[t // 8 * 8 + y][t % 8 * 8 + x * 2], rows[t // 8 * 8 + y][t % 8 * 8 + x * 2 + 1] = b & 15, b >> 4
+                rows[t // wide * 8 + y][t % wide * 8 + x * 2], rows[t // wide * 8 + y][t % wide * 8 + x * 2 + 1] = b & 15, b >> 4
     colours = []
     for i in range(len(pal) // 2):
         c = int.from_bytes(pal[i * 2:i * 2 + 2], "little")
         colours.append(((c & 31) * 255 // 31, (c >> 5 & 31) * 255 // 31, (c >> 10 & 31) * 255 // 31))
-    path.write_bytes(write_png(64, rows, colours + [(0, 0, 0)] * (256 - len(colours))))
+    path.write_bytes(write_png(8 * wide, rows, colours + [(0, 0, 0)] * (most - len(colours))))
 
 
 def no_buttons(tree: Path, tilemap: bytes) -> None:
@@ -65,10 +82,11 @@ def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = F
     if not (d / "bg.png").exists():
         return []
     e = extract(hack, base, map_text)
+    said = status_icons(hack, base, map_text, tree, dry_run)
     if e is None:
-        return ["party screen: background not found in the ROM, left as the expansion's"]
+        return said + ["party screen: background not found in the ROM, left as the expansion's"]
     if not dry_run:
         to_png(e["gPartyMenuBg_Gfx"], e["gPartyMenuBg_Pal"], d / "bg.png")
         (d / "bg.bin").write_bytes(e["gPartyMenuBg_Tilemap"])
         no_buttons(tree, e["gPartyMenuBg_Tilemap"])
-    return ["party screen: the hack's own background"]
+    return said + ["party screen: the hack's own background"]

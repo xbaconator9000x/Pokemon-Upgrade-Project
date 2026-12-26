@@ -380,9 +380,9 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print(f"text: {len(said)} texts of the shared scripts (shelves, signs, aides, the Safari Zone) in the hack's own words")
         map_ = Path(a.map).read_text()
         rewrote = resolve_strings.script_texts(hack, base, map_) + resolve_strings.changed_strings(hack, base, map_)
-        if (spelt := resolve_strings.spelling(rewrote)) and (n_ := resolve_strings.respell(
-                Path(a.tree), spelt, resolve_strings.all_texts(hack, base, map_, rewrote), a.dry_run)):
-            print(f"text: {n_} texts only the expansion has are spelt as the hack spells ({', '.join(list(spelt.values())[:6])} and the like)")
+        spelt, short = resolve_strings.spelling(rewrote), resolve_strings.labels(hack, base, map_, rewrote)
+        if n_ := resolve_strings.respell(Path(a.tree), spelt, resolve_strings.all_texts(hack, base, map_, rewrote), a.dry_run, short):
+            print(f"text: {n_} texts only the expansion has are spelt as the hack spells ({', '.join([*short.values(), *spelt.values()][:6])} and the like)")
     from . import export_behaviors
     if n_ := export_behaviors.furniture(Path(a.tree), a.dry_run):
         print(f"tiles: {n_} kinds of furniture say FireRed's words, not Emerald's")
@@ -483,6 +483,8 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         for q_ in resolve.resolve_ash_boxes(Path(a.tree), hack, a.dry_run):
             print(f"engine: {q_}")
     for q_ in resolve.resolve_ash_light_ball(Path(a.tree), hack, a.dry_run):
+        print(f"engine: {q_}")
+    for q_ in resolve.resolve_no_heal_point(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
     for q_ in resolve.resolve_whiteout_vars(Path(a.tree), hack, base, Path(a.map).read_text(), a.dry_run):
         print(f"engine: {q_}")

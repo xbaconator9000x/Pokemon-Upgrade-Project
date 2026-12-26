@@ -13,6 +13,7 @@ from .battle_look import FOLDER, ORDER, _table, lz77_length
 from .export_tilesets import lz77_decompress
 
 GET_ID, OVERRIDE, TABLE_WORD = 0x7FC5C, 0xFC2C, 0xF320                                     # FireRed 1.0: BattleSetup_GetTerrainId, GetBattleTerrainOverride
+VAR_GET, VAR_SET = 0x0806E568, 0x0806E584
 COORDS, BEHAVIOUR = 0x5C538, 0x58F78                                                       # PlayerGetDestCoords, MapGridGetMetatileBehaviorAt
 FLAGS, TERRAIN, HEADER, AVATAR, SAVE1, SAVE1_AT, GROUND = 0x02022B4C, 0x02022B50, 0x02036DFC, 0x02037078, 0x03005008, 0x02025500, 0x0203FFF0
 LATER = 0x088288A0                                                                         # Unbound: the tables for the evening and the night
@@ -45,6 +46,24 @@ def ask(d: bytes, headers: dict[tuple[int, int], int]) -> dict[tuple[int, int], 
     return out
 
 
+def forced(d: bytes, header: int) -> tuple[int, list[int]] | None:
+    """(variable, values) when scripts of the hack can name the background themselves (CFRU's VAR_BATTLE_BG)."""
+    from .thumb import Thumb
+    here = struct.unpack_from("<I", d, OVERRIDE + 4)[0] if d[OVERRIDE:OVERRIDE + 4] == bytes.fromhex("0048" "0047") else 0
+    at = here - 0x08000001
+    if not 0 < at < len(d) - 0x400:
+        return None
+    for var in sorted({w for w in struct.unpack_from("<256I", d, at & ~3) if 0x4000 < w < 0x8000}):
+        cpu = Thumb(d, {SAVE1: SAVE1_AT})
+        for i in range(28):
+            cpu.write(HEADER + i, 1, d[header + i])
+        cpu.call(VAR_SET, var, 17, limit=30000)
+        if cpu.call(VAR_GET, var, limit=30000) == 17 == cpu.call(0x08000000 + OVERRIDE, limit=30000) & 0xFF:
+            said = {struct.unpack_from("<H", d, m.start() + 3)[0] for m in re.finditer(re.escape(b"\x16" + struct.pack("<H", var)) + b"(?=..)", d, re.S)}
+            return var, sorted(v for v in said if 0 < v < 256)
+    return None
+
+
 def _headers(d: bytes) -> dict[tuple[int, int], int]:
     from . import firered
     from .rom import Rom
@@ -70,7 +89,9 @@ def apply(tree: Path, d: bytes, map_text: str, dry_run: bool = False) -> list[st
     if "sUpcPlaces" in t or first is None:
         return []
     try:
-        rows = ask(d, _headers(d))
+        heads = _headers(d)
+        rows = ask(d, heads)
+        force = forced(d, heads[3, 0])
     except (Gave, struct.error, IndexError, KeyError) as e:
         return [f"battle backgrounds by place: the hack's routine could not be followed ({e}), the engine's rule stays"]
     def there(i: int) -> bool:
@@ -82,8 +103,10 @@ def apply(tree: Path, d: bytes, map_text: str, dry_run: bool = False) -> list[st
     empty = {i for i in ids if not there(i)}                                               # Unbound has nothing for water in a cave: the cave then
     rows = {w: [r[-1] if i in empty else i for i in r] for w, r in rows.items()}
     ids = [i for i in ids if i not in empty]
-    if ids[-1] < len(ORDER):
+    named = [v for v in force[1] if there(v)] if force else []
+    if ids[-1] < len(ORDER) and not named:
         return []                                                                          # nothing beyond the twenty
+    ids = sorted({*ids, *named})
     tables = [first]
     later = [w - 0x08000000 for w in struct.unpack_from("<2I", d, LATER - 0x08000000)]
     if all(0 < w < len(d) - 20 * 256 and w % 4 == 0 and 0 < struct.unpack_from("<I", d, w)[0] - 0x08000000 < len(d) for w in later):
@@ -123,6 +146,7 @@ def apply(tree: Path, d: bytes, map_text: str, dry_run: bool = False) -> list[st
     cases = "".join("".join(f"    case {c}:\n" for c in sorted(set(by[k]))) + f"        return {n};\n" for n, k in enumerate(order) if n)
     times = "\n    if (IsMapTypeOutdoors(gMapHeader.mapType))\n    {\n        enum TimeOfDay now = GetTimeOfDay();\n\n" + (
         f"        if (now == TIME_NIGHT)\n            place += 2 * {len(ids)};\n        else if (now == TIME_EVENING)\n            place += {len(ids)};\n    }}\n") if len(tables) == 3 else ""
+    asked = (f"    switch (VarGet(0x{force[0]:X})) // a script has named the place\n    {{\n" + "".join(f"    case {v}:\n        place = {ids.index(v)};\n        break;\n" for v in named) + "    }\n") if named else ""
     code = f"""// upc: the hack's own backgrounds, by map, kind of ground{" and time of day" if len(tables) == 3 else ""}
 static const struct {{ const u32 *tiles; const u32 *map; const u32 *entryTiles; const u32 *entryMap; const u16 *pal; }} sUpcPlaces[] =
 {{
@@ -153,7 +177,7 @@ static s32 UpcPlace(void)
     {"".join(f"{'else ' if n else ''}if ({k[2]}){chr(10)}        kind = {n};{chr(10)}    " for n, k in enumerate(KINDS[:-1]))}else
         kind = {len(KINDS) - 1};
     place = sUpcPlaceRows[UpcPlaceRow()][kind];
-{times}    return place;
+{asked}{times}    return place;
 }}
 
 """
@@ -175,4 +199,4 @@ static s32 UpcPlace(void)
             t = t.replace('#include "global.h"\n', f'#include "global.h"\n#include "{inc}"\n', 1)
     if not dry_run:
         f.write_text(t.replace(code, "".join(decl) + "\n" + code, 1))
-    return [f"battle backgrounds by place: {len(ids)} kinds of place, {len(order)} ways to pick, {sum(len(v) for v in by.values())} maps" + (", with an evening and a night" if len(tables) == 3 else "")]
+    return [f"battle backgrounds by place: {len(ids)} kinds of place, {len(order)} ways to pick, {sum(len(v) for v in by.values())} maps" + (f", {len(named)} a script can name (variable 0x{force[0]:X})" if named else "") + (", with an evening and a night" if len(tables) == 3 else "")]

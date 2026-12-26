@@ -66,3 +66,10 @@ def test_lines_about_buttons_are_read():
     from upc import resolve_strings as R
     from upc.text import encode
     assert R._source(b"\xf8\x00" + encode("Exit")) == "{A_BUTTON}Exit"
+
+
+def test_labels_follow_the_hack(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/a.c").write_text('const u8 gText_Cancel9[] = _("CANCEL");\nconst u8 gText_Fly[] = _("FLY");\n')
+    assert rs.respell(tmp_path, {}, {"CANCEL"}, label={"CANCEL": "Cancel"}) == 1
+    assert (tmp_path / "src/a.c").read_text() == 'const u8 gText_Cancel9[] = _("Cancel");\nconst u8 gText_Fly[] = _("FLY");\n'
