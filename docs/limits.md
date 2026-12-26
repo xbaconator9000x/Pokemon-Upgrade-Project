@@ -82,10 +82,9 @@ mostly does not have. On export the tool switches off every species family none 
 names in the hack's species table), so a hack that stays in the first three generations leaves about 16 MB free. Unbound,
 which keeps 435 of the 538 families, built at 29.9 MB with all its own cries. Use `--keep-all-species` to opt out.
 
-`upc sizes <pokefirered.map> --base <other map>` shows where the bytes of a built ROM went, by kind. Two smaller options are
-off by default because they free little: `--prune-sound` (songs, voicegroups and samples nothing uses; about 88 KB on Unbound,
-whose 5 MB of added music is its own song data) and `--prune-hoenn` (stubs the Hoenn maps the hack never enters; about
-130 KB). `--no-cries` keeps the expansion's cries if a ROM is close to the limit.
+`upc sizes <pokefirered.map> --base <other map>` shows where the bytes of a built ROM went, by kind. When a port gets within half a
+megabyte of the limit the converter stubs the Hoenn maps the hack never enters (about 1 MB on Unbound) and leaves out songs, voicegroups
+and samples nothing uses (0.8 MB); `--prune-hoenn` and `--prune-sound` do the same for any port. `--no-cries` keeps the expansion's cries.
 
 ## Choosing which species to keep
 
@@ -284,3 +283,19 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - What the expansion adds to the battle screen (type badges, last Ball, move info) stays, in grey when the game is drawn in grey.
 - The day and night tint (`OW_ENABLE_DNS`) is only on in a port of a hack that reads the cartridge clock.
 - Messages only the expansion has (newer moves and abilities) are in the expansion's words.
+
+## Trainers of CFRU games (December 2026)
+
+Unbound and Radical Red use CFRU's own team builder and battle commands (`upc/trainer_builds.py`, `upc/scripts.py`, `upc/partners.py`):
+
+- Battle types 10 to 16 (two opponents on the map, a partner, teams that grow). Before this the script of such a trainer was dropped
+  whole: 575 of Unbound's 782 battles.
+- The number FireRed uses for IVs is a row of a table of spreads: nature, IVs, EVs, ball and ability slot. Everyone else's IVs and balls go by
+  trainer class. An ability that depends on chance (either ordinary one, or any) is left to the expansion's own chance.
+- Unbound's level scaling by badges, the player's team and the difficulty, with evolution for the battles that ask for it. The table and the rules
+  are read from the ROM's code and CFRU's source; on Easy teams stay as written and have no EVs.
+- CFRU's AI flags 2 and 4 become the expansion's smart switching and smart trainer. The two AIs do not make the same choices.
+- Not carried: Hidden Power types and status conditions a few single trainers get by number, the open world trainers of CFRU's source (no hack here
+  has them), and best-stat EVs for some classes on the hardest setting.
+- Unbound's sideways stairs patch: steps that walk backwards or diagonally are written as the expansion's with the facing locked. The fastest diagonal
+  ones (12 frames) run at the ordinary speed (16).
