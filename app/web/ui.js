@@ -8,7 +8,7 @@ const ORIGINALS = {
 const SKIP_SWITCHES = 'SWITCHES_LEFT_OUT'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
-const appKey = location.hash.split('=')[1] || '';
+const appKey = (location.hash.split('=')[1] || '').split('&')[0], again = location.hash.endsWith('&again');          // again: Android closed the page in the middle of a game
 
 // ---- what is kept between visits (the original game, the engine, options) --------------------------------------------------------
 const store = (() => {
@@ -17,7 +17,7 @@ const store = (() => {
   return { get: k => ask('readonly', s => s.get(k)).catch(() => undefined), set: (k, v) => ask('readwrite', s => s.put(v, k)).catch(() => undefined) };
 })();
 
-const state = { game: null, need: null, originals: {}, engine: false, sources: {}, choices: {}, switches: {}, saves: {} };
+const state = { going: null, last: null, game: null, need: null, originals: {}, engine: false, sources: {}, choices: {}, switches: {}, saves: {} };
 let SECTIONS = [];                                              // options.json, the converter's own list
 
 // ---- the text box and the menus --------------------------------------------------------------------------------------------------
@@ -73,6 +73,8 @@ function askFile(accept) {
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 
 // ---- home ------------------------------------------------------------------------------------------------------------------------------
+const small = (navigator.deviceMemory || 4) <= 2;
+const going = () => state.going && state.game && state.going.name === state.game.name && state.going.bytes.byteLength === state.game.bytes.byteLength;
 const need = () => state.need || 'BPRE0';
 const emerald = () => need() === 'BPEE0';
 const notes = () => emerald() ? 'sources emerald' : 'sources';          // the original's source, which the converter reads names from
@@ -86,8 +88,9 @@ function home(at) {
     { label: 'New engine', value: gotEngine() ? 'Ready' : state.engine ? 'Get the notes' : `Get it, ${ENGINE.mb} MB`, todo: !gotEngine(), act: getEngine, help: gotEngine() ? 'pokeemerald-expansion by RHH. Remembered on this device.' : state.engine ? `The engine is here. This game also needs the notes on ${NAME[need()]}, a few MB, once.` : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
     { label: 'Options', value: changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more.' },
     { label: 'Convert a save', act: chooseSave, off: !Object.keys(state.saves).length, help: 'Moves an old save file over to a game you upgraded here.' },
-    { label: 'Start', act: start, off: !ready, line: true, help: 'Takes 10 to 40 minutes. Nothing you picked gets changed or sent anywhere.' },
+    { label: going() ? 'Carry on' : 'Start', act: () => start(), off: !ready, line: true, help: () => (going() ? 'This one was cut off. It goes on from where it stopped.' : 'Takes 5 to 30 minutes. Nothing you picked gets changed or sent anywhere.') + (small ? ' This device is short on memory, so close other apps first.' : '') },
   ];
+  if (state.last) rows.push({ label: 'Last game', value: state.last.name, act: () => done(state.last.name, state.last, state.last.took), help: 'The last one you upgraded here. Save it again or see what came across.' });
   if (at === undefined) at = !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
   menu($('menu'), rows, at);
   tell(typeof rows[at].help === 'function' ? rows[at].help() : rows[at].help);
@@ -269,6 +272,7 @@ const STAGES = { tools: ['Packing', 'Getting the tools ready.'], convert: ['Movi
 const PART = { tools: [0, .01], convert: [.01, .33], build: [.33, 1] };
 let host = null, lock = null, timer = 0;
 
+const remember = g => { state.going = g; return store.set('going', g); };
 function helper() { if (!host) host = new Worker('host.js', { type: 'module' }); return host; }
 function away(on) {
   if (inApp) fetch(`net/working?on=${on ? 1 : 0}&key=${appKey}`).catch(() => {});
@@ -277,27 +281,31 @@ function away(on) {
 document.addEventListener('visibilitychange', () => { if (timer && !inApp && document.visibilityState === 'visible') away(true); });
 addEventListener('beforeunload', e => { if (timer) e.preventDefault(); });
 
-async function start() {
+async function start(tries = 0) {
   const g = state.game, began = Date.now(), lines = [];
-  let stage = 'tools', part = 0;
+  let stage = 'tools', part = 0, full = false;
   show('work');
   $('workname').textContent = g.name; $('log').hidden = true; $('log').textContent = '';
   const progress = p => { part = Math.max(part, p); const n = Math.floor(part * 100); $('bar').firstElementChild.style.width = `${part * 100}%`; $('bar').setAttribute('aria-valuenow', n); Route.go(part * .97); if (inApp && n !== progress.last) { progress.last = n; fetch(`net/progress?part=${n}&key=${appKey}`).catch(() => {}); } };
   progress(0); Route.mood('walk');
-  const words = () => `${STAGES[stage][1]} ${inApp ? 'You can use other apps meanwhile.' : 'Keep this page open.'}`;
+  const words = () => `${STAGES[stage][1]} ${inApp ? 'You can use other apps meanwhile.' : 'Keep this page open.'}${full ? ' There’s hardly any room left on this device, so if it gets cut off it starts over.' : ''}`;
   const rows = [
     { label: 'Show what it’s doing', act: () => { $('log').hidden = !$('log').hidden; $('log').scrollTop = 1e9; }, help: words },
-    { label: 'Stop', act: () => { if (rows.sure) { finish(); home(5); } else { rows.sure = true; tell('Tap Stop again to give up on this upgrade.'); } }, help: () => rows.sure ? 'Tap Stop again to give up on this upgrade.' : 'Gives up on this upgrade. You’d have to start over.' },
+    { label: 'Stop', act: () => { if (rows.sure) { finish(); remember(null); home(5); } else { rows.sure = true; tell('Tap Stop again to give up on this upgrade.'); } }, help: () => rows.sure ? 'Tap Stop again to give up on this upgrade.' : 'Stops this upgrade. The finished pieces are kept, so the next try is quicker.' },
   ];
   menu($('workmenu'), rows); tell(words());
   const clock = () => { const s = Math.floor((Date.now() - began) / 1000); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const finish = () => { clearInterval(timer); timer = 0; away(false); if (host) host.terminate(); host = null; };
   timer = setInterval(clock, 1000); clock(); away(true);
-  const cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 4, workers = Math.max(1, Math.min(memory <= 2 ? 1 : memory <= 4 ? 2 : 4, cores - 1 || 1));
+  const cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 4, workers = Math.max(1, Math.min(memory <= 2 ? 1 : memory <= 4 ? 2 : 4, cores - 1 || 1) >> tries);
   const [base, engineZip, sources] = await Promise.all([store.get('original ' + need()), store.get('engine'), store.get(notes())]);
+  await remember({ name: g.name, bytes: g.bytes, title: g.title, need: need(), choices: { ...state.choices }, switches: { ...state.switches }, tries });
+  const room = await (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(() => null) : null);
+  if (room && room.quota - room.usage < 250e6) { full = true; tell(words()); }
+  if (!timer) return;                                                                   // stopped meanwhile
   const w = helper();
   w.onerror = e => wrong(e.message, '');
-  const wrong = (text, log) => { finish(); trouble(g.name, text, (log || lines.join('\n')) + `\n${text}`); };
+  const wrong = (text, log) => { finish(); remember(null); trouble(g.name, text, (log || lines.join('\n')) + `\n${text}`); };
   w.onmessage = ({ data }) => {
     if (data.what === 'stage') { stage = data.stage; $('stage').textContent = STAGES[stage][0]; if (!rows.sure) tell(words()); if (stage === 'convert') progress(PART.convert[0]); if (stage === 'pictures' && part < .33) progress(.33); }
     if (data.what === 'step') { const [a, b] = stage === 'convert' ? PART.convert : PART.build; progress(a + (b - a) * data.done / data.total); }
@@ -305,8 +313,9 @@ async function start() {
     if (data.what === 'savemap') { state.saves[g.name] = data.savemap; store.set('saves', state.saves); }
     if (data.what === 'wrong') wrong(data.text, data.log);
     if (data.what === 'done') {
-      const took = Math.round((Date.now() - began) / 60000);
-      if (!inApp) { finish(); done(g.name, data, took); return; }
+      const took = Math.max(1, Math.round((Date.now() - began) / 60000));
+      remember(null);
+      if (!inApp) { finish(); state.last = { name: g.name, rom: data.rom, summary: data.summary, took }; store.set('last', state.last); done(g.name, data, took); return; }
       keep(`${g.name} upgraded.gba`, data.rom).then(said => { finish(); done(g.name, data, took, said); });      // Android may close the app before anyone looks: save first
     }
   };
@@ -338,7 +347,7 @@ function done(name, r, took, said) {
     { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Play it in any GBA emulator.` },
     { label: 'Convert a save', act: () => convertSave(name), off: !state.saves[name], help: 'Brings your old save along. Pick the .sav from the old game.' },
     { label: 'What came across', act: () => { $('details').hidden = !$('details').hidden; }, help: 'What was moved, and what the new engine has no place for.' },
-    { label: 'Upgrade another', act: () => { state.game = null; home(0); }, line: true, help: 'Save this one first. It isn’t kept here.' },
+    { label: 'Upgrade another', act: () => { state.game = null; home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
   ]);
   tell(all);
 }
@@ -348,11 +357,11 @@ function trouble(name, text, log) {
   const memory = /memory|allocation/i.test(text);
   details([['What happened', [text]]]);
   menu($('finishmenu'), [
-    { label: 'Back', act: () => home(5), help: memory ? 'Your device ran out of memory. Close other apps and try again.' : 'Back to the menu. Your files are still picked.' },
+    { label: 'Back', act: () => home(5), help: memory ? 'Close other apps and start it again. The finished pieces are kept.' : 'Back to the menu. Your files are still picked.' },
     { label: 'What happened', act: () => { $('details').hidden = !$('details').hidden; }, help: 'The message it stopped with.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(log))), help: 'A text file to send along when you ask for help.' },
   ]);
-  tell(memory ? 'It ran out of memory. Close other apps and try again.' : 'It couldn’t finish this one. Save the report if you want to ask about it.');
+  tell(memory ? 'It ran out of memory. Close other apps and start it again. It keeps what was finished.' : 'It couldn’t finish this one. Save the report if you want to ask about it.');
 }
 
 function chooseSave() {
@@ -384,6 +393,13 @@ async function convertSave(name) {
   state.saves = await store.get('saves') || {};
   for (const k of Object.keys(NAME)) if (await store.get('original ' + k)) state.originals[k] = true;
   state.engine = !!await store.get('engine'); for (const n of ['sources', 'sources emerald']) state.sources[n] = !!await store.get(n);
+  state.last = await store.get('last') || null;
+  const cut = await store.get('going');
+  if (cut) {
+    state.going = cut; state.game = { name: cut.name, bytes: cut.bytes, title: cut.title }; state.need = cut.need; state.choices = cut.choices; state.switches = cut.switches;
+    if (again && cut.tries < 3) { start(cut.tries + 1); return; }
+    if (again) fetch(`net/working?on=0&key=${appKey}`).catch(() => {});
+  }
   home();
   if (!inApp && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();

@@ -621,10 +621,10 @@ def new_back_constant(i: int) -> str:
     return f"TRAINER_PIC_UPC_BACK_{i}"
 
 
-def register_back_pictures(rom: Rom, tree: Path, ids: list[int]) -> list[int]:
+def register_back_pictures(rom: Rom, tree: Path, ids: list[int], own: dict | None = None) -> list[int]:
     """Backs that go with no trainer picture (a partner's, picked by a script): a trainer picture each, with FireRed's Red in front."""
     tree = Path(tree)
-    own = {i: g for i, g in read_own_back_frames(rom).items() if i in ids and len(g["pic"]) >= 0x2000}
+    own = own if own is not None else {i: g for i, g in read_own_back_frames(rom).items() if i in ids and len(g["pic"]) >= 0x2000}
     consts, gfx = tree / "include/constants/trainers.h", tree / "src/data/graphics/trainers.h"
     ct, gt = consts.read_text(), gfx.read_text()
     marker = "const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] ="
@@ -644,6 +644,53 @@ def register_back_pictures(rom: Rom, tree: Path, ids: list[int]) -> list[int]:
     consts.write_text(ct)
     gfx.write_text(gt.replace(marker, decls + marker, 1).rstrip()[:-2] + rows + "};\n")
     return sorted(own)
+
+
+# Ash Gray's hook where a battle copies the player's frames: `if (n = VarGet(var)) frame = table[n][frame]`, and the palette that goes with it
+OUTFIT_BACK = bytes.fromhex("051c1048 00f01bf8 002816d0 0f494301 c000c018 e4000c19 04192368 002b")
+
+
+def read_outfit_backs(rom: Rom) -> tuple[int, dict[int, dict]] | None:
+    """(the variable, {what it holds: {pic, pal}}): how the player looks from behind in another outfit."""
+    k = rom.data.find(OUTFIT_BACK)
+    if k < 0 or k % 4 != 2:
+        return None
+    pc = lambda at: rom.u32(((at + 4) & ~3) + 4 * rom.u8(at))  # noqa: E731
+    var, table, out = pc(k + 2), pc(k + 12), {}
+    if not 0x4000 <= var < 0x8000 or not 0x08000000 <= table < 0x08000000 + rom.size:
+        return None
+    for n in range(1, 16):
+        at = table - 0x08000000 + 40 * n
+        rows = [(rom.ptr_at(at + 8 * i), rom.ptr_at(at + 8 * i + 4)) for i in range(5)]
+        if any(p is None or q is None or p + 0x800 > rom.size or q + 32 > rom.size for p, q in rows):
+            break
+        out[n] = {"pic": b"".join(rom.raw(p, 0x800) for p, _ in rows), "pal": bytes(rom.raw(rows[0][1], 32))}
+    return (var, out) if out else None
+
+
+def export_outfit_backs(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+    found, tree = read_outfit_backs(rom), Path(tree)
+    f = tree / "src/battle_controller_player.c"
+    if not found or dry_run or not f.exists() or "upc: outfit" in f.read_text():
+        return {"outfits": sorted(found[1]) if found else []}
+    var, looks = found
+    first = {}                                         # two numbers with one look are one picture
+    for n, g in looks.items():
+        first.setdefault((g["pic"], g["pal"]), n)
+    ids = register_back_pictures(rom, tree, [], {OUTFIT_FROM + n: g for n, g in looks.items() if first[g["pic"], g["pal"]] == n})
+    old = "        trainerPicId = GetPlayerTrainerPic(gSaveBlock2Ptr->playerGender, GAME_VERSION);\n\n    return trainerPicId;\n"
+    t = f.read_text()
+    if not ids or t.count(old) != 1:
+        return {"outfits": [], "problem": "no place for them"}
+    cases = "".join(f"    case {n}: return {new_back_constant(OUTFIT_FROM + first[g['pic'], g['pal']])};\n" for n, g in looks.items())
+    t = t.replace(old, old.replace("\n\n    return", f"\n\n    switch (VarGet(0x{var:X})) // upc: outfit\n    {{\n{cases}    }}\n    return"))
+    if '#include "event_data.h"' not in t:
+        t = t.replace('#include "global.h"\n', '#include "global.h"\n#include "event_data.h"\n', 1)
+    f.write_text(t)
+    return {"outfits": sorted(looks)}
+
+
+OUTFIT_FROM = 100                                      # their numbers among the new back pictures
 
 
 def export_trainer_back_pictures(rom: Rom, tree: Path, dry_run: bool = False) -> dict:

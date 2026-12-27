@@ -33,7 +33,8 @@ public final class MainActivity extends Activity implements Server.Phone {
     private Server server;
     private WebView page;
     private ValueCallback<Uri[]> picking;
-    private boolean busy, front;
+    private boolean busy, front, again;
+    private int cut;                                                      // times Android closed the page in the middle of a game
     private int died;                                                     // times the page's process was closed while it had nothing to do
 
     @Override protected void onCreate(Bundle old) {
@@ -82,15 +83,16 @@ public final class MainActivity extends Activity implements Server.Phone {
 
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 boolean idle = !busy;
-                working(false);
+                if (busy && ++cut > 3) working(false);
                 ((android.view.ViewGroup) v.getParent()).removeView(v);
                 v.destroy();
                 if (idle && ++died >= 3) {
                     broken();
                     return true;
                 }
+                again = busy;                                            // the page goes on by itself; the service keeps running, it can't be started from behind another app
                 open();
-                if (idle) return true;
+                if (idle || busy) return true;
                 android.widget.Toast.makeText(MainActivity.this, "Android closed the upgrade, most likely because memory ran out. Close other apps and try again.", android.widget.Toast.LENGTH_LONG).show();
                 return true;
             }
@@ -112,7 +114,8 @@ public final class MainActivity extends Activity implements Server.Phone {
         all.setBackgroundColor(0xFF3A7A4A);
         all.addView(page);
         setContentView(all);
-        page.loadUrl(server.address());
+        page.loadUrl(server.address() + (again ? "&again" : ""));
+        again = false;
     }
 
     /** The page won't stay open on this phone: say so, rather than try for ever. */
@@ -207,6 +210,7 @@ public final class MainActivity extends Activity implements Server.Phone {
     @Override public void working(boolean on) {
         if (on == busy) return;
         busy = on;
+        if (on) cut = 0;
         if (on) Working.start(this);
         else {
             Working.stop(this);

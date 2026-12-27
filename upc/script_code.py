@@ -113,6 +113,9 @@ NATIVES: dict[str, tuple] = {   # callnative; the helper of the same name in NAT
 SPECIALS: dict[str, tuple] = {
     # the public battle and wild hooks that keep their switches at 0x0203F480
     "next_shiny": (0xB500, (2, 0x0203F480), 0x7811, 0x2080, 0x4301, 0x7011, 0xBD00),
+    # its "special 0x52" and 0x53: the next status written to a Pokemon is VAR_0x8004, which is how Ash Gray's Snorlax starts its battle asleep
+    "next_status": (0xB500, (2, 0x020370C0), 0x8810, (3, 0x0203F480), 0x8851, 0x7058, 0x7099, 0x2040),
+    "next_status_off": (0xB500, (2, 0x0203F480), 0x2000, 0x7050, 0x7090, 0x20BF, 0x7811, 0x4008),
     "swarm_on": (0xB5F0, (7, 0x020370C0), 0x8838, (6, 0x0203F480), 0x8879, 0x88BA, 0x88FB, 0x2401, 0x0424),
     # Ash Gray's table points two instructions into this one; it switches the swarm off with species and chance 0 as well
     "swarm_off_late": (0x2000, 0x6090, 0x8090, 0x70D0, 0x7190, 0x20DF, 0x7811, 0x4008),
@@ -136,7 +139,7 @@ NATIVE_HELPERS = {"portrait_show": "UpcPortraitShow", "portrait_hide": "UpcPortr
                   "change_species": "UpcChangeSpecies", "trainer_pic_show": "UpcTrainerPicShow", "trainer_pic_hide": "UpcTrainerPicHide", "save_game": "UpcSaveGame",
                   "object_xy": "UpcGetObjectXY", "glass_text_on": "UpcGlassTextOn", "glass_text_off": "UpcGlassTextOff", "custom_mon": "UpcGiveCustomMon",
                   "soft_reset": "UpcSoftReset", "iv_text": "UpcIvText", "ev_text": "UpcEvText"}
-SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_off_late": "UpcSwarmOff", "next_shiny": "UpcNextWildShinySet", "var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop",
+SPECIAL_HELPERS = {"swarm_on": "UpcSwarmOn", "swarm_off": "UpcSwarmOff", "swarm_off_late": "UpcSwarmOff", "next_shiny": "UpcNextWildShinySet", "next_status": "UpcNextWildStatusSet", "next_status_off": "UpcNextWildStatusOff", "var_subtract": "UpcVarSubtract", "party_drop": "UpcPartyDrop",
                    "tile_id": "UpcTileId", "tile_terrain": "UpcTileTerrain", "roll_grass": "UpcRollGrass", "roll_water": "UpcRollWater",
                    "safari_balls": "UpcSafariBalls", "safari_steps": "UpcSafariSteps", "safari_steps_set": "UpcSafariStepsSet"}
 # CFRU (skeli's Complete Fire Red Upgrade) numbers its specials the same in every hack; these were read in its source
@@ -834,6 +837,7 @@ void UpcShinyNow(struct BoxPokemon *mon)
 // the public "special 0x56": wild Pokemon are replaced by one species for a while; "special 0x51": the next wild Pokemon is shiny
 EWRAM_DATA struct { u16 species; u16 chance; u8 times; u8 level; bool8 on; bool8 counted; } gUpcSwarm = {0};
 EWRAM_DATA bool8 gUpcNextWildShiny = FALSE;
+EWRAM_DATA u8 gUpcNextWildStatus = 0;
 
 void UpcSwarmReplace(u16 *species, u8 *level)
 {
@@ -853,6 +857,12 @@ void UpcNextWildShinyApply(void)
     if (gUpcNextWildShiny)
         SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_IS_SHINY, &shiny);
     gUpcNextWildShiny = FALSE;
+    if (gUpcNextWildStatus)
+    {
+        u32 status = gUpcNextWildStatus;
+        SetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_STATUS, &status);
+    }
+    gUpcNextWildStatus = 0;
 }
 """,
     "UpcSwarmOn": """
@@ -874,6 +884,8 @@ void UpcSwarmOn(void)
 """,
     "UpcSwarmOff": "\nvoid UpcSwarmOff(void)\n{\n    gUpcSwarm.on = FALSE;\n}\n",
     "UpcNextWildShinySet": "\nvoid UpcNextWildShinySet(void)\n{\n    gUpcNextWildShiny = TRUE;\n}\n",
+    "UpcNextWildStatusSet": "\nvoid UpcNextWildStatusSet(void)\n{\n    gUpcNextWildStatus = gSpecialVar_0x8004;\n}\n",
+    "UpcNextWildStatusOff": "\nvoid UpcNextWildStatusOff(void)\n{\n    gUpcNextWildStatus = 0;\n}\n",
     "UpcGiveCustomMon": """
 // VAR_0x8000 species, 0x8001 level, 0x8002 item, 0x8007 to 0x800B and VAR_RESULT + 0 the IVs; VAR_RESULT not 0 makes it shiny
 void UpcGiveCustomMon(void)
@@ -1092,7 +1104,7 @@ void UpcPortraitHide(void)
 NEEDS = {"UpcIvText": "UpcStatTextCommon", "UpcEvText": "UpcStatTextCommon", "UpcVarSubtract": "UpcRefreshRam", "UpcDexFlag": "UpcHackNumbers", "UpcSetMonDataFr": "UpcHackNumbers", "UpcFindSpecies": "UpcHackNumbers",
          "UpcEvolvePartyMon": "UpcHackNumbers", "UpcChangeSpecies": "UpcHackNumbers", "UpcGiveCustomMon": "UpcHackNumbers", "UpcTrainerPicShow": "UpcPicCommon",
          "UpcTrainerPicHide": "UpcPicCommon", "UpcGlassTextOn": "UpcGlassCommon", "UpcGlassTextOff": "UpcGlassCommon", "UpcPortraitShow": "UpcPortraitCommon",
-         "UpcPortraitHide": "UpcPortraitCommon", "UpcSwarmOn": "UpcHackNumbers UpcSwarmCommon", "UpcSwarmOff": "UpcSwarmCommon", "UpcNextWildShinySet": "UpcSwarmCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship", "UpcCfruSetBall")}, **{n: "UpcTimerCommon" for n in ("UpcTimerStart", "UpcTimerHalt", "UpcTimerResume", "UpcTimerValue", "UpcTimerToVar", "UpcTimerFromVar")},
+         "UpcPortraitHide": "UpcPortraitCommon", "UpcSwarmOn": "UpcHackNumbers UpcSwarmCommon", "UpcSwarmOff": "UpcSwarmCommon", "UpcNextWildShinySet": "UpcSwarmCommon", "UpcNextWildStatusSet": "UpcSwarmCommon", "UpcNextWildStatusOff": "UpcSwarmCommon", **{n: "UpcCfruMon" for n in ("UpcCfruSetIv", "UpcCfruAddEv", "UpcCfruFriendship", "UpcCfruSetBall")}, **{n: "UpcTimerCommon" for n in ("UpcTimerStart", "UpcTimerHalt", "UpcTimerResume", "UpcTimerValue", "UpcTimerToVar", "UpcTimerFromVar")},
          "UpcTimerStop": "UpcTimerCommon UpcTimerValue", "UpcTimerReached": "UpcTimerCommon UpcTimerValue",
          "UpcCfruSetSpecies": "UpcHackNumbers UpcCfruMon", "UpcCfruSetMove": "UpcHackNumbers", **{n: "UpcHackNumbers" for n in ("UpcCfruMeasure", "UpcCfruCompareSize", "UpcCfruCatchLesson")}, **{n: "UpcCfruFieldMove" for n in ("UpcCfruCanCut", "UpcCfruCanSmash", "UpcCfruCanPush")}}
 NOT_SPECIALS = {"UpcTimerCommon", "UpcStatTextCommon", "UpcHackNumbers", "UpcPicCommon", "UpcGlassCommon", "UpcPortraitCommon", "UpcSwarmCommon", "UpcCfruMon", "UpcCfruFieldMove"}

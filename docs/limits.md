@@ -22,7 +22,9 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 
 - Matching is by name, with short names, forms and the hack's own entries handled as in [names-and-new-entries.md](names-and-new-entries.md).
 - A hack that renames something to a different thing's name will be matched to that other thing.
-- A new ability has no effect, a new move has a borrowed animation, and a new move's special conditions are not carried.
+- Everything the engine knows works in full. What a hack's author made up himself (17 abilities and about 120 moves over all the hacks here) is rebuilt from its battle script and its
+  description: every ability works, and so do the moves. Such a move borrows the animation of a move of its type. The list is in
+  [names-and-new-entries.md](names-and-new-entries.md).
 - A species with an evolution that cannot be translated keeps all of the expansion's evolutions (expanded hacks).
 - Hold effects, field and battle use and pockets, and the expansion's newer move fields (category, contest data,
   animations) are not carried.
@@ -66,6 +68,8 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 - The app (`app/`, docs/APP.md) makes the same ROM as `python3 -m upc build`, byte for byte. That is not the ROM `make` gives by default: link time optimisation needs the whole
   game in memory at once, so the app leaves it out. The game plays the same and is about as large.
 - It takes FireRed, LeafGreen, Emerald and their hacks. The CSV of Hard teams is for the command line.
+- What a build has finished is kept (about 115 MB). It goes on from there after being cut off, and a second conversion with other options only makes what is different.
+  Android can still close the app; it then opens itself and goes on, at most three times. That was tested in a browser on a computer, not on a phone.
 - It wants about 1.5 GB of free memory. On a phone with 3 GB or less Android may close it.
 
 ## Games and revisions
@@ -188,8 +192,8 @@ The translator matches them by their code (as for Unbound) and writes helpers in
 Of Ash Gray's 342 unnamed-special issues, 321 are now translated, including the stopwatch (specials 70, 74 and 79: two
 chained hardware timers that count seconds, used by Mom's berry errand in the Pallet Town house) and the A/B-held read (43).
 Read since (23 December 2026): special 81 makes the next wild Pokemon shiny, 86 and 87 switch a swarm on and off (the Spearow
-flock), and 129 resets the walking script. The first two are helpers now. 82 and 83 set two bytes that `SetMonData` hands out a few times;
-nothing visible was found.
+flock), and 129 resets the walking script. The first two are helpers now. 82 and 83 give the next Pokemon made a status: the
+Snorlax on Kindle Road starts its battle asleep, and does in the port since 27 December 2026.
 
 Boot-tested on an Ash Gray build: a new Pikachu loaded with special 6, given 50 Beauty, a held item (FireRed item 195),
 a move and 19 friendship, then written back, read back as 50, 195, 89 and species 25 (FireRed's number again, converted
@@ -235,13 +239,13 @@ are not carried.
   and adds step counters in a scratch block.
 - Walking scripts (variable 0x407E: Misty on your heels, for one). An earlier version of this page took the hook for the Safari counter and
   said there was nothing to port, which was wrong. `upc/export_step_scripts.py` carries them, for Ghost Grey too (variable 0x500B).
-- Not decoded yet: specials 82 to 89 set up a small config block (a flag byte plus parameters) that the hack's trainer-sight
-  and Unown-region code reads. They are left as no-ops, so those features do not run. Which maps use them is the next thing to check.
+- Specials 81 to 89: 81 (next one shiny), 82 and 83 (its status), 86 and 87 (the swarm) are carried. No script of the game uses 88 and 89, nor the hooks that take over the
+  buttons (201 to 203).
 
 ## Ash Gray player back sprite outfits
 
-Ash Gray picks the player's battle back sprite from a table indexed by VAR 0x4062. The port uses the expansion's single back sprite, so
-outfit-specific back sprites do not appear. (Its moving tiles, which come from a record table, are carried.)
+Ash Gray picks the player's battle back sprite from a table by variable 0x4062 (Ash in disguise in the Celadon Gym). Carried since 27 December 2026
+(`export_outfit_backs` in `upc/export_graphics.py`), throwing frames and colours included.
 
 ## What a FireRed port looks like
 

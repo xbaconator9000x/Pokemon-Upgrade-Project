@@ -8,7 +8,7 @@ The converter as a web page and as an Android app. Both are the same files; ever
 - An untouched copy of the game it was made from: FireRed 1.0 or 1.1, LeafGreen 1.0 or 1.1, or Emerald. The app says which.
 - The engine, once: 60 MB from GitHub. The Android app fetches it. A web page isn't allowed to, so there the browser downloads the zip and you pick it.
 
-An upgrade takes 10 to 40 minutes, depending on the device. The Android app goes on while you use other apps, and puts the finished game in Downloads.
+An upgrade takes 5 to 30 minutes, depending on the device. If it gets cut off, open the app again and press "Carry on". The Android app goes on while you use other apps, and puts the finished game in Downloads.
 
 ## Options
 
@@ -23,6 +23,9 @@ round at once in Ash Gray, which still played a battle; that says nothing about 
 1. `host.js` starts Python (Pyodide) with the code of `upc/` in it and runs the ordinary `upc port` on files in memory.
 2. `upc/build_plan.py` lists what `make` would do, in rounds of small jobs.
 3. `tool-worker.js` runs those jobs: GCC, the assembler, the linker and the engine's own tools, all compiled to WebAssembly.
+
+`pieces.js` keeps what a job made, under a key of the job, the programs and every file the job read. A build that was cut off, or the next one with other options, takes those from there.
+`host.js` keeps a copy of the converted sources as well until the game is done, gives a failed job to a new helper up to three times, and works with fewer helpers when memory runs out.
 
 Nothing of a game is in the app. `app/web/base/` has the names and addresses of the original's routines and where in the ROM its pictures are; the pictures are cut out of the
 player's own copy, and the source files of pret/pokefirered and pret/pokeemerald that the converter reads are fetched from GitHub.

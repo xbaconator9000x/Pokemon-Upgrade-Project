@@ -31,8 +31,8 @@ I read all the machine code the hack adds for these. The earlier table in this
 section was partly wrong; this is what the code does.
 
 - **Config at 0x0203F480** (specials 81 to 89). Special 81 sets a flag that
-  nudges the next personality written to a shiny one. Specials 82 to 85 make the
-  ability-number read return a script value for a count of reads. Specials 86
+  nudges the next personality written to a shiny one. Specials 82 and 83 set and clear
+  the status of the next Pokemon made (first read as an ability number here). Specials 86
   and 87 set or clear a scripted wild override and an interaction-script
   override, but they only act when VAR_0x8007 is 1 and every script that calls
   them passes 0, so in practice they only reset. Special 88/89 set a similar
@@ -44,9 +44,8 @@ section was partly wrong; this is what the code does.
   status condition, slot 15 = whole party) are carried as `UpcAshGetStatus` and
   `UpcAshSetStatus`. Special 129 only stores the RNG seed and nothing reads it
   back, so it stays a no-op.
-- **Not ported (documented limits)**: player back sprite outfits chosen by
-  VAR 0x4062, and data-driven tileset animations (a record table per tileset,
-  where the expansion keeps its own animation callbacks).
+- **Carried later**: the player's back sprite outfits (VAR 0x4062), the moving tiles,
+  and specials 82/83.
 
 The audit now has no routine left in "review": each is handled, carried,
 or recorded above with the reason. The interpretations of the config flags

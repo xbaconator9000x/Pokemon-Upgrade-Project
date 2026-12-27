@@ -36,22 +36,27 @@ What the expansion does not have gets an entry of its own, and the normal export
 | Hack | Moves | Items | Species and forms | Abilities |
 |---|---|---|---|---|
 | Odyssey | 104 | 16 | 0 | 1 |
-| Radical Red | 7 | 30 | 28 or so | about 17 |
-| Unbound | 2 | 17 | 9 | about 8 |
-| Ghost Grey | 11 | 3 | 0 | 2 |
+| Radical Red | 7 | 30 | 28 or so | 12 |
+| Unbound | 2 | 17 | 9 | 1 |
+| Ghost Grey | 7 | 3 | 0 | 3 |
 | J&J v1.2 | 0 | 6 | 0 | 0 |
 | Ash Gray | 0 | 1 | 3 | 0 |
 
 - A new move borrows an animation by type (`ANIMS`). The hack's own animation is not carried.
 - A new item works like the known item with the same use routine in the hack (a stone, a potion).
-- A new ability has its name and text only. Its effect is code of the hack's battle engine.
+- A new ability gets its effect in the engine's battle code (`upc/new_abilities.py`), next to the engine's ability that works most like it. The effect is what the hack's own
+  description says, so a finer point of the hack's code can differ. An ability that isn't in that file keeps its name and text only, and the report lists it under `name_only`.
 
 ## Move effects (`upc/battle_scripts.py`)
 
 FireRed has 214 move effects. A hack adds more, or puts its own battle script in an old slot. The scripts use FireRed's commands, so
 the exporter follows them and writes down what they do: damage, a status with a chance, stats up or down. Odyssey's effect 55 raises
 accuracy in FireRed and is an attack that can freeze in the hack. A condition ("double power if statused") and the hack's own commands
-(0xF8 and up) are not carried; `move_effects.own_scripts_partly_carried` in the export report lists those moves.
+(0xF8 and up) can't be read that way; `move_effects.own_scripts_partly_carried` in the export report lists those moves. `upc/new_moves.py` adds what was missing for the invented ones:
+Sonic Slash's power by Speed, Draco Barrage against Fairy types, the team and partner boosts of Odyssey's songs and dances, and so on.
+Known difference: Leading Blow hits once for double damage instead of twice.
+
+`tools/harness/test_new_abilities.sh` puts all of these abilities and moves into a copy of the engine and runs battles with them in the engine's own test runner.
 
 ## TMs
 

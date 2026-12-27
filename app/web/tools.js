@@ -122,6 +122,10 @@ function runJob(job, files, sys) {
       step('cc1', ['-quiet', ...job.flags, '-fpreprocessed', T + 'b.i', '-o', T + 'c.s'], { outputs: [T + 'c.s'] });
       files.set(T + 'c.s', joined([files.get(T + 'c.s'), ALIGN]));
       step('as', [...job.as, '-o', out, T + 'c.s'], { outputs: [out] });
+    } else if (job.kind === 'names') {                    // what is left of the pictures once #if has had its say
+      let names = '*';
+      try { cpp(job.source); names = [...new Set([...new TextDecoder().decode(files.get(T + 'a.i')).matchAll(/"((?:graphics|data|sound|build)\/[^"\n]+)"/g)].map(m => m[1]))].sort().join('\n'); } catch (e) { /* all of them, then */ }
+      files.set(out, new TextEncoder().encode(names));
     } else if (job.kind === 'asm' && job.plain) step('as', [...job.as, '-o', out, job.source], { outputs: [out] });
     else if (job.kind === 'asm') {
       step('preproc', [...job.first, job.source, 'charmap.txt'], { stdout: T + 'x.c' });

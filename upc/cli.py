@@ -197,7 +197,7 @@ def _export(a: argparse.Namespace) -> int:
     if a.graphics:
         from . import export_graphics
         run(export_graphics, [("graphics", "export_graphics"), ("trainer_graphics", "export_trainer_graphics"),
-                              ("item_graphics", "export_item_graphics"), ("trainer_back_pictures", "export_trainer_back_pictures"), ("pic_coords", "export_pic_coords"),
+                              ("item_graphics", "export_item_graphics"), ("trainer_back_pictures", "export_trainer_back_pictures"), ("outfit_backs", "export_outfit_backs"), ("pic_coords", "export_pic_coords"),
                               ("object_graphics", "export_object_graphics")])
         from . import export_newobjects
         from .rom import Rom as _R
@@ -205,6 +205,8 @@ def _export(a: argparse.Namespace) -> int:
     if a.effects:
         from . import export_effects
         run(export_effects, [("move_effects", "export_move_effects")])
+        from . import new_moves
+        step("new_move_effects", lambda: new_moves.apply(rom, tree, dry))
     if a.learnsets or a.evolutions:
         from . import export_learnsets as el
         if a.learnsets:

@@ -10,7 +10,7 @@ const say = (what, more) => postMessage(Object.assign({ what }, more));
 const log = [];
 const note = line => { log.push(line); say('line', { line }); };
 
-let programs = null, sys = null, code = null, python = null, pool = [];
+let salt = '', programs = null, sys = null, code = null, python = null, pool = [];
 
 async function gunzip(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
 
@@ -29,11 +29,14 @@ async function loadAll() {
   if (programs) return;
   await script('tools.js');
   await script('engine.js');
-  const mods = await Promise.all(PROGRAMS.map(async n => [n, await WebAssembly.compile(await bytesOf(`programs/${n}.wasm`))]));
+  await script('pieces.js');
+  const sums = {}, mods = await Promise.all(PROGRAMS.map(async n => { const b = await bytesOf(`programs/${n}.wasm`); sums[n] = await Pieces.sha(b); return [n, await WebAssembly.compile(b)]; }));
   programs = Object.fromEntries(mods);
   await Tools.prepare(PROGRAMS, async name => { const factory = await onlyOne(async () => { await script(`programs/${name}.js`); return self.makeTool; }); return { factory, wasm: programs[name] }; });
   code = await bytesOf('code.zip');
-  sys = unpackSys(await gunzip(await bytesOf('sys.bin.gz')));
+  const packed = await bytesOf('sys.bin.gz');
+  salt = await Pieces.sha(JSON.stringify([PROGRAMS.map(n => sums[n]), await Pieces.sha(packed), await Pieces.sha(await bytesOf('tools.js'))]));
+  sys = unpackSys(await gunzip(packed));
 }
 
 // sys.bin: a line of JSON [[path, size] ...], then the files one behind the other
@@ -45,11 +48,14 @@ function unpackSys(b) {
 
 // ---- the build ----------------------------------------------------------------------------------------------------------------
 class Pool {
-  constructor(n) { this.workers = Array.from({ length: n }, () => ({ w: new Worker('tool-worker.js'), has: new Map() })); }
-  async start() {
-    await Promise.all(this.workers.map(({ w }) => new Promise((ok, no) => { w.onmessage = () => ok(); w.onerror = e => no(new Error(e.message)); w.postMessage({ setUp: programs, sys }); })));
+  constructor(n) { this.workers = Array.from({ length: n }, () => ({ w: null, has: new Map() })); this.lost = 0; }
+  async start() { await Promise.all(this.workers.map(slot => this.hire(slot))); }
+  hire(slot) {
+    if (slot.w) slot.w.terminate();
+    slot.w = new Worker('tool-worker.js'); slot.has = new Map();
+    return new Promise((ok, no) => { slot.w.onmessage = () => ok(); slot.w.onerror = e => no(new Error(e.message)); slot.w.postMessage({ setUp: programs, sys }); });
   }
-  stop() { for (const { w } of this.workers) w.terminate(); }
+  stop() { for (const { w } of this.workers) if (w) w.terminate(); this.workers = []; }
   some(slot, jobs, files) {
     const sent = [], keep = /\.(h|inc|json|txt)$/, once = new Set();
     for (const job of jobs) for (const i of job.headers ? [...job.inputs, ...this.headers] : job.inputs) {
@@ -62,7 +68,7 @@ class Pool {
     }
     return new Promise((ok, no) => {
       slot.w.onmessage = ({ data }) => ok(data);
-      slot.w.onerror = e => no(new Error(e.message));
+      slot.w.onerror = e => no(new Error(e.message || 'a helper stopped'));
       slot.w.postMessage({ jobs, sent }, sent.map(s => s[1].buffer));
     });
   }
@@ -72,28 +78,53 @@ class Pool {
       const walk = d => { for (const n of files.list(d)) { const p = `${d}/${n}`; if (files.isDir(p)) walk(p); else if (/\.(h|inc)$/.test(p)) this.headers.push(p); } };
       walk('include');
     }
-    let next = 0;
-    const wrong = [];
-    await Promise.all(this.workers.map(async slot => {
-      while (next < jobs.length && !wrong.length) {
-        const small = jobs[next].kind === 'tool' || jobs[next].kind === 'cat';          // these take a millisecond each: many at a time
-        const some = jobs.slice(next, next + (small ? Math.max(1, Math.min(48, Math.ceil((jobs.length - next) / 16))) : 1));
-        next += some.length;
-        const r = await this.some(slot, some, files);
-        if (r.wrong) { wrong.push(r.wrong); break; }
-        for (const [p, b] of r.made) files.set(p, b);
-        if (r.usage) some[0].usage = r.usage;
-        some.forEach(step);
+    const todo = [], tries = new Map(), at = jobs.length && PIECES.has(jobs[0].kind);
+    for (const job of jobs) {                                                     // finished in an earlier go
+      const made = at && await Pieces.find(job, files);
+      if (made) { for (const [p, b] of made) files.set(p, b.slice()); this.found = (this.found || 0) + 1; step(job); } else todo.push(job);
+    }
+    this.made = (this.made || 0) + todo.length;
+    let wrong = null;
+    const work = async slot => {
+      while (todo.length && !wrong) {
+        const small = todo[0].kind === 'tool' || todo[0].kind === 'cat', alone = tries.has(todo[0]);          // these take a millisecond each: many at a time
+        const some = todo.splice(0, small && !alone ? Math.max(1, Math.min(48, Math.ceil(todo.length / 16))) : 1);
+        let r;
+        try { r = await this.some(slot, some, files); } catch (e) { r = { wrong: String(e && e.message || e), made: [], reads: [] }; }
+        for (let i = 0; i < r.made.length; i++) {
+          for (const [p, b] of r.made[i]) files.set(p, b);
+          if (r.usage) some[i].usage = r.usage;
+          if (at) await Pieces.add(some[i], files, r.made[i].map(([p, b]) => [p, b.slice()]), r.reads[i]);
+          step(some[i]);
+        }
+        if (!r.wrong) continue;
+        const left = some.slice(r.made.length), bad = left[0];                        // most likely short of memory: a new helper, or one helper fewer
+        tries.set(bad, (tries.get(bad) || 0) + 1);
+        note(`again (${tries.get(bad)}): ${r.wrong.slice(0, 300)}`);
+        if (tries.get(bad) > 3) { wrong = r.wrong; break; }
+        for (const j of left) if (!tries.has(j)) tries.set(j, 0);
+        todo.unshift(...left);
+        this.lost++;
+        if (this.workers.length > 1 && /memory|allocat|stopped|range/i.test(r.wrong)) { slot.w.terminate(); this.workers.splice(this.workers.indexOf(slot), 1); return; }
+        await wait(500);
+        try { await this.hire(slot); } catch (e) { wrong = r.wrong; break; }
       }
-    }));
-    if (wrong.length) throw new Error(wrong[0]);
+    };
+    while (todo.length && !wrong) await Promise.all(this.workers.map(work));           // round again: a job can come back after the others went home
+    if (wrong) throw new Error(wrong);
   }
 }
+const PIECES = new Set(['tool', 'cat', 'cc', 'asm', 'party', 'names']);
 
 // ---- one game ------------------------------------------------------------------------------------------------------------------
 async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   say('stage', { stage: 'tools' });
   await loadAll();
+  const about = await Pieces.sha(JSON.stringify([salt, options, await Pieces.sha(sources), ...await Promise.all([hack, base, engineZip, code, ...await Promise.all(['pieces.js', 'engine.js'].map(bytesOf))].map(Pieces.sha))]));
+  let kept = null;
+  const before = await Pieces.getMoved(about);
+  if (before) { kept = before.files; log.push(...before.log); note('picking up where it stopped'); say('stage', { stage: 'pictures' }); }
+  else {
   python = await startPython();
   const FS = python.FS;
   let files = Engine.setUp(python, Tools, sys, code);
@@ -113,20 +144,26 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
 
   // a fresh Python for the build: the first one grew to half a gigabyte
   say('stage', { stage: 'pictures' });
-  const kept = [], walk = d => { for (const n of files.list(d)) { const p = `${d}/${n}`; if (files.isDir(p)) walk(p); else if (!/^orig\/.*\.(lz|4bpp|8bpp|gbapal|bin|gba|sym)$/.test(p)) kept.push([p, files.get(p)]); } };
+  kept = [];
+  const walk = d => { for (const n of files.list(d)) { const p = `${d}/${n}`; if (files.isDir(p)) walk(p); else if (!/^orig\/.*\.(lz|4bpp|8bpp|gbapal|bin|gba|sym)$/.test(p)) kept.push([p, files.get(p)]); } };
   walk(GAME.slice(1));
   walk('orig');
-  const small = [['hack.gba', files.get('hack.gba')]];
+  kept.push(['hack.gba', files.get('hack.gba')]);
   files = python = null;
+  await Pieces.keepMoved(about, kept, log);
+  }
   python = await startPython();
-  files = Engine.setUp(python, Tools, sys, code);
-  for (const [p, d] of [...kept, ...small]) files.set(p, d);
+  const files = Engine.setUp(python, Tools, sys, code);
+  for (const [p, d] of kept) files.set(p, d);
   kept.length = 0;
 
   const tree = new Engine.PythonFiles(python.FS, GAME + '/');
   const versions = new Map(), set = tree.set.bind(tree);
-  tree.version = p => versions.get(p) || 0;
-  tree.set = (p, b) => { versions.set(p, tree.version(p) + 1); set(p, b); };
+  tree.version = p => { const n = tree.node(p); return `${versions.get(p) || 0} ${n ? +(n.mtime || n.timestamp || 0) : ''}`; };      // Python writes some files itself
+  const drop = tree.delete.bind(tree);
+  tree.delete = p => { versions.set(p, (versions.get(p) || 0) + 1); drop(p); };
+  tree.set = (p, b) => { versions.set(p, (versions.get(p) || 0) + 1); set(p, b); };
+  await Pieces.start(salt);
   pool = new Pool(workers);
   await pool.start();
   const next = python.runPython(`
@@ -150,12 +187,15 @@ app.rounds("${GAME}")
     await pool.run(jobs.filter(j => !j.reads), tree, step);
     say('step', { done: of, total: 1 });
   }
+  note(`${pool.found || 0} pieces were here already, ${pool.made} made` + (pool.lost ? `, ${pool.lost} helpers lost` : ''));
   pool.stop();
   const rom = tree.get(python.runPython(`app.rom_file("${GAME}")`)).slice();
   let savemap = null;
   try { savemap = python.runPython(`app.save_map("${GAME}")`); } catch (e) { note('save converter: ' + String(e).split('\n').slice(-2)[0]); }
   if (savemap) say('savemap', { savemap });
   const summary = JSON.parse(python.runPython(`app.summary("${GAME}")`));
+  await Pieces.tidy();
+  await Pieces.dropMoved();
   postMessage({ what: 'done', rom: rom.buffer, usage, summary, log: log.join('\n') }, [rom.buffer]);
   python = null;
 }
@@ -176,7 +216,8 @@ onmessage = async ({ data }) => {
     if (data.cmd === 'upgrade') await upgrade(data);
     if (data.cmd === 'save') await convertSave(data);
   } catch (e) {
-    for (const { w } of pool.workers || []) w.terminate();
+    for (const { w } of pool.workers || []) if (w) w.terminate();
+    if (self.Pieces) await Pieces.flush();
     const text = String(e && e.message || e);
     postMessage({ what: 'wrong', text, log: log.join('\n') + '\n' + (e && e.stack || '') });
   }

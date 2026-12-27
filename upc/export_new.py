@@ -147,7 +147,7 @@ def add_items(rom: Rom, tree: Path, names: dict[int, str]) -> dict:
 
 
 def add_abilities(rom: Rom, tree: Path, names: dict[int, str]) -> dict:
-    """Name and description only: what an ability does is code of the hack's battle engine."""
+    """Name and description; what it does is upc/new_abilities.py's."""
     from .export_species import ST
     hdr, info = tree / "include/constants/abilities.h", tree / "src/data/abilities.h"
     h, t = hdr.read_text(), info.read_text()
@@ -254,5 +254,7 @@ def add(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     tree = Path(tree)
     out = {"moves": add_moves(rom, tree, lost.get("moves", {})), "items": add_items(rom, tree, lost.get("items", {}))}
     out["species"] = add_species(rom, tree, dict(species_names.LOST), species_names.hack_names(rom))
-    out["abilities_without_their_effect"] = add_abilities(rom, tree, lost.get("abilities", {}))
+    abilities = add_abilities(rom, tree, lost.get("abilities", {}))
+    from . import new_abilities
+    out["abilities"] = {"names": abilities, **new_abilities.apply(tree, abilities)}
     return out

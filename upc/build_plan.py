@@ -4,7 +4,7 @@
 only worked out when it is done, because the later rounds read files the earlier ones make. A job is a dict:
 
   kind     tool (argv: the program and its arguments), cat (inputs in a row), python (argv: a script of the tree), cc (C to object), asm (assembler to object),
-           link (the objects to the ROM), put (text)
+           link (the objects to the ROM), names (the pictures a source still asks for once the preprocessor has been over it)
   inputs   the files it reads          outputs  the files it writes          reads: "tree" when it looks at more of the tree than its inputs
   headers  true when it also needs everything in include/ (two headers can have one name, and the list of inputs then has the wrong one)
 
@@ -126,6 +126,16 @@ def _make(out: str, rules: Rules, tree: Path, songs: dict) -> tuple[list[str], d
     return None
 
 
+MANY = 100                                                  # sources with fewer pictures are not worth a look
+NAMED = re.compile(r'"((?:graphics|data|sound|build)/[^"\n]+)"')
+
+
+def _asked(made: str, names: set) -> bool:
+    """INCGFX names the picture and the endings apart, INCBIN the finished file."""
+    f = made.removeprefix(ASSETS + "/")
+    return made in names or f in names or any(f[:m.end()] in names for m in re.finditer(r"\.[A-Za-z0-9]+", f))
+
+
 # ---- the rounds --------------------------------------------------------------------------------------------------------------------------
 def _songs(tree: Path) -> dict:
     out = {}
@@ -226,6 +236,15 @@ def steps(tree: Path | str, force: bool = False):
     for s in srcs:
         rules.read_scan((tree / f"{OBJ}/{s[:-2]}.d").read_text())
         needs[s] = _scanned(tree, OBJ, s)
+    # the scan doesn't look at #if, and most pictures belong to Pokemon and maps that are switched off: ask the preprocessor which ones stay
+    many = [s for s in srcs if s.endswith(".c") and sum(d.startswith((ASSETS, "graphics/", "data/tilesets/")) for d in needs[s]) >= MANY]
+    if many:
+        yield "looking through the source", [{"kind": "names", "headers": True, "source": s, "inputs": [s, *(d for d in needs[s] if d.endswith((".h", ".inc", ".c")) and (tree / d).exists())],
+                                              "outputs": [f"{OBJ}/{s[:-2]}.names"], "cpp": CPP} for s in many]
+        for s in many:
+            names = set((tree / f"{OBJ}/{s[:-2]}.names").read_text().split("\n"))
+            if "*" not in names:
+                needs[s] = [d for d in needs[s] if not d.startswith((ASSETS, "graphics/", "data/tilesets/")) or _asked(d, names)]
     mids = [f"sound/songs/midi/{n}.s" for n in sorted(songs) if (tree / f"sound/songs/midi/{n}.mid").exists()]
     # every made file goes one round after what it is made from
     level: dict[str, int] = {}
@@ -299,6 +318,9 @@ def run_job(tree: Path, job: dict) -> None:
         cc1 = subprocess.run(["arm-none-eabi-gcc", "-print-prog-name=cc1"], capture_output=True, text=True).stdout.strip()
         text = sh([cc1, "-quiet", *job["flags"], "-o", "-", "-"], text)
         sh(["arm-none-eabi-as", *job["as"], "-o", out, "-"], text + b".text\n\t.align\t2, 0\n")
+    elif k == "names":
+        r = subprocess.run(["arm-none-eabi-cpp", *job["cpp"], job["source"]], cwd=tree, capture_output=True, text=True, errors="replace")
+        (tree / out).write_text("*" if r.returncode else "\n".join(sorted(set(NAMED.findall(r.stdout)))))
     elif k == "asm" and job.get("plain"):
         sh(["arm-none-eabi-as", *job["as"], "-o", out, job["source"]])
     elif k == "asm":
