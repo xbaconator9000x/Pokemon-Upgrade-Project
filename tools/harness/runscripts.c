@@ -92,6 +92,7 @@ int main(int argc, char **argv)
     if (argc < 6) return 2;
     setvbuf(stdout, NULL, _IONBF, 0);
     mLogSetDefaultLogger(&logger);
+    if (getenv("SCRATCH")) { MARK = strtoul(getenv("SCRATCH"), NULL, 16); SCRIPT = MARK + 16; }     /* SCRATCH=address: a game that needs the usual place itself */
     core = GBACoreCreate(); core->init(core); mCoreInitConfig(core, NULL);
     core->baseVideoSize(core, &w, &h); buf = calloc(w * h, sizeof *buf); core->setVideoBuffer(core, buf, w); shots = argv[5];
     struct VFile *rom = VFileOpen(argv[1], O_RDONLY);

@@ -36,9 +36,13 @@ class _Files:
     def __init__(self, tree: Path):
         self.tree, self.text, self.missing = tree, {}, []
 
+    def _read(self, name: str) -> str:
+        f = self.tree / name
+        return f.read_text() if f.exists() else ""
+
     def put(self, name: str, anchor: str, new: str, after: bool = False) -> bool:
         """`new` in front of (or behind) the one place that reads `anchor`."""
-        t = self.text.setdefault(name, (self.tree / name).read_text())
+        t = self.text.setdefault(name, self._read(name))
         if t.count(anchor) != 1:
             self.missing.append(f"{name}: {anchor.strip().splitlines()[0]}")
             return False
@@ -46,7 +50,7 @@ class _Files:
         return True
 
     def swap(self, name: str, old: str, new: str) -> bool:
-        t = self.text.setdefault(name, (self.tree / name).read_text())
+        t = self.text.setdefault(name, self._read(name))
         if t.count(old) != 1:
             self.missing.append(f"{name}: {old.strip().splitlines()[0]}")
             return False

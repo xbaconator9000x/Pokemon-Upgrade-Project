@@ -6,6 +6,7 @@
 party. `battles` fights a wild battle with every
 move and species the hack added (*_UPC_*). `scripts` goes to each of the hack's maps and runs the maps' own event scripts, pressing A and B through them. See runscripts.c for how."""
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 MGBA = Path("/tmp/mgbah")
-MARK = 0x0203FE30
+MARK = int(os.environ.get("SCRATCH", "0203FE30"), 16)
 
 
 def le(v, n):

@@ -119,17 +119,23 @@ SINGLE_BATTLE_TEST("UPC moves: Titan Killer is weaker the less HP is left; Royal
     }
 }
 
-DOUBLE_BATTLE_TEST("UPC moves: Weird Potion heals a partner")
+DOUBLE_BATTLE_TEST("UPC moves: Weird Potion heals a partner like Pollen Puff", s16 hp)
 {
+    enum Move move;
+    PARAMETRIZE { move = MOVE_POLLEN_PUFF; }
+    PARAMETRIZE { move = MOVE_UPC_WEIRD_POTION; }
     GIVEN {
         PLAYER(SPECIES_WOBBUFFET);
         PLAYER(SPECIES_WYNAUT) { HP(10); MaxHP(100); }
         OPPONENT(SPECIES_WOBBUFFET);
         OPPONENT(SPECIES_WOBBUFFET);
     } WHEN {
-        TURN { MOVE(playerLeft, MOVE_UPC_WEIRD_POTION, target: playerRight); }
+        TURN { MOVE(playerLeft, move, target: playerRight); }
     } THEN {
-        EXPECT_EQ(playerRight->hp, 60);
+        results[i].hp = playerRight->hp;
+        EXPECT_GT(playerRight->hp, 40);
+    } FINALLY {
+        EXPECT_EQ(results[0].hp, results[1].hp);
     }
 }
 
