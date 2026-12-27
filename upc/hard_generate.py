@@ -63,7 +63,7 @@ def move_constant(line: str) -> str:
 
 def apply(tree: Path, members: bool = True) -> dict:
     """members=False keeps every line-up as the hack has it."""
-    from . import hard_teams
+    from . import hard_curated, hard_teams
     from .export import expansion_constants
     from .build_plan import party_file
     path = party_file(tree)
@@ -77,13 +77,15 @@ def apply(tree: Path, members: bool = True) -> dict:
     trainers = [hard_teams.parse(b, BOSS_CLASSES, MOVESET_BOSS_CLASSES, data) for b in blocks]
     trainers = [t for t in trainers if t.mons]
     world = hard_teams.world_of(data, trainers, expansion_constants(Path(tree), "items.h", "ITEM_") or None, tree)
-    out, wrong, plans, added = [], [], Counter(), 0
+    out, wrong, plans, added, by_hand = [], [], Counter(), 0, 0
+    curated = hard_curated.load()
     for t in trainers:
         was = copy.deepcopy(t)
+        by_hand += members and hard_curated.apply(world, t, curated)
         way = hard_teams.build(world, t, members)
         wrong += hard_teams.lint(world, was, t, way)
         plans[way] += t.boss or t.early_boss
         added += sum(m.added for m in t.mons)
         out.append(hard_teams.write(world, t))
     path.write_text(text.rstrip("\n") + "\n\n" + "\n".join(out))
-    return {"hard_trainers": len(out), "major_trainers": sum(t.boss or t.early_boss for t in trainers), "added_members": added, "plans_of_major_trainers": dict(plans), "lint": wrong}
+    return {"hard_trainers": len(out), "major_trainers": sum(t.boss or t.early_boss for t in trainers), "added_members": added, "teams_by_hand": by_hand, "plans_of_major_trainers": dict(plans), "lint": wrong}

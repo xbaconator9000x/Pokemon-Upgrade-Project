@@ -1,0 +1,279 @@
+# Pokemon Ash Gray 4.5.3. The hack follows the anime, so these teams do too: first what the trainer was seen with, then, where a
+# Hard fight needs more, something from the same episode, the games or the TCG that suits them. How the file works: upc/hard_curated.py.
+
+# ---- Gym leaders ----
+
+# Pewter: two fights in a row, Geodude's first and Onix's after the sprinklers. Zubat is Brock's third from the show.
+== LEADER_BROCK BROCK: Geodude 12
+Zubat -1 @ Oran Berry (Inner Focus): Astonish, Absorb, Supersonic
+Geodude 0 (Sturdy): Rock Tomb, Tackle, Defense Curl, Rollout
+== HIKER_ALLEN BROCK: Onix 14
+Onix 0 @ Oran Berry (Sturdy): Rock Tomb, Bind, Dragon Breath, Screech
+
+# Cerulean: Staryu and Starmie fought, Goldeen was with her too.
+== LEADER_MISTY MISTY: Staryu 17, Starmie 19
+Goldeen -3 (Water Veil): Water Pulse, Horn Attack, Peck, Supersonic
+Staryu -2 @ Oran Berry (Natural Cure): Water Pulse, Swift, Recover, Confuse Ray
+Starmie 0 @ Sitrus Berry (Natural Cure): Bubble Beam, Psybeam, Rapid Spin, Recover
+
+# Vermilion: only Raichu on screen, with these very moves. The rest is his gym in the games.
+== LEADER_LT_SURGE LT. SURGE: Raichu 25
+Voltorb -2 (Static): Spark, Swift, Light Screen, Self-Destruct
+Magnemite -2 @ Oran Berry (Sturdy): Thunder Shock, Magnet Bomb, Thunder Wave, Supersonic
+Electabuzz -1 (Static): Thunder Punch, Low Kick, Quick Attack, Leer
+Raichu 0 @ Sitrus Berry (Static): Thunderbolt, Body Slam, Mega Kick, Quick Attack
+
+# Celadon: Tangela, Weepinbell and Gloom in that order. Parasect and Exeggutor from the greenhouse.
+== LEADER_ERIKA ERIKA: Tangela 35, Weepinbell 32, Gloom 38
+Tangela -3 @ Rocky Helmet (Regenerator): Stun Spore, Giga Drain, Leech Seed, Knock Off
+Parasect -3 @ Lum Berry (Dry Skin): Spore, Leech Life, Seed Bomb, Swords Dance
+Exeggutor -2 @ Sitrus Berry (Harvest): Psychic, Giga Drain, Leech Seed, Sleep Powder
+Weepinbell -1 @ Focus Sash (Gluttony): Power Whip, Poison Jab, Sucker Punch, Swords Dance
+Gloom 0 @ Eviolite (Stench): Sludge Bomb, Giga Drain, Strength Sap, Sleep Powder
+
+# The first round against the doll girl: Abra alone. She loses to nobody, so the second one brings company.
+== BIKER_GOON_2 SABRINA: Abra 35
+* keep
+== LEADER_SABRINA SABRINA: Kadabra 35
+Mr. Mime -2 @ Light Clay (Filter): Psychic, Dazzling Gleam, Reflect, Light Screen
+Hypno -2 @ Leftovers (Insomnia): Hypnosis, Psychic, Shadow Ball, Protect
+Jynx -1 @ Lum Berry (Dry Skin): Lovely Kiss, Ice Beam, Psychic, Nasty Plot
+Kadabra 0 @ Focus Sash (Magic Guard): Psychic, Shadow Ball, Dazzling Gleam, Calm Mind
+
+# Fuchsia: a house of traps, and Voltorb was one of them. Venomoth and Golbat are his; Weezing and Muk from the games.
+== LEADER_KOGA KOGA: Venomoth 40, Golbat 38
+Electrode -3 @ Focus Sash (Static): Thunderbolt, Taunt, Thunder Wave, Explosion
+Weezing -3 @ Black Sludge (Levitate): Toxic Spikes, Sludge Bomb, Will-O-Wisp, Flamethrower
+Muk -2 @ Sitrus Berry (Poison Touch): Gunk Shot, Shadow Sneak, Drain Punch, Curse
+Golbat -1 @ Eviolite (Infiltrator): Brave Bird, Cross Poison, Roost, Confuse Ray
+Venomoth 0 @ Lum Berry (Tinted Lens): Sleep Powder, Bug Buzz, Psychic, Sludge Bomb
+== YOUNGSTER_EDDIE AYA: Venonat 32
+== JUGGLER_KIRK AYA: Venonat 38
+* keep
+
+# Cinnabar: the script lets three Pokemon in, and these are the three. Then Magmar against Charizard in the crater, one on one.
+== LEADER_BLAINE BLAINE: Ninetales 42, Rhydon 40, Magmar 45
+Ninetales -2 @ Heat Rock (Drought): Flamethrower, Solar Beam, Will-O-Wisp, Nasty Plot
+Rhydon -2 @ Eviolite (Lightning Rod): Stone Edge, Earthquake, Megahorn, Hammer Arm
+Magmar 0 @ Life Orb (Flame Body): Fire Blast, Psychic, Focus Blast, Confuse Ray
+== LASS_JOANA BLAINE: Magmar 45
+Magmar 0 @ Eviolite (Flame Body): Fire Blast, Thunder Punch, Brick Break, Confuse Ray
+
+# Viridian: Jessie and James with what the Boss left in the cages: all five were seen there.
+== LEADER_GIOVANNI TEAM ROCKE: Machamp 50, Kingler 50, Rhydon 50
+Golem -2 @ Lum Berry (Sturdy): Stealth Rock, Earthquake, Stone Edge, Explosion
+Cloyster -1 @ Focus Sash (Skill Link): Shell Smash, Icicle Spear, Rock Blast, Hydro Pump
+Kingler -1 @ Life Orb (Sheer Force): Crabhammer, Rock Slide, Knock Off, Superpower
+Machamp -1 @ Leftovers (No Guard): Dynamic Punch, Stone Edge, Knock Off, Bulk Up
+Rhydon 0 @ Eviolite (Lightning Rod): Earthquake, Stone Edge, Megahorn, Swords Dance
+
+# Dark City: the two gyms' own Pokemon.
+== BIRD_KEEPER_BECK of KAS GYM: Electabuzz 40
+Raticate -2 @ Flame Orb (Guts): Facade, Crunch, Sucker Punch, Quick Attack
+Kingler -2 @ Sitrus Berry (Hyper Cutter): Crabhammer, Knock Off, Rock Slide, Swords Dance
+Golem -1 @ Custap Berry (Sturdy): Stealth Rock, Earthquake, Rock Slide, Explosion
+Electabuzz 0 @ Eviolite (Static): Thunderbolt, Ice Punch, Focus Blast, Thunder Wave
+== BIRD_KEEPER_DONALD of YAS GYM: Scyther 40
+Machoke -2 @ Eviolite (No Guard): Dynamic Punch, Knock Off, Rock Slide, Bulk Up
+Hitmonchan -2 @ Sitrus Berry (Iron Fist): Drain Punch, Ice Punch, Thunder Punch, Mach Punch
+Hitmonlee -1 @ Lum Berry (Reckless): High Jump Kick, Blaze Kick, Knock Off, Fake Out
+Scyther 0 @ Life Orb (Technician): Aerial Ace, Bug Bite, Quick Attack, Swords Dance
+
+# ---- Orange Crew ----
+
+# One on one by the script, all four of them.
+== EXPERT_F CISSY: Seadra 50
+Seadra 0 @ Eviolite (Sniper): Scald, Ice Beam, Dragon Pulse, Agility
+== PARASOL_LADY RUDY: Exeggutor 60
+Exeggutor 0 @ Sitrus Berry (Harvest): Psychic, Giga Drain, Leech Seed, Sleep Powder
+== RS_SWIMMER_F RUDY: Starmie 55
+Starmie 0 @ Life Orb (Analytic): Surf, Thunderbolt, Psychic, Recover
+== BATTLE_GIRL RUDY: Electabuzz 65
+Electabuzz 0 @ Eviolite (Static): Thunder Punch, Ice Punch, Low Kick, Quick Attack
+== RS_CHAMPION DANNY: Geodude 55, Electrode 58, Scyther 58, Machoke 58, Nidoqueen 60
+Geodude -4 @ Eviolite (Sturdy): Stealth Rock, Earthquake, Stone Edge, Explosion
+Electrode -2 @ Focus Sash (Aftermath): Thunderbolt, Taunt, Thunder Wave, Explosion
+Scyther -2 @ Life Orb (Technician): Aerial Ace, Bug Bite, Quick Attack, Swords Dance
+Machoke -2 @ Lum Berry (No Guard): Dynamic Punch, Ice Punch, Knock Off, Bulk Up
+Nidoqueen 0 @ Leftovers (Sheer Force): Earth Power, Ice Beam, Sludge Bomb, Thunderbolt
+
+# ---- Team Rocket ----
+
+# Jessie, James and Meowth. The first two fights are lost ones or close to it, so nobody joins.
+== BUG_CATCHER_JAMES COHORTS: Ekans 5, Koffing 5
+== BUG_CATCHER_ANTHONY COHORTS: Ekans 8, Koffing 8
+Ekans 0: Wrap, Poison Sting, Leer
+Koffing 0: Tackle, Smog, Poison Gas
+== TEAM_ROCKET_GRUNT COHORTS: Ekans 15, Koffing 15
+== TEAM_ROCKET_GRUNT_5 COHORTS: Ekans 17, Koffing 17
+Meowth -1 (Technician): Fake Out, Fury Swipes, Bite, Pay Day
+Ekans 0 @ Oran Berry (Intimidate): Poison Fang, Bite, Glare, Wrap
+Koffing 0 (Levitate): Sludge, Clear Smog, Will-O-Wisp, Self-Destruct
+== BURGLAR_1 COHORTS: Ekans 25, Koffing 25
+== RS_BEAUTY COHORTS: Ekans 28, Koffing 28
+== TEAM_ROCKET_GRUNT_9 COHORTS: Ekans 30, Koffing 30
+Meowth -1 @ Silk Scarf (Technician): Fake Out, Fury Swipes, Bite, Aerial Ace
+Ekans 0 @ Eviolite (Intimidate): Poison Fang, Crunch, Glare, Dig
+Koffing 0 @ Sitrus Berry (Levitate): Sludge, Will-O-Wisp, Incinerate, Self-Destruct
+== BIRD_KEEPER_BENNY COHORTS: Arbok 36, Weezing 36
+Meowth -2 @ Silk Scarf (Technician): Fake Out, Fury Swipes, Knock Off, Aerial Ace
+Arbok 0 @ Lum Berry (Intimidate): Poison Jab, Crunch, Earthquake, Glare
+Weezing 0 @ Black Sludge (Levitate): Sludge Bomb, Will-O-Wisp, Flamethrower, Explosion
+# From the Breeding Centre on Lickitung and Victreebel are there. Victreebel likes James too much to go last.
+== TEAM_ROCKET_GRUNT_11 COHORTS: Victreebel 40, Lickitung 40, Arbok 40, Weezing 40
+== CHANNELER_1 COHORTS: Victreebel 42, Lickitung 42, Arbok 42, Weezing 42
+Meowth -2 @ Eviolite (Technician): Fake Out, Fury Swipes, Knock Off, U-turn
+Victreebel -1 @ Focus Sash (Gluttony): Sleep Powder, Leaf Blade, Poison Jab, Sucker Punch
+Lickitung -1 @ Leftovers (Oblivious): Body Slam, Knock Off, Power Whip, Protect
+Arbok 0 @ Lum Berry (Intimidate): Poison Jab, Crunch, Earthquake, Glare
+Weezing 0 @ Black Sludge (Levitate): Sludge Bomb, Will-O-Wisp, Flamethrower, Explosion
+== BIKER_LUKAS_2 COHORTS: Victreebel 44, Lickitung 44, Arbok 44, Weezing 44
+Meowth -2 @ Eviolite (Technician): Fake Out, Fury Swipes, Knock Off, U-turn
+Victreebel -1 @ Focus Sash (Gluttony): Sleep Powder, Leaf Blade, Poison Jab, Swords Dance
+Lickitung -1 @ Leftovers (Oblivious): Body Slam, Earthquake, Power Whip, Knock Off
+Arbok 0 @ Lum Berry (Intimidate): Coil, Poison Jab, Earthquake, Rock Slide
+Weezing 0 @ Black Sludge (Levitate): Toxic Spikes, Sludge Bomb, Thunderbolt, Explosion
+== BOSS_GIOVANNI_2 COHORTS: Victreebel 45, Lickitung 45, Weezing 45, Arbok 45
+== RS_LADY COHORTS: Victreebel 50, Lickitung 50, Weezing 50, Arbok 50
+== BEAUTY_LOLA COHORTS: Victreebel 47, Lickitung 47, Weezing 47, Arbok 47
+== RS_FISHERMAN COHORTS: Victreebel 60, Lickitung 60, Weezing 60, Arbok 60
+Meowth -2 @ Life Orb (Technician): Fake Out, Fury Swipes, Knock Off, U-turn
+Victreebel -1 @ Focus Sash (Gluttony): Sleep Powder, Leaf Blade, Poison Jab, Sucker Punch
+Lickitung -1 @ Eviolite (Cloud Nine): Body Slam, Earthquake, Power Whip, Knock Off
+Weezing 0 @ Black Sludge (Neutralizing Gas): Sludge Bomb, Will-O-Wisp, Flamethrower, Explosion
+Arbok 0 @ Lum Berry (Intimidate): Coil, Gunk Shot, Earthquake, Sucker Punch
+
+# Butch and Cassidy. Drowzee is the one in the machine; Hitmontop and Houndoom are theirs from later on.
+== TEAM_ROCKET_GRUNT_15 DUO: Primeape 42, Raticate 42
+Drowzee -2 @ Eviolite (Insomnia): Hypnosis, Psychic, Thunder Wave, Low Kick
+Primeape 0 @ Sitrus Berry (Defiant): Close Combat, Rock Slide, Ice Punch, U-turn
+Raticate 0 @ Flame Orb (Guts): Facade, Crunch, Sucker Punch, Quick Attack
+== TEAM_ROCKET_GRUNT_39 DUO: Drowzee 65
+Raticate -2 @ Flame Orb (Guts): Facade, Crunch, Sucker Punch, Quick Attack
+Hitmontop -1 @ Sitrus Berry (Intimidate): Close Combat, Mach Punch, Stone Edge, Fake Out
+Primeape -1 @ Life Orb (Defiant): Close Combat, Gunk Shot, Earthquake, U-turn
+Houndoom -1 @ Focus Sash (Flash Fire): Flamethrower, Dark Pulse, Sludge Bomb, Nasty Plot
+Drowzee 0 @ Eviolite (Insomnia): Hypnosis, Psychic, Dazzling Gleam, Nasty Plot
+
+# ---- Friends ----
+
+# Misty: the Princess Festival, all five as on screen, and the beach, where Psyduck has "evolved" into a Golduck.
+== SWIMMER_MALE_AXLE MISTY: Horsea 30, Goldeen 35, Staryu 38, Psyduck 38, Starmie 40
+Horsea -4 @ Focus Sash (Sniper): Scald, Ice Beam, Smokescreen, Agility
+Goldeen -4 @ Sitrus Berry (Lightning Rod): Waterfall, Megahorn, Poison Jab, Agility
+Staryu -2 @ Eviolite (Natural Cure): Scald, Thunder Wave, Psychic, Recover
+Psyduck -2 @ Lum Berry (Cloud Nine): Confusion, Surf, Ice Beam, Encore
+Starmie 0 @ Life Orb (Natural Cure): Surf, Thunderbolt, Ice Beam, Psychic
+== RS_YOUNGSTER MISTY: Goldeen 50, Staryu 50, Golduck 60
+Goldeen -4 @ Focus Sash (Lightning Rod): Waterfall, Megahorn, Poison Jab, Swords Dance
+Poliwhirl -3 @ Eviolite (Water Absorb): Hypnosis, Surf, Ice Beam, Encore
+Staryu -3 @ Leftovers (Natural Cure): Scald, Thunder Wave, Psychic, Recover
+Golduck 0 @ Life Orb (Cloud Nine): Surf, Ice Beam, Psychic, Calm Mind
+
+# Brock, sparring. Pineco came with him in Johto.
+== RS_COOLTRAINER_F BROCK: Zubat 40, Geodude 50, Onix 55, Vulpix 45
+Pineco -3 @ Custap Berry (Sturdy): Spikes, Rapid Spin, Bug Bite, Explosion
+Golbat -2 @ Leftovers (Infiltrator): Brave Bird, Cross Poison, Roost, Taunt
+Vulpix -2 @ Focus Sash (Drought): Flamethrower, Energy Ball, Will-O-Wisp, Nasty Plot
+Geodude -1 @ Eviolite (Sturdy): Earthquake, Stone Edge, Fire Punch, Sucker Punch
+Onix 0 @ Lum Berry (Sturdy): Earthquake, Rock Slide, Dragon Dance, Explosion
+
+# Tracey: Scyther is the point of the fight, Marill and Venonat live with him.
+== CYCLING_TRIATHLETE_M TRACEY: Scyther 60
+Venonat -3 @ Focus Sash (Tinted Lens): Sleep Powder, Bug Buzz, Psychic, Sludge Bomb
+Marill -2 @ Sitrus Berry (Huge Power): Aqua Jet, Play Rough, Belly Drum, Knock Off
+Scyther 0 @ Eviolite (Technician): Aerial Ace, Bug Bite, Roost, Swords Dance
+
+# ---- The League ----
+
+# Three each, by the script. Zippo grew up in the end.
+== RS_CAMPER RITCHIE: Butterfree 60, Charmander 62, Pikachu 65
+Butterfree -3 @ Focus Sash (Compound Eyes): Sleep Powder, Quiver Dance, Bug Buzz, Air Slash
+Charmeleon -2 @ Eviolite (Blaze): Dragon Dance, Flare Blitz, Dragon Claw, Rock Slide
+Pikachu 0 @ Light Ball (Lightning Rod): Thunderbolt, Surf, Grass Knot, Nasty Plot
+# The Astounding Mandi
+== RS_POKEMANIAC MANDI: Exeggutor 40, Seadra 45, Golbat 50
+Mr. Mime -3 @ Light Clay (Filter): Reflect, Light Screen, Psychic, Encore
+Hypno -3 @ Leftovers (Insomnia): Hypnosis, Psychic, Shadow Ball, Focus Blast
+Exeggutor -2 @ Sitrus Berry (Harvest): Psychic, Giga Drain, Leech Seed, Sleep Powder
+Seadra -1 @ Eviolite (Sniper): Hydro Pump, Ice Beam, Dragon Pulse, Agility
+Golbat 0 @ Lum Berry (Infiltrator): Brave Bird, Cross Poison, Taunt, Roost
+# Pete Pebbleman comes from Pewter.
+== RS_BLACK_BELT PETE: Graveler 55, Cloyster 60, Arcanine 62
+Kabutops -3 @ Focus Sash (Swift Swim): Swords Dance, Stone Edge, Aqua Jet, Knock Off
+Graveler -2 @ Eviolite (Sturdy): Stealth Rock, Earthquake, Stone Edge, Explosion
+Cloyster -1 @ Lum Berry (Skill Link): Shell Smash, Icicle Spear, Rock Blast, Hydro Pump
+Arcanine 0 @ Leftovers (Intimidate): Flare Blitz, Extreme Speed, Close Combat, Wild Charge
+# Jeanette Fisher: do not laugh at Bellsprout.
+== GUITARIST JEANETTE: Beedrill 60, Scyther 65, Bellsprout 70
+Beedrill -4 @ Focus Sash (Swarm): Toxic Spikes, Poison Jab, U-turn, Drill Run
+Vileplume -4 @ Leftovers (Effect Spore): Sleep Powder, Giga Drain, Sludge Bomb, Strength Sap
+Scyther -2 @ Life Orb (Technician): Aerial Ace, Bug Bite, Quick Attack, Swords Dance
+Bellsprout 0 @ Eviolite (Gluttony): Power Whip, Poison Jab, Sucker Punch, Swords Dance
+
+# ---- Mewtwo ----
+
+# New Island: the three clones and nobody else.
+== RS_TUBER_F MEWTWO: Venusaur 75, Blastoise 75, Charizard 75
+Venusaur 0 @ Leftovers (Chlorophyll): Giga Drain, Sludge Bomb, Sleep Powder, Earth Power
+Blastoise 0 @ White Herb (Torrent): Shell Smash, Hydro Pump, Ice Beam, Aura Sphere
+Charizard 0 @ Life Orb (Blaze): Dragon Dance, Flare Blitz, Dragon Claw, Earthquake
+# The trainers who made the crossing, with the teams from the film.
+== RS_AROMA_LADY COREY: Rhyhorn 45, Hitmonlee 45, Scyther 45, Sandslash 45, Pidgeot 45, Venusaur 45
+== INTERVIEWER NEESHA: Wigglytuff 45, Ninetales 45, Vileplume 45, Rapidash 45, Dewgong 45, Blastoise 45
+== RS_RUIN_MANIAC FERGUS: Seadra 45, Golduck 45, Vaporeon 45, Tentacruel 45, Nidoqueen 45, Gyarados 45
+* keep
+== AQUA_GRUNT_F RAYMOND: Donphan 40, Venomoth 40, Pinsir 40, Machamp 40, Golem 40
+* keep
+
+# ---- One episode each ----
+
+# Samurai
+== BUG_CATCHER_RICK SAMURAI: Pinsir 10, Metapod 8
+Metapod -2 (Shed Skin): Tackle, Harden, String Shot
+Pinsir 0 @ Oran Berry (Hyper Cutter): Vise Grip, Bind, Seismic Toss, Harden
+# A.J.: 98 wins, and a Sandshrew that can swim.
+== SUPER_NERD_LESLIE AJ: Sandshrew 28
+Butterfree -3 @ Oran Berry (Compound Eyes): Sleep Powder, Stun Spore, Psybeam, Air Cutter
+Beedrill -2 (Swarm): Twineedle, Poison Jab, Brick Break, Fury Attack
+Raticate -2 @ Silk Scarf (Guts): Hyper Fang, Bite, Quick Attack, Sucker Punch
+Sandshrew 0 @ Sitrus Berry (Sand Veil): Earthquake, Rock Slide, Rapid Spin, Fissure
+# Giselle: "a Marowak's Bone Club"
+== YOUNGSTER_DAN GISELLE: Cubone 20
+Geodude -2 @ Oran Berry (Sturdy): Rock Tomb, Bulldoze, Smack Down, Defense Curl
+Cubone 0 @ Thick Club (Rock Head): Bonemerang, Headbutt, Rock Tomb, Growl
+# Melvin the magician, Anthony at the Grand Prix, Joe
+== CRUSH_KIN_RON_MYA MELVIN: Exeggcute 25, Exeggutor 28
+== BLACK_BELT_KOICHI ANTHONY: Hitmonchan 30
+== HIKER_WAYNE JOE: Weepinbell 17
+* keep
+# Duplica: one Ditto that comes out as whatever stands there.
+== BURGLAR_LEWIS DUPLICA: Ditto 35
+Ditto 0 @ Choice Scarf (Imposter): Transform
+# The Eevee brothers
+== TEAM_ROCKET_GRUNT_24 RAINER: Vaporeon 35
+Vaporeon 0 @ Leftovers (Water Absorb): Scald, Ice Beam, Acid Armor, Aqua Ring
+== TEAM_ROCKET_GRUNT_23 PYRO: Flareon 35
+Flareon 0 @ Toxic Orb (Guts): Facade, Flare Blitz, Superpower, Quick Attack
+== SCIENTIST_JERRY SPARKY: Jolteon 35
+Jolteon 0 @ Life Orb (Volt Absorb): Thunderbolt, Shadow Ball, Signal Beam, Thunder Wave
+# Cassandra's Paras has to lose its fear, not break your team.
+== BIKER_HIDEO CASSANDRA: Paras 35 [plain]
+Paras 0 @ Oran Berry (Dry Skin): Leech Life, Stun Spore, Slash, Growth
+# Jessiebell and that Vileplume
+== SCIENTIST_TED JESSIEBELL: Vileplume 38
+Vileplume 0 @ Black Sludge (Effect Spore): Stun Spore, Sludge Bomb, Giga Drain, Strength Sap
+# Florinda, with a Gloom raised on Poison Barbs
+== RS_TUBER_M FLORINDA: Gloom 55
+Gloom 0 @ Eviolite (Chlorophyll): Sludge Bomb, Giga Drain, Strength Sap, Sleep Powder
+# Victor's Puka surfs.
+== AQUA_GRUNT_M VICTOR: Pikachu 60
+Pikachu 0 @ Light Ball (Lightning Rod): Surf, Thunderbolt, Grass Knot, Nasty Plot
+# Lorelei teaches a lesson with one Cloyster; the script asks for one of yours.
+== SWIMMING_TRIATHLETE_F LORELEI: Cloyster 80
+Cloyster 0 @ Focus Sash (Skill Link): Shell Smash, Icicle Spear, Rock Blast, Hydro Pump
+# The League exams: three rounds of three
+== PICNICKER_ISABELLE_2 DIMITRI: Charmander 50, Graveler 50, Voltorb 50
+== PICNICKER_ISABELLE_3 DIMITRI: Tangela 50, Kingler 50, Snorlax 50
+== PICNICKER_ISABELLE_4 DIMITRI: Pidgeotto 50, Jolteon 50, Vaporeon 50
+* keep

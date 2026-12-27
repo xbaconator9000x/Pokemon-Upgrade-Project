@@ -4,12 +4,15 @@ First who the trainer is, then what the team wants to do, then what each Pokemon
 
   1. identity: the types and species lines the trainer uses, the moves the hack's author chose, the ace. Nothing below may break it
   2. plan: rain, sun, sand, snow, trick room, hazards, offence, stall or balance, whichever the team is already closest to
-  3. members: a boss's team, and to a lesser degree a strong trainer's, is filled up with Pokemon that fit the identity, come from the
-     hack's own world and stage of the game, and mend what the team is weak to
+  3. members: a boss's second Pokemon of a line makes way or grows up; then a boss's team, and to a lesser degree a strong trainer's, is
+     filled up with Pokemon that fit the identity, live around the trainer or where the player has been, are of no line the team has, and
+     mend what the team is weak to
   4. sets: moves the author chose stay (filler such as Growl makes way on a boss); a Pokemon with only its level-up moves gets a set for
      its role, from competitive role sets it can legally learn by now, else built from its own moves
   5. nature, EVs, ability and held item follow the set
   6. lint: the same rules again as checks on the finished team
+
+A hack's file in upc/data/hard_curated has teams written by hand (upc.hard_curated); those replace steps 1 to 3.
 
 Every choice is seeded by the trainer, so the same tree always gives the same teams."""
 
@@ -25,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import hard_moves as hm
+from . import hard_places as hp
 from .hard_moves import PHYSICAL, SPECIAL, STATUS
 
 STATS = ("HP", "Atk", "Def", "SpA", "SpD", "Spe")
@@ -53,6 +57,10 @@ FILLER = {f"MOVE_{m}" for m in ("GROWL TAIL_WHIP LEER HARDEN WITHDRAW DEFENSE_CU
 NO_ITEM = {"MOVE_THIEF", "MOVE_COVET", "MOVE_ACROBATICS"}
 COMMON = {f"MOVE_{m}" for m in ("THUNDERBOLT ICE_BEAM EARTHQUAKE FLAMETHROWER SURF PSYCHIC SHADOW_BALL ROCK_SLIDE STONE_EDGE KNOCK_OFF BRICK_BREAK "
                                 "SCALD U_TURN ENERGY_BALL SLUDGE_BOMB DAZZLING_GLEAM ICE_PUNCH FACADE RETURN BODY_SLAM").split()}
+CLUB = {"SPECIES_MAROWAK", "SPECIES_MAROWAK_ALOLA"}
+LOCKED = {f"MOVE_{m}" for m in ("THRASH", "OUTRAGE", "PETAL_DANCE", "RAGING_FURY", "UPROAR", "ROLLOUT", "ICE_BALL")}
+STARTERS = {f"SPECIES_{m}" for m in ("BULBASAUR CHARMANDER SQUIRTLE CHIKORITA CYNDAQUIL TOTODILE TREECKO TORCHIC MUDKIP TURTWIG CHIMCHAR PIPLUP SNIVY TEPIG OSHAWOTT "
+                                  "CHESPIN FENNEKIN FROAKIE ROWLET LITTEN POPPLIO GROOKEY SCORBUNNY SOBBLE SPRIGATITO FUECOCO QUAXLY").split()}
 LIGHT_BALL = {"SPECIES_PICHU", "SPECIES_PIKACHU", "SPECIES_RAICHU"}
 TRAPS = {"ABILITY_ARENA_TRAP", "ABILITY_SHADOW_TAG", "ABILITY_MAGNET_PULL"}
 WEATHER = {
@@ -96,6 +104,7 @@ class Mon:
     own_ability: bool = False
     own_nature: bool = False
     own_evs: bool = False
+    fixed: bool = False         # its moves were written by hand for Hard mode
 
 
 @dataclass
@@ -107,6 +116,7 @@ class Trainer:
     mons: list
     klass: str = ""
     name: str = ""
+    curated: bool = False
 
 
 @dataclass
@@ -119,6 +129,8 @@ class World:
     by_name: dict = field(default_factory=dict)       # (class, name) -> Counter of species
     meta: dict = field(default_factory=dict)          # SPECIES_X -> [(role, moves, abilities)]
     used: Counter = field(default_factory=Counter)    # how often a move was given, over all trainers
+    places: hp.Places = field(default_factory=hp.Places)
+    beside: dict = field(default_factory=dict)        # TRAINER_X -> Counter of the species the other trainers of his maps use
     reach: dict = field(default_factory=dict)         # attacking type -> (types it hurts, types that shrug it off), a bit each
 
     def __post_init__(self):
@@ -210,10 +222,11 @@ def world_of(data: hm.Data, trainers: list, items: set | None, tree: Path | None
             w.seen[m.species] = min(m.level, w.seen.get(m.species, 101))
             w.by_class.setdefault(t.klass, Counter())[m.species] += 1
             w.by_name.setdefault((t.klass, t.name), Counter())[m.species] += 1
-    f = Path(tree) / "src/data/wild_encounters.json" if tree else None
-    if f and f.is_file():
-        for s, lv in re.findall(r'"max_level":\s*(\d+),\s*"species":\s*"(SPECIES_\w+)"', f.read_text()):
-            w.seen[lv] = min(int(s), w.seen.get(lv, 101))
+    if tree:
+        w.places = hp.read(tree)
+        w.beside = hp.crowd(w.places, trainers)
+        for x, lv in hp.lowest_levels(w.places).items():
+            w.seen[x] = min(lv, w.seen.get(x, 101))
     return w
 
 
@@ -252,6 +265,7 @@ class Identity:
     theme: set           # the types an extra member has to have one of; empty: a mixed team
     lines: set           # the species lines it uses
     signature: set       # moves the author chose
+    main: str = ""       # of a major trainer: the one type the team is about
 
 
 def family(data: hm.Data, species: str) -> str:
@@ -283,7 +297,27 @@ def identity(w: World, t: Trainer) -> Identity:
         theme = (theme & shared) or (theme if n > 1 else set()) or shared or theme
     if "NORMAL" in theme and len(theme) > 1 and "FLYING" in theme:
         theme.discard("NORMAL")              # birds
-    return Identity(types, theme, {family(data, m.species) for m in t.mons}, {x for m in t.mons if m.chosen for x in m.moves})
+    if not theme and t.boss and t.name:
+        # met several times, each time with other Pokemon: what he is about shows over all of them
+        crowd = sum((c for (_, name), c in w.by_name.items() if name == t.name), Counter())
+        votes = Counter()
+        for s, c in crowd.items():
+            for ty in data.species[s].types if s in data.species else ():
+                votes[ty] += c
+        theme = {ty for ty, v in votes.items() if v >= 0.6 * sum(crowd.values())} & set(types)
+    main = ""
+    if theme and (t.boss or t.early_boss):
+        # Geodude and Onix are Rock and Ground alike; the first type and the rest of the gym say which one it is about
+        votes = Counter()
+        for m in t.mons:
+            for i, ty in enumerate(data.species[m.species].types if m.species in data.species else ()):
+                votes[ty] += 1 - 0.2 * i
+        near = w.beside.get(t.const, Counter())
+        for s, c in near.items():
+            for ty in data.species[s].types if s in data.species else ():
+                votes[ty] += c / max(1, sum(near.values()))
+        main = max(sorted(theme), key=lambda ty: votes[ty])
+    return Identity(types, theme, {family(data, m.species) for m in t.mons}, {x for m in t.mons if m.chosen for x in m.moves}, main)
 
 
 def legal(w: World, m: Mon, tier: str) -> set:
@@ -369,7 +403,44 @@ def wanted_size(t: Trainer, level: int) -> int:
     return min(6, max(n, want))
 
 
-def fill(w: World, t: Trainer, who: Identity, way: str) -> None:
+def grown(w: World, species: str, level: int) -> str:
+    """What it has become by that level, by level alone and only into something this hack uses."""
+    passed = {species}
+    while True:
+        up = [to for lv, to in w.data.species[species].evolves if 0 < lv <= level and to in w.seen and to not in passed]
+        if not up:
+            return species
+        species = up[0]
+        passed.add(species)
+
+
+def no_twins(w: World, t: Trainer) -> list:
+    """A major trainer does not bring two of a line. The last one stays, grown up when its level allows it; the others leave, and fill()
+    finds something else for their places. A team that is all one line is meant to be, and
+    so is one the author filled to six. Returns those that left."""
+    data = w.data
+    if not 2 <= len(t.mons) < 6 or not (t.boss or t.early_boss) or any(m.species not in data.species for m in t.mons):
+        return []
+    lines = Counter(family(data, m.species) for m in t.mons)
+    if len(lines) < 2:
+        return []
+    stay, left, had = [], [], set()
+    for m in reversed(t.mons):
+        line = family(data, m.species)
+        if line in had:
+            left.insert(0, m)
+            continue
+        had.add(line)
+        if lines[line] > 1 and grown(w, m.species, m.level) != m.species:
+            new = grown(w, m.species, m.level)
+            m.head, m.species = re.sub(r"\S+(?=\s*(?:\((?:M|F)\))?\s*$)", new, m.head) if m.species in m.head else new, new
+            m.ability, m.own_ability = None, False
+        stay.append(m)
+    t.mons[:] = reversed(stay)
+    return left
+
+
+def fill(w: World, t: Trainer, who: Identity, way: str, places: int = 0) -> None:
     """More members, before the ace: of the trainer's own kind, from the hack's own world, of the strength of the rest, and best at what
     the team cannot take yet."""
     data = w.data
@@ -384,21 +455,40 @@ def fill(w: World, t: Trainer, who: Identity, way: str) -> None:
     strongest = max(data.species[m.species].total for m in mons)
     crowd = w.by_class.get(t.klass, Counter())
     named = w.by_name.get((t.klass, t.name), Counter())
-    want = wanted_size(t, top)
-    tried = set()
+    want = max(wanted_size(t, top), len(t.mons) + places)
+    want = min(want, max(len(t.mons) + places, w.places.party.get(t.const, 6)))        # a one on one stays one
+    near, beside = w.places.around(t.const), w.beside.get(t.const, Counter())
+    home: dict = {}                                     # line -> steps to where it lives
+    for s, d in near.items():
+        if s in data.species:
+            f = family(data, s)
+            home[f] = min(d, home.get(f, hp.FAR))
+    local = {family(data, s) for s in beside if s in data.species}
+    tried, less = set(), 110
     while len(t.mons) < want:
         spots, best = weak_spots(data, t.mons), []
         have = {family(data, m.species) for m in t.mons}
+        if have & STARTERS:                              # a professor gives one
+            have |= STARTERS
         for s in w.seen:
             s = stage(w, s, level) if s in data.species else None
             if not s or s in tried or data.species[s].rare or family(data, s) in have or not data.species[s].level_up:
                 continue
             sp = data.species[s]
-            if who.theme and not who.theme & set(sp.types) or sp.total > max(strongest, average + 60) or sp.total < average - 110:
+            if who.theme and not who.theme & set(sp.types) or sp.total > max(strongest, average + 60) or sp.total < average - less:
                 continue
             if max(sp.atk, sp.spa) < 40 or w.seen.get(s, 101) > level + 12 and s not in named:
                 continue
-            score = 1.2 * (named[s] > 0) + 0.9 * min(1.0, crowd[s] / 3) + 0.4 * len(set(sp.types) & who.theme) + (sp.total - average) / 150
+            line = family(data, s)
+            score = 1.1 * (1 - home[line] / hp.FAR) if line in home else 0.0
+            score += 0.5 * (line in local)
+            if who.main and who.main not in sp.types:   # Numel is no Pokemon for Brock: only when there is nobody else
+                score -= 100
+            if level < 20 and not any(usable(data, x, way) and data.moves[x].type in sp.types for x in legal(w, Mon(s, level), "boss")):
+                score -= 2.0                            # too young to have an attack of its own type
+            if s in CLUB and (not w.items or "ITEM_THICK_CLUB" in w.items):
+                score += 0.6
+            score += 1.2 * (named[s] > 0) + 0.9 * min(1.0, crowd[s] / 3) + 0.4 * len(set(sp.types) & who.theme) + max(-0.3 if level < 20 else -1.0, min(0.5, (sp.total - average) / 150))
             for ty, k in spots.items():
                 x = against(data, ty, sp.types)
                 if k > 0:
@@ -414,6 +504,9 @@ def fill(w: World, t: Trainer, who: Identity, way: str) -> None:
             # the same trainer met again leans to the same line; two trainers of a kind do not
             score += 0.5 * (zlib.crc32(f"{t.klass}{t.name}{family(data, s)}".encode()) % 1000) / 1000
             best.append((round(score, 4), s))
+        if not best and less == 110:                    # early on nobody else is as strong as a gift from a stone
+            less = 200
+            continue
         if not best:
             return
         s = max(best)[1]
@@ -502,6 +595,7 @@ def rate(w: World, sp: hm.Species, moves: tuple, worth: dict, role: str, way: st
             total -= 4
     want = {"attacker": 4, "breaker": 4, "setup": 3, "bulkysetup": 2, "bulky": 3, "support": 2, "faststatus": 2, "stall": 1}.get(role, 3)
     total -= 0.45 * abs(len(hits) - want)
+    total -= 1.5 * max(0, sum(x in LOCKED for x in moves) - 1)
     status = [x for x in moves if data.moves[x].category == STATUS]
     heals = [x for x in moves if x in RECOVER or x == "MOVE_REST"]
     if heals:
@@ -553,12 +647,21 @@ def keepers(w: World, sp: hm.Species, m: Mon, known: set, way: str, tier: str) -
             if worth[x] < 0.6 * rival or worth[x] < 0.3 * best and mv.type not in sp.types:
                 continue
         out.append(x)
+    same: dict = {}                                                   # Fire Blast, Flamethrower and Fire Punch are one move too many, twice
+    for x in sorted((x for x in out if x in worth and data.moves[x].priority <= 0), key=lambda x: -worth[x]):
+        same.setdefault(data.moves[x].type, []).append(x)
+    out = [x for x in out if not any(x in xs[1:] for xs in same.values()) or data.moves[x].effect != "HIT"]
+    held = sorted((x for x in out if x in LOCKED), key=lambda x: -worth.get(x, 0))
+    out = [x for x in out if x not in held[1:]]                       # one rampage is enough
     return out or m.moves[-1:]
 
 
 def choose_set(w: World, m: Mon, tier: str, way: str, need: dict, team: Counter, rng: random.Random) -> None:
     data, sp = w.data, w.data.species.get(m.species)
     if sp is None or not sp.level_up or tier == "basic" and m.moves:
+        return
+    if m.fixed:
+        m.role = guess_role(sp, m.moves, data)
         return
     known = legal(w, m, tier)
     known -= {x for x in known if data.moves[x].effect in ("TRANSFORM",)} if len(known) > 4 else set()
@@ -610,14 +713,18 @@ def choose_set(w: World, m: Mon, tier: str, way: str, need: dict, team: Counter,
         if x not in fixed and [data.moves[y].type for y in four if y in worth and data.moves[y].priority <= 0].count(data.moves[x].type) > 1:
             four.remove(x)
     for x in sorted(worth, key=lambda x: (-worth[x], x)):
-        if len(four) < 4 and worth[x] >= 0.3 and not (SETUP & set(four) and data.moves[x].category != max(_sides(data, four) or {None: 0}, key=_sides(data, four).get, default=None)) and all(data.moves[y].type != data.moves[x].type for y in four if y in worth):
+        if len(four) < 4 and worth[x] >= 0.3 and not (x in LOCKED and LOCKED & set(four)) and not (SETUP & set(four) and data.moves[x].category != max(_sides(data, four) or {None: 0}, key=_sides(data, four).get, default=None)) and all(data.moves[y].type != data.moves[x].type for y in four if y in worth):
             four.append(x)
     for x in reversed([x for lv, x in sp.level_up if lv <= m.level]):          # still room: the newest things it learnt
         if len(four) < 4 and x in data.moves and x not in four and x not in FILLER and (x in worth and all(data.moves[y].type != data.moves[x].type for y in four) or x in SUPPORT):
             four.append(x)
     for x in reversed(level_moves(data, m.species, m.level)):                  # a young Pokemon has little to choose from
         if len(four) < min(4, 3 if m.level >= 20 else 4) and x not in four and x in data.moves:
-            four.append(x)
+            if m.level < 20 or data.moves[x].category == STATUS or all(data.moves[y].type != data.moves[x].type or data.moves[y].category == STATUS for y in four):
+                four.append(x)
+    n = _sides(data, four)
+    for x in [x for x in four if x not in fixed and (x in SETUP_P and n[SPECIAL] > n[PHYSICAL] or x in SETUP_S and n[PHYSICAL] > n[SPECIAL])]:
+        four.remove(x)                                                         # what came in last turned the set round
     m.moves, m.role = sorted(four, key=lambda x: (data.moves[x].category == STATUS, -worth.get(x, 0))), role
     if not m.ability:
         m.ability = choose_ability(sp, ab, way)
@@ -777,22 +884,27 @@ def build(w: World, t: Trainer, members: bool = True) -> str:
     from .hard_generate import new_level
     rng = random.Random(t.const)
     top = max((m.level for m in t.mons), default=1)
-    tier = hm.tier_of(new_level(top, t.boss), t.boss or t.early_boss)
+    if t.curated:
+        members = False
+    tier = hm.tier_of(top if t.curated else new_level(top, t.boss), t.boss or t.early_boss)
     sp = w.data.species.get(t.mons[0].species) if t.mons else None
     if tier in ("trained", "veteran") and len(t.mons) == 1 and sp and sp.total >= SLEEPER_TOTAL and rng.random() < 0.35:
         tier = "boss"                          # a sleeper: one strong Pokemon, played well
     for m in t.mons:
-        m.level = new_level(m.level, t.boss)
-    who = identity(w, t)
+        m.level = m.level if t.curated else new_level(m.level, t.boss)
+    who, size = identity(w, t), len(t.mons)
+    left = no_twins(w, t) if members else []
     way = plan(w, t, tier)
     if members:
-        fill(w, t, who, way)
+        fill(w, t, who, way, len(left))
+        while left and len(t.mons) < size:                 # nobody else would do: the twin is back
+            t.mons.insert(len(t.mons) - 1, left.pop())
     if tier == "boss":
         way = plan(w, t, tier)
     sets_weather = way in WEATHER and any(set(abilities_of(w, m)) & WEATHER[way]["sets"] for m in t.mons)
     traps = any(m.ability in TRAPS for m in t.mons)
     need = {"weather": way in WEATHER and not sets_weather, "room": way == "trick room",
-            "hazards": tier == "boss" and len(t.mons) >= 3 and top >= 14 and not traps and not any(HAZARDS & set(m.moves) for m in t.mons if m.chosen)}
+            "hazards": tier == "boss" and not t.curated and len(t.mons) >= 3 and top >= 14 and not traps and not any(HAZARDS & set(m.moves) for m in t.mons if m.chosen)}
     team, taken = Counter(), {m.item for m in t.mons if m.item}
     for m in t.mons:
         if m.chosen:
@@ -804,7 +916,8 @@ def build(w: World, t: Trainer, members: bool = True) -> str:
         for m in t.mons:
             if m.ability in TRAPS and not m.own_ability:
                 m.ability = next((a for a in w.data.species[m.species].abilities if a not in TRAPS), None)
-    order_lead(t)
+    if not t.curated:
+        order_lead(t)
     for i, m in enumerate(t.mons):
         if not m.moves and m.added:
             m.moves = level_moves(w.data, m.species, m.level)
@@ -832,7 +945,12 @@ def battle_items(w: World, t: Trainer) -> list:
     heal = heal_item(lv, t.boss)
     out = [heal] + (["ITEM_FULL_RESTORE" if lv >= 61 else "ITEM_HYPER_POTION" if lv >= 41 else heal] if t.boss and lv >= 16 else [])
     if lv >= 20:
-        n = sum((_sides(w.data, m.moves) for m in t.mons), Counter())
+        n = Counter()
+        for m in t.mons:                                              # by what each one really hits with
+            sp, hits = w.data.species.get(m.species), [x for x in m.moves if x in w.data.moves and hm._usable(w.data.moves[x])]
+            if sp and hits:
+                best = max(hits, key=lambda x: _strength(sp, w.data.moves[x], None))
+                n[w.data.moves[best].category] += sp.atk if w.data.moves[best].category == PHYSICAL else sp.spa
         out += ["ITEM_FULL_HEAL", "ITEM_X_ATTACK" if n[PHYSICAL] >= n[SPECIAL] else "ITEM_X_SP_ATK"]
     return [i for i in out[:4] if not w.items or i in w.items]
 
@@ -862,12 +980,17 @@ def lint(w: World, before: Trainer, t: Trainer, way: str) -> list:
     """What is wrong with a finished team. The author's own choices are not judged."""
     data, bad = w.data, []
     say = lambda m, s: bad.append(f"{t.const} {m.species if m else ''}: {s}")  # noqa: E731
-    old = Counter(m.species for m in before.mons)
-    if old - Counter(m.species for m in t.mons):
+    line = lambda m: family(data, m.species) if m.species in data.species else m.species  # noqa: E731
+    lines = Counter(line(m) for m in t.mons)
+    if not t.curated and set(map(line, before.mons)) - set(lines):
         say(None, "lost a Pokemon the hack gave it")
+    if not t.curated and len(t.mons) < len(before.mons) and (t.boss or t.early_boss):
+        say(None, "a place left empty")
+    if not t.curated and any(m.added and lines[line(m)] > 1 for m in t.mons):
+        say(None, "added a Pokemon of a line it has")
     if len(t.mons) > 6:
         say(None, "more than six")
-    if before.mons and t.mons[-1].species != before.mons[-1].species:
+    if not t.curated and before.mons and line(t.mons[-1]) != line(before.mons[-1]):
         say(None, "another ace")
     items = [m.item for m in t.mons if m.item and not m.own_item]
     if len(items) != len(set(items)):
@@ -883,7 +1006,10 @@ def lint(w: World, before: Trainer, t: Trainer, way: str) -> list:
             continue
         if not m.own_evs and (sum(m.evs.values()) > 510 or any(v > 252 for v in m.evs.values())):
             say(m, "too many EVs")
-        if m.chosen or not m.role:
+        if m.fixed:
+            if not m.moves or len(m.moves) > 4 or len(set(m.moves)) != len(m.moves):
+                say(m, "no moves, moves twice or more than four")
+        if m.fixed or m.chosen or not m.role:
             continue
         if len(m.moves) > 4 or len(set(m.moves)) != len(m.moves):
             say(m, "moves twice or more than four")
@@ -892,6 +1018,8 @@ def lint(w: World, before: Trainer, t: Trainer, way: str) -> list:
                 say(m, f"cannot learn {x}")
             if data.moves[x].category != STATUS and data.moves[x].effect in hm.BAD_EFFECTS and data.moves[x].effect not in ("SOLAR_BEAM", "FIRST_TURN_ONLY", "SUCKER_PUNCH", "STEAL_ITEM") and x not in level_moves(data, m.species, m.level):
                 say(m, f"uses {x}")
+        if sum(x in LOCKED for x in m.moves) > 1:
+            say(m, "two moves it cannot stop")
         n = _sides(data, m.moves)
         ups = [x for x in m.moves if x in SETUP]
         if any(x in SETUP_P for x in ups) and n[SPECIAL] > n[PHYSICAL] or any(x in SETUP_S for x in ups) and n[PHYSICAL] > n[SPECIAL]:
@@ -901,7 +1029,7 @@ def lint(w: World, before: Trainer, t: Trainer, way: str) -> list:
         same = Counter(data.moves[x].type for x in m.moves if data.moves[x].category != STATUS and data.moves[x].priority <= 0 and data.moves[x].power > 1)
         worth = {x: _strength(sp, data.moves[x], None) for x in legal(w, m, "boss" if t.boss else "trained") if usable(data, x, way)}
         others = [x for x, v in worth.items() if data.moves[x].type not in same and v >= 0.5 * max(worth.values()) and lean_of(m, sp) in (None, data.moves[x].category)]
-        if any(v > 1 for v in same.values()) and others:
+        if any(v > 1 for v in same.values()) and others and m.level >= 20:              # younger ones have what they have
             say(m, "two attacks of a type")
         if (m.item or "").startswith("ITEM_CHOICE") and not m.own_item and any(data.moves[x].category == STATUS for x in m.moves):
             say(m, "a choice item with a status move")

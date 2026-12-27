@@ -136,3 +136,151 @@ def test_real_hacks_pass_the_lint(name):
         wrong += ht.lint(w, was, t, ht.build(w, t))
         assert re.search(r"^Level: \d+$", ht.write(w, t), re.M)
     assert len(wrong) <= 2, wrong
+
+
+# ---- around the trainer, twins, main types ----
+
+def small_tree(tmp_path, here, far, script=""):
+    import json
+    ids = {"Gym_Frlg": "MAP_GYM", "Town_Frlg": "MAP_TOWN", "Road_Frlg": "MAP_ROAD", "Route101": "MAP_ROUTE101"}
+    roads = {"Gym_Frlg": ([], ["MAP_TOWN"]), "Town_Frlg": (["MAP_ROAD"], ["MAP_GYM"]), "Road_Frlg": (["MAP_TOWN"], []), "Route101": ([], [])}
+    for name, i in ids.items():
+        d = tmp_path / "data/maps" / name
+        d.mkdir(parents=True)
+        (d / "map.json").write_text(json.dumps({"id": i, "connections": [{"map": m} for m in roads[name][0]], "warp_events": [{"dest_map": m} for m in roads[name][1]]}))
+        (d / "scripts.inc").write_text(script if name == "Gym_Frlg" else "")
+    wild = [("MAP_ROAD", here), ("MAP_ROUTE101", far)]
+    (tmp_path / "src/data").mkdir(parents=True)
+    (tmp_path / "src/data/wild_encounters.json").write_text(json.dumps({"wild_encounter_groups": [{"encounters": [
+        {"map": m, "land_mons": {"mons": [{"min_level": 5, "max_level": 5, "species": s}]}} for m, s in wild]}]}))
+    return tmp_path
+
+
+def test_places(tmp_path):
+    from upc import hard_places as hp
+    script = """Gym_EventScript_Leader::
+	getpartysize
+	compare_var_to_value VAR_RESULT, 1
+	goto_if EQUAL, Gym_EventScript_Go
+	special ShowPokemonStorageSystemPC
+	end
+
+Gym_EventScript_Go::
+	trainerbattle_single TRAINER_LEADER_ROCKY, Gym_Text_A, Gym_Text_B
+	end
+"""
+    p = hp.read(small_tree(tmp_path, "SPECIES_CRAG", "SPECIES_SHALE", script))
+    assert p.at == {"TRAINER_LEADER_ROCKY": {"Gym_Frlg"}} and p.party == {"TRAINER_LEADER_ROCKY": 1}
+    assert p.around("TRAINER_LEADER_ROCKY") == {"SPECIES_CRAG": pytest.approx(1.34)}
+    assert "SPECIES_SHALE" not in hp.lowest_levels(p)            # the other game's map: nobody can walk there
+    (tmp_path / ".upc-emerald").touch()
+    assert list(hp.lowest_levels(hp.read(tmp_path))) == ["SPECIES_SHALE"]
+
+
+def test_the_neighbourhood_comes_first_and_a_one_on_one_stays_one(tmp_path):
+    b = trainer("TRAINER_LEADER_ROCKY", "Leader Frlg", ("SPECIES_PEBBLE", 14, ()), ("SPECIES_BOULDER", 16, ()))
+    ts = [ht.parse(x, hg.BOSS_CLASSES, hg.MOVESET_BOSS_CLASSES, DATA) for x in [b, *CAMPERS]]
+    names = {}
+    for home in ("SPECIES_CRAG", "SPECIES_SHALE"):
+        tree = small_tree(tmp_path / home, home, "SPECIES_FISH", "A::\n\ttrainerbattle_single TRAINER_LEADER_ROCKY, X, Y\n\tend\n")
+        t = copy.deepcopy(ts)
+        for o in t[1:]:
+            for m in o.mons:
+                m.level = 15
+        w = ht.world_of(DATA, t, None, tree)
+        w.meta = {}
+        ht.build(w, t[0])
+        names[home] = [m.species for m in t[0].mons if m.added]
+        lone = copy.deepcopy(ts)[0]
+        w.places.party["TRAINER_LEADER_ROCKY"] = 1
+        ht.build(w, lone)
+        assert len(lone.mons) == 2
+    assert {k: v[0] for k, v in names.items()} == {"SPECIES_CRAG": "SPECIES_CRAG", "SPECIES_SHALE": "SPECIES_SHALE"}
+
+
+def test_no_twins_for_a_major_trainer():
+    data = copy.deepcopy(DATA)
+    data.species["SPECIES_PEBBLE"].evolves = [(30, "SPECIES_CRAG")]
+    data.pre["SPECIES_CRAG"] = ("SPECIES_PEBBLE", 30)
+    b = trainer("TRAINER_LEADER_TWIN", "Leader Frlg", ("SPECIES_PEBBLE", 40, ()), ("SPECIES_MOLE", 41, ()), ("SPECIES_PEBBLE", 44, ()))
+    ts = [ht.parse(x, hg.BOSS_CLASSES, hg.MOVESET_BOSS_CLASSES, data) for x in [b, *CAMPERS]]
+    w = ht.world_of(data, ts, None)
+    w.meta, was = {}, copy.deepcopy(ts[0])
+    kept = copy.deepcopy(ts[0])
+    way = ht.build(w, ts[0])
+    assert ts[0].mons[-1].species == "SPECIES_CRAG" and "SPECIES_PEBBLE" not in [m.species for m in ts[0].mons] and len(ts[0].mons) >= 3
+    assert ht.lint(w, was, ts[0], way) == [] and "SPECIES_CRAG @" in ht.write(w, ts[0])
+    ht.build(w, kept, members=False)
+    assert [m.species for m in kept.mons] == ["SPECIES_PEBBLE", "SPECIES_MOLE", "SPECIES_PEBBLE"]
+
+
+def test_one_rampage_and_the_right_x_item():
+    data = copy.deepcopy(DATA)
+    for x in ("MOVE_THRASH", "MOVE_OUTRAGE"):
+        data.moves[x] = mv(120, "NORMAL" if x == "MOVE_THRASH" else "DRAGON")
+        data.species["SPECIES_BOULDER"].learnable.add(x)
+    b = trainer("TRAINER_LEADER_ROCKY", "Leader Frlg", ("SPECIES_BOULDER", 43, ("MOVE_THRASH", "MOVE_OUTRAGE", "MOVE_ROCK_SLIDE", "MOVE_EARTHQUAKE")))
+    ts = [ht.parse(x, hg.BOSS_CLASSES, hg.MOVESET_BOSS_CLASSES, data) for x in [b, *CAMPERS]]
+    w = ht.world_of(data, ts, None)
+    w.meta = {}
+    ht.build(w, ts[0], members=False)
+    assert len({"MOVE_THRASH", "MOVE_OUTRAGE"} & set(ts[0].mons[0].moves)) == 1
+    fish = ht.parse(trainer("TRAINER_LEADER_WAVE", "Leader Frlg", ("SPECIES_FISH", 45, ("MOVE_SURF", "MOVE_BODY_SLAM", "MOVE_TACKLE"))), hg.BOSS_CLASSES, set(), data)
+    assert "ITEM_X_SP_ATK" in ht.battle_items(w, fish)          # two weak physical moves do not make it a physical team
+
+
+# ---- teams by hand ----
+
+def test_a_team_by_hand():
+    from upc import hard_curated as hc
+    teams = hc.read("== LEADER_ROCKY X: Pebble 40, Boulder 43\nCrag -2 @ Oran Berry (Sturdy): Rock Slide, Earthquake\nBoulder 0\n\n== LEADER_LONE X: Pebble 20\n* keep\n== HIKER_A X: Pebble 20 [plain]\nPebble 0: Tackle\n")
+    w, ts = world(LEADER, trainer("TRAINER_LEADER_LONE", "Leader Frlg", ("SPECIES_PEBBLE", 20, ())), trainer("TRAINER_HIKER_A", "Hiker", ("SPECIES_PEBBLE", 20, ())),
+                  trainer("TRAINER_LEADER_ROCKY", "Leader Frlg", ("SPECIES_PEBBLE", 41, ()), ("SPECIES_BOULDER", 43, ())))
+    assert [hc.apply(w, t, teams) for t in ts[:4]] == [True, True, True, False]         # the last one is another hack's
+    for t in ts[:3]:
+        ht.build(w, t)
+    top = hg.new_level(43, True)
+    assert [(m.species, m.level) for m in ts[0].mons] == [("SPECIES_CRAG", top - 2), ("SPECIES_BOULDER", top)]
+    assert ts[0].mons[0].moves == ["MOVE_ROCK_SLIDE", "MOVE_EARTHQUAKE"] and ts[0].mons[0].item == "ITEM_ORAN_BERRY" and "MOVE_BODY_SLAM" in ts[0].mons[1].moves
+    assert len(ts[1].mons) == 1 and ts[1].boss and ts[2].mons[0].level == hg.new_level(20, False) and not ts[2].boss
+    with pytest.raises(ValueError):
+        hc.read("== LEADER_ROCKY X: Pebble 40\nnot a team\n")
+
+
+def test_ash_grays_teams_are_possible():
+    """Every species, ability, item and move is there, and the species learns the move in some game."""
+    from upc import envsetup, hard_curated as hc
+    from upc.export import expansion_constants
+    trees = sorted(envsetup.cache_dir().glob("pokeemerald-expansion-*")) if hasattr(envsetup, "cache_dir") else sorted(Path("~/.cache/upc").expanduser().glob("pokeemerald-expansion-*"))
+    teams = hc.load()
+    assert len(teams) >= 60
+    if not trees:
+        pytest.skip("no engine here")
+    data, items = hm.load(trees[0]), expansion_constants(trees[0], "items.h", "ITEM_")
+    eggs = {m[1].upper(): set(re.findall(r"MOVE_\w+", m[2])) for m in
+            re.finditer(r"s(\w+?)EggMoveLearnset\[\] = \{(.*?)\}", (trees[0] / "src/data/pokemon/egg_moves.h").read_text(), re.S)}
+    for key, team in teams.items():
+        held = [i for _, _, i, _, _ in team.mons if i]
+        assert len(held) == len(set(held)) and len(team.mons) <= 6, key
+        assert not team.mons or team.mons[-1][1] == 0, key
+        for species, _, item, ability, moves in team.mons:
+            line, s = [species], species
+            while s in data.pre:
+                s = data.pre[s][0]
+                line.append(s)
+            known = set().union(*(data.species[x].learnable | data.species[x].taught | {m for _, m in data.species[x].level_up} | eggs.get(re.sub("[^A-Z]", "", x[8:]), set()) for x in line))
+            assert set(moves) <= known and len(moves) <= 4, (key, species, set(moves) - known)
+            assert (not item or item in items) and (not ability or ability in data.species[species].abilities), (key, species)
+    mewtwo = next(t for k, t in teams.items() if k[1] == "MEWTWO")
+    assert [m[0] for m in mewtwo.mons] == ["SPECIES_VENUSAUR", "SPECIES_BLASTOISE", "SPECIES_CHARIZARD"]
+
+
+def test_what_the_build_does_not_have_is_left_out():
+    from upc import hard_curated as hc
+    w, ts = world(LEADER)
+    teams = hc.read("== LEADER_ROCKY X: Pebble 40, Boulder 43\nNewcomer -1: Tackle\nBoulder 0: Rock Slide, Newer Move\n")
+    assert hc.apply(w, ts[0], teams)
+    assert [(m.species, m.moves) for m in ts[0].mons] == [("SPECIES_BOULDER", ["MOVE_ROCK_SLIDE"])]
+    w, ts = world(LEADER)
+    assert not hc.apply(w, ts[0], hc.read("== LEADER_ROCKY X: Pebble 40, Boulder 43\nNewcomer 0: Tackle\n"))
+    assert len(ts[0].mons) == 2 and not ts[0].curated
