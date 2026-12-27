@@ -16,12 +16,12 @@ There's also an app that does all of this on your phone or in a browser, with no
 and an untouched copy of the game it was made from, and it does the rest on the device. Nothing gets uploaded. It takes 5 to 30
 minutes, and if it gets cut off it carries on from where it was. Under Options you pick things like day and night, a Pokémon that follows you, battle rules and shiny odds. [docs/APP.md](docs/APP.md) has the details and how to build it. The rest of this page is for the command line.
 
-Get version 1.5 here:
+Get it from the [releases page](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/releases/latest), or straight from here:
 
-- **Android:** download [Upgrade-Project.apk](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/Upgrade-Project.apk) and open it. Android will ask if you want to allow installs from your browser or files app. You need Android 8 or newer and
+- **Android:** download [Upgrade-Project.apk](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/releases/latest/download/Upgrade-Project.apk) and open it. Android will ask if you want to allow installs from your browser or files app. You need Android 8 or newer and
   about 1.5 GB of free memory.
 - **Browser:** open <https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/>. To run it yourself, unzip
-  [Upgrade-Project-web.zip](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/Upgrade-Project-web.zip) into a folder, run
+  [Upgrade-Project-web.zip](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/releases/latest/download/Upgrade-Project-web.zip) into a folder, run
   `python3 -m http.server 8000` in there and open `http://localhost:8000`. Opening `index.html` straight from the folder doesn't work.
 
 There's no game in either of them. You need your own ROM.
