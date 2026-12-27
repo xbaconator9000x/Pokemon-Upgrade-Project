@@ -1,0 +1,28 @@
+name: release the app
+
+# Makes a release out of what is on the downloads branch. Started by hand: Actions, "release the app", Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: downloads
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n '1s/^# Upgrade Project app \([0-9.]*\)$/\1/p' README.md)
+          test -n "$version"
+          tail -n +3 README.md > "$RUNNER_TEMP/notes.md"
+          gh release create "app-v$version" Upgrade-Project.apk Upgrade-Project-web.zip \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Upgrade Project app $version" --notes-file "$RUNNER_TEMP/notes.md"
