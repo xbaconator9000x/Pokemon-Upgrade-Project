@@ -63,3 +63,8 @@ of that emulator doesn't start without hardware help, not even with an empty pag
 GCC and the binutils are under the GPL, version 3. Their sources are the plain releases from ftp.gnu.org (gcc 13.2.0, binutils 2.42, gmp 6.2.1, mpfr 4.2.1, mpc 1.3.1), and
 `gnu.sh` has every change. Pyodide is under the MPL 2.0, newlib under its BSD licences, Jersey 10 under the SIL Open Font Licence. The Hard mode's sets come from
 Pokemon Showdown (MIT, `THIRD_PARTY.md`, in the app as `third-party.txt`).
+
+`compresSmol`, the engine's picture packer, is built with a quicker search (`app/toolchain/faster_smol.py`). It makes the same files: checked on 11,828 pictures.
+
+The notes on the original game (about 700 small text files) come from pret on GitHub. When GitHub turns the device away for asking too often, the app takes the same files at the
+same commit from jsDelivr, and a stopped download goes on from where it was.

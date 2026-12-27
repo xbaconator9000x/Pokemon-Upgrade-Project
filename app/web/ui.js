@@ -144,24 +144,30 @@ async function getEngine() {
       state.engine = true;
       navigator.storage && navigator.storage.persist && navigator.storage.persist();
     }
-    const kept = notes(), from = emerald() ? 'pokeemerald' : 'pokefirered', list = await (await fetch(emerald() ? 'base/list-emerald.json' : 'base/list.json')).json(), files = {};
-    let next = 0, done = 0;
+    const kept = notes(), from = emerald() ? 'pokeemerald' : 'pokefirered', list = await (await fetch(emerald() ? 'base/list-emerald.json' : 'base/list.json')).json();
+    const files = JSON.parse(await store.get(kept + ' so far') || '{}'), left = list.files.filter(p => !(p in files));
+    // GitHub turns a phone away for a while when it asks for a lot of small files; the same files are at jsDelivr
+    const places = [`https://raw.githubusercontent.com/pret/${from}/${list.commit}/`, `https://cdn.jsdelivr.net/gh/pret/${from}@${list.commit}/`];
+    let next = 0, done = list.files.length - left.length, place = 0, stop = null;
     await Promise.all(Array.from({ length: 10 }, async () => {
-      while (next < list.files.length) {
-        const p = list.files[next++];
+      while (next < left.length && !stop) {
+        const p = left[next++];
         for (let go = 0; ; go++) {
-          const r = await fetch(`https://raw.githubusercontent.com/pret/${from}/${list.commit}/${p}`).catch(() => null);
+          const at = place, r = await fetch(places[at] + p).catch(() => null);
           if (r && r.ok) { files[p] = await r.text(); break; }
-          if (go > 3) throw new Error(p);
-          await new Promise(w => setTimeout(w, 700 * (go + 1)));
+          if (go > 5) { stop = p; return; }
+          if (place === at) place = 1 - at;
+          await new Promise(w => setTimeout(w, 500 * go));
         }
         tell(`Getting the notes on ${NAME[need()]}. ${++done} of ${list.files.length}.`);
       }
     }));
+    if (stop) { await store.set(kept + ' so far', JSON.stringify(files)); throw new Error(stop); }
     await store.set(kept, JSON.stringify(files));
+    await store.set(kept + ' so far', undefined);
     state.sources[kept] = true;
     home();
-  } catch (e) { home(2); tell('The download stopped. Check your connection and try again.'); }
+  } catch (e) { home(2); tell('The download stopped. Check your connection and try again. It goes on from where it was.'); }
 }
 
 // GitHub doesn't let a web page fetch the zip, so the browser downloads it and the person picks it

@@ -13,8 +13,17 @@ listed what comes across and what doesn't below, and the rest is in [docs/limits
 ## The app
 
 There's also an app that does all of this on your phone or in a browser, with nothing to install on a computer. You pick your hack
-and an untouched copy of the game it was made from, and it does the rest on the device. Nothing gets uploaded. It takes 10 to 40
-minutes. Under Options you pick things like day and night, a Pokémon that follows you, battle rules and shiny odds. [docs/APP.md](docs/APP.md) has the details and how to build it. The rest of this page is for the command line.
+and an untouched copy of the game it was made from, and it does the rest on the device. Nothing gets uploaded. It takes 5 to 30
+minutes, and if it gets cut off it carries on from where it was. Under Options you pick things like day and night, a Pokémon that follows you, battle rules and shiny odds. [docs/APP.md](docs/APP.md) has the details and how to build it. The rest of this page is for the command line.
+
+Get it from the [releases page](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/releases/latest):
+
+- **Android:** download `Upgrade-Project.apk` and open it. Android will ask if you want to allow installs from your browser or files app. You need Android 8 or newer and
+  about 1.5 GB of free memory.
+- **Browser:** unzip `Upgrade-Project-web.zip` into a folder and run `python3 -m http.server 8000` in there, then open `http://localhost:8000`. Opening
+  `index.html` straight from the folder doesn't work. The same files are on the [`gh-pages` branch](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/tree/gh-pages).
+
+There's no game in either of them. You need your own ROM.
 
 ## What you need
 
