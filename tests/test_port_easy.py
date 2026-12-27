@@ -82,6 +82,14 @@ def test_summary_lines():
     assert any("cries" in x for x in n)
 
 
+def test_summary_names_what_is_missing():
+    rep = {"species_names": {"unmatched": ["252 TENTACRUEL (a form the expansion does not have)", "300 CHILLET", "412 Bad Egg"]}, "new_entries": {"species": {"252 TENTACRUEL": "SPECIES_UPC_TENTACRUEL"}},
+           "maps": {"scripts": {"translation_issue_count": 2, "commands_left_out": {"count": 1, "names": ["SetBattleTowerParty"]}}}}
+    n = port.not_carried_lines(rep, resolved=True)
+    assert "1 script command the new engine has nothing for: SetBattleTowerParty" in n and "1 of your hack's Pokémon with no match in the new engine: Chillet" in n
+    assert "1 Pokémon and forms of your hack's own: Tentacruel" in port.carried_lines(rep)
+
+
 def test_chain_with_the_slow_parts_faked(tmp_path, capsys, monkeypatch):
     out = tmp_path / "out"
 

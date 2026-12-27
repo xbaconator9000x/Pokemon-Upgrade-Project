@@ -347,3 +347,6 @@ Not carried:
 
 Tried with: a clean Emerald, a hack made for the test with one change of each kind (`tools/harness/make_emerald_test.py`), and Better Pokemon Emerald v94. Better Emerald is nearly all code, so what
 comes over is its tilesets and one map; its features do not. No large Emerald story hack has been tried.
+
+Ash Gray's League admissions exam: the special that empties the party before the borrowed Pokemon are handed over (SetBattleTowerParty) is carried since 28 December 2026.
+Games converted before that let you take the exam with your own team.

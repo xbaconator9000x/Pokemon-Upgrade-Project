@@ -68,3 +68,8 @@ Pokemon Showdown (MIT, `THIRD_PARTY.md`, in the app as `third-party.txt`).
 
 The notes on the original game (about 700 small text files) come from pret on GitHub. When GitHub turns the device away for asking too often, the app takes the same files at the
 same commit from jsDelivr, and a stopped download goes on from where it was.
+
+Once a game is picked, the picture at the top is that game: `scene.js` reads up to five of its towns, the people standing in them and its player out of the ROM, and `route.js`
+walks the player from one Pokemon Centre to the next as the upgrade gets on. It happens on the device each time and none of it is in the app or kept. It looks for towns with a
+Pokemon Centre that can be reached from where a new game starts, and a way to the door that the game itself lets you walk. When it finds none, the app's own drawing stays.
+Screenshots of the app for the readme or a release should be taken before a game is picked, since after that they show the game's own graphics.

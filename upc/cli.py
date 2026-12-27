@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import struct
 import sys
 from pathlib import Path
@@ -285,6 +286,8 @@ def _export(a: argparse.Namespace) -> int:
                 [{"address": k, "calls": v.get("calls", 0), "feeds_a_branch": v.get("branch", 0)} for k, v in ranked], indent=1))
             sc["native_routines"] = len(native)
         sc["translation_issue_count"] = len(issues)
+        lost = [i for i in issues if i.get("kind") != "lossy"]             # lossy: the command is there, only a detail the engine has no use for is not
+        sc["commands_left_out"] = {"count": len(lost), "names": sorted({(m[1] if (m := re.search(r"\((\w+)\)", str(i.get("message")))) else str(i.get("command"))) for i in lost})}
         if a.report:
             Path(a.report).with_name("translation_issues_export.json").write_text(json.dumps(issues, indent=1))
     text = json.dumps(report, indent=1, default=lambda o: sorted(o, key=str) if isinstance(o, (set, frozenset)) else str(o))

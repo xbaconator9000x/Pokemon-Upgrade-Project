@@ -884,6 +884,9 @@ void UpcSwarmOn(void)
 """,
     "UpcSwarmOff": "\nvoid UpcSwarmOff(void)\n{\n    gUpcSwarm.on = FALSE;\n}\n",
     "UpcNextWildShinySet": "\nvoid UpcNextWildShinySet(void)\n{\n    gUpcNextWildShiny = TRUE;\n}\n",
+    # SetBattleTowerParty: the party becomes the three chosen for the Battle Tower. FireRed has no such place, so nobody is chosen and the party is empty: a hack uses it to
+    # hand over borrowed Pokemon next (the League exam in Ash Gray), after SavePlayerParty
+    "UpcEmptyParty": "\nvoid UpcEmptyParty(void)\n{\n    ZeroPlayerPartyMons();\n    CalculatePlayerPartyCount();\n}\n",
     "UpcNextWildStatusSet": "\nvoid UpcNextWildStatusSet(void)\n{\n    gUpcNextWildStatus = gSpecialVar_0x8004;\n}\n",
     "UpcNextWildStatusOff": "\nvoid UpcNextWildStatusOff(void)\n{\n    gUpcNextWildStatus = 0;\n}\n",
     "UpcGiveCustomMon": """

@@ -486,6 +486,9 @@ def translate_command(rom: Rom, cmd: dict, em_macros: dict[str, list[str]], res:
                 if nm == "ChooseBattleTowerPlayerParty" and name == "special":
                     res.count("special_hack_helper")
                     return "\tspecial UpcFacilityChooseParty"   # the expansion's Battle Frontier party select
+                if nm == "SetBattleTowerParty" and name == "special":
+                    res.count("special_hack_helper")
+                    return "\tspecial UpcEmptyParty"
                 if nm == "ShowEasyChatMessage" and name == "special":
                     res.count("easy_chat_message_helper")
                     return "\tspecial UpcShowEasyChatMessage"   # installed by export_scripts.install_helpers

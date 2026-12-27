@@ -259,7 +259,19 @@ def carried_lines(report: dict) -> list[str]:
     sp = report.get("species_pruned") or {}
     if sp.get("disabled"):
         out.append(f"(switched off {sp['species_disabled']} species the hack has no family for, to make room)")
+    if own := _new_species(report):
+        out.append(f"{len(own)} Pokémon and forms of your hack's own: {_some(list(dict.fromkeys(own.values())))}")
     return out
+
+
+def _some(names: list[str], most: int = 8) -> str:
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
+def _new_species(report: dict) -> dict[str, str]:
+    """{number in the hack: name} of the Pokemon and forms that were added to the engine."""
+    new = (report.get("new_entries") or {}).get("species") or {}
+    return {k.split()[0]: k.split(" ", 1)[1].title() for k in new if " " in k} if isinstance(new, dict) else {}
 
 
 def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None) -> list[str]:
@@ -270,12 +282,12 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
             v = v.get(p) if isinstance(v, dict) else None
         return len(v) if isinstance(v, (list, dict)) else int(v or 0)
     sc = (report.get("maps") or {}).get("scripts") or {}
-    ti = sc.get("translation_issue_count") or 0
-    if ti:
-        out.append(f"{ti} script commands the translator did not understand (listed in translation_issues_export.json)")
-    for key, label in (("species_names", "unmatched"), ("move_ability_names", None)):
-        if key == "species_names" and n(key, label):
-            out.append(f"{n(key, label)} hack species with no match in the expansion")
+    lost = sc.get("commands_left_out") or {}
+    if lost.get("count"):
+        out.append(f"{lost['count']} script command{'s' if lost['count'] > 1 else ''} the new engine has nothing for: {_some(lost['names'])}")
+    missing = [x for x in (report.get("species_names") or {}).get("unmatched") or [] if x.split()[0] not in _new_species(report) and "bad egg" not in x.lower()]
+    if missing:
+        out.append(f"{len(missing)} of your hack's Pokémon with no match in the new engine: {_some([x.split(' ', 1)[1].split(' (')[0].title() for x in missing])}")
     kept = (report.get("scripts") or {}).get("kept") or []
     if kept:
         out.append(f"{len(kept)} scripts that work through code of the hack's own: the original's stay ({', '.join(k.split(':')[0] for k in kept[:4])}{' ...' if len(kept) > 4 else ''})")

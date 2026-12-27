@@ -105,6 +105,7 @@ async function pickGame() {
   const sum = hex(await crypto.subtle.digest('SHA-1', bytes));
   state.need = code + (b[0xBC] ? 1 : 0);
   state.game = { name: f.name.replace(/\.gba$/i, ''), bytes, title: ORIGINALS[sum] ? `The original ${ORIGINALS[sum][1]}` : `A hack of ${NAME[state.need]}` };
+  Route.town(Scene.read(bytes));
   home();
 }
 
@@ -321,7 +322,7 @@ async function start(tries = 0) {
     if (data.what === 'done') {
       const took = Math.max(1, Math.round((Date.now() - began) / 60000));
       remember(null);
-      if (!inApp) { finish(); state.last = { name: g.name, rom: data.rom, summary: data.summary, took }; store.set('last', state.last); done(g.name, data, took); return; }
+      if (!inApp) { finish(); state.last = { name: g.name, rom: data.rom, summary: data.summary, log: data.log, took }; store.set('last', state.last); done(g.name, data, took); return; }
       keep(`${g.name} upgraded.gba`, data.rom).then(said => { finish(); done(g.name, data, took, said); });      // Android may close the app before anyone looks: save first
     }
   };
@@ -347,13 +348,15 @@ function done(name, r, took, said) {
   show('finish'); Route.mood('done');
   $('finishname').textContent = name; $('details').hidden = true;
   const file = `${name} upgraded.gba`, lead = l => l[0].toUpperCase() + l.slice(1);
-  details([['Came across', r.summary.carried.map(lead)], ['Didn’t', r.summary.left.filter(l => !l.startsWith('custom code')).map(lead)]]);
+  const left = r.summary.left.filter(l => !l.startsWith('custom code')).map(l => lead(l.replace(/ \((see|listed in) [^)]*\)/, '')));
+  details([['Came across', r.summary.carried.map(lead)], ['Didn’t', left.length ? left : ['Nothing it knows of.']]]);
   const all = `It’s done! It took ${took} ${took === 1 ? 'minute' : 'minutes'} and uses ${mb(r.summary.size)} of 32 MB.${said ? ' ' + said : ''}`;
   menu($('finishmenu'), [
     { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Play it in any GBA emulator.` },
     { label: 'Convert a save', act: () => convertSave(name), off: !state.saves[name], help: 'Brings your old save along. Pick the .sav from the old game.' },
     { label: 'What came across', act: () => { $('details').hidden = !$('details').hidden; }, help: 'What was moved, and what the new engine has no place for.' },
-    { label: 'Upgrade another', act: () => { state.game = null; home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
+    { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(r.log || ''))), off: !r.log, help: 'Everything it did, as a text file. Send it along if something’s wrong with the game.' },
+    { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
   ]);
   tell(all);
 }
@@ -403,6 +406,7 @@ async function convertSave(name) {
   const cut = await store.get('going');
   if (cut) {
     state.going = cut; state.game = { name: cut.name, bytes: cut.bytes, title: cut.title }; state.need = cut.need; state.choices = cut.choices; state.switches = cut.switches;
+    Route.town(Scene.read(cut.bytes));
     if (again && cut.tries < 3) { start(cut.tries + 1); return; }
     if (again) fetch(`net/working?on=0&key=${appKey}`).catch(() => {});
   }
