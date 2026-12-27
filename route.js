@@ -1,4 +1,5 @@
-// The route at the top: how far the upgrade has got, as a walk from the old house to the lab with the cartridge.
+// The picture at the top: how far the upgrade has got. A walk from the old house to the lab with the cartridge, or, once a game is picked,
+// the game's own player going from town to town, into one Pokemon Centre after the other (scene.js reads them out of the game).
 'use strict';
 const Route = (() => {
   const c = document.getElementById('route'), g = c.getContext('2d'), W = 240, H = 104, LONG = 760, PATH = 66;
@@ -53,10 +54,55 @@ const Route = (() => {
     box('rgba(64,72,40,.35)', px - cam + 3, PATH + 15, 10, 2);
     sprite(walk[f], px - cam, PATH - 4 + (f ? 0 : 0));
   }
+  // ---- the picked game's towns: he walks whole steps like in the game, and stands and waits in between
+  const STEP = 16, SPEED = 60 / 1000, FADE = 260;
+  let world = null, step = 0, way = 0, fade = 0;                                 // step: how far he is, in blocks from the first town on
+  const canvas = (w, h, pixels) => { const e = document.createElement('canvas'); e.width = w; e.height = h; e.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength), w, h), 0, 0); return e; };
+  function enter(found) {
+    const look = l => l.pics || (l.pics = l.frames.map(f => canvas(l.w, l.h, f)));
+    let n = 0;
+    const towns = found.towns.map(o => { const t = { ...o, from: n, below: canvas(o.w, o.h, o.below), above: canvas(o.w, o.h, o.above) }; n += o.path.length; t.people.forEach(p => look(p.look)); return t; });
+    look(found.player);
+    world = { player: found.player, towns, last: n - 1 }; step = way = fade = 0;
+  }
+  // frames: standing down, up, left, then two steps each; right is left the other way round
+  function person(look, dir, foot, a, b) {
+    const side = dir === 3 ? 2 : dir, pics = look.pics, f = foot ? 3 + side * 2 + foot - 1 : side, pic = pics[f] || pics[side] || pics[0];
+    a = Math.round(a) + 8 - look.w / 2; b = Math.round(b) + 16 - look.h;
+    if (dir !== 3) return g.drawImage(pic, a, b);
+    g.save(); g.translate(a + look.w, b); g.scale(-1, 1); g.drawImage(pic, 0, 0); g.restore();
+  }
+  function drawWorld() {
+    let town = world.towns.findLast ? world.towns.findLast(t => t.from <= step) : [...world.towns].reverse().find(t => t.from <= step);
+    const at = Math.min(step - town.from, town.path.length - 1), i = Math.floor(at), part = at - i, p = town.path[i], q = town.path[Math.min(i + 1, town.path.length - 1)];
+    const px = (p[0] + (q[0] - p[0]) * part) * 16, py = (p[1] + (q[1] - p[1]) * part) * 16, inside = i === town.path.length - 1;
+    if (q !== p) way = q[1] > p[1] ? 0 : q[1] < p[1] ? 1 : q[0] < p[0] ? 2 : 3;
+    const see = (c, size, view) => size <= view ? Math.round((size - view) / 2) : Math.max(0, Math.min(size - view, Math.round(c)));
+    const cx = see(px + 8 - W / 2, town.w, W), cy = see(py - H / 2, town.h, H);
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.drawImage(town.below, -cx, -cy);
+    const all = town.people.map(o => ({ y: o.y * 16, draw: () => person(o.look, o.way, 0, o.x * 16 - cx, o.y * 16 - cy) }));
+    if (!inside) all.push({ y: py, draw: () => person(world.player, way, part > .1 && part < .6 ? 1 + i % 2 : 0, px - cx, py - cy) });
+    all.sort((x, y) => x.y - y.y).forEach(o => o.draw());
+    g.drawImage(town.above, -cx, -cy);
+    if (fade > 0) { g.fillStyle = `rgba(0,0,0,${1 - Math.abs(fade / FADE - 1)})`; g.fillRect(0, 0, W, H); }
+  }
+  function walkOn(dt) {
+    const want = mood === 'idle' ? 0 : mood === 'done' ? world.last : Math.min(world.last - 1, Math.floor(goal / .97 * world.last));
+    if (want < step - 1) { step = 0; fade = 0; }
+    if (fade > 0) { const before = fade; fade -= dt; if (before > FADE && fade <= FADE) step = Math.floor(step) + 1; return; }
+    const here = Math.floor(step);
+    if (step >= want) return;
+    if (want - step > 60) { step = want - 30; return; }                             // carried on after a break: no need to walk all that again
+    if (world.towns.some(t => t.from === here + 1)) { step = here; fade = FADE * 2; return; }          // he went in: the next town
+    step = still ? here + 1 : Math.min(want, Math.min(here + 1, step + SPEED * dt / STEP));
+    if (world.towns.some(t => t.from === here + 1)) step = here;
+  }
   function tick(t) {
     if (t - last > 33) {
       const far = goal - x, dt = Math.min(200, t - last);
       last = t;
+      if (world) { walkOn(dt); drawWorld(); requestAnimationFrame(tick); return; }
       const pace = Math.max(Math.abs(far) * .0009, .00003) * dt;
       x = Math.abs(far) <= pace ? goal : x + Math.sign(far) * pace;
       draw(t); frame++;
@@ -64,5 +110,5 @@ const Route = (() => {
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  return { go(part) { goal = Math.max(0, Math.min(1, part)); }, mood(m) { mood = m; if (m === 'idle') { goal = x = 0; } if (m === 'done') goal = 1; }, stops };
+  return { town(found) { world = null; if (found) enter(found); }, go(part) { goal = Math.max(0, Math.min(1, part)); }, mood(m) { mood = m; if (m === 'idle') { goal = x = 0; } if (m === 'done') goal = 1; }, stops };
 })();
