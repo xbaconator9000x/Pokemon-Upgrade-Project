@@ -1,11 +1,12 @@
-# Upgrade Project app 1.6
+# Upgrade Project app 1.7
 
 The app takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
 New in this one:
-- Once you pick a game, the picture at the top is that game. Its own player walks from town to town while it works. It's read from your ROM on your device, so none of it is in the download.
-- The report at the end names what didn't come across. It used to point at a file you couldn't open, and listed Pokémon as missing that did come across. You can save the full report too.
-- Ash Gray: the League admissions exam gives you its three Pokémon again. Before this you'd have taken it with your own team, so convert it again if you used 1.5. The finished pieces are kept, so it's quicker the second time.
+- On Android it should now keep working while you use other apps. Before this it froze a few minutes after you left it, so a game could take an hour. It's still quickest with the app open.
+- The report says what it means. It used to list things as missing that were only left to the new engine.
+
+New since 1.6: the picture at the top is your own game, read from your ROM on your device, and Ash Gray's League admissions exam gives you its three Pokémon again.
 
 **Android:** download `Upgrade-Project.apk` and open it. It updates over the old one.
 
