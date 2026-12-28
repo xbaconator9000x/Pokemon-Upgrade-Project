@@ -16,6 +16,7 @@ onmessage = async ({ data }) => {
     if (data.cmd !== 'make') return;
     p.globals.set('rom_in', new Uint8Array(data.rom));
     p.globals.set('members', data.members);
+    p.globals.set('option', data.option);
     p.globals.set('say', s => postMessage({ what: 'stage', stage: s }));
     p.globals.set('tick', (a, b) => postMessage({ what: 'tick', part: a / b }));
     const got = p.runPython(`
@@ -23,7 +24,7 @@ import json
 def go():
     d = bytes(rom_in.to_py())
     try:
-        out, rep = hardrom.make(d, members, say, tick)
+        out, rep = hardrom.make(d, members, option, say, tick)
     except hardrom.NotRead as e:
         return None, str(e)
     rep.pop("lint")

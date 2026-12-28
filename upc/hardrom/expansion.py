@@ -415,7 +415,7 @@ def read_trainers(d, ref, species, moves, items, abilities, data):
         klass = classes.get(d[s + class_at], "") if class_at is not None else ""
         fights.append(Fight(idx, s, f"TRAINER_{idx}_{re.sub(r'[^A-Z0-9]+', '_', name.upper()).strip('_')}", name, klass, p, mons, raw,
                             double=bool(d[s + name_at_ + 11] & 3) if mask == 255 else bool(u16(d, s + count_at - 1) >> 7 & 3), smart=u32(d, s - lead) & 0x10000 > 0))
-    return fights, {"first": spots[0], "step": step, "mon": size, "count": (count_at, shift, mask), "lead": lead, "name": name_at_, "class": class_at, "rows": rows, "entries": len(spots)}, skipped
+    return fights, {"first": spots[0], "step": step, "mon": size, "count": (count_at, shift, mask), "lead": lead, "name": name_at_, "class": class_at, "rows": rows, "entries": len(spots), "zero": spots[0] - lead - zero * step, "end": spots[-1] - lead + step}, skipped
 
 
 def _classes(d, spots, name_at_):

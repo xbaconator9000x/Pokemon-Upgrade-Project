@@ -11,6 +11,7 @@ import struct
 from collections import Counter
 
 from .. import hard_curated, hard_places, hard_teams
+from . import switch
 from .common import NATURES, Game, NotRead, plain, u16, u32
 
 MARK = b"UPC HARD MODE 1\0"
@@ -159,7 +160,25 @@ def _ai(game, t) -> int:
     return 7 | 1 << switch | 1 << knows | 1 << choices | (1 << ace if len(t.mons) >= 3 else 0) | (3 << 23 if minor >= 11 else 0)
 
 
-def put(game: Game, d: bytes, trainers: list) -> bytes:
+def table_of(game: Game, d: bytes) -> tuple[int, int, int]:
+    """(start and end of the table of trainers, where an entry has the pointer to its team)"""
+    lay = game.layout
+    if game.kind == "gen3":
+        return lay["first"], lay["first"] + lay["step"] * lay["entries"], 36
+    zero, step = lay["zero"], lay["step"]
+    # from 1.11 on there is a row for Easy in front, mostly empty: the table starts where the code says it does
+    empty, most = 0, 2000
+    while empty < most and zero - (empty + 1) * step > 0 and not any(d[zero - (empty + 1) * step:zero - empty * step]):
+        empty += 1
+    base = 0x08000000 + zero
+    near = {base - n * step for n in (0, *range(200, empty + 1))}
+    said = Counter(v for v in memoryview(d)[:len(d) & ~3].cast("I") if v in near) if empty >= 200 else Counter()
+    best = max(((switch.pointed(d, v - 0x08000000), v - 0x08000000) for v in said), default=(0, zero))
+    return best[1] if best[0] else zero, lay["end"], lay["lead"]
+
+
+def put(game: Game, d: bytes, trainers: list, plan: dict | None = None) -> bytes:
+    """plan: from switch.plan, for a game that keeps its Normal teams and gets an option; without it the Hard teams take their place."""
     no = {"species": _ids(game.species), "moves": _ids(game.moves), "items": _ids(game.items), "abilities": _ids(game.abilities)}
     block, spreads, size = bytearray(MARK), {}, 0
     if game.kind == "expansion":                         # the EV spreads first, each once: the teams point at them
@@ -168,6 +187,9 @@ def put(game: Game, d: bytes, trainers: list) -> bytes:
                 if any(m.evs.values()):
                     spreads.setdefault(bytes(m.evs.get(s, 0) for s in STATS), 0)
     need = len(MARK) + 8 * len(spreads) + sum(len(t.mons) for t in trainers) * game.layout.get("mon", 16) + 64
+    lo, hi, _ = table_of(game, d)
+    if plan:
+        need += hi - lo + switch.size_of(plan) + 64
     at, length = _space(d, need)
     out = bytearray(d) + b"\xff" * (length - len(d))
     for s in spreads:
@@ -175,25 +197,36 @@ def put(game: Game, d: bytes, trainers: list) -> bytes:
         block += s + b"\0\0"
     while (at + len(block)) % 4:
         block += b"\0"
+    shift = 0                                            # from a trainer's entry to the one that gets the Hard team
+    if plan:
+        shift = at + len(block) - lo
+        block += d[lo:hi]
+        while (at + len(block)) % 4:
+            block += b"\0"
+        out[at:at + len(block)] = block
     lay, blank = game.layout, usual(game) if game.kind == "expansion" else b""
     for t, f in zip(trainers, game.fights):
-        e, spot = f.at, 0x08000000 + at + len(block)
+        e, old, spot = f.at + shift, f.at, 0x08000000 + at + len(block)
         items = [no["items"][i] for i in t.items if i in no["items"]]
         if game.kind == "gen3":
             team, flags = gen3_team(game, t, f, no)
             out[e] = flags
             if items:
                 struct.pack_into("<4H", out, e + 16, *(items + [0] * 4)[:4])
-            struct.pack_into("<3I", out, e + 28, u32(d, e + 28) | _ai(game, t), len(t.mons), spot)
+            struct.pack_into("<3I", out, e + 28, u32(d, old + 28) | _ai(game, t), len(t.mons), spot)
         else:
             team = expansion_team(game, t, f, no, spreads.__getitem__, blank)
-            b, shift, mask = lay["count"]
-            out[e + b] = out[e + b] & ~(mask << shift) & 0xFF | len(t.mons) << shift
+            b, left, mask = lay["count"]
+            out[e + b] = out[e + b] & ~(mask << left) & 0xFF | len(t.mons) << left
             if items:
                 struct.pack_into("<4H", out, e + 4, *(items + [0] * 4)[:4])
-            struct.pack_into("<I", out, e - lay["lead"], u32(d, e - lay["lead"]) | _ai(game, t))
+            struct.pack_into("<I", out, e - lay["lead"], u32(d, old - lay["lead"]) | _ai(game, t))
             struct.pack_into("<I", out, e, spot)
         block += team
+    if plan:                                             # the entries written above are in `out`; the rest of the block goes in behind them
+        head = lo + shift - at, hi + shift - at
+        block[head[0]:head[1]] = out[lo + shift:hi + shift]
+        block += switch.install(out, d, plan, at + len(block), lo + shift)
     if len(block) > need:
         raise AssertionError("the block grew")
     out[at:at + len(block)] = block

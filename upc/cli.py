@@ -744,12 +744,13 @@ def cmd_port_tree(a: argparse.Namespace) -> int:
 def cmd_hardmode(a) -> int:
     from . import hardrom
     try:
-        out, rep = hardrom.make(Path(a.rom).read_bytes(), not a.same_teams)
+        out, rep = hardrom.make(Path(a.rom).read_bytes(), not a.same_teams, not a.always_hard)
     except hardrom.NotRead as e:
         print(f"error: {e}")
         return 2
     Path(a.out).write_bytes(out)
     print(f"{rep['title']}: {rep['trainers']} trainers made harder, {rep['bigger']} with a bigger team, {rep['added']} Pokemon added")
+    print("on the options screen: Hard Mode, Off or On" if rep["option"] else f"always Hard{': ' + rep['no_option'] if rep['no_option'] else ''}")
     for k, n in rep["skipped"].items():
         print(f"left as they were: {n} ({k})")
     return 0
@@ -836,6 +837,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("rom")
     p.add_argument("out")
     p.add_argument("--same-teams", action="store_true", help="nobody gets a Pokemon the game didn't give them")
+    p.add_argument("--always-hard", action="store_true", help="no Hard Mode line on the options screen, just Hard")
     p.set_defaults(fn=cmd_hardmode)
     p = sub.add_parser("check-env", help="report which build tools are missing and how to install them")
     p.set_defaults(fn=cmd_check_env)

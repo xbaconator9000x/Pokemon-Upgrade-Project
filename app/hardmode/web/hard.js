@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app'), appKey = (location.hash.split('=')[1] || '').split('&')[0];
 const TYPE = { Normal: '#8a8a68', Fighting: '#b02a22', Flying: '#7c6fd0', Poison: '#8a3589', Ground: '#b08a30', Rock: '#85732a', Bug: '#7c8c18', Ghost: '#5f4a82', Steel: '#7878a0', Fire: '#d86020', Water: '#3870d8', Grass: '#48a038', Electric: '#d0a000', Psychic: '#d83c70', Ice: '#50a8a8', Dragon: '#5a20d6', Dark: '#5c4a3d', Fairy: '#d070a0', Mystery: '#4d7a6c' };
 const STAGES = { moves: ['Reading the game', .04], items: ['Reading the game', .08], species: ['Reading the game', .12], trainers: ['Finding the trainers', .2], maps: ['Looking at the maps', .3], teams: ['Building the teams', .4], writing: ['Writing the copy', .95] };
-const state = { game: null, members: true, made: null };
+const state = { game: null, members: true, option: true, made: null };
 let worker = null, all = [], big = true, shown = 40, drawn = 0;
 
 const tell = words => { $('words').textContent = words; $('text').classList.toggle('long', words.length > 150); };
@@ -40,8 +40,10 @@ function home(at) {
     { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pick, help: g ? `${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick a FireRed, LeafGreen, Ruby, Sapphire or Emerald game or hack. Games built on pokeemerald-expansion work too.' },
     { label: 'Teams', value: state.members ? 'Bigger' : 'Same Pokémon', act: () => { state.members = !state.members; home(1); },
       help: state.members ? 'Trainers get extra Pokémon as well as higher levels, better moves and items.' : 'No trainer gets an extra Pokémon. Only levels, moves and items go up.' },
-    { label: 'Make it hard', act: make, off: !g, line: true, help: 'Takes up to a minute. You get a copy, and the game you picked stays as it is.' }];
-  at ??= g ? 2 : 0;
+    { label: 'Hard mode', value: state.option ? 'In the options' : 'Always on', act: () => { state.option = !state.option; home(2); },
+      help: state.option ? 'You turn it on and off in the game’s own options, on the line that used to be Battle Style. On plays like Set, off plays like Shift.' : 'The copy is always hard, and Battle Style stays as it was.' },
+    { label: 'Make it', act: make, off: !g, line: true, help: 'Takes up to a minute. You get a copy, and the game you picked stays as it is.' }];
+  at ??= g ? 3 : 0;
   menu($('menu'), rows, at); tell(rows[at].help);
 }
 
@@ -61,9 +63,9 @@ function make() {
   if (!worker) begin();
   show('work'); $('workname').textContent = state.game.name; $('stage').textContent = 'Getting ready'; bar(.01);
   tell('Going through every trainer. Keep this open.');
-  worker.postMessage({ cmd: 'make', rom: state.game.bytes, members: state.members });
+  worker.postMessage({ cmd: 'make', rom: state.game.bytes, members: state.members, option: state.option });
 }
-function failed(why) { worker && worker.terminate(); worker = null; home(2); tell(why); }
+function failed(why) { worker && worker.terminate(); worker = null; home(3); tell(why); }
 function heard({ data }) {
   if (data.what === 'stage') { const [words, p] = STAGES[data.stage] || ['Working', .5]; $('stage').textContent = words; bar(p); }
   if (data.what === 'tick') bar(.4 + .55 * data.part);
@@ -89,10 +91,11 @@ function done(at = 0) {
   picture(jump); show('finish'); $('finishname').textContent = m.name.replace(/\.gba$/, '');
   const left = Object.entries(m.skipped).filter(([k]) => k !== 'placeholder').reduce((n, [, v]) => n + v, 0);
   const rows = [
-    { label: 'Save the game', act: keep, help: `${m.trainers} trainers are harder now, and ${m.bigger} of them bring extra Pokémon.${left ? ` ${left} couldn’t be read, so they’re as they were.` : ''}` },
+    { label: 'Save the game', act: keep, help: `${m.option ? 'Start it, open Options and turn Hard Mode on. ' : ''}${m.trainers} trainers have Hard teams, and ${m.bigger} of them bring extra Pokémon.${left ? ` ${left} couldn’t be read, so they’re as they were.` : ''}` },
     { label: 'See the teams', act: teams, help: 'Every trainer, Normal next to Hard. Spoilers, of course.' },
-    { label: 'About your save', act: () => tell('Your old save works with the Hard copy. Copy the .sav and give it the same name as the new game. Save in the game itself first, not with a save state.'), help: 'How to carry on from where you are.' },
-    ...(m.scaled ? [{ label: 'About this hack', act: () => {}, help: 'This hack has its own level scaling or difficulty settings. They still apply on top, so try Hard with its normal setting.' }] : []),
+    ...(m.no_option ? [{ label: 'Why always on?', act: () => {}, help: `Hard Mode couldn’t go in this game’s options: ${m.no_option}. So this copy is always hard.` }] : []),
+    { label: 'About your save', act: () => tell('Your old save works with the new copy. Copy the .sav and give it the same name as the new game. Save in the game itself first, not with a save state.'), help: 'How to carry on from where you are.' },
+    ...(m.scaled ? [{ label: 'About this hack', act: () => {}, help: 'This hack has its own level scaling or difficulty settings. They still apply on top, so try this with its normal setting.' }] : []),
     { label: 'Do another', act: () => { state.game = state.made = null; picture(); home(0); }, line: true, help: 'Back to the start.' }];
   menu($('finishmenu'), rows, at); tell(rows[at].help);
 }

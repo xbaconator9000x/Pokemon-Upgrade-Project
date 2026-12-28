@@ -28,7 +28,7 @@ There's no game in either of them. You need your own ROM.
 
 ## Only want a Hard mode?
 
-There's a second, smaller app for that: Hard Mode Maker. It takes a finished FireRed or Emerald hack, or a game built on pokeemerald-expansion, and gives you a copy with harder trainers in under a minute. Nothing gets converted. See [docs/HARDMODE.md](docs/HARDMODE.md).
+There's a second, smaller app for that: Hard Mode Maker. It takes a finished FireRed or Emerald hack, or a game built on pokeemerald-expansion, and adds a Hard Mode you can turn on and off in the game's options. It takes under a minute, and nothing gets converted. See [docs/HARDMODE.md](docs/HARDMODE.md).
 
 ## What you need
 
