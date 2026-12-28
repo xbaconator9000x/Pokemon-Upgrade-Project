@@ -101,6 +101,8 @@ SECTIONS = [
         {"key": "add_species", "label": "Add by name", "text": True, "help": "English names with commas, like Persian, Lucario. Their whole family comes along."},
         _port("keep_cries", "Cries", ("own", "The game’s", "Pokémon sound like they do in your game.", {}),
               ("engine", "New engine", "Uses the new engine’s cries and saves room.", {"keep_cries": True})),
+        _o("mon_names", "Names", ("own", "The game’s", "Written like in your game, so mostly PIKACHU."),
+           ("modern", "Pikachu", "Pikachu instead of PIKACHU. The companion app PokeDaisy can then read the game by itself. What people say stays the same.", {"@mon_names": "modern"})),
         _o("shiny_odds", "Shinies", ("auto", "The game’s", "1 in 4096 like newer games, unless your game has its own odds."), ("8", "1 in 8192", "The odds in the GBA games.", {"@shiny": "8"}),
            ("16", "1 in 4096", "The odds in newer games.", {"@shiny": "16"}), ("32", "1 in 2048", "Twice the newer odds.", {"@shiny": "32"}),
            ("128", "1 in 512", "Very common. Good for shiny hunters in a hurry.", {"@shiny": "128"})),
@@ -217,6 +219,8 @@ def apply(tree: Path, chosen: dict, more: dict | None = None) -> list[str]:
             f = tree / "include/constants/pokemon.h"
             f.write_text(re.sub(r"^(#define SHINY_ODDS\s+)\d+", lambda m: m[1] + value, f.read_text(), count=1, flags=re.M))
             said.append(f"shiny odds {value} of 65536")
+        elif name == "@mon_names":
+            said.append(f"{_modern_names(tree)} Pokemon names in small letters")
         elif name == "@exp_share":
             said.append(_held_exp_share(tree))
         elif not re.fullmatch(r"[A-Z]\w*", name) or not VALUE.fullmatch(value):
@@ -228,6 +232,24 @@ def apply(tree: Path, chosen: dict, more: dict | None = None) -> list[str]:
         else:
             raise OptionError(f"the engine has no switch {name}")
     return said
+
+
+def _modern_names(tree: Path) -> int:
+    """BULBASAUR to Bulbasaur. PokeDaisy knows a game on this engine by exactly those letters (its ExpansionAuto.kt) and then reads all the names from the game."""
+    n = 0
+
+    def one(m):
+        nonlocal n
+        name = m[2]
+        if name != name.upper() or not re.search("[A-Z]{2}", name):
+            return m[0]
+        n += 1
+        return m[1] + "".join(c if i == 0 or name[i - 1] in " -" else c.lower() for i, c in enumerate(name)) + m[3]
+    for f in sorted((tree / "src/data/pokemon").rglob("*.h")):
+        t = f.read_text()
+        if (new := re.sub(r'(\.speciesName\s*=\s*_\(")([^"]*)("\))', one, t)) != t:
+            f.write_text(new)
+    return n
 
 
 def _held_exp_share(tree: Path) -> str:

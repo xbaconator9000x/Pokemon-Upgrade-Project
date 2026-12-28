@@ -576,6 +576,10 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     except Exception as e:  # never stops a port
         print(f"      code audit skipped: {e}")
 
+    # raw pictures the converter wrote, which git's list of ignored files would hide from `upc source`
+    from . import source_names as _sn
+    _sn.note_hidden(out, rep / "source-files.txt")
+
     # 5. build
     built: Path | None = None
     if not no_build:

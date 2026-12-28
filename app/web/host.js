@@ -142,6 +142,8 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   const status = python.runPython('app.convert(json.loads(options_json), report_step)');
   if (status === 2 || status === 3) throw new Error(log.filter(l => l.startsWith('error:')).pop() || 'The converter could not read this game.');
 
+  const same = python.runPython(`app.same_as_engine("${GAME}")`);                  // before the build: what needn't be kept for "Save the source"
+
   // a fresh Python for the build: the first one grew to half a gigabyte
   say('stage', { stage: 'pictures' });
   kept = [];
@@ -150,7 +152,7 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   walk('orig');
   kept.push(['hack.gba', files.get('hack.gba')]);
   files = python = null;
-  await Pieces.keepMoved(about, kept, log);
+  await Pieces.keepMoved(about, kept, log, same);
   }
   python = await startPython();
   const files = Engine.setUp(python, Tools, sys, code);
@@ -195,9 +197,26 @@ app.rounds("${GAME}")
   if (savemap) say('savemap', { savemap });
   const summary = JSON.parse(python.runPython(`app.summary("${GAME}")`));
   await Pieces.tidy();
-  await Pieces.dropMoved();
-  postMessage({ what: 'done', rom: rom.buffer, usage, summary, log: log.join('\n') }, [rom.buffer]);
   python = null;
+  await Pieces.keepSource(GAME.slice(1) + '/');
+  postMessage({ what: 'done', rom: rom.buffer, usage, summary, source: await Pieces.hasSource(), log: log.join('\n') }, [rom.buffer]);
+}
+
+// the source of the game that was finished last, named and noted
+async function saveSource({ name, engineZip }) {
+  await loadAll();
+  const got = await Pieces.getSource();
+  if (!got) throw new Error('no source here');
+  python = await startPython();
+  const files = Engine.setUp(python, Tools, sys, code);
+  python.FS.writeFile('/engine.zip', new Uint8Array(engineZip), { canOwn: true });
+  while (got.files.length) { const [p, d] = got.files.pop(); files.set(GAME.slice(1) + '/' + p, d); }
+  python.globals.set('source_name', name);
+  python.globals.set('source_same', got.same);
+  python.runPython(`app.save_source("${GAME}", source_same, source_name, "/source.zip")`);
+  const zip = files.get('source.zip').slice();
+  python = null;
+  postMessage({ what: 'source', zip: zip.buffer }, [zip.buffer]);
 }
 
 async function convertSave({ save, map }) {
@@ -214,6 +233,7 @@ async function convertSave({ save, map }) {
 onmessage = async ({ data }) => {
   try {
     if (data.cmd === 'upgrade') await upgrade(data);
+    if (data.cmd === 'source') await saveSource(data);
     if (data.cmd === 'save') await convertSave(data);
   } catch (e) {
     for (const { w } of pool.workers || []) if (w) w.terminate();

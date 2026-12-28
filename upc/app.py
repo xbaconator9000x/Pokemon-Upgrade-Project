@@ -181,3 +181,30 @@ def convert_save(old: str, numbers: str, new: str) -> str:
     with contextlib.redirect_stdout(said):
         savecv.main([old, new, "--map", numbers])
     return said.getvalue()
+
+
+def same_as_engine(tree: str, engine: str = "/engine.zip") -> str:
+    """The files of the converted tree that are still the engine's own, as a JSON list: they needn't be kept a second time."""
+    import zipfile
+    import zlib
+    z = zipfile.ZipFile(engine)
+    top, out = z.namelist()[0].split("/")[0] + "/", []
+    for i in z.infolist():
+        f = Path(tree) / i.filename[len(top):]
+        if not i.is_dir() and f.is_file() and f.stat().st_size == i.file_size and zlib.crc32(f.read_bytes()) == i.CRC:
+            out.append(i.filename[len(top):])
+    return json.dumps(out)
+
+
+def save_source(tree: str, same: str, name: str, out: str, engine: str = "/engine.zip") -> int:
+    """The source of a finished upgrade as a zip, with readable names and notes. `tree` has the files the converter wrote, `same` lists the engine's own."""
+    import zipfile
+
+    from . import source_names
+    z = zipfile.ZipFile(engine)
+    top, root = z.namelist()[0].split("/")[0] + "/", Path(tree)
+    own = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+    left = set(json.loads(same)) - own
+    get = lambda f: (root / f).read_bytes() if f in own else z.read(top + f)
+    n = source_names.Names([f for f in own | left if source_names.wanted(f)], lambda f: get(f).decode(), name).run()
+    return source_names.zip_source(out, n, get, engine, left, source_names.folder_name(name))
