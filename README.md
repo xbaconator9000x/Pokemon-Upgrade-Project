@@ -1,8 +1,9 @@
-# Upgrade Project app 1.7
+# Upgrade Project app 1.8
 
 The app takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
 New in this one:
+- With followers on, your Pokémon goes back in its ball for story scenes, and while the same Pokémon is already on the screen. No more two Pikachu in Ash Gray.
 - On Android it should now keep working while you use other apps. Before this it froze a few minutes after you left it, so a game could take an hour. It's still quickest with the app open.
 - The report says what it means. It used to list things as missing that were only left to the new engine.
 
