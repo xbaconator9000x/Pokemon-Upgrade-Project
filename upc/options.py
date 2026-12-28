@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from . import follower_twin
+
 
 def _o(key: str, label: str, *choices: tuple, **more) -> dict:
     return {"key": key, "label": label, "choices": [{"value": c[0], "label": c[1], "help": c[2], **({"set": c[3]} if len(c) > 3 and c[3] else {}), **({"port": c[4]} if len(c) > 4 else {})} for c in choices], **more}
@@ -37,7 +39,8 @@ SECTIONS = [
            ("clock", "Real time", "Follows the real clock. Your emulator has to have its clock (RTC) turned on.", {"OW_ENABLE_DNS": "TRUE", "OW_USE_FAKE_RTC": "FALSE"}),
            ("played", "Play time", "A day goes by in 72 minutes of play. Works in any emulator.", {"OW_ENABLE_DNS": "TRUE", "OW_USE_FAKE_RTC": "TRUE"})),
         _o("followers", "Followers", ("off", "Off", "You walk alone, like in your game."),
-           ("on", "On", "Your first Pokémon walks behind you. It can get in the way in some story scenes.", {"OW_FOLLOWERS_ENABLED": "TRUE"})),
+           ("on", "On", "Your first Pokémon walks behind you. It goes back in its ball for story scenes, and while the same Pokémon is on the screen.",
+            {"OW_FOLLOWERS_ENABLED": "TRUE", "OW_FOLLOWERS_SCRIPT_MOVEMENT": "FALSE"})),
         _o("place_names", "Place names", ("own", "The game’s own", "The sign that drops down when you enter a place stays as it is."),
            ("bw", "Black and White", "Shows places on a bar across the screen, like in Black 2 and White 2.", {"OW_POPUP_GENERATION": "GEN_5"})),
         _o("item_info", "Found items", ("off", "Name only", "Tells you what you picked up, like in your game."),
@@ -220,6 +223,8 @@ def apply(tree: Path, chosen: dict, more: dict | None = None) -> list[str]:
             raise OptionError(f"{name}={value} is not a switch and a value")
         elif _set(tree, name, value):
             said.append(f"{name} {value}")
+            if name == "OW_FOLLOWERS_ENABLED" and value == "TRUE" and (n := follower_twin.apply(tree)):
+                said.append(f"followers: {n} sprites on the map are Pokemon; the follower steps aside for its own kind")
         else:
             raise OptionError(f"the engine has no switch {name}")
     return said

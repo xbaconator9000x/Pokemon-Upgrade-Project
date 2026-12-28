@@ -352,3 +352,6 @@ comes over is its tilesets and one map; its features do not. No large Emerald st
 
 Ash Gray's League admissions exam: the special that empties the party before the borrowed Pokemon are handed over (SetBattleTowerParty) is carried since 28 December 2026.
 Games converted before that let you take the exam with your own team.
+
+Followers (an option) go into their ball when a scene moves somebody, and stay there while the same Pokemon stands on the screen as a person on the map (`upc/follower_twin.py`;
+checked in Ash Gray's scene with Pikachu in the tree). Which Pokemon a hack's own sprite shows comes from the cry its script plays, so a sprite nobody can talk to isn't recognised.
