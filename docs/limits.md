@@ -58,6 +58,9 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 
 ## Options
 
+- Trade evolutions changes only Pokemon that still need a trade, so a hack that already did something about them keeps its own way. By level is 37 for those
+  that just get traded. Those that hold something evolve at any level while holding it. Karrablast and Shelmet, which are traded for each other, count as plain ones.
+  The Linking Cord goes in the shops that sell evolution stones, or else in those with the best balls. It costs 8000. If a hack has neither, the cord isn't sold.
 - Nature colours, IVs and EVs, moves and names in the summary belong to the engine's summary screen. A game with its own look keeps its own, without them.
 - The options for experience do little in Unbound and Radical Red: their own sum stays. Unbound has its own setting for the Exp. Share.
 - A Pokemon that follows you was only seen walking around in Ash Gray. In scenes the hack scripts it may stand in the way.

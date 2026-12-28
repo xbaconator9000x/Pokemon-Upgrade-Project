@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import follower_twin
+from . import follower_twin, trade_evos
 
 
 def _o(key: str, label: str, *choices: tuple, **more) -> dict:
@@ -103,6 +103,9 @@ SECTIONS = [
               ("engine", "New engine", "Uses the new engine’s cries and saves room.", {"keep_cries": True})),
         _o("mon_names", "Names", ("own", "The game’s", "Written like in your game, so mostly PIKACHU."),
            ("modern", "Pikachu", "Pikachu instead of PIKACHU. The companion app PokeDaisy can then read the game by itself. What people say stays the same.", {"@mon_names": "modern"})),
+        _o("trade_evos", "Trade evolutions", ("own", "The game’s", "Pokémon that evolve by trading still need a trade."),
+           ("level", "By level", "Kadabra and the like evolve at level 37. If a trade needs a held item, they evolve when they level up holding it. Trading still works too.", {"@trade_evos": "level"}),
+           ("item", "Linking Cord", "Use a Linking Cord from the shop on them. Metal Coat and the like work from the bag too. Trading still works.", {"@trade_evos": "item"})),
         _o("shiny_odds", "Shinies", ("auto", "The game’s", "1 in 4096 like newer games, unless your game has its own odds."), ("8", "1 in 8192", "The odds in the GBA games.", {"@shiny": "8"}),
            ("16", "1 in 4096", "The odds in newer games.", {"@shiny": "16"}), ("32", "1 in 2048", "Twice the newer odds.", {"@shiny": "32"}),
            ("128", "1 in 512", "Very common. Good for shiny hunters in a hurry.", {"@shiny": "128"})),
@@ -221,6 +224,8 @@ def apply(tree: Path, chosen: dict, more: dict | None = None) -> list[str]:
             said.append(f"shiny odds {value} of 65536")
         elif name == "@mon_names":
             said.append(f"{_modern_names(tree)} Pokemon names in small letters")
+        elif name == "@trade_evos":
+            said.append(trade_evos.apply(tree, value))
         elif name == "@exp_share":
             said.append(_held_exp_share(tree))
         elif not re.fullmatch(r"[A-Z]\w*", name) or not VALUE.fullmatch(value):

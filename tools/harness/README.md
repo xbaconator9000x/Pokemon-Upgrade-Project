@@ -5,6 +5,7 @@ Scripts for running a ROM through the whole tool and looking at the result. If y
 - `mk_tree.sh <dir> [--emerald]`: a clean expansion tree with both packs applied; `--emerald` leaves the packs out (the plain
   expansion, for Emerald hacks: `upc export HACK.gba TREE --species --moves --items --base VANILLA_EMERALD.gba`).
 - `port.sh <rom> <tree> <log>`: export, resolve and build a ROM (see the header for options and the vanilla builds it needs).
+- `trade_evos_test.c`: the engine's own test runner on `upc/trade_evos.py`: apply it with `level` and `item` to a copy of the engine, put this in `test/`, `make check TESTS="UPC trade"`.
 - `matrix.py`: the whole matrix (see its header); writes docs/matrix.md and docs/matrix/.
 - `boot16 <rom> <shotdir> <keyscript> <ewramdump>`: boots a ROM in an emulator and saves screenshots. Static x86-64 Linux
   binary built from `boot16.c` (mGBA); the shot folder must exist. `title.keys` is a key script that reaches the title screen
