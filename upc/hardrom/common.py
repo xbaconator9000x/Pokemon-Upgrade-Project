@@ -89,6 +89,7 @@ class Game:
     fights: list
     layout: dict
     places: hp.Places = field(default_factory=hp.Places)
+    heads: dict = field(default_factory=dict)      # (group, number) of a map -> its header
     notes: list = field(default_factory=list)
     skipped: Counter = field(default_factory=Counter)
 

@@ -246,6 +246,7 @@ def _class_names(d):
 def _places(game, d, rom, species):
     from .expansion import _battles
     maps = fr.read_maps(rom)["maps"]
+    game.heads = {(m["group"], m["num"]): m["header_offset"] for m in maps}
     ids, roads, at = {f.id: f.const for f in game.fights}, {}, {}
     for m in maps:
         me = m["group"], m["num"]

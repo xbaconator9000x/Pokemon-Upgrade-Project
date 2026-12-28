@@ -121,15 +121,31 @@ def test_a_routine_takes_its_detour_along():
     assert struct.pack("<I", BASE + 0x201) in got                        # the call still goes where it went
 
 
-def test_the_words_for_the_option():
-    d = bytearray(b"\xff" * 0x400)
-    for o, w in ((0x100, "BATTLE STYLE"), (0x120, "SHIFT"), (0x130, "SET")):
+def words_at(d, *places):
+    for o, w in places:
         d[o:o + len(text.encode(w))] = text.encode(w)
+
+
+def test_the_line_for_the_battle_style():
+    d = bytearray(b"\xff" * 0x400)
+    words_at(d, (0x100, "BATTLE STYLE"), (0x120, "SHIFT"), (0x130, "SET"))
     struct.pack_into("<I", d, 0x40, BASE + 0x100)
     struct.pack_into("<2I", d, 0x60, BASE + 0x120, BASE + 0x130)
-    assert switch.words(bytes(d)) == ([([0x40], text.encode("HARD MODE")), ([0x60], text.encode("OFF")), ([0x64], text.encode("ON"))], [])
+    assert switch.button_line(bytes(d)) is None
+    assert switch.style_line(bytes(d)) == {"line": "style", "over": [], "words": [([0x40], text.encode("HARD MODE")), ([0x60], text.encode("OFF")), ([0x64], text.encode("ON"))]}
     with pytest.raises(switch.NoSwitch):
-        switch.words(b"\xff" * 0x400)
+        switch.style_line(b"\xff" * 0x400)
+
+
+def test_the_live_code_for_the_buttons_is_found_not_the_leftover():
+    """The expansion's: right past 1 goes to 0, left at 0 goes to 2, stored 18 bytes in (buttons) or 10 bytes in (text speed)."""
+    def lines(place):
+        right = code(0x2E01, 0xD90D, 0x2F00, 0xD103, 0x2000, place | 0x07 | 1 << 3, 0x4770, 0x46C0, 0x2102, 0x2302, 0x4770)
+        left = code(0x3327, 0x4343, 0x2002, 0x18E3, place | 3 << 3, 0x4770)
+        return right + left
+    d = bytes(0x200) + lines(0x8240) + lines(0x8140) + bytes(0x200)
+    assert sorted(switch._in_one(d)) == [(0x200, b"\0"), (0x210, b"\1"), (0x212, b"\1"), (0x21A, b"\1")]
+    assert switch._in_one(d + lines(0x8240)) is None                      # not sure which: hands off
 
 
 @pytest.mark.parametrize("rom", ROMS, ids=lambda p: p.stem)
@@ -143,9 +159,31 @@ def test_a_whole_game_with_the_option(rom):
     if not rep["option"]:
         assert rep["no_option"]
         return
-    lo, hi, _ = write.table_of(game, d)
+    lo, hi, team = write.table_of(game, d)
     assert out[lo:hi] == d[lo:hi]                                        # the Normal trainers are untouched
-    p = switch.plan(d, lo, hi, _)
+    p = switch.plan(d, lo, hi, team, game.heads)
     fine = {r.start + k for r in p["routines"] for k in range(14)} | {w + k for refs, _ in p["words"] for w in refs for k in range(4)} | {o + k for o, t in p["over"] for k in range(len(t))}
+    fine |= {p["first"] + 8 + k for k in range(4)} if p["first"] else set()
+    assert rep["line"] == p["line"] and rep["asks"] == bool(p["first"])
     at = out.find(write.MARK)
     assert all(d[i] in (0xFF, 0) and i >= at for i, (a, b) in enumerate(zip(d, out)) if a != b and i not in fine)
+    # every jump goes to the Normal copy with the option off and to the Hard one with it on
+    unicorn = pytest.importorskip("unicorn")
+    from unicorn.arm_const import UC_ARM_REG_CPSR, UC_ARM_REG_PC, UC_ARM_REG_SP
+    mu = unicorn.Uc(unicorn.UC_ARCH_ARM, unicorn.UC_MODE_ARM)
+    mu.mem_map(BASE, 0x2000000)
+    mu.mem_map(0x02000000, 0x40000)
+    mu.mem_map(0x03000000, 0x8000)
+    mu.mem_write(BASE, out)
+    mu.mem_write(p["block"], struct.pack("<I", 0x02001000))
+    saves = ((0x13, 0), (0x13, 1)) if p["line"] == "button" else ((0x15, 0), (0x15, 2))
+    for r in p["routines"]:
+        went = []
+        for place, value in saves:
+            mu.mem_write(0x02001000, bytes(0x20))
+            mu.mem_write(0x02001000 + place, bytes([value]))
+            mu.reg_write(UC_ARM_REG_CPSR, 0x3F)
+            mu.reg_write(UC_ARM_REG_SP, 0x03007F00)
+            mu.emu_start(BASE + r.start | 1, 0, count=(4 if r.start % 4 else 3) + 7)
+            went.append(mu.reg_read(UC_ARM_REG_PC) - BASE)
+        assert at <= went[0] < went[1] < at + 0x200000                    # the Normal copy is written first

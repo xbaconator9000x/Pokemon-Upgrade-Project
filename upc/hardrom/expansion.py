@@ -484,6 +484,7 @@ def read_places(game, d, species):
     maps = _maps(d, wild)
     if not maps:
         return
+    game.heads = maps
     roads, at = {}, {}
     old = _old_battles(d, maps, ids)
     for m, h in maps.items():

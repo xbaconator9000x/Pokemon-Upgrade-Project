@@ -40,8 +40,8 @@ function home(at) {
     { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pick, help: g ? `${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick a FireRed, LeafGreen, Ruby, Sapphire or Emerald game or hack. Games built on pokeemerald-expansion work too.' },
     { label: 'Teams', value: state.members ? 'Bigger' : 'Same Pokémon', act: () => { state.members = !state.members; home(1); },
       help: state.members ? 'Trainers get extra Pokémon as well as higher levels, better moves and items.' : 'No trainer gets an extra Pokémon. Only levels, moves and items go up.' },
-    { label: 'Hard mode', value: state.option ? 'In the options' : 'Always on', act: () => { state.option = !state.option; home(2); },
-      help: state.option ? 'You turn it on and off in the game’s own options, on the line that used to be Battle Style. On plays like Set, off plays like Shift.' : 'The copy is always hard, and Battle Style stays as it was.' },
+    { label: 'Hard mode', value: state.option ? 'You choose' : 'Always on', act: () => { state.option = !state.option; home(2); },
+      help: state.option ? 'The game asks when you start a new one, and you can change it in the options later. It takes the Button Mode line, so L=A and FireRed’s help screen are gone.' : 'The copy is always hard, and the options stay as they were.' },
     { label: 'Make it', act: make, off: !g, line: true, help: 'Takes up to a minute. You get a copy, and the game you picked stays as it is.' }];
   at ??= g ? 3 : 0;
   menu($('menu'), rows, at); tell(rows[at].help);
@@ -87,14 +87,15 @@ async function keep() {
   tell(`${name} is in your downloads.`);
 }
 function done(at = 0) {
+  const how = m => !m.option ? '' : m.asks ? 'A new game asks if you want Hard Mode. It’s also in the options. ' : `Start it, open Options and turn Hard Mode on. ${m.line === 'style' ? 'It’s where Battle Style was: On plays like Set, Off like Shift. ' : ''}`;
   const m = state.made, jump = all.filter(t => t.k).sort((a, b) => (b.H.length - b.N.length) - (a.H.length - a.N.length))[0] || all[0];
   picture(jump); show('finish'); $('finishname').textContent = m.name.replace(/\.gba$/, '');
   const left = Object.entries(m.skipped).filter(([k]) => k !== 'placeholder').reduce((n, [, v]) => n + v, 0);
   const rows = [
-    { label: 'Save the game', act: keep, help: `${m.option ? 'Start it, open Options and turn Hard Mode on. ' : ''}${m.trainers} trainers have Hard teams, and ${m.bigger} of them bring extra Pokémon.${left ? ` ${left} couldn’t be read, so they’re as they were.` : ''}` },
+    { label: 'Save the game', act: keep, help: `${how(m)}${m.trainers} trainers have Hard teams, and ${m.bigger} of them bring extra Pokémon.${left ? ` ${left} couldn’t be read, so they’re as they were.` : ''}` },
     { label: 'See the teams', act: teams, help: 'Every trainer, Normal next to Hard. Spoilers, of course.' },
     ...(m.no_option ? [{ label: 'Why always on?', act: () => {}, help: `Hard Mode couldn’t go in this game’s options: ${m.no_option}. So this copy is always hard.` }] : []),
-    { label: 'About your save', act: () => tell('Your old save works with the new copy. Copy the .sav and give it the same name as the new game. Save in the game itself first, not with a save state.'), help: 'How to carry on from where you are.' },
+    { label: 'About your save', act: () => tell('Your old save works with the new copy. Copy the .sav and give it the same name as the new game. Save in the game itself first, not with a save state.' + (m.line === 'button' ? ' Then check Hard Mode in the options: it’s already on if you had Button Mode on LR.' : '')), help: 'How to carry on from where you are.' },
     ...(m.scaled ? [{ label: 'About this hack', act: () => {}, help: 'This hack has its own level scaling or difficulty settings. They still apply on top, so try this with its normal setting.' }] : []),
     { label: 'Do another', act: () => { state.game = state.made = null; picture(); home(0); }, line: true, help: 'Back to the start.' }];
   menu($('finishmenu'), rows, at); tell(rows[at].help);

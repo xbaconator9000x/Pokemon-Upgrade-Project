@@ -1,9 +1,11 @@
-"""Normal and Hard in one ROM, on the game's own option for the battle style (Shift or Set).
+"""Normal and Hard in one ROM: a line on the game's own options screen, and a question when a new game starts.
 
 The Hard trainers are a second table. Every routine that reads the table of trainers is copied twice, once with the old table's address and
-once with the new one's, and its old place gets a jump to a few instructions that look at the option and go to one or the other. The option
-is in the save already, on the options screen already, and only its words change: Hard Mode, Off and On. Off is Shift and On is Set, as they
-are the same setting to the game."""
+once with the new one's, and its old place gets a jump to a few instructions that look at the option and go to one or the other.
+
+The line is the one for the button mode (HELP, LR, L=A), and what it sets is a byte the save has already: Off is 0 and On is 1. The rest of the
+game is told that the buttons are on LR, always: no help screen on L and R, and no L=A. Where that line can't be had, the one for the battle style
+(Shift, Set) does it."""
 
 from __future__ import annotations
 
@@ -12,10 +14,10 @@ import struct
 from collections import Counter
 
 from .. import text
-from .common import name_at, u16, u32
+from .common import name_at, ptr, u16, u32
 
 BASE = 0x08000000
-OPTIONS, STYLE_BIT = 0x15, 2                        # the save block's second byte of options; the same in every one of these games
+BUTTONS, OPTIONS, STYLE_BIT = 0x13, 0x15, 2         # places in the save block; the same in every one of these games
 
 
 class NoSwitch(Exception):
@@ -67,8 +69,8 @@ def _whole(d: bytes, word: str) -> list:
     return out
 
 
-def words(d: bytes) -> tuple[list, list]:
-    """([(places that point at the old text, the new text)], [(place, new text to write over the old one)])"""
+def style_line(d: bytes) -> dict:
+    """The line for the battle style: {words: [(places that point at the old text, the new text)], over: [(place, bytes to write there)]}"""
     for style, shift, set_, new in (("BATTLE STYLE", "SHIFT", "SET", ("HARD MODE", "OFF", "ON")), ("Battle Style", "Shift", "Set", ("Hard Mode", "Off", "On")),
                                     ("Battle style", "Shift", "Set", ("Hard mode", "Off", "On"))):
         titles = _whole(d, style)
@@ -79,13 +81,196 @@ def words(d: bytes) -> tuple[list, list]:
         pairs = sorted((abs(x - y), i, j) for i, (_, _, r) in enumerate(a) for j, (_, _, q) in enumerate(b) for x in r for y in q)
         if pairs and pairs[0][0] <= 0x100:
             i, j = pairs[0][1:]
-            return head + [(a[i][2], a[i][1] + text.encode(new[1])), (b[j][2], b[j][1] + text.encode(new[2]))], []
+            return {"line": "style", "words": head + [(a[i][2], a[i][1] + text.encode(new[1])), (b[j][2], b[j][1] + text.encode(new[2]))], "over": []}
         # newer builds reach the two through the text before them: nothing to point elsewhere, but the new words are shorter
         two = list(re.finditer(rb"(" + _CODES[:-5] + rb"{2})" + re.escape(text.encode(shift)) + rb"\0{0,3}(" + _CODES[:-5] + rb"{2})" + re.escape(text.encode(set_)), d))
         if len(two) == 1:
             m = two[0]
-            return head, [(m.end(1), text.encode(new[1])), (m.end(2), text.encode(new[2]))]
-    raise NoSwitch("its options screen has no Battle Style line to use")
+            return {"line": "style", "words": head, "over": [(m.end(1), text.encode(new[1])), (m.end(2), text.encode(new[2]))]}
+    raise NoSwitch("its options screen has no Button Mode or Battle Style line to use")
+
+
+def _two_choices(d: bytes) -> list | None:
+    """What makes the button mode have two choices instead of three: [(place, bytes)]"""
+    # FireRed counts them in a table: text speed, battle scene, battle style, sound, buttons, frame, and what a hack adds. A hack with a menu
+    # of its own leaves the old one behind
+    counts = [m.start() for m in re.finditer(rb"\x03\0\x02\0\x02\0\x02\0\x03\0[\x02-\x40]\0", d) if not m.start() & 1 and pointed(d, m.start())]
+    if 0 < len(counts) < 4:
+        return [(o + 8, b"\2") for o in counts]
+    # Emerald has a routine for each line; the ones for the text speed and the buttons are the same, in this order
+    for shape in _THREE:
+        found = list(re.finditer(shape, d, re.S))
+        if len(found) == 2 and found[1].start() - found[0].start() < 0x1000:
+            m = found[1]
+            return [(m.start("last"), bytes([m["last"][0] - 1])), (m.start("wrap"), bytes([m["wrap"][0] - 1]))]
+    return _in_one(d)
+
+
+# "right: up to 1, one more, else back to 0; left: down to 0, else 2", as the compilers write it: Emerald's own, and the expansion's up to 1.7 or so
+_THREE = [rb"\x00\xb5\x00\x06\x03\x0e.\x4a\xd1\x8d\x10\x20\x08\x40\x00\x28.\xd0(?P<last>\x01)\x2b.\xd8.{0,60}?\x20\x20\x08\x40\x00\x28.\xd0\x00\x2b.\xd0.{0,20}?(?P<wrap>\x02)\x23"]
+
+
+def _in_one(d: bytes) -> list | None:
+    """The same in the expansion, where the compiler has made the lines' routines part of one (and may leave the old ones there, unused). The
+    buttons are the sixth of the menu's numbers, 18 bytes into the task, and the text speed the second, 10 bytes in: that tells them apart."""
+    def keeps(o):                                        # goes on, through one jump, to store at 18
+        for _ in range(16):
+            h = u16(d, o)
+            if h & 0xFFC0 == 0x8240:
+                return True
+            if h & 0xFFC0 == 0x8140:
+                return False
+            o = o + 4 + 2 * ((h & 0x7FF) - 2 * (h & 0x400)) if h >> 11 == 0x1C else o + 2
+        return False
+    # left, at 0: adds r3, #39; muls r3, ..; r0 = 2; adds r3, ..; strh r0, [r3, #18]
+    wrap = [m for shape in (rb"(?P<two>\x02)\x20[\x00-\x3f]\x70\x27\x33[\x40-\x7f]\x43.[\x18\x19][\x40-\x7f]\x82",
+                            rb"\x27\x33[\x40-\x7f]\x43(?P<two>\x02)\x20.[\x18\x19][\x40-\x7f]\x82") for m in re.finditer(shape, d, re.S)]
+    if len(wrap) != 1:
+        return None
+    o = wrap[0].start("two")
+    lo = max(0, o - 0x800)
+    # right: past 1?
+    last = [lo + m.start() for m in re.finditer(rb"\x01[\x28-\x2f](?:\x00\xd8.\xe0|.\xd9)", d[lo:o + 0x200], re.S) if not (lo + m.start()) & 1]
+    last = [x for x in last if keeps(x + 4)]
+    if len(last) != 1:
+        return None
+    # right and left at once, past 1: r.. = 2, r.. = 2
+    both = set()
+    for x in range(last[0] + 4, last[0] + 28, 2):
+        for y in [x] + ([x + 4 + 2 * (d[x] - 2 * (d[x] & 0x80))] if d[x + 1] == 0xD1 else []):
+            if d[y] == d[y + 2] == 2 and d[y + 1] >> 3 == d[y + 3] >> 3 == 4:
+                both.add(y)
+    if len(both) != 1:
+        return None
+    y = both.pop()
+    return [(last[0], b"\0"), (o, b"\1"), (y, b"\1"), (y + 2, b"\1")]
+
+
+def button_line(d: bytes) -> dict | None:
+    """The same for the button mode, or None."""
+    fewer = _two_choices(d)
+    if fewer is None:
+        return None
+    for title, style_too, new in (("BUTTON MODE", "BATTLE STYLE", ("HARD MODE", "OFF", "ON")), ("Button Mode", "Battle Style", ("Hard Mode", "Off", "On")),
+                                  ("Button mode", "Battle style", ("Hard mode", "Off", "On"))):
+        titles = _whole(d, title)
+        if not titles:
+            continue
+        head = [(r, c + text.encode(new[0])) for _, c, r in titles]
+        lr = {r: c for _, c, refs in _whole(d, "LR") for r in refs}
+        style = [r for _, _, refs in _whole(d, style_too) for r in refs]
+        if sum(len(r) for r, _ in head) < len(style):    # a menu of the hack's own, without this line
+            return None
+        rows = [r - 8 for _, _, refs in _whole(d, "L=A") for r in refs if r - 4 in lr and name_at(d, ptr(d, r - 8), 12)]
+        if rows:                                         # FireRed: a table of the three
+            if len(fewer) < len(rows):
+                return None
+            return {"line": "button", "words": head + [(rows, text.encode(new[1])), ([r + 4 for r in rows], text.encode(new[2]))], "over": fewer}
+        col = rb"(" + _CODES[:-5] + rb"{2})"             # Emerald: near one another, each with its colours
+        last = list(re.finditer(col + re.escape(text.encode("L=A")), d))
+        if len(last) != 1:
+            return None
+        lo = max(0, last[0].start() - 64)
+        part, m = d[lo:last[0].end() + 64], last[0]
+        a = [x for w in ("NORMAL", "Normal") for x in re.finditer(col + re.escape(text.encode(w)), part)]
+        b = list(re.finditer(col + re.escape(text.encode("LR")), part))
+        if len(a) == len(b) == 1:
+            return {"line": "button", "words": head, "over": fewer + [(lo + a[0].end(1), text.encode(new[1])), (lo + b[0].end(1), text.encode(new[2])), (m.end(1), b"\xff")]}
+    return None
+
+
+def _button_tests(d: bytes, block: int) -> list:
+    """Every `ldrb rd, [save, #buttons]` that a comparison follows: these ask what the buttons do. (The options screen's own only carry it.)"""
+    out, w, i = set(), struct.pack("<I", block), 0
+    while (i := d.find(w, i)) >= 0:
+        for q in _loads(d, i) if not i & 3 else ():
+            at, base = d[q + 1] & 7, None
+            for o in range(q + 2, q + 26, 2):
+                h = u16(d, o)
+                if h & 0xFFC0 == 0x6800 and h >> 3 & 7 == at:
+                    base = h & 7
+                elif base is not None and h & 0xFFF8 == 0x7800 | BUTTONS << 6 | base << 3:
+                    rd = h & 7
+                    if any(u16(d, o + k) >> 8 == 0x28 | rd for k in (2, 4, 6)):
+                        out.add((o, rd))
+                    break
+                elif h >> 12 == 0xD or h >> 11 in (0x1C, 0x1E) or h >> 8 == 0x47:
+                    if h >> 11 != 0x1E and h >> 12 != 0xD:
+                        break
+        i += 1
+    return sorted(out)
+
+
+# ---- the question at the start --------------------------------------------------------------------------------------------------------
+
+# WarpToPlayersRoom and WarpToTruck: the map a new game starts on, as numbers in the code
+_FIRST = [rb"\x00\xb5\x81\xb0\x01\x22\x52\x42.\x20\x00\x90(?P<group>.)\x20(?P<map>.)\x21.\x23", rb"\x00\xb5\x81\xb0\x01\x23\x5b\x42\x00\x93(?P<group>.)\x20(?P<map>.)\x21\x1a\x1c",
+          # the expansion: movs r2, #1; negs r2, r2; movs r3, r2; then the numbers, in either order
+          rb"\x01\x22\x52\x42\x13\x00\x00\x92(?P<map>.)\x21(?P<group>.)\x20", rb"\x01\x22\x52\x42\x13\x00(?P<map>.)\x21\x00\x92(?P<group>.)\x20"]
+DONE, FLAG = 0x400F, 0x03007FFA                      # a variable that is 0 again on every map; a byte only a reset looks at
+
+
+def first_map(d: bytes) -> tuple[int, int] | None:
+    found = {(m["group"][0], m["map"][0]) for shape in _FIRST for m in re.finditer(shape, d, re.S)}
+    return found.pop() if len(found) == 1 else None
+
+
+def _message(*lines: str) -> bytes:
+    """Text for a message box; an empty line between two pages."""
+    pages = b"\xfb".join(b"\xfe".join(text.encode(x, False) for x in page.split("|")) for page in "|".join(lines).split("||"))
+    return pages + b"\xff"
+
+
+def question(d: bytes, header: int, block: int, line: str, at: int) -> bytes:
+    """A new table of map scripts for the first map, for `at`: its own, with one more in front that asks. The table comes first."""
+    old = ptr(d, header + 8)
+    tables, frames = [], b""
+    while old is not None and d[old] and len(tables) < 16:
+        kind, p = d[old], u32(d, old + 1)
+        if kind == 2:                                    # what runs when the player can walk: pairs of a variable and a value, and a script
+            o = p - BASE
+            while u16(d, o) and len(frames) < 512:
+                frames += d[o:o + 8]
+                o += 8
+        else:
+            tables.append((kind, p))
+        old += 5
+    head = 5 * (len(tables) + 1) + 1
+    b = bytearray(head + 1 & ~1)
+    here = lambda: BASE + at + len(b)                    # noqa: E731
+    # the routines: is it a game that has only just begun (half a minute at most), clear the mark, on, off
+    while (at + len(b)) % 4:
+        b += b"\0"
+    code = here()
+    if line == "button":
+        on, off = (0x2101, 0x74C1, 0x4770, 0x46C0, 0x46C0), (0x2100, 0x74C1, 0x4770, 0x46C0, 0x46C0)
+    else:
+        on, off = (0x7D41, 0x2202, 0x4311, 0x7541, 0x4770), (0x7D41, 0x2202, 0x4391, 0x7541, 0x4770)
+    body = [0x4810, 0x6800, 0x89C1, 0x7C02, 0x4311, 0xD105, 0x7C42, 0x2A1E, 0xD202, 0x2101, 0x480C, 0x7001, 0x4770, 0x46C0,
+            0x480A, 0x2100, 0x7001, 0x4770,
+            0x4807, 0x6800, *on, 0x46C0,
+            0x4803, 0x6800, *off, 0x46C0]
+    b += struct.pack(f"<{len(body)}H", *body) + struct.pack("<2I", block, FLAG)
+    check, clear, yes, no = code + 1, code + 28 + 1, code + 36 + 1, code + 52 + 1
+    words_at = here()
+    b += _message("Hard Mode gives trainers tougher", "teams and better moves.", "", "You can turn it on or off in the", "options whenever you like.", "", "Start in Hard Mode?")
+    script = here()
+    far = lambda k: script + k                           # noqa: E731
+    # setvar DONE, 1; callnative check; compare the mark with 1; goto_if equal, ask; end
+    b += struct.pack("<BHH", 0x16, DONE, 1) + struct.pack("<BI", 0x23, check) + struct.pack("<BIB", 0x1F, FLAG, 1) + struct.pack("<BBI", 0x06, 1, far(23)) + b"\x02"
+    # ask: callnative clear; lockall; msgbox text, yes or no; compare the answer with yes; goto_if equal, yes
+    b += struct.pack("<BI", 0x23, clear) + b"\x69" + struct.pack("<BBI", 0x0F, 0, words_at) + b"\x09\x05" + struct.pack("<BHH", 0x21, 0x800D, 1) + struct.pack("<BBI", 0x06, 1, far(58))
+    # callnative off; goto out; yes: callnative on; out: closemessage; releaseall; end
+    b += struct.pack("<BI", 0x23, no) + struct.pack("<BI", 0x05, far(63)) + struct.pack("<BI", 0x23, yes) + b"\x68\x6b\x02"
+    while len(b) % 4:
+        b += b"\0"
+    rows = here()
+    b += struct.pack("<HHI", DONE, 0, script) + frames + b"\0\0"
+    o = 0
+    for kind, p in tables + [(2, rows)]:
+        struct.pack_into("<BI", b, o, kind, p)
+        o += 5
+    return bytes(b)
 
 
 # ---- routines --------------------------------------------------------------------------------------------------------------------------
@@ -330,9 +515,14 @@ def _copy(d: bytes, r: Routine, at: int, moved) -> bytes:
     return bytes(out) + bytes(tail)
 
 
-def plan(d: bytes, lo: int, hi: int, team: int) -> dict:
-    """Everything the switch needs to know, or NoSwitch. lo to hi: the table of trainers; team: where an entry has the pointer to its team."""
-    (say, over), block = words(d), save_block(d)
+def plan(d: bytes, lo: int, hi: int, team: int, heads: dict | None = None) -> dict:
+    """Everything the switch needs to know, or NoSwitch. lo to hi: the table of trainers; team: where an entry has the pointer to its team;
+    heads: the maps, (group, number) -> header."""
+    line, block = button_line(d) or style_line(d), save_block(d)
+    over = list(line["over"])
+    if line["line"] == "button":                         # to the rest of the game the buttons are on LR: movs rd, #1
+        over += [(o, struct.pack("<H", 0x2001 | rd << 8)) for o, rd in _button_tests(d, block)]
+    start = first_map(d)
     found, lost, aside = routines(d, lo, hi)
     good, bad = [], []
     for r in found:
@@ -347,11 +537,11 @@ def plan(d: bytes, lo: int, hi: int, team: int) -> dict:
             raise NoSwitch("its trainer code is woven together in a way that can't be split")
     if not any(_reads(d, r, lo, hi, team) for r in good):
         raise NoSwitch("the code that makes a trainer's team couldn't be found")
-    return {"aside": aside, "words": say, "over": over, "block": block, "routines": good, "bad": bad, "lost": lost, "lo": lo, "hi": hi}
+    return {"aside": aside, "line": line["line"], "words": line["words"], "over": over, "first": (heads or {}).get(start) if line["line"] == "button" else None, "block": block, "routines": good, "bad": bad, "lost": lost, "lo": lo, "hi": hi}
 
 
 def size_of(p: dict) -> int:
-    return sum(2 * r.size + 56 for r in p["routines"]) + sum(len(t) + 4 for _, t in p["words"]) + 64
+    return sum(2 * r.size + 56 for r in p["routines"]) + sum(len(t) + 4 for _, t in p["words"]) + 64 + (1200 if p["first"] else 0)
 
 
 def install(out: bytearray, d: bytes, p: dict, at: int, table: int) -> bytes:
@@ -370,13 +560,19 @@ def install(out: bytearray, d: bytes, p: dict, at: int, table: int) -> bytes:
             b += b"\0\0"
         stub = at + len(b)
         # ldr ip, =save; ldr ip, [ip]; ldrb ip, [ip, #options]; tst ip, #style; ldreq ip, =normal; ldrne ip, =hard; bx ip
-        b += struct.pack("<7I3I", 0xE59FC014, 0xE59CC000, 0xE5DCC000 | OPTIONS, 0xE31C0000 | STYLE_BIT, 0x059FC008, 0x159FC008, 0xE12FFF1C,
-                         p["block"], BASE + places[0] + 1, BASE + places[1] + 1)
+        # or, for the buttons: ldrb ip, [ip, #buttons]; teq ip, #1; the other way round
+        ask = (0xE5DCC000 | OPTIONS, 0xE31C0000 | STYLE_BIT, 0x059FC008, 0x159FC008) if p["line"] == "style" else (0xE5DCC000 | BUTTONS, 0xE33C0001, 0x159FC008, 0x059FC008)
+        b += struct.pack("<7I3I", 0xE59FC014, 0xE59CC000, *ask, 0xE12FFF1C, p["block"], BASE + places[0] + 1, BASE + places[1] + 1)
         s = r.start
         if s % 4:
             struct.pack_into("<H", out, s, 0x46C0)
             s += 2
         struct.pack_into("<2H2I", out, s, 0x4778, 0x46C0, 0xE51FF004, BASE + stub)      # bx pc; nop; ldr pc, [pc, #-4]
+    if p["first"]:
+        while (at + len(b)) % 4:
+            b += b"\0"
+        struct.pack_into("<I", out, p["first"] + 8, BASE + at + len(b))
+        b += question(d, p["first"], p["block"], p["line"], at + len(b))
     for o, new in p["over"]:
         out[o:o + len(new)] = new
     for refs, new in p["words"]:

@@ -41,9 +41,9 @@ def make(d: bytes, members: bool = True, option: bool = True, say=lambda s: None
     plan, why = None, ""
     if option:
         try:
-            plan = switch.plan(d, *write.table_of(game, d))
+            plan = switch.plan(d, *write.table_of(game, d), game.heads)
         except switch.NoSwitch as e:
             why = str(e)
     out = write.put(game, d, trainers, plan)
-    rep.update(option=bool(plan), no_option=why, title=game.title, kind=game.kind, skipped=dict(game.skipped), maps=bool(game.places.at), scaled=bool(game.layout.get("builds")), table=write.table(game, trainers))
+    rep.update(option=bool(plan), line=plan["line"] if plan else "", asks=bool(plan and plan["first"]), no_option=why, title=game.title, kind=game.kind, skipped=dict(game.skipped), maps=bool(game.places.at), scaled=bool(game.layout.get("builds")), table=write.table(game, trainers))
     return out, rep
