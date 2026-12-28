@@ -437,7 +437,7 @@ def cmd_resolve(a: argparse.Namespace) -> int:
         print("menus: the expansion's summary screen, Pokedex and map name sign (as chosen with --look)")
     for q_ in resolve.resolve_tile_alloc(Path(a.tree), a.dry_run):
         print(f"engine: {q_}")
-    for q_ in resolve.resolve_start_help(Path(a.tree), a.dry_run):
+    for q_ in [*resolve.resolve_start_help(Path(a.tree), a.dry_run), *resolve.resolve_battle_buttons(Path(a.tree), a.dry_run)]:
         print(f"engine: {q_}")
     from . import level_cap, own_character
     try:

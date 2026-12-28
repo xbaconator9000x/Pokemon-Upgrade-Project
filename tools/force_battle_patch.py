@@ -35,6 +35,8 @@ if "--undo" not in sys.argv:
             GiveMonInitialMoveset(&gPlayerParty[0]);
             gPlayerPartyCount = 1;
             CreateMon(&gEnemyParty[0], SPECIES_PIDGEY, 8, 0x4321, OTID_STRUCT_RANDOM_NO_SHINY);
+            CalculateMonStats(&gPlayerParty[0]); // CreateMon leaves the stats (and the HP) at 0
+            CalculateMonStats(&gEnemyParty[0]);
             gBattleTypeFlags = 0;
 @EXTRA@            gMain.savedCallback = CB2_InitCopyrightScreenAfterBootup;
             SetMainCallback2(CB2_InitBattle);

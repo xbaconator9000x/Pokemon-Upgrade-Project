@@ -977,6 +977,26 @@ START_HELP_TEXT = {
 }
 
 
+def resolve_battle_buttons(tree: Path, dry_run: bool = False) -> list[str]:
+    """With L=HELP, what a new game starts with, the help screen took L and R before a battle could: no move info on L and no quick ball on R. In battle those
+    two go first now. A button whose use is switched off opens the help as before."""
+    f = tree / "src/help_system_util.c"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    if "upc: battle buttons" in t:
+        return []
+    at = "        if (JOY_NEW(R_BUTTON) && gHelpSystemToggleWithRButtonDisabled == TRUE)\n            return 0;\n"
+    if t.count(at) != 1:
+        return ["battle buttons: the help screen is not in the expected shape, left alone"]
+    if not dry_run:
+        f.write_text(t.replace(at, at + """        if (gMain.inBattle // upc: battle buttons
+         && ((B_SHOW_MOVE_DESCRIPTION && JOY_NEW(B_MOVE_DESCRIPTION_BUTTON)) || (B_LAST_USED_BALL && JOY_NEW(B_LAST_USED_BALL_BUTTON))))
+            return 0;
+"""))
+    return ["battle buttons: L and R are the battle's own in battle, also with L=HELP"]
+
+
 def resolve_start_help(tree: Path, dry_run: bool = False) -> list[str]:
     """FireRed's start menu shows a one-line help bar under the menu when the button mode is HELP (the default). The
     expansion carries the bar's window code (help_message.c) but its start menu never uses it."""

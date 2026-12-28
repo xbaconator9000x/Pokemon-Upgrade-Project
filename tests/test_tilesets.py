@@ -356,3 +356,16 @@ def test_whiteout_vars(tmp_path):
     t = (tmp_path / "src/heal_location.c").read_text()
     assert t.count("UpcWhiteoutVars(warp);") == 2 and "VarGet(0x405A)" in t
     assert resolve.resolve_whiteout_vars(tmp_path, bytes(hack), bytes(base), mp) == []
+
+
+def test_battle_buttons_come_before_the_help_screen(tmp_path):
+    from upc import resolve
+    f = tmp_path / "src/help_system_util.c"
+    f.parent.mkdir(parents=True)
+    assert resolve.resolve_battle_buttons(tmp_path / "none") == []
+    at = "        if (JOY_NEW(R_BUTTON) && gHelpSystemToggleWithRButtonDisabled == TRUE)\n            return 0;\n"
+    f.write_text("    case 0:\n" + at + "        if (JOY_NEW(L_BUTTON | R_BUTTON))\n")
+    assert "L and R" in resolve.resolve_battle_buttons(tmp_path)[0]
+    t = f.read_text()
+    assert t.index("gMain.inBattle") > t.index(at) and t.index("gMain.inBattle") < t.index("JOY_NEW(L_BUTTON | R_BUTTON)")
+    assert resolve.resolve_battle_buttons(tmp_path) == []
