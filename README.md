@@ -1,8 +1,11 @@
-# Upgrade Project app 1.9
+# Upgrade Project app 1.10
 
 The app takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
 New in this one:
+- **Trade evolutions, under Options, Pokémon.** Pokémon that need a trade can evolve by level instead (37, or by levelling up with the item they'd be traded with), or with a Linking Cord from the shop. If your hack already changed how they evolve, that stays.
+
+New since 1.8:
 - **Save the source.** When a game's done you can also save it as files you can open and change: a zip with the whole pokeemerald-expansion project of your game. Maps, scripts, flags and pictures have readable names like `MandarinIsland_Mart`, and there's a short note above every map and script saying what it does. You need a computer to do anything with it. Start with `SOURCE_GUIDE.md`.
 - **Names, under Options, Pokémon.** Pick Pikachu and Pokémon are written like Pikachu instead of PIKACHU. The companion app PokeDaisy should then show your party, bag, money and where you are by itself. I checked that against its code but haven't tried it in PokeDaisy yet.
 
