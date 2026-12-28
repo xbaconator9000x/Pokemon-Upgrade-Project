@@ -31,11 +31,31 @@ import java.util.UUID;
 public final class MainActivity extends Activity implements Server.Phone {
     private static final int PICK = 1;
     private Server server;
-    private WebView page;
+    private Page page;
     private ValueCallback<Uri[]> picking;
-    private boolean busy, front, again;
+    private volatile boolean busy;
+    private boolean front, again;
     private int cut;                                                      // times Android closed the page in the middle of a game
     private int died;                                                     // times the page's process was closed while it had nothing to do
+
+    /** The web engine freezes a page some minutes after it goes out of sight, helpers and all. While a game is in the works it isn't told. */
+    private final class Page extends WebView {
+        private int seen = View.VISIBLE;
+
+        Page() {
+            super(MainActivity.this);
+        }
+
+        @Override protected void onWindowVisibilityChanged(int now) {
+            seen = now;
+            super.onWindowVisibilityChanged(busy ? View.VISIBLE : now);
+        }
+
+        /** The work is over: now it may know. */
+        void truth() {
+            super.onWindowVisibilityChanged(seen);
+        }
+    }
 
     @Override protected void onCreate(Bundle old) {
         super.onCreate(old);
@@ -52,7 +72,7 @@ public final class MainActivity extends Activity implements Server.Phone {
     }
 
     private void open() {
-        page = new WebView(this);
+        page = new Page();
         page.setBackgroundColor(0xFF78C060);
         page.setOverScrollMode(View.OVER_SCROLL_NEVER);
         page.setOnApplyWindowInsetsListener((v, in) -> {                 // Android 15 draws the app under the bars
@@ -214,6 +234,9 @@ public final class MainActivity extends Activity implements Server.Phone {
         if (on) Working.start(this);
         else {
             Working.stop(this);
+            runOnUiThread(() -> {
+                if (page != null && !busy && !isDestroyed()) page.truth();
+            });
             if (!front && !isFinishing()) Working.done(this);
         }
     }

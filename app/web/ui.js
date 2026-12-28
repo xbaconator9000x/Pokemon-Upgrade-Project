@@ -295,7 +295,7 @@ async function start(tries = 0) {
   $('workname').textContent = g.name; $('log').hidden = true; $('log').textContent = '';
   const progress = p => { part = Math.max(part, p); const n = Math.floor(part * 100); $('bar').firstElementChild.style.width = `${part * 100}%`; $('bar').setAttribute('aria-valuenow', n); Route.go(part * .97); if (inApp && n !== progress.last) { progress.last = n; fetch(`net/progress?part=${n}&key=${appKey}`).catch(() => {}); } };
   progress(0); Route.mood('walk');
-  const words = () => `${STAGES[stage][1]} ${inApp ? 'You can use other apps meanwhile.' : 'Keep this page open.'}${full ? ' There’s hardly any room left on this device, so if it gets cut off it starts over.' : ''}`;
+  const words = () => `${STAGES[stage][1]} ${inApp ? 'You can use other apps meanwhile, but it’s quickest with this one open.' : 'Keep this page open.'}${full ? ' There’s hardly any room left on this device, so if it gets cut off it starts over.' : ''}`;
   const rows = [
     { label: 'Show what it’s doing', act: () => { $('log').hidden = !$('log').hidden; $('log').scrollTop = 1e9; }, help: words },
     { label: 'Stop', act: () => { if (rows.sure) { finish(); remember(null); home(5); } else { rows.sure = true; tell('Tap Stop again to give up on this upgrade.'); } }, help: () => rows.sure ? 'Tap Stop again to give up on this upgrade.' : 'Stops this upgrade. The finished pieces are kept, so the next try is quicker.' },

@@ -301,10 +301,11 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
     if um:
         out.append(f"{um} moves, species or encounters that could not be matched (see the export report)")
     if n("move_effects", "unmapped_effects"):
-        out.append(f"{n('move_effects', 'unmapped_effects')} move effects the expansion has no equivalent for")
+        moves = [m.removeprefix("MOVE_").replace("_", " ").title() for v in report["move_effects"]["unmapped_effects"].values() for m in v]
+        out.append(f"{len(moves)} move{'s' if len(moves) != 1 else ''} the hack changed that work{'' if len(moves) != 1 else 's'} the new engine's way: {_some(moves)}")
     bad = n("trainers", "bad_party_entries")
     if bad:
-        out.append(f"{bad} trainer party entries that did not make sense and were skipped")
+        out.append(f"{bad} broken Pokémon in trainers' teams left out, with no species or a level over 100")
     cr = report.get("cries") or {}
     if cr.get("left_out"):
         out.append("your hack's cries (they would not fit in 32 MB, so the expansion's stay)")
@@ -569,7 +570,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         arep = _audit.audit(Path(base).read_bytes(), Path(rom).read_bytes(), Path(map_file).read_text())
         (rep / "audit.md").write_text(_audit.markdown(arep))
         sm = _audit.summary(arep)
-        print(f"      code audit: {sm['carried']} routines carried as data, {sm['handled']} handled, {sm['review']} not carried (see {rep / 'audit.md'})")
+        print(f"      code audit: {sm['carried']} routines carried as data, {sm['handled']} handled, {sm['review']} left to the new engine's own version (see {rep / 'audit.md'})")
     except StopIteration:
         pass
     except Exception as e:  # never stops a port

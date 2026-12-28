@@ -69,6 +69,8 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
   game in memory at once, so the app leaves it out. The game plays the same and is about as large.
 - It takes FireRed, LeafGreen, Emerald and their hacks. The CSV of Hard teams is for the command line.
 - What a build has finished is kept (about 115 MB). It goes on from there after being cut off, and a second conversion with other options only makes what is different.
+  Android's web engine freezes a page a few minutes after it goes out of sight, whatever the notification and the wake lock do (Rocket Edition took 65 minutes on a phone
+  because of it). Since app 1.7 the page isn't told it is out of sight while a game is in the works. That hasn't been tried on a phone yet.
   Android can still close the app; it then opens itself and goes on, at most three times. That was tested in a browser on a computer, not on a phone.
 - It wants about 1.5 GB of free memory. On a phone with 3 GB or less Android may close it.
 
