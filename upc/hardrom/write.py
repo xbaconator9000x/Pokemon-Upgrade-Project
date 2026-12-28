@@ -166,6 +166,8 @@ def table_of(game: Game, d: bytes) -> tuple[int, int, int]:
     if game.kind == "gen3":
         return lay["first"], lay["first"] + lay["step"] * lay["entries"], 36
     zero, step = lay["zero"], lay["step"]
+    if lay.get("base") is not None:
+        return lay["base"], lay["end"], lay["lead"]
     # from 1.11 on there is a row for Easy in front, mostly empty: the table starts where the code says it does
     empty, most = 0, 2000
     while empty < most and zero - (empty + 1) * step > 0 and not any(d[zero - (empty + 1) * step:zero - empty * step]):
@@ -231,6 +233,57 @@ def put(game: Game, d: bytes, trainers: list, plan: dict | None = None) -> bytes
         raise AssertionError("the block grew")
     out[at:at + len(block)] = block
     game.layout["block"] = (at, len(block))
+    return bytes(out)
+
+
+class _Gaps:
+    """The empty stretches of a full ROM, for things that needn't be together."""
+
+    def __init__(self, d: bytes):
+        self.free = [[(m.start() + 0x103) & ~3, m.end() - 0x40] for m in re.finditer(rb"\xff{8192,}", d)]
+        self.free.sort(key=lambda g: g[0] - g[1])        # the long ones first
+
+    def take(self, n: int) -> int:
+        for g in self.free:
+            if g[1] - g[0] >= n:
+                g[0] += n + 3 & ~3
+                return g[0] - (n + 3 & ~3)
+        raise NotRead("There's no room left in this ROM for the new teams.")
+
+
+def fill(game: Game, d: bytes, trainers: list) -> bytes:
+    """For a game with a difficulty of its own and hardly any Hard teams: ours go in the places it has for them. The ones it has stay."""
+    lay, out, gaps, spreads = game.layout, bytearray(d), _Gaps(d), {}
+    if len(d) < 0x1F00000:                               # room behind the end
+        out += b"\xff" * (min(0x2000000, len(d) + 0x200000) - len(d))
+        gaps.free.append([len(d) + 0x100, len(out) - 0x100])
+    no = {"species": _ids(game.species), "moves": _ids(game.moves), "items": _ids(game.items), "abilities": _ids(game.abilities)}
+    step, lead, far, blank = lay["step"], lay["lead"], lay["step"] * lay["few"], usual(game)
+    b, left, mask = lay["count"]
+
+    def put_in(x: bytes) -> int:
+        o = gaps.take(len(x))
+        out[o:o + len(x)] = x
+        return 0x08000000 + o
+
+    def spread(x: bytes) -> int:
+        if x not in spreads:
+            spreads[x] = put_in(x + b"\0\0")
+        return spreads[x]
+    game.layout["block"], own = (0, 0), 0
+    for t, f in zip(trainers, game.fights):
+        e = f.at + far
+        if any(d[e - lead:e - lead + step]):
+            own += 1
+            continue
+        out[e - lead:e - lead + step] = d[f.at - lead:f.at - lead + step]
+        items = [no["items"][i] for i in t.items if i in no["items"]]
+        out[e + b] = out[e + b] & ~(mask << left) & 0xFF | len(t.mons) << left
+        if items:
+            struct.pack_into("<4H", out, e + 4, *(items + [0] * 4)[:4])
+        struct.pack_into("<I", out, e - lead, u32(d, f.at - lead) | _ai(game, t))
+        struct.pack_into("<I", out, e, put_in(expansion_team(game, t, f, no, spread, blank)))
+    game.skipped["Hard already"] += own
     return bytes(out)
 
 

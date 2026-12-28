@@ -242,11 +242,12 @@ def question(d: bytes, header: int, block: int, line: str, at: int, lr: bool = F
     while (at + len(b)) % 4:
         b += b"\0"
     code = here()
-    bit = 0x2200 | (OWN_BIT if line == "own" else STYLE_BIT)
+    where, bit = {"own": (OPTIONS, OWN_BIT), "page": _menu().SPARE}.get(line, (OPTIONS, STYLE_BIT))
+    get, put, bit = 0x7801 | where << 6, 0x7001 | where << 6, 0x2200 | bit
     if line == "button":
         on, off = (0x2101, 0x74C1, 0x4770, 0x46C0, 0x46C0), (0x2100, 0x74C1, 0x4770, 0x46C0, 0x46C0)
     else:
-        on, off = (0x7D41, bit, 0x4311, 0x7541, 0x4770), (0x7D41, bit, 0x4391, 0x7541, 0x4770)
+        on, off = (get, bit, 0x4311, put, 0x4770), (get, bit, 0x4391, put, 0x4770)
     body = [0x4810, 0x6800, 0x89C1, 0x7C02, 0x4311, 0xD105, 0x7C42, 0x2A1E, 0xD202, 0x2101, 0x480C, 0x7001, 0x4770, 0x46C0,
             0x480A, 0x2100, 0x7001, 0x4770,
             0x4807, 0x6800, *on, 0x46C0,
@@ -456,6 +457,16 @@ def _starts(d: bytes, at: int, back: int = 0x1800):
                 yield o
 
 
+def _hooked(d: bytes, at: int, back: int = 0x1800):
+    """The same for routines whose first instructions a hack has replaced: right behind another routine's end, ldr rn, [pc, #0]; bx rn; a place."""
+    for o in range(at & ~3, max(4, at - back), -4):
+        h, g = u16(d, o), u16(d, o + 2)
+        if h & 0xF8FF == 0x4800 and g == 0x4700 | (h >> 8 & 7) << 3 and u32(d, o + 4) >> 24 in (8, 9):
+            k = o - 2 if u16(d, o - 2) else o - 4
+            if u16(d, k) & 0xFF87 == 0x4700 or u16(d, k) >> 8 == 0xBD or _loads(d, k & ~3):
+                yield o
+
+
 def routines(d: bytes, lo: int, hi: int) -> tuple[list, list, set]:
     """(the routines that load an address in the table, the loads that belong to none, places in code that others take the address from)"""
     n, out, lost, seen = len(d) // 4, {}, [], set()
@@ -470,7 +481,7 @@ def routines(d: bytes, lo: int, hi: int) -> tuple[list, list, set]:
             for q in _loads(d, p):
                 if any(q in x.code and p in x.words for r in out.values() for x in r.parts):
                     continue
-                for s in _starts(d, q):
+                for s in (*_starts(d, q), *_hooked(d, q)):
                     if s in seen and s not in out:
                         continue
                     try:
@@ -552,26 +563,34 @@ def plan(d: bytes, lo: int, hi: int, team: int, heads: dict | None = None) -> di
     heads: the maps, (group, number) -> header."""
     from . import menu                                   # it builds on this one
     block, why = save_block(d), ""
-    try:
-        own = menu.line(d)
-        line = {"line": "own", "words": [], "over": []}
-    except NoSwitch as e:
-        own, why = None, str(e)
-        line = button_line(d) or style_line(d)
+    line, own = None, None
+    for kind, get in (("own", menu.line), ("page", menu.page)):
+        try:
+            own = get(d)
+            line = {"line": kind, "words": [], "over": []}
+            break
+        except NoSwitch as e:
+            why = why or str(e)
+    line = line or button_line(d) or style_line(d)
+    bit = menu.SPARE if line["line"] == "page" else (OPTIONS, OWN_BIT)
     over = list(line["over"])
     if line["line"] == "button":                         # to the rest of the game the buttons are on LR: movs rd, #1
         over += [(o, struct.pack("<H", 0x2001 | rd << 8)) for o, rd in _button_tests(d, block)]
-    if own and own["kind"] == "firered":                 # the options of a new save: movs rd, #0; strb rd, [save, #buttons]; bx lr
+    lr = False
+    if own and own["kind"] in ("firered", "page"):       # the options of a new save: movs rd, #0; strb rd, [save, #buttons]; bx lr
         last = [m.start() for m in re.finditer(rb"\x00[\x20-\x27][\xc0-\xff]\x74\x70\x47", d[:0x200000]) if not m.start() & 1 and d[m.start() + 1] & 7 == d[m.start() + 2] & 7
                 and struct.pack("<I", block) in d[m.start() + 6:m.start() + 16]]
         if len(last) == 1:
+            lr = True
             over.append((last[0], b"\1"))
     start = first_map(d)
     found, lost, aside = routines(d, lo, hi)
     good, bad = [], []
     for r in found:
         p, first = r.parts[0], r.start + 2 * (r.start >> 1 & 1) + 12
-        if p.end < first + 2 or any(p.start < t < first for t in p.into) or any(w < first for w in p.words | p.tables):
+        if u16(d, r.start) & 0xF8FF == 0x4800 and u16(d, r.start + 2) & 0xFF87 == 0x4700:      # a hack's own jump is there now: its place is free
+            good.append(r)
+        elif p.end < first + 2 or any(p.start < t < first for t in p.into) or any(w < first for w in p.words | p.tables):
             bad.append(r)
         else:
             good.append(r)
@@ -581,7 +600,37 @@ def plan(d: bytes, lo: int, hi: int, team: int, heads: dict | None = None) -> di
             raise NoSwitch("its trainer code is woven together in a way that can't be split")
     if not any(_reads(d, r, lo, hi, team) for r in good):
         raise NoSwitch("the code that makes a trainer's team couldn't be found")
-    return {"aside": aside, "line": line["line"], "words": line["words"], "over": over, "first": (heads or {}).get(start) if line["line"] != "style" else None, "own": own, "not_own": why, "firered": bool(own and own["kind"] == "firered"), "block": block, "routines": good, "bad": bad, "lost": lost, "lo": lo, "hi": hi}
+    return {"aside": aside, "line": line["line"], "words": line["words"], "over": over, "first": (heads or {}).get(start) if line["line"] != "style" else None, "own": own, "bit": bit, "not_own": why, "firered": lr or bool(own and own["kind"] == "firered"), "block": block, "routines": good, "bad": bad, "lost": lost, "lo": lo, "hi": hi}
+
+
+def own_setting(d: bytes, lay: dict) -> bool:
+    """Whether the game has a difficulty to choose of its own, with a set of Hard teams that is (nearly) empty: the routine that says which set a
+    trainer comes from, which everything that reads the table asks, reads it from the save."""
+    if not lay.get("few") or lay.get("base") is None:
+        return False
+    block, w, i = save_block(d), struct.pack("<I", BASE + lay["base"]), -1
+    while (i := d.find(w, i + 1)) >= 0:
+        for q in _loads(d, i) if not i & 3 else ():
+            for s in _starts(d, q, 0x100):
+                try:
+                    r = Routine(d, s, 0x200)
+                except (ValueError, IndexError, struct.error):
+                    continue
+                if r.end - s < 0x90 and i in r.parts[0].words and any(u32(d, x) == block for x in r.parts[0].words) and pointed_calls(d, s) >= 8:
+                    return True
+                break
+    return False
+
+
+def pointed_calls(d: bytes, target: int) -> int:
+    """How many calls go to a routine, from the code around it that can reach it."""
+    n, lo, hi = 0, max(0, target - 0x3FF000), min(len(d) - 4, target + 0x3FF000)
+    for m in re.finditer(rb"[\x00-\xff][\xf0-\xf7][\x00-\xff][\xf8-\xff]", d[lo:hi]):
+        o = lo + m.start()
+        if not o & 1:
+            h, g = u16(d, o), u16(d, o + 2)
+            n += o + 4 + (((h & 0x7FF) - 2 * (h & 0x400)) << 12) + 2 * (g & 0x7FF) == target
+    return n
 
 
 def size_of(p: dict) -> int:
@@ -610,7 +659,7 @@ def install(out: bytearray, d: bytes, p: dict, at: int, table: int) -> bytes:
         stub = at + len(b)
         # ldr ip, =save; ldr ip, [ip]; ldrb ip, [ip, #options]; tst ip, #style; ldreq ip, =normal; ldrne ip, =hard; bx ip
         # or, for the buttons: ldrb ip, [ip, #buttons]; teq ip, #1; the other way round
-        ask = (0xE5DCC000 | OPTIONS, 0xE31C0000 | STYLE_BIT, 0x059FC008, 0x159FC008) if p["line"] == "style" else (0xE5DCC000 | OPTIONS, 0xE31C0000 | OWN_BIT, 0x059FC008, 0x159FC008) if p["line"] == "own" else (0xE5DCC000 | BUTTONS, 0xE33C0001, 0x159FC008, 0x059FC008)
+        ask = (0xE5DCC000 | OPTIONS, 0xE31C0000 | STYLE_BIT, 0x059FC008, 0x159FC008) if p["line"] == "style" else (0xE5DCC000 | p["bit"][0], 0xE31C0000 | p["bit"][1], 0x059FC008, 0x159FC008) if p["line"] in ("own", "page") else (0xE5DCC000 | BUTTONS, 0xE33C0001, 0x159FC008, 0x059FC008)
         b += struct.pack("<7I3I", 0xE59FC014, 0xE59CC000, *ask, 0xE12FFF1C, p["block"], BASE + places[0] + 1, BASE + places[1] + 1)
         s = r.start
         if s % 4:

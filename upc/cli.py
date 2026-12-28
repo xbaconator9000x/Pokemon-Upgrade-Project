@@ -750,7 +750,8 @@ def cmd_hardmode(a) -> int:
         return 2
     Path(a.out).write_bytes(out)
     print(f"{rep['title']}: {rep['trainers']} trainers made harder, {rep['bigger']} with a bigger team, {rep['added']} Pokemon added")
-    print("on the options screen: Hard Mode, Off or On" + (" (and a new game asks)" if rep["asks"] else ", where Battle Style was" if rep["line"] == "style" else "") + (", where Button Mode was" if rep["line"] == "button" else "") if rep["option"] else f"always Hard{': ' + rep['no_option'] if rep['no_option'] else ''}")
+    how = {"page": "on a page of its own when you open the options: Hard Mode, Off or On", "difficulty": "the game's own difficulty setting: its Hard now has teams"}.get(rep.get("line"), "on the options screen: Hard Mode, Off or On")
+    print(how + (" (and a new game asks)" if rep["asks"] else ", where Battle Style was" if rep["line"] == "style" else "") + (", where Button Mode was" if rep["line"] == "button" else "") if rep["option"] else f"always Hard{': ' + rep['no_option'] if rep['no_option'] else ''}")
     for k, n in rep["skipped"].items():
         print(f"left as they were: {n} ({k})")
     return 0

@@ -39,6 +39,10 @@ def make(d: bytes, members: bool = True, option: bool = True, say=lambda s: None
     trainers, rep = write.build(game, members, tick)
     say("writing")
     plan, why = None, ""
+    if option and game.kind == "expansion" and switch.own_setting(d, game.layout):
+        out = write.fill(game, d, trainers)
+        rep.update(option=True, line="difficulty", asks=False, not_own="", no_option="", title=game.title, kind=game.kind, skipped=dict(game.skipped), maps=bool(game.places.at), scaled=False, table=write.table(game, trainers))
+        return out, rep
     if option:
         try:
             plan = switch.plan(d, *write.table_of(game, d), game.heads)

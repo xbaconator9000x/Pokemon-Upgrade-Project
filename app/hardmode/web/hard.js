@@ -87,10 +87,11 @@ async function keep() {
   tell(`${name} is in your downloads.`);
 }
 function done(at = 0) {
-  const how = m => !m.option ? '' : m.asks ? 'A new game asks if you want Hard Mode. It’s also in the options. ' + (m.line === 'button' ? 'This hack has an options screen of its own, so it took the Button Mode line. ' : '') : `Start it, open Options and turn Hard Mode on. ${m.line === 'style' ? 'It’s where Battle Style was: On plays like Set, Off like Shift. ' : ''}`;
+  const how = m => !m.option ? '' : m.line === 'difficulty' ? 'This game has a difficulty setting of its own. Pick Hard there, now it has teams for it. '
+    : `${m.asks ? 'A new game asks if you want Hard Mode. ' : ''}${{ own: 'It’s also in the options. ', page: 'It’s also on the first page when you open the options. ', button: 'It’s in the options where Button Mode was. ', style: 'It’s in the options where Battle Style was: On plays like Set, Off like Shift. ' }[m.line] || ''}`;
   const m = state.made, jump = all.filter(t => t.k).sort((a, b) => (b.H.length - b.N.length) - (a.H.length - a.N.length))[0] || all[0];
   picture(jump); show('finish'); $('finishname').textContent = m.name.replace(/\.gba$/, '');
-  const left = Object.entries(m.skipped).filter(([k]) => k !== 'placeholder').reduce((n, [, v]) => n + v, 0);
+  const left = Object.entries(m.skipped).filter(([k]) => k !== 'placeholder' && k !== 'Hard already').reduce((n, [, v]) => n + v, 0);
   const rows = [
     { label: 'Save the game', act: keep, help: `${how(m)}${m.trainers} trainers have Hard teams, and ${m.bigger} of them bring extra Pokémon.${left ? ` ${left} couldn’t be read, so they’re as they were.` : ''}` },
     { label: 'See the teams', act: teams, help: 'Every trainer, Normal next to Hard. Spoilers, of course.' },

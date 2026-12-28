@@ -159,12 +159,19 @@ def test_a_whole_game_with_the_option(rom):
     if not rep["option"]:
         assert rep["no_option"]
         return
+    if rep["line"] == "difficulty":                                       # the game's own Hard setting: only empty places are filled
+        lay = game.layout
+        normal = range(lay["zero"], lay["zero"] + lay["few"] * lay["step"])
+        assert out[normal.start:normal.stop] == d[normal.start:normal.stop]
+        assert all(a in (0, 0xFF) for a, b in zip(d, out) if a != b)
+        assert sum(f.at + lay["few"] * lay["step"] < len(out) and out[f.at + lay["few"] * lay["step"] + 3] in (8, 9) for f in game.fights) == len(game.fights)
+        return
     lo, hi, team = write.table_of(game, d)
     assert out[lo:hi] == d[lo:hi]                                        # the Normal trainers are untouched
     p = switch.plan(d, lo, hi, team, game.heads)
     fine = {r.start + k for r in p["routines"] for k in range(14)} | {w + k for refs, _ in p["words"] for w in refs for k in range(4)} | {o + k for o, t in p["over"] for k in range(len(t))}
     fine |= {p["first"] + 8 + k for k in range(4)} if p["first"] else set()
-    fine |= {p["own"]["top"] + k for k in range(10)} if p["own"] else set()
+    fine |= {p["own"]["top"] + k for k in range(10)} if p["line"] == "own" else {w + k for w in p["own"]["places"] for k in range(4)} if p["line"] == "page" else set()
     assert rep["line"] == p["line"] and rep["asks"] == bool(p["first"])
     at = out.find(write.MARK)
     assert all(d[i] in (0xFF, 0) and i >= at for i, (a, b) in enumerate(zip(d, out)) if a != b and i not in fine)
@@ -177,7 +184,7 @@ def test_a_whole_game_with_the_option(rom):
     mu.mem_map(0x03000000, 0x8000)
     mu.mem_write(BASE, out)
     mu.mem_write(p["block"], struct.pack("<I", 0x02001000))
-    saves = ((0x13, 0), (0x13, 1)) if p["line"] == "button" else ((0x15, 0x7F), (0x15, 0x80)) if p["line"] == "own" else ((0x15, 0), (0x15, 2))
+    saves = ((0x13, 0), (0x13, 1)) if p["line"] == "button" else ((p["bit"][0], 0x7F), (p["bit"][0], 0x80)) if p["line"] in ("own", "page") else ((0x15, 0), (0x15, 2))
     for r in p["routines"]:
         went = []
         for place, value in saves:
@@ -191,9 +198,12 @@ def test_a_whole_game_with_the_option(rom):
 
 
 def test_the_code_for_the_line_has_every_address():
-    for kind, last in (("firered", 14), ("emerald", 11)):
+    for kind, last in (("firered", 14), ("emerald", 11), ("page", 7)):
         c = menu._CODE[kind]
-        assert {n for n, _ in c["words"].values()} == set(range(1, last))
+        assert {n for n, _ in c["words"].values()} - {0} == set(range(1, last))
+        if kind == "page":
+            assert c["starts"]["my_page"] % 4 == 0
+            continue
         assert {"my_print", "my_setreg", "my_keys"} <= set(c["starts"])
 
 
@@ -212,3 +222,25 @@ def test_the_copied_options_screen_is_whole(rom):
     old = {BASE + s + 1 for s in p["all"]}
     assert not old & set(words)
     assert [i for i, (x, y) in enumerate(zip(d, out)) if x != y and not p["top"] <= i < p["top"] + 10] == []
+
+
+@pytest.mark.parametrize("rom", ROMS, ids=lambda p: p.stem)
+def test_the_way_to_the_options(rom):
+    """Every game has it, whatever its options screen looks like: only pointers to the screen change, and they go to the page."""
+    d = rom.read_bytes()
+    p = menu.page(d)
+    out, at = bytearray(d), 0x1000000 if len(d) <= 0x1000000 else 0x1F00000
+    b = menu.install(out, d, p, at, 0x0300500C)
+    assert len(b) <= menu.size_of(p) and p["places"]
+    for w in p["places"]:
+        assert struct.unpack_from("<I", d, w)[0] == p["options"] and struct.unpack_from("<I", out, w)[0] == BASE + at + menu._CODE["page"]["starts"]["my_page"] + 1
+    assert {i & ~3 for i, (x, y) in enumerate(zip(d, out)) if x != y} <= set(p["places"])
+
+
+def test_room_in_a_full_game():
+    d = b"\1" * 0x1000 + b"\xff" * 0x3000 + b"\1" * 0x1000 + b"\xff" * 0x5000 + b"\1"
+    g = write._Gaps(d)
+    got = [g.take(1000) for _ in range(30)]
+    assert all(d[o - 1:o + 1001] == b"\xff" * 1002 for o in got) and len({o // 0x4000 for o in got}) > 1
+    with pytest.raises(common.NotRead):
+        g.take(0x5000)

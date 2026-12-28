@@ -204,11 +204,15 @@ _ORDER = (None, "block", "keys", "print", "setreg", "copy", "theirs", "name", "o
 
 
 def size_of(p: dict) -> int:
+    if p["kind"] == "page":
+        return len(_CODE["page"]["code"]) // 2 + 8
     return sum(r.size + 16 for r in p["all"].values()) + len(_CODE[p["kind"]]["code"]) // 2 + 64
 
 
 def install(out: bytearray, d: bytes, p: dict, at: int, block: int) -> bytes:
     """The screen's routines and ours for `at` (a multiple of 4), with the jump to them put in `out`."""
+    if p["kind"] == "page":
+        return _install_page(out, p, at, block)
     ours, use = _CODE[p["kind"]], p["use"]
     b, starts = bytearray(bytes.fromhex(ours["code"])), {}
     # where everything goes
@@ -222,7 +226,7 @@ def install(out: bytearray, d: bytes, p: dict, at: int, block: int) -> bytes:
     use |= {"block": block, "theirs": BASE + starts[p["keys"]] + 1, "name": BASE + o, "off": BASE + o + len(words[0]), "on": BASE + o + len(words[0] + words[1])}
     code = {k: use[k] | 1 if k in ("theirs",) else BASE + use[k] + 1 if k in ("print", "setreg", "copy", "print3", "fill") else use[k] for k in _ORDER if k in use}
     for k, (n, more) in ours["words"].items():
-        struct.pack_into("<I", b, int(k), code[_ORDER[n]] + more)
+        struct.pack_into("<I", b, int(k), (code[_ORDER[n]] if n else BASE + at) + more)
     mine = {use[k]: at + ours["starts"]["my_" + k] for k in ("print", "setreg", "print3", "fill") if k in use}
     mine[p["keys"]] = at + ours["starts"]["my_keys"]
     go = lambda t: BASE + mine.get(t, starts.get(t, t)) + 1                                             # noqa: E731
@@ -235,4 +239,74 @@ def install(out: bytearray, d: bytes, p: dict, at: int, block: int) -> bytes:
         struct.pack_into("<H", out, s, 0x46C0)
         s += 2
     struct.pack_into("<2HI", out, s, 0x4B00, 0x4718, BASE + starts[p["top"]] + 1)                        # ldr r3, =there; bx r3
+    return bytes(b)
+
+
+# ---- a page in front of it, for the games that have an options screen of their own ----------------------------------------------------------
+
+SPARE = (0x1B, 0x80)                                   # a byte in the Pokédex's part of the save that no game reads; hacks use the bits by the options
+
+
+def page(d: bytes) -> dict:
+    """What a page before the options needs, or NoSwitch. Every game has a list for its START menu, a text and a routine for each line, and
+    OPTION's routine names the screen it opens and the way back, which it shares with the others."""
+    found = {}
+    for word in ("OPTION", "Option", "OPTIONS", "Options"):
+        for _, _, refs in _whole(d, word):
+            for r in refs:
+                row = lambda k: k >= 0 and u32(d, k) >> 24 in (8, 9) and u32(d, k + 4) >> 24 in (8, 9) and u32(d, k + 4) & 1 and u32(d, k + 4) - BASE < len(d)          # noqa: E731
+                if not row(r) or not (row(r - 8) and row(r + 8)):
+                    continue
+                first, last = r, r
+                while row(first - 8) and r - first < 200:
+                    first -= 8
+                while row(last + 8) and last - r < 200:
+                    last += 8
+                others = set()
+                for k in range(first, last + 8, 8):
+                    if u32(d, k + 4) != u32(d, r + 4):
+                        try:
+                            others |= set(_words(d, Routine(d, u32(d, k + 4) - BASE - 1)))
+                        except (ValueError, IndexError, struct.error):
+                            continue
+                try:
+                    opens = Routine(d, u32(d, r + 4) - BASE - 1)
+                except (ValueError, IndexError, struct.error):
+                    continue
+                code = {v for v in _words(d, opens) if v & 1 and v >> 24 in (8, 9) and v - BASE < len(d)}
+                back, screen = code & others, code - others
+                # gMain: where it puts the way back, 8 bytes in
+                main = {v for v in _words(d, opens) if v >> 24 == 3 and _puts(d, opens, v, 8)}
+                if len(back) == len(screen) == len(main) == 1:
+                    found[opens.start] = (screen.pop(), back.pop(), main.pop(), opens)
+    if len(found) != 1:
+        raise NoSwitch("the way from its START menu to the options couldn't be found")
+    screen, back, main, opens = found.popitem()[1]
+    places = [w for p in opens.parts for w in p.words if u32(d, w) == screen]
+    return {"kind": "page", "options": screen, "back": back, "main": main, "places": places}
+
+
+def _puts(d: bytes, r: Routine, base: int, field: int) -> bool:
+    """Whether the routine does str .., [base, #field]"""
+    for p in r.parts:
+        for o in p.code:
+            h = u16(d, o)
+            if h >> 11 == 12 and (h >> 6 & 31) * 4 == field:
+                for k in range(o - 2, max(o - 40, p.start - 2), -2):
+                    g = u16(d, k)
+                    if g >> 11 == 9 and g >> 8 & 7 == h >> 3 & 7:
+                        if u32(d, (k + 4 & ~3) + 4 * (g & 255)) == base:
+                            return True
+                        break
+    return False
+
+
+def _install_page(out: bytearray, p: dict, at: int, block: int) -> bytes:
+    ours = _CODE["page"]
+    b = bytearray(bytes.fromhex(ours["code"]))
+    code = (BASE + at, block, p["main"], p["options"], p["back"], *SPARE)                                # AT(n) in page.c
+    for k, (n, more) in ours["words"].items():
+        struct.pack_into("<I", b, int(k), code[n] + more)
+    for w in p["places"]:
+        struct.pack_into("<I", out, w, BASE + at + ours["starts"]["my_page"] + 1)
     return bytes(b)

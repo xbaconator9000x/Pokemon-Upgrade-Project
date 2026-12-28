@@ -13,6 +13,7 @@ from collections import Counter
 from .. import hard_moves as hm
 from .. import text
 from ..hard_teams import Mon, level_moves
+from .switch import _loads
 from .common import NATURES, Fight, Game, NotRead, Reference, add_rom_places, name_at, name_species, name_things, plain, ptr, u16, u32
 
 SPECIES, ABILITY_NAMES, ITEMS, MOVES, MOVE_NAMES = 0x1BC, 0x1C0, 0x1C8, 0x1CC, 0x148
@@ -286,6 +287,11 @@ def _mon_ok(d, o, species, moves, items):
             and (u16(d, o + 22) == 0 or u16(d, o + 22) in items) and (d[o + 3] in (0, 8, 9)) and (d[o + 7] in (0, 8, 9)))
 
 
+def _mon_blank(d, o, species, moves, items):
+    """A Pokemon without a level, which somebody never filled in, or one above 100. It can't be used, but the table goes on behind it."""
+    return not 0 < d[o + 26] <= 100 and _mon_ok(d[o:o + 26] + b"\1" + d[o + 27:o + 36], 0, species, moves, items)
+
+
 def find_trainers(d, species, moves, items):
     """The table of trainers: entries of one width whose pointers all lead to Pokemon. Returns (first entry, width, place of the pointer, bytes a Pokemon takes)."""
     n = len(d) // 4
@@ -297,6 +303,9 @@ def find_trainers(d, species, moves, items):
         if v not in good:
             good[v] = not v & 3 and _mon_ok(d, v - 0x08000000, species, moves, items)
         return good[v]
+
+    def blank(v):
+        return lo < v < hi and not v & 3 and _mon_blank(d, v - 0x08000000, species, moves, items)
     best, k, done = (0, None, None), 0, 0
     while k < n - 80:
         v = words[k]
@@ -310,7 +319,7 @@ def find_trainers(d, species, moves, items):
                     while j < n and miss < 60:
                         if lo < words[j] < hi and ok(words[j]):
                             run, miss, last = run + 1, 0, j
-                        elif words[j] == 0:
+                        elif words[j] == 0 or blank(words[j]):
                             miss += 1
                         else:
                             break
@@ -334,9 +343,10 @@ def find_trainers(d, species, moves, items):
 def read_trainers(d, ref, species, moves, items, abilities, data):
     at, step, run = find_trainers(d, species, moves, items)
     # where the pointer sits in an entry: after 4 bytes of AI flags, or 8
-    first = at
-    while ptr(d, first - step) and _mon_ok(d, ptr(d, first - step), species, moves, items):
-        first -= step
+    first, back = at, at
+    while (p := ptr(d, back - step)) and ((ok := _mon_ok(d, p, species, moves, items)) or _mon_blank(d, p, species, moves, items)):
+        back -= step
+        first = back if ok else first
     spots = []
     o, gap = first, 0
     while o + step < len(d) and gap < 1200:
@@ -344,7 +354,7 @@ def read_trainers(d, ref, species, moves, items, abilities, data):
         if p is not None and p + 256 < len(d) and not p & 3 and _mon_ok(d, p, species, moves, items):
             spots.append(o)
             gap = 0
-        elif u32(d, o) == 0:
+        elif u32(d, o) == 0 or p is not None and p + 256 < len(d) and not p & 3 and _mon_blank(d, p, species, moves, items):
             gap += 1
         else:
             break
@@ -384,6 +394,17 @@ def read_trainers(d, ref, species, moves, items, abilities, data):
     pools = count_at + 1 if step >= 40 and mask == 255 else name_at_ + 11 if mask == 7 else None
     # the code points at entry 0, the empty one, which may or may not look like a trainer
     zero = next((k for k in (1, 0, 2, 3) if (w := d.find(struct.pack("<I", 0x08000000 + spots[0] - lead - k * step))) >= 0 and not w & 3), 1)
+    # with a row for Easy in front, the code points at that one, and has the length of a row
+    base = _easy(d, spots[0] - lead, step)
+    if base is not None:
+        zero = next((k for k in (1, 0, 2, 3) if _loaded(d, spots[0] - lead - k * step - base)), zero)
+    # a few Hard teams behind the Normal ones are not a Hard mode: those stay the game's own, and it gets ours as well
+    end, few = spots[-1] - lead + step, None
+    if rows:
+        first_id = (spots[0] - lead - base) // step - rows if base is not None else zero
+        normal = [s for s in spots if (s - spots[0]) // step + first_id < rows]
+        if len(spots) - len(normal) < 0.25 * len(normal):
+            spots, rows, few = normal, None, rows
     for s in spots:
         idx = (s - spots[0]) // step + zero
         p, n = ptr(d, s), d[s + count_at] >> shift & mask
@@ -415,7 +436,24 @@ def read_trainers(d, ref, species, moves, items, abilities, data):
         klass = classes.get(d[s + class_at], "") if class_at is not None else ""
         fights.append(Fight(idx, s, f"TRAINER_{idx}_{re.sub(r'[^A-Z0-9]+', '_', name.upper()).strip('_')}", name, klass, p, mons, raw,
                             double=bool(d[s + name_at_ + 11] & 3) if mask == 255 else bool(u16(d, s + count_at - 1) >> 7 & 3), smart=u32(d, s - lead) & 0x10000 > 0))
-    return fights, {"first": spots[0], "step": step, "mon": size, "count": (count_at, shift, mask), "lead": lead, "name": name_at_, "class": class_at, "rows": rows, "entries": len(spots), "zero": spots[0] - lead - zero * step, "end": spots[-1] - lead + step}, skipped
+    return fights, {"first": spots[0], "step": step, "mon": size, "count": (count_at, shift, mask), "lead": lead, "name": name_at_, "class": class_at, "rows": rows, "entries": len(spots), "zero": spots[0] - lead - zero * step, "base": base, "end": end, "few": few}, skipped
+
+
+def _loaded(d, v):
+    """How many instructions load this number."""
+    n, w, i = 0, struct.pack("<I", v), -1
+    while (i := d.find(w, i + 1)) >= 0:
+        n += not i & 3 and bool(_loads(d, i))
+    return n
+
+
+def _easy(d, first, step):
+    """Where the table starts when an (all but) empty row for Easy stands before the first trainer: a whole number of entries back, and code loads it."""
+    votes = Counter(v - 0x08000000 for v in memoryview(d)[:len(d) & ~3].cast("I") if 200 * step < first - v + 0x08000000 < 6000 * step and (first - v + 0x08000000) % step == 0)
+    for at, n in votes.most_common(12):
+        if n >= 3 and d.count(0, at, first) > 0.95 * (first - at) and _loaded(d, 0x08000000 + at) >= 3:
+            return at
+    return None
 
 
 def _classes(d, spots, name_at_):
