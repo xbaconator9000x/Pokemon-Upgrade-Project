@@ -204,7 +204,9 @@ def save_source(tree: str, same: str, name: str, out: str, engine: str = "/engin
     z = zipfile.ZipFile(engine)
     top, root = z.namelist()[0].split("/")[0] + "/", Path(tree)
     own = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
-    left = set(json.loads(same)) - own
+    from .envsetup import UNUSED
+    # what the app didn't unpack (the engine's tests and manuals) is part of the source all the same
+    left = (set(json.loads(same)) | {n[len(top):] for n in z.namelist() if n.startswith(tuple(top + u for u in UNUSED)) and not n.endswith("/")}) - own
     get = lambda f: (root / f).read_bytes() if f in own else z.read(top + f)
     n = source_names.Names([f for f in own | left if source_names.wanted(f)], lambda f: get(f).decode(), name).run()
     return source_names.zip_source(out, n, get, engine, left, source_names.folder_name(name))

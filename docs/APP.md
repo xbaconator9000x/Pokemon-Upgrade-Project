@@ -73,3 +73,6 @@ Once a game is picked, the picture at the top is that game: `scene.js` reads up 
 walks the player from one Pokemon Centre to the next as the upgrade gets on. It happens on the device each time and none of it is in the app or kept. It looks for towns with a
 Pokemon Centre that can be reached from where a new game starts, and a way to the door that the game itself lets you walk. When it finds none, the app's own drawing stays.
 Screenshots of the app for the readme or a release should be taken before a game is picked, since after that they show the game's own graphics.
+
+"Save the source" (`upc/source_names.py`, docs/source.md) works on what the converter wrote. When a game is done `pieces.js` keeps only the files that aren't the engine's own, until the
+next game starts; the zip is put together from those and the engine's zip, whose files are copied over as they are packed. That takes about a minute and 60 MB.

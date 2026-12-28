@@ -40,6 +40,7 @@ UpcMap3_67_Text_Obj1_T1::
 	.string "0x6079, setvar 0x6079, 1$"
 
 UpcMap3_67_Movement_Obj1_M1::
+	.byte 0xFE
 	walk_up
 	walk_up
 	face_left
@@ -74,7 +75,7 @@ def test_names_say_what_the_hack_says():
     t = tree()
     n = s.Names(t, t.get, "Test").run()
     d = n.texts["data/maps/MandarinIsland_Frlg/scripts.inc"]
-    assert "MandarinIsland_EventScript_Misty::" in d and "goto_if EQUAL, MandarinIsland_EventScript_Misty_GivePikachu" in d and "MandarinIsland_Movement_WalkUp2FaceLeft::" in d
+    assert "MandarinIsland_EventScript_Misty::" in d and "goto_if EQUAL, MandarinIsland_EventScript_Misty_GivePikachu" in d and "MandarinIsland_Movement_RawStepWalkUp2FaceLeft::" in d
     assert "@ Map 3.67 in the original ROM (group.number)." in d and "@ Talk to LOCALID_MANDARIN_ISLAND_MISTY at 3, 4 in MandarinIsland_Frlg." in d
     m = json.loads(n.texts["data/maps/MandarinIsland_Frlg/map.json"])
     assert m["id"] == "MAP_MANDARIN_ISLAND" and m["object_events"][0]["graphics_id"] == "OBJ_EVENT_GFX_MISTY" and m["object_events"][0]["flag"] == "FLAG_HIDE_MANDARIN_ISLAND_MISTY"
@@ -98,8 +99,8 @@ def test_files_move_with_their_names():
     assert 'INCBIN("graphics/object_events/pics/custom/misty.png", "graphics/object_events/pics/custom/custom_12.png")\ngObjectEventPic_Misty gObjectEventPic_Custom12' in n.texts["src/a.c"]
     assert n.moved["graphics/object_events/pics/upc/upc_12.png"].endswith("custom/custom_12.png") and n.moved["data/layouts/Upc_Layout_385_Frlg/map.bin"] == "data/layouts/MandarinIsland_Frlg/map.bin"
     assert '.include "data/maps/MandarinIsland_Frlg/scripts.inc"' in n.texts["data/event_scripts.s"] and '"data/scripts/shared_by_maps_frlg.inc"' in n.texts["data/event_scripts.s"]
-    known = {n.moved.get(f, f) for f in t} | {"SOURCE_GUIDE.md"}
-    assert len(known) == len(t) + 1 and set(n.texts) <= known
+    known = {n.moved.get(f, f) for f in t} | {"SOURCE_GUIDE.md", ".histignore"}
+    assert len(known) == len(t) + 2 and set(n.texts) <= known
 
 
 def test_the_only_new_lines_are_notes_and_every_label_is_there_once():
@@ -108,7 +109,8 @@ def test_the_only_new_lines_are_notes_and_every_label_is_there_once():
     old, new = t["data/maps/UpcMap3_67_Frlg/scripts.inc"], n.texts["data/maps/MandarinIsland_Frlg/scripts.inc"]
     code = lambda x: [l for l in x.split("\n") if l.strip() and not l.startswith("@")]
     assert len(code(old)) == len(code(new)) and all(l.isascii() for l in new.split("\n") if l.startswith("@"))
-    labels = re.findall(r"^(\w+)::", new, re.M)
+    labels = re.findall(r"^([^\s@]+)::", new, re.M)
+    assert all(re.fullmatch(r"[A-Za-z_]\w*", x, re.A) for x in [*labels, *n.new.values(), *n.raw["vars"].values(), *n.raw["flags"].values()])
     assert len(labels) == len(set(labels))
 
 
@@ -116,6 +118,7 @@ def test_the_zip_from_the_engines_zip_is_the_same_as_the_plain_one(tmp_path):
     t = {**tree(), "engine.txt": "the engine's own" * 50, "build_tools.sh": "#!/bin/sh\n"}
     with zipfile.ZipFile(tmp_path / "e.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("engine-1/", "")
+        z.writestr("engine-1/test/a.c", "a test")
         for f in ("engine.txt", "build_tools.sh", "include/constants/flags.h"):
             i = zipfile.ZipInfo("engine-1/" + f)
             i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, (0o100755 if f.endswith(".sh") else 0o100644) << 16
@@ -128,6 +131,7 @@ def test_the_zip_from_the_engines_zip_is_the_same_as_the_plain_one(tmp_path):
     for f in json.loads(same):
         (tmp_path / "t" / f).unlink()
     app.save_source(str(tmp_path / "t"), same, "My Hack!", str(tmp_path / "a.zip"), str(tmp_path / "e.zip"))
+    t["test/a.c"] = "a test"                               # the app doesn't unpack those
     n = s.Names(t, t.get, "My Hack!").run()
     s.zip_source(tmp_path / "b.zip", n, lambda f: t[f].encode(), folder=s.folder_name("My Hack!"))
     a, b = zipfile.ZipFile(tmp_path / "a.zip"), zipfile.ZipFile(tmp_path / "b.zip")

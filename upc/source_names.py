@@ -116,6 +116,7 @@ class Names:
 
     # ---- names ---------------------------------------------------------------------------------------------------------------------------
     def free(self, want: str, sep: str = "_", first: int = 2) -> str:
+        want = re.sub(r"\W+", "_", want, flags=re.A)
         n, i = want, first
         while n in self.taken:
             n, i = f"{want}{sep}{i}", i + 1
@@ -385,6 +386,7 @@ class Names:
         for c, _ in cs:
             if c == "step_end":
                 break
+            c = "raw_step" if c.startswith(".") else c
             if runs and runs[-1][0] == c:
                 runs[-1][1] += 1
             else:
@@ -596,7 +598,7 @@ class Names:
              "## How to read the names", "",
              "Names and notes were worked out from the game itself: what a town is called, who is talking, what a script gives. They say what happens, not why its author did it.", "",
              "- A map's people and warps are in `data/maps/<name>/map.json`, its scripts and text in `scripts.inc` next to it. Both open in Porymap.",
-             "- `Shared_...` scripts are used by more than one map and are in " + ", ".join(f"`{n}`" for _, n in self.shared) + ".",
+             *(["- `Shared_...` scripts are used by more than one map and are in " + ", ".join(f"`{n}`" for _, n in self.shared) + "."] if self.shared else []),
              "- `OBJ_EVENT_GFX_CUSTOM_12` is a picture the game drew itself where nothing says who it is. The number is its number in the original.",
              "- `FLAG_0x1042` and `VAR_0x6079` are used in several places without one clear job. Rename them once you know what they do.",
              "- Code whose names start with `Upc` was added by the converter to carry over something the engine doesn't have.", "",
@@ -667,11 +669,12 @@ class Names:
             if out != t or f in self.moved:
                 self.texts[self.moved.get(f, f)] = out
         self.texts["SOURCE_GUIDE.md"] = self.guide
+        self.texts[".histignore"] = ""                        # the engine won't build a folder without git unless this is there
         return self
 
 
 def wanted(f: str) -> bool:
-    return not f.startswith(("upc-reports/", "build/", ".git/")) and f != "upc_selftest.json" and not re.search(r"\.o$|^[^/]*\.(?:gba|elf|map|sym|sav)$", f)
+    return not f.startswith(("upc-reports/", "build/", ".git/", ".upc-pristine/")) and f != "upc_selftest.json" and not re.search(r"\.o$|^[^/]*\.(?:gba|elf|map|sym|sav)$", f)
 
 
 def folder_name(name: str) -> str:

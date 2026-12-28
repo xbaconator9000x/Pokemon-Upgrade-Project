@@ -1,0 +1,43 @@
+# The source of an upgraded game
+
+An upgraded game is a full pokeemerald-expansion source tree. `upc source` makes a copy of it that a person can work in: the numbers the converter
+used for names become names, and every map and script gets a short note.
+
+```
+python3 -m upc source OUT_DIR my-hack.zip          # or a new folder
+```
+
+In the app it's "Save the source" once a game is done, or in the menu later. The zip is for a computer: unpack it, start with `SOURCE_GUIDE.md`, set up
+pokeemerald-expansion as its `INSTALL.md` says, and build. The maps open in Porymap.
+
+It holds the hack's maps, text and pictures, so it is for your own use. Ask whoever made the hack before you share any of it.
+
+## What gets a name
+
+| Before | After | Where it comes from |
+| --- | --- | --- |
+| `UpcMap3_116_Frlg` | `MandarinIsland_Area2_Frlg` | the name the hack shows for the place, and what sort of map it is (its tiles, a nurse, a shop) |
+| `UpcMap3_67_EventScript_Obj1_S4` | `Route1_Area2_EventScript_Pikachu_GivePikachu` | who the trainer is, who the text says is talking, the picture; then what the piece does |
+| `..._Text_Obj1_T2` | `..._Text_HeyKidImTalking` | its first words |
+| `Shared_Movement_BattleColosseum_4P_MapScript_OnFrame0_M1` | `Shared_Movement_EmoteExclamationMark` | the steps |
+| `OBJ_EVENT_GFX_UPC_259` | `OBJ_EVENT_GFX_PIKACHU` | the cry its scripts play or the name in front of what it says, when most of them agree |
+| `0x1042` | `FLAG_HIDE_ROUTE_1_AREA_2_PIKACHU` | the person it hides, what is given with it, or the one map that uses it |
+| `0x6079` | `VAR_MAP_SCENE_ROUTE_1_AREA_2_2` | the map whose scenes wait for it |
+| `MAPSEC_RESORT_GORGEOUS` | `MAPSEC_MANDARIN_ISLAND` | only when the hack's name for the place has nothing in common with the old one |
+
+Files and folders move along with their names. A map in one of the original's slots keeps its name unless its place got another one.
+
+What nothing speaks for keeps its number in the way pret writes it (`FLAG_0x1059`, `VAR_0x6306`, `OBJ_EVENT_GFX_CUSTOM_260`). Code that starts with `Upc` is the
+converter's own.
+
+## The notes
+
+Above each map: its place, what's in it, where it leads, its trainers, and its number in the original ROM. Above each script that something starts: what
+starts it, the first thing it says, what it gives, fights or warps to, and which flags and variables it changes. They are worked out from the scripts. They say
+what happens, not why, and a name can be off when the hack's own text is (a sign that quotes somebody).
+
+## How it was checked
+
+Names, comments and file names are all that changes, so the game has to come out the same. Ash Gray 4.5.3 (13,492 names) and Rocket Edition (11,509) were
+built from the named source and from the plain one, and so was a small Emerald hack made for the test: the ROMs are identical, byte for byte. Ash Gray's zip was also
+unpacked in an empty folder and built with the engine's own `make firered RELEASE=1`. That build went through; nobody has played it. The tests (`tests/test_source_names.py`) hold the rules.

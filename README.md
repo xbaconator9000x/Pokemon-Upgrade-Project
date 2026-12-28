@@ -146,6 +146,23 @@ https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/issues and tell me:
 Please don't attach the ROM. `python3 -m upc doctor your-hack.gba` is also worth running first. It writes nothing and tells you
 what in the ROM has no match in the expansion.
 
+## Working on the source
+
+An upgraded game is a full pokeemerald-expansion source tree, so you can go on from there instead of editing a ROM:
+
+```
+python3 -m upc source out_dir my-hack.zip
+```
+
+That's a copy with readable names (`MandarinIsland_Mart`, `FLAG_HIDE_ROUTE_1_AREA_2_PIKACHU`) and a short note above every map and script. It builds the exact
+same game. In the app it's "Save the source". See [docs/source.md](docs/source.md). It has the hack's maps, text and art in it, so ask its author before you share it.
+
+## PokeDaisy
+
+[PokeDaisy](https://github.com/Daiuno/pokedaisy) can show an upgraded game's party, bag, money, place and battles by itself, with no game kit. It only knows the
+game if its Pokemon are written like Pikachu instead of PIKACHU, so set Names to Pikachu under Options, Pokemon (`--option mon_names=modern`).
+I checked that against PokeDaisy 1.7.1's code, not in PokeDaisy itself yet.
+
 ## Other commands
 
 ```
