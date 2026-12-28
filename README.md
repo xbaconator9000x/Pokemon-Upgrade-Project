@@ -1,8 +1,11 @@
-# Upgrade Project app 1.10
+# Upgrade Project app 1.11
 
 The app takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
 New in this one:
+- **L and R work in battle.** With the button setting on HELP, which is how the game starts, L opened the help screen instead of the move info. Now L shows the move info and R throws the quick ball. The help screen still opens everywhere outside battle. A game you've already converted needs converting again, or you can change the button setting in its options.
+
+New since 1.9:
 - **Trade evolutions, under Options, Pokémon.** Pokémon that need a trade can evolve by level instead (37, or by levelling up with the item they'd be traded with), or with a Linking Cord from the shop. If your hack already changed how they evolve, that stays.
 
 New since 1.8:
