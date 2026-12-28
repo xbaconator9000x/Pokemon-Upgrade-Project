@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#B85840</color>
+    <color name="bars">#8A3428</color>
+    <bool name="long_work">false</bool>
+</resources>

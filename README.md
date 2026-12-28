@@ -26,6 +26,10 @@ Get it from the [releases page](https://github.com/xbaconator9000x/Pokemon-Upgra
 
 There's no game in either of them. You need your own ROM.
 
+## Only want a Hard mode?
+
+There's a second, smaller app for that: Hard Mode Maker. It takes a finished FireRed or Emerald hack, or a game built on pokeemerald-expansion, and gives you a copy with harder trainers in under a minute. Nothing gets converted. See [docs/HARDMODE.md](docs/HARDMODE.md).
+
 ## What you need
 
 - Linux, or Ubuntu inside WSL on Windows. I've only run it on Linux. macOS might work but I haven't tried it.

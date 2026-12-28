@@ -741,6 +741,20 @@ def cmd_port_tree(a: argparse.Namespace) -> int:
     return port.run(a.rom, a.tree, a.base, a.map, a.decomp, a.reports)
 
 
+def cmd_hardmode(a) -> int:
+    from . import hardrom
+    try:
+        out, rep = hardrom.make(Path(a.rom).read_bytes(), not a.same_teams)
+    except hardrom.NotRead as e:
+        print(f"error: {e}")
+        return 2
+    Path(a.out).write_bytes(out)
+    print(f"{rep['title']}: {rep['trainers']} trainers made harder, {rep['bigger']} with a bigger team, {rep['added']} Pokemon added")
+    for k, n in rep["skipped"].items():
+        print(f"left as they were: {n} ({k})")
+    return 0
+
+
 def cmd_check_env(a: argparse.Namespace) -> int:
     from . import envsetup
     return envsetup.cmd_check_env()
@@ -818,6 +832,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("out", help="a .zip, or a new folder")
     p.add_argument("--name", default="", help="what to call the game in the guide (default: the tree's name)")
     p.set_defaults(fn=lambda a: __import__("upc.source_names", fromlist=["save"]).save(a.tree, a.out, a.name))
+    p = sub.add_parser("hardmode", help="a copy of a finished ROM with harder trainers, without converting anything")
+    p.add_argument("rom")
+    p.add_argument("out")
+    p.add_argument("--same-teams", action="store_true", help="nobody gets a Pokemon the game didn't give them")
+    p.set_defaults(fn=cmd_hardmode)
     p = sub.add_parser("check-env", help="report which build tools are missing and how to install them")
     p.set_defaults(fn=cmd_check_env)
     p = sub.add_parser("inspect", help="identify a ROM")

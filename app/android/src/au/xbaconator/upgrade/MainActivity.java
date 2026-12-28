@@ -65,7 +65,8 @@ public final class MainActivity extends Activity implements Server.Phone {
             throw new IllegalStateException(e);
         }
         open();
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+        // the notification is for long work: an app without it doesn't ask
+        if (Build.VERSION.SDK_INT >= 33 && getResources().getBoolean(R.bool.long_work) && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
         else if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0);
@@ -73,7 +74,7 @@ public final class MainActivity extends Activity implements Server.Phone {
 
     private void open() {
         page = new Page();
-        page.setBackgroundColor(0xFF78C060);
+        page.setBackgroundColor(getColor(R.color.page));
         page.setOverScrollMode(View.OVER_SCROLL_NEVER);
         page.setOnApplyWindowInsetsListener((v, in) -> {                 // Android 15 draws the app under the bars
             if (Build.VERSION.SDK_INT >= 30) {
@@ -131,7 +132,7 @@ public final class MainActivity extends Activity implements Server.Phone {
             }
         });
         android.widget.FrameLayout all = new android.widget.FrameLayout(this);
-        all.setBackgroundColor(0xFF3A7A4A);
+        all.setBackgroundColor(getColor(R.color.bars));
         all.addView(page);
         setContentView(all);
         page.loadUrl(server.address() + (again ? "&again" : ""));

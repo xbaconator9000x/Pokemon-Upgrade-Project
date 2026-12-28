@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hard Mode Maker</title>
+<meta name="description" content="Gives a GBA Pokémon game or hack a Hard mode, on your own device.">
+<meta name="theme-color" content="#8a3428">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="hard.css">
+
+<main id="app">
+  <section class="scene" id="scene">
+    <div class="field far"></div><div class="field near"></div>
+    <div class="box them"><b>Hard</b><span id="hardlv"></span><i id="hardteam"></i></div>
+    <div class="box us"><b>Normal</b><span id="normallv"></span><i id="normalteam"></i></div>
+  </section>
+
+  <section class="window" id="home">
+    <h1>Hard Mode Maker</h1>
+    <ul class="menu" id="menu"></ul>
+  </section>
+
+  <section class="window" id="work" hidden>
+    <h2 id="workname"></h2>
+    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p class="fine"><span id="stage"></span></p>
+  </section>
+
+  <section class="window" id="finish" hidden>
+    <h2 id="finishname"></h2>
+    <ul class="menu" id="finishmenu"></ul>
+  </section>
+
+  <section class="window" id="teams" hidden>
+    <h2>Teams</h2>
+    <div class="find"><input id="q" type="search" placeholder="Name, Pokémon or move" aria-label="Search the teams"><button type="button" id="which"></button></div>
+    <div id="list"></div>
+    <ul class="menu" id="teamsmenu"></ul>
+  </section>
+
+  <section class="text" id="text" role="status" aria-live="polite"><p id="words"></p></section>
+</main>
+<input type="file" id="file" hidden>
+<script src="hard.js"></script>
+</html>
