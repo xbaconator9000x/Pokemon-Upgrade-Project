@@ -1,13 +1,14 @@
-# Upgrade Project app 1.8
+# Upgrade Project app 1.9
 
 The app takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
 New in this one:
-- With followers on, your Pokémon goes back in its ball for story scenes, and while the same Pokémon is already on the screen. No more two Pikachu in Ash Gray.
-- On Android it should now keep working while you use other apps. Before this it froze a few minutes after you left it, so a game could take an hour. It's still quickest with the app open.
-- The report says what it means. It used to list things as missing that were only left to the new engine.
+- **Save the source.** When a game's done you can also save it as files you can open and change: a zip with the whole pokeemerald-expansion project of your game. Maps, scripts, flags and pictures have readable names like `MandarinIsland_Mart`, and there's a short note above every map and script saying what it does. You need a computer to do anything with it. Start with `SOURCE_GUIDE.md`.
+- **Names, under Options, Pokémon.** Pick Pikachu and Pokémon are written like Pikachu instead of PIKACHU. The companion app PokeDaisy should then show your party, bag, money and where you are by itself. I checked that against its code but haven't tried it in PokeDaisy yet.
 
-New since 1.6: the picture at the top is your own game, read from your ROM on your device, and Ash Gray's League admissions exam gives you its three Pokémon again.
+The source has the hack's maps, text and art in it. Ask whoever made the hack before you share it.
+
+New since 1.7: with followers on, your Pokémon goes back in its ball for story scenes, so no more two Pikachu in Ash Gray.
 
 **Android:** download `Upgrade-Project.apk` and open it. It updates over the old one.
 
