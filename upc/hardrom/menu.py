@@ -1,0 +1,238 @@
+"""A line of its own for Hard Mode on the options screen, above CANCEL.
+
+The game's own routines for that screen are copied to free space, all of them, and the copy differs in three ways: the lines are drawn a
+little closer together, so that eight fit where seven were; the last one goes one place down; and the keys go through a routine of ours first,
+which looks after the new line. The setting is a bit of the save block that the games leave empty."""
+from __future__ import annotations
+
+import json
+import struct
+from pathlib import Path
+
+from .. import text
+from .switch import BASE, NoSwitch, Routine, _copy, _loads, _starts, _whole, u16, u32
+
+NEAR = 0x1800                                          # how far apart the routines of this screen are, at most
+
+
+def _owner(d: bytes, load: int, word: int, known: dict) -> Routine | None:
+    for s in _starts(d, load):
+        if s not in known:
+            try:
+                known[s] = Routine(d, s)
+            except (ValueError, IndexError, struct.error):
+                known[s] = None
+        r = known[s]
+        if r and any(load in p.code and word in p.words for p in r.parts):
+            return r
+    return None
+
+
+def _calls_of(d: bytes, lo: int, hi: int) -> dict:
+    """target -> the calls to it from code between lo and hi"""
+    out = {}
+    for o in range(lo & ~1, hi - 4, 2):
+        h, g = u16(d, o), u16(d, o + 2)
+        if h >> 11 == 0x1E and g >> 11 == 0x1F:
+            out.setdefault(o + 4 + (((h & 0x7FF) - 2 * (h & 0x400)) << 12) + 2 * (g & 0x7FF), []).append(o)
+    return out
+
+
+def _screens(d: bytes) -> list:
+    """The options screens there are: where its lines' names are listed, the routine that writes them, {start: Routine} for all of its
+    routines, and where it begins."""
+    tables = [r - 16 for title in ("BUTTON MODE", "Button Mode", "Button mode") for _, _, refs in _whole(d, title) for r in refs]
+    tables = [t for t in tables if all(u32(d, t + 4 * i) >> 24 in (8, 9) for i in range(7))]
+    known, best = {}, []
+    for t in tables:
+        w = struct.pack("<I", BASE + t)
+        i = -1
+        while (i := d.find(w, i + 1)) >= 0:
+            if i & 3:
+                continue
+            for q in _loads(d, i):
+                r = _owner(d, q, i, known)
+                if r:
+                    best.append((t, r))
+    out = []
+    for t, r in {(t, r.start): (t, r) for t, r in best}.values():
+        writer = r
+        lo, hi = max(0, r.start - NEAR), r.start + NEAR
+        calls, up, down, first = _calls_of(d, lo, hi), [r], {}, []
+
+        def at(s):
+            if s not in known:
+                try:
+                    known[s] = Routine(d, s)
+                except (ValueError, IndexError, struct.error):
+                    known[s] = None
+            return known[s]
+        # up: who uses the one that writes the names, and who uses that, to where it all starts
+        seen = set()
+        while up:
+            r = up.pop()
+            if r.start in seen:
+                continue
+            seen.add(r.start)
+            users = [next((x for s in _starts(d, o) if (x := at(s)) and o in {c for p in x.parts for c in p.calls}), None) for o in calls.get(r.start, ())]
+            w, i = struct.pack("<I", BASE + r.start + 1), lo - 1
+            while (i := d.find(w, i + 1, hi + 1024)) >= 0:
+                users += [_owner(d, q, i, known) for q in _loads(d, i)] if not i & 3 else []
+            users = [x for x in users if x and x.start != r.start]
+            up += users
+            if not users:
+                first.append(r)
+        # and down again
+        todo = list(first)
+        while todo:
+            r = todo.pop()
+            if r.start in down:
+                continue
+            down[r.start] = r
+            for p in r.parts:
+                for x in [*p.calls.values()] + [u32(d, w) - BASE - 1 for w in p.words if u32(d, w) & 1]:
+                    if lo <= x < hi and not x & 1:
+                        if at(x):
+                            todo.append(at(x))
+                        elif d[x + 1] == 0xB5:
+                            raise NoSwitch("its options screen can't be copied")
+        out.append({"names": t, "writer": writer, "all": down, "tops": [r.start for r in first]})
+    return out
+
+
+# ---- what those routines use ---------------------------------------------------------------------------------------------------------------
+
+def _before(d: bytes, r: Routine):
+    """(target, the instructions between it and the call or jump before it) of every call in a routine"""
+    for p in r.parts:
+        for o, t in p.calls.items():
+            halves, k = [], o - 2
+            while k in p.code and len(halves) < 14:
+                h = u16(d, k)
+                if h >> 11 in (0x1C, 0x1F) or h >> 12 == 0xD or h & 0xFF00 == 0x4700:
+                    break
+                halves.append(h)
+                k -= 2
+            yield t, halves[::-1]
+
+
+def _args(halves: list) -> dict:
+    """What is in the registers and on the stack as far as it's a plain number: {0..7: value, "s0", "s4", "s8": True}"""
+    out = {}
+    for h in halves:
+        if h >> 11 == 4:                                 # movs rd, #n
+            out[h >> 8 & 7] = h & 255
+        elif h >> 11 == 0x12:                            # str rd, [sp, #n]
+            out[f"s{(h & 255) * 4}"] = True
+        elif h >> 11 == 9 or h >> 13 == 1 and h >> 11 != 5:
+            out.pop(h >> 8 & 7, None)
+        elif h >> 13 == 0 or h >> 10 == 0x10:
+            out.pop(h & 7, None)
+    return out
+
+
+def _one(found, what: str) -> int:
+    found = set(found)
+    if len(found) != 1:
+        raise NoSwitch(f"its options screen isn't built the usual way ({what})")
+    return found.pop()
+
+
+def _reads_keys(d: bytes, r: Routine, field: int) -> set:
+    """The words W for which the routine does ldrh .., [W, #field]"""
+    out = set()
+    for p in r.parts:
+        for o in p.code:
+            h = u16(d, o)
+            if h >> 11 == 0x11 and (h >> 6 & 31) * 2 == field:
+                for k in range(o - 2, max(o - 24, p.start), -2):
+                    g = u16(d, k)
+                    if g >> 11 == 9 and g >> 8 & 7 == h >> 3 & 7:
+                        v = u32(d, (k + 4 & ~3) + 4 * (g & 255))
+                        if v >> 24 in (2, 3):
+                            out.add(v)
+                        break
+    return out
+
+
+def _words(d, r):
+    return [u32(d, w) for p in r.parts for w in p.words]
+
+
+def line(d: bytes) -> dict:
+    """Everything that's needed to give Hard Mode its own line, or NoSwitch."""
+    found = [s for s in _screens(d) if len(s["tops"]) == 1]
+    ours = {r for title in ("BUTTON MODE", "Button Mode", "Button mode") for _, _, q in _whole(d, title) for r in q}
+    style = {r for title in ("BATTLE STYLE", "Battle Style", "Battle style") for _, _, q in _whole(d, title) for r in q}
+    if len(found) != 1 or len(style) > len(ours):        # a menu of the hack's own
+        raise NoSwitch("its options screen is the hack's own")
+    s = found[0]
+    everything = s["all"]
+    calls = {r.start: [(t, _args(h)) for t, h in _before(d, r)] for r in everything.values()}
+    every = [x for c in calls.values() for x in c]
+    prints = {t for t, a in calls[s["writer"].start] if "s8" in a and t not in everything}
+    if len(prints) > 1:                                  # the choices are written with it as well
+        prints &= {t for r, c in calls.items() if r != s["writer"].start for t, a in c if "s8" in a}
+    use = {"print": _one(prints, "print"),
+           "setreg": _one([t for t, a in every if a.get(0) == 0x44 and t not in everything], "window")}
+    firered = any(_reads_keys(d, r, 0x30) for r in everything.values())                                    # Emerald's goes by new presses only
+    if firered:
+        keys = _one([r.start for r in everything.values() if _reads_keys(d, r, 0x30)], "keys")
+        use["keys"] = _one(_reads_keys(d, everything[keys], 0x30), "keys")
+        near = {v for v in _words(d, everything[keys]) if v >> 24 in (2, 3)} - {use["keys"]}
+        use["state"] = _one(near & set(_words(d, everything[s["tops"][0]])), "state")
+        draw = _one([r for r, c in calls.items() if any(t == use["print"] for t, _ in c) is False and any("s8" in a for _, a in c) and any("s4" in a and "s8" not in a and a.get(0) == 1 for _, a in c)], "choices")
+        use["print3"] = _one([t for t, a in calls[draw] if "s8" in a], "choices")
+        use["fill"] = _one([t for t, a in calls[draw] if "s4" in a and "s8" not in a and a.get(0) == 1], "choices")
+        use["copy"] = _one([t for t, a in calls[draw] if a.get(0) == 1 and a.get(1) == 3 and "s4" not in a], "copy")
+        colours = [v - BASE for v in _words(d, everything[draw]) if v >> 24 in (8, 9) and all(c < 16 for c in d[v - BASE:v - BASE + 3]) and d[v - BASE] == 0]
+        use["colour"] = BASE + _one(colours, "colours")
+    else:
+        # the first routine hands a small one to the game as a task, and that one hands over to the one with the keys
+        within = lambda r: {v - BASE - 1 for v in _words(d, r) if v & 1 and v - BASE - 1 in everything}          # noqa: E731
+        fade, keys = _one([(a, b) for a in within(everything[s["tops"][0]]) for b in within(everything[a]) if _reads_keys(d, everything[b], 0x2E)], "keys")
+        use["keys"] = _one(_reads_keys(d, everything[keys], 0x2E), "keys")
+        use["state"] = _one([v for v in _words(d, everything[fade]) if v >> 24 in (2, 3) and {v, v + 8} & set(_words(d, everything[keys]))], "tasks")
+        use["copy"] = _one([t for t, a in calls[keys] if a.get(0) == 1 and a.get(1) == 2], "copy")
+    title = d[u32(d, s["names"] + 16) - BASE:][:16]
+    lower = any(0xD5 <= c <= 0xEE for c in title[:title.index(0xFF)])
+    return {"kind": "firered" if firered else "emerald", "use": use, "keys": keys, "all": everything, "top": s["tops"][0], "lower": lower}
+
+
+_CODE = json.loads((Path(__file__).parents[1] / "data" / "hard_menu.json").read_text())
+_ORDER = (None, "block", "keys", "print", "setreg", "copy", "theirs", "name", "off", "on", "state", "print3", "fill", "colour")     # AT(n) in menu.c
+
+
+def size_of(p: dict) -> int:
+    return sum(r.size + 16 for r in p["all"].values()) + len(_CODE[p["kind"]]["code"]) // 2 + 64
+
+
+def install(out: bytearray, d: bytes, p: dict, at: int, block: int) -> bytes:
+    """The screen's routines and ours for `at` (a multiple of 4), with the jump to them put in `out`."""
+    ours, use = _CODE[p["kind"]], p["use"]
+    b, starts = bytearray(bytes.fromhex(ours["code"])), {}
+    # where everything goes
+    o = at + len(b)
+    for s, r in sorted(p["all"].items()):
+        o += -(o - s) % 4
+        starts[s] = o
+        o += len(_copy(d, r, o, lambda v: v))
+    o = o + 3 & ~3
+    words = [text.encode(w if p["lower"] else w.upper()) for w in ("Hard Mode", "Off", "On")]
+    use |= {"block": block, "theirs": BASE + starts[p["keys"]] + 1, "name": BASE + o, "off": BASE + o + len(words[0]), "on": BASE + o + len(words[0] + words[1])}
+    code = {k: use[k] | 1 if k in ("theirs",) else BASE + use[k] + 1 if k in ("print", "setreg", "copy", "print3", "fill") else use[k] for k in _ORDER if k in use}
+    for k, (n, more) in ours["words"].items():
+        struct.pack_into("<I", b, int(k), code[_ORDER[n]] + more)
+    mine = {use[k]: at + ours["starts"]["my_" + k] for k in ("print", "setreg", "print3", "fill") if k in use}
+    mine[p["keys"]] = at + ours["starts"]["my_keys"]
+    go = lambda t: BASE + mine.get(t, starts.get(t, t)) + 1                                             # noqa: E731
+    moved = lambda v: go(v - BASE - 1) if v & 1 and v - BASE - 1 in starts else v                         # noqa: E731
+    for s, r in sorted(p["all"].items()):
+        b += bytes(starts[s] - at - len(b)) + _copy(d, r, starts[s], moved, go)
+    b += bytes(o - at - len(b)) + b"".join(words)
+    s = p["top"]
+    if s % 4:
+        struct.pack_into("<H", out, s, 0x46C0)
+        s += 2
+    struct.pack_into("<2HI", out, s, 0x4B00, 0x4718, BASE + starts[p["top"]] + 1)                        # ldr r3, =there; bx r3
+    return bytes(b)

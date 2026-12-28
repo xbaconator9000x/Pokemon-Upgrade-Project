@@ -41,7 +41,7 @@ function home(at) {
     { label: 'Teams', value: state.members ? 'Bigger' : 'Same Pokémon', act: () => { state.members = !state.members; home(1); },
       help: state.members ? 'Trainers get extra Pokémon as well as higher levels, better moves and items.' : 'No trainer gets an extra Pokémon. Only levels, moves and items go up.' },
     { label: 'Hard mode', value: state.option ? 'You choose' : 'Always on', act: () => { state.option = !state.option; home(2); },
-      help: state.option ? 'The game asks when you start a new one, and you can change it in the options later. It takes the Button Mode line, so L=A and FireRed’s help screen are gone.' : 'The copy is always hard, and the options stay as they were.' },
+      help: state.option ? 'The game asks when you start a new one, and you can change it in the options later. FireRed’s help screen starts out off, and Button Mode can turn it back on.' : 'The copy is always hard, and the options stay as they were.' },
     { label: 'Make it', act: make, off: !g, line: true, help: 'Takes up to a minute. You get a copy, and the game you picked stays as it is.' }];
   at ??= g ? 3 : 0;
   menu($('menu'), rows, at); tell(rows[at].help);
@@ -87,7 +87,7 @@ async function keep() {
   tell(`${name} is in your downloads.`);
 }
 function done(at = 0) {
-  const how = m => !m.option ? '' : m.asks ? 'A new game asks if you want Hard Mode. It’s also in the options. ' : `Start it, open Options and turn Hard Mode on. ${m.line === 'style' ? 'It’s where Battle Style was: On plays like Set, Off like Shift. ' : ''}`;
+  const how = m => !m.option ? '' : m.asks ? 'A new game asks if you want Hard Mode. It’s also in the options. ' + (m.line === 'button' ? 'This hack has an options screen of its own, so it took the Button Mode line. ' : '') : `Start it, open Options and turn Hard Mode on. ${m.line === 'style' ? 'It’s where Battle Style was: On plays like Set, Off like Shift. ' : ''}`;
   const m = state.made, jump = all.filter(t => t.k).sort((a, b) => (b.H.length - b.N.length) - (a.H.length - a.N.length))[0] || all[0];
   picture(jump); show('finish'); $('finishname').textContent = m.name.replace(/\.gba$/, '');
   const left = Object.entries(m.skipped).filter(([k]) => k !== 'placeholder').reduce((n, [, v]) => n + v, 0);

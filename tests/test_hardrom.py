@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from upc import hardrom, text
-from upc.hardrom import common, expansion, switch, write
+from upc.hardrom import common, expansion, menu, switch, write
 
 ROMS = sorted(Path(os.environ["UPC_TEST_ROMS"]).glob("*.gba")) if os.environ.get("UPC_TEST_ROMS") else []
 
@@ -164,6 +164,7 @@ def test_a_whole_game_with_the_option(rom):
     p = switch.plan(d, lo, hi, team, game.heads)
     fine = {r.start + k for r in p["routines"] for k in range(14)} | {w + k for refs, _ in p["words"] for w in refs for k in range(4)} | {o + k for o, t in p["over"] for k in range(len(t))}
     fine |= {p["first"] + 8 + k for k in range(4)} if p["first"] else set()
+    fine |= {p["own"]["top"] + k for k in range(10)} if p["own"] else set()
     assert rep["line"] == p["line"] and rep["asks"] == bool(p["first"])
     at = out.find(write.MARK)
     assert all(d[i] in (0xFF, 0) and i >= at for i, (a, b) in enumerate(zip(d, out)) if a != b and i not in fine)
@@ -176,7 +177,7 @@ def test_a_whole_game_with_the_option(rom):
     mu.mem_map(0x03000000, 0x8000)
     mu.mem_write(BASE, out)
     mu.mem_write(p["block"], struct.pack("<I", 0x02001000))
-    saves = ((0x13, 0), (0x13, 1)) if p["line"] == "button" else ((0x15, 0), (0x15, 2))
+    saves = ((0x13, 0), (0x13, 1)) if p["line"] == "button" else ((0x15, 0x7F), (0x15, 0x80)) if p["line"] == "own" else ((0x15, 0), (0x15, 2))
     for r in p["routines"]:
         went = []
         for place, value in saves:
@@ -187,3 +188,27 @@ def test_a_whole_game_with_the_option(rom):
             mu.emu_start(BASE + r.start | 1, 0, count=(4 if r.start % 4 else 3) + 7)
             went.append(mu.reg_read(UC_ARM_REG_PC) - BASE)
         assert at <= went[0] < went[1] < at + 0x200000                    # the Normal copy is written first
+
+
+def test_the_code_for_the_line_has_every_address():
+    for kind, last in (("firered", 14), ("emerald", 11)):
+        c = menu._CODE[kind]
+        assert {n for n, _ in c["words"].values()} == set(range(1, last))
+        assert {"my_print", "my_setreg", "my_keys"} <= set(c["starts"])
+
+
+@pytest.mark.parametrize("rom", ROMS, ids=lambda p: p.stem)
+def test_the_copied_options_screen_is_whole(rom):
+    """Every call and pointer among the screen's routines stays among the copies; none of it leads back into the old ones."""
+    d = rom.read_bytes()
+    try:
+        p = menu.line(d)
+    except switch.NoSwitch as e:
+        pytest.skip(str(e))
+    out, at = bytearray(d), 0x1000000 if len(d) <= 0x1000000 else len(d)
+    b = menu.install(out, d, p, at, switch.save_block(d))
+    assert len(b) <= menu.size_of(p)
+    words = [struct.unpack_from("<I", b, k)[0] for k in range(0, len(b) & ~3, 4)]
+    old = {BASE + s + 1 for s in p["all"]}
+    assert not old & set(words)
+    assert [i for i, (x, y) in enumerate(zip(d, out)) if x != y and not p["top"] <= i < p["top"] + 10] == []

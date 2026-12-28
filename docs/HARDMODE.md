@@ -15,11 +15,18 @@ It can't read games that moved or renamed the usual tables beyond recognition (P
 
 Start a new game and it asks if you want Hard Mode, as soon as you can walk. After that there's a **Hard Mode: Off / On** line on the options screen, so you can change your mind whenever you like.
 
-That line replaces Button Mode. The game now always acts as if the buttons were set to LR, so L=A is gone, and so is FireRed's help screen on L and R. Battle Style is left alone.
+It's a line of its own, above Cancel. The other lines sit a little closer together to make room, and they all still do what they did.
 
-Nothing is added to the save, so an old save works. Check the option when you load one: if Button Mode was on LR, Hard Mode starts out on.
+In FireRed and LeafGreen games the help screen on L and R starts out off, because Button Mode starts on LR. Set it to HELP if you want it back.
 
-Some games have no Button Mode line I can use (Unbound has its own options screen). Those get the switch on the Battle Style line instead, where On also plays like Set and Off like Shift, and a new game doesn't ask. If there's no Battle Style line either, or the code can't be split up safely, you get a copy that's always Hard. You can also ask for that yourself with `--always-hard`.
+The setting is one bit in the save that the games don't use, so an old save works and starts with Hard Mode off.
+
+Some hacks have an options screen of their own that I can't add a line to. In those the switch takes over a line that's already there:
+
+- **Button Mode**, as in Radical Red. The game then always acts as if it were on LR, so L=A and the help screen are gone. An old save that had Button Mode on LR starts with Hard Mode on.
+- **Battle Style**, as in Unbound. On also plays like Set and Off like Shift, and a new game doesn't ask.
+
+If there's no line to use, or the code can't be split up safely, you get a copy that's always Hard. You can also ask for that yourself with `--always-hard`.
 
 ## What it changes
 
@@ -35,7 +42,9 @@ Some trainers stay as they were: entries that can't be read, expansion trainers 
 
 `upc/hardrom/gen3.py` uses the readers the converter already had. `upc/hardrom/write.py` builds the teams and writes them.
 
-`upc/hardrom/switch.py` does the option. Every routine that reads the trainer table gets copied twice, one copy for each table, and its old place gets a jump to a few instructions that check the option and pick one. The question is an extra script on the map a new game starts on. If a hack patched a routine so it jumps out to the hack's own code and back, that code is copied along with it.
+`upc/hardrom/switch.py` does the option. Every routine that reads the trainer table gets copied twice, one copy for each table, and its old place gets a jump to a few instructions that check the option and pick one. If a hack patched a routine so it jumps out to the hack's own code and back, that code is copied along with it. The question is an extra script on the map a new game starts on.
+
+`upc/hardrom/menu.py` adds the line. It finds every routine of the options screen and copies the lot to free space, and the copy draws its lines and reads its keys through the small program in `tools/hardmenu/menu.c`. `python3 tools/hardmenu/build.py` compiles that one.
 
 ## Building the app
 
@@ -47,8 +56,9 @@ The Android shell is the Upgrade Project's, with its own name, colours and icon.
 ## What was tested
 
 - 15 ROMs, read back after writing: the teams are the ones that were meant, and nothing outside the trainers' entries and one empty stretch changed. They're FireRed 1.0 and 1.1, Emerald, Ash Gray, Rocket Edition, Jessie & James, Ghost Grey, Radical Red, Unbound, Team Rocket Edition (expansion 1.14.4) and plain expansion builds of 1.7.4, 1.9.4, 1.12.3, 1.15.2 and 1.18.0. `UPC_TEST_ROMS=folder python3 -m pytest tests/test_hardrom.py` runs this on your own.
-- The new game question and the options screen, in an emulator: FireRed, Emerald, Radical Red, Ghost Grey and expansion 1.7.4, 1.12.3 and 1.18.0. The question alone in Ash Gray, Rocket Edition and Jessie & James.
-- Every jump the switch adds, run with it off and on in 12 games: off goes to the Normal trainers, on to the Hard ones. Whole battles with it off and on were in version 1.1, on the same three expansion versions, when the switch was still on Battle Style.
+- The new line, in an emulator: moving on and off it both ways, switching it, the lines around it, leaving and coming back. FireRed 1.0 and 1.1, Emerald, Ash Gray, Rocket Edition, Jessie & James, Ghost Grey and expansion 1.7.4, 1.12.3 and 1.18.0.
+- The Button Mode version in Radical Red.
+- Every jump the switch adds, run with it off and on in 12 games: off goes to the Normal trainers, on to the Hard ones. And a whole battle's start on expansion 1.12.3: Roxanne has levels 12, 12 and 15 with it off, 13, 13 and 17 with it on.
 - The game's own code for making a trainer's team, run by itself on about 20 trainers each in FireRed, Emerald, Ash Gray, Rocket Edition, Ghost Grey, Radical Red and Unbound. Off gives the original team, On gives the Hard one.
 - An Ash Gray save, loaded in the new game.
-- Not tested: LeafGreen, Ruby and Sapphire, playing a whole game through, and playing Radical Red or Unbound with it. The Team Rocket Edition port has neither line, so it only gets the always Hard copy. Expansion versions between the ones above may end up on the Battle Style line.
+- Not tested: LeafGreen, Ruby and Sapphire, playing a whole game through, and playing Radical Red or Unbound with it. The Team Rocket Edition port has neither line, so it only gets the always Hard copy. Expansion versions between the ones above may end up on one of the older lines.

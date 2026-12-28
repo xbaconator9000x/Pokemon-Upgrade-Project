@@ -17,7 +17,7 @@ from .. import text
 from .common import name_at, ptr, u16, u32
 
 BASE = 0x08000000
-BUTTONS, OPTIONS, STYLE_BIT = 0x13, 0x15, 2         # places in the save block; the same in every one of these games
+BUTTONS, OPTIONS, STYLE_BIT, OWN_BIT = 0x13, 0x15, 2, 0x80         # places in the save block; the same in every one of these games
 
 
 class NoSwitch(Exception):
@@ -221,7 +221,7 @@ def _message(*lines: str) -> bytes:
     return pages + b"\xff"
 
 
-def question(d: bytes, header: int, block: int, line: str, at: int) -> bytes:
+def question(d: bytes, header: int, block: int, line: str, at: int, lr: bool = False) -> bytes:
     """A new table of map scripts for the first map, for `at`: its own, with one more in front that asks. The table comes first."""
     old = ptr(d, header + 8)
     tables, frames = [], b""
@@ -242,16 +242,21 @@ def question(d: bytes, header: int, block: int, line: str, at: int) -> bytes:
     while (at + len(b)) % 4:
         b += b"\0"
     code = here()
+    bit = 0x2200 | (OWN_BIT if line == "own" else STYLE_BIT)
     if line == "button":
         on, off = (0x2101, 0x74C1, 0x4770, 0x46C0, 0x46C0), (0x2100, 0x74C1, 0x4770, 0x46C0, 0x46C0)
     else:
-        on, off = (0x7D41, 0x2202, 0x4311, 0x7541, 0x4770), (0x7D41, 0x2202, 0x4391, 0x7541, 0x4770)
+        on, off = (0x7D41, bit, 0x4311, 0x7541, 0x4770), (0x7D41, bit, 0x4391, 0x7541, 0x4770)
     body = [0x4810, 0x6800, 0x89C1, 0x7C02, 0x4311, 0xD105, 0x7C42, 0x2A1E, 0xD202, 0x2101, 0x480C, 0x7001, 0x4770, 0x46C0,
             0x480A, 0x2100, 0x7001, 0x4770,
             0x4807, 0x6800, *on, 0x46C0,
             0x4803, 0x6800, *off, 0x46C0]
     b += struct.pack(f"<{len(body)}H", *body) + struct.pack("<2I", block, FLAG)
     check, clear, yes, no = code + 1, code + 28 + 1, code + 36 + 1, code + 52 + 1
+    if lr:                                               # and FireRed's L and R don't open the help screen unless you say so
+        clear = here() + 1
+        # *FLAG = 0; if (!save->buttons) save->buttons = 1
+        b += struct.pack("<12H2I", 0x4805, 0x2100, 0x7001, 0x4805, 0x6800, 0x7CC1, 0x2900, 0xD101, 0x2101, 0x74C1, 0x4770, 0x46C0, FLAG, block)
     words_at = here()
     b += _message("Hard Mode gives trainers tougher", "teams and better moves.", "", "You can turn it on or off in the", "options whenever you like.", "", "Start in Hard Mode?")
     script = here()
@@ -294,6 +299,7 @@ class Part:
     def __init__(self, start: int, most: int):
         self.start, self.end, self.most = start, start, most
         self.code, self.calls, self.words, self.tables, self.into = set(), {}, set(), set(), set()
+        self.away: dict = {}                             # the word that has its address -> (place, length) of a jump table that isn't by the code
 
     def holds(self, o: int) -> bool:
         return self.start <= o < self.end
@@ -316,7 +322,7 @@ class Routine:
 
     @property
     def size(self) -> int:
-        return sum(p.end - p.start + 12 * len(p.calls) + 12 for p in self.parts)
+        return sum(p.end - p.start + 12 * len(p.calls) + 12 + sum(4 * n for _, n in p.away.values()) for p in self.parts)
 
     def _far(self, t: int) -> None:
         """A jump to a fixed address: back into a part, or a detour not seen yet."""
@@ -397,6 +403,10 @@ class Routine:
                 return
             elif h >> 8 == 0xBD:                         # pop {pc}
                 return
+            elif h >> 8 == 0xBC:                         # pop
+                for k in range(8):
+                    if h >> k & 1:
+                        held.pop(k, None)
             elif h & 0xFF87 in (0x4687, 0x4487):         # mov pc: to a fixed address, or by a table of them
                 v = held.get(h >> 3 & 15)
                 if v is not None and v >> 24 in (8, 9):
@@ -413,6 +423,16 @@ class Routine:
                             k += 4
                         found = True
                 if not found:
+                    n = next((u16(d, k) & 255 for k in range(o - 2, max(start, o - 20), -2) if u16(d, k) >> 11 == 5), None)            # cmp rx, #last
+                    for w in sorted(p.words):
+                        t = u32(d, w) - BASE
+                        if n is not None and 0 < t < len(d) - 4 * n - 4 and not t & 3 and all(start <= (u32(d, t + 4 * k) & ~1) - BASE < start + most for k in range(n + 1)) and w not in p.away:
+                            p.away[w] = (t, n + 1)
+                            for k in range(n + 1):
+                                self._go(p, (u32(d, t + 4 * k) & ~1) - BASE)
+                            found = True
+                            break
+                if not found:
                     raise ValueError("a jump that can't be followed")
                 return
             elif h >> 13 == 1 and h >> 11 != 5 or h >> 13 == 0:                         # these change a register
@@ -424,7 +444,16 @@ def _starts(d: bytes, at: int, back: int = 0x1800):
     """Places before `at` where a routine may start, the nearest first: `push {..., lr}`."""
     for o in range(at, max(0, at - back), -2):
         if d[o + 1] == 0xB5:
-            yield o
+            # a second push, for the high registers, isn't where it starts: mov lr, r9; mov r7, r8; push {r7, lr}
+            for k in range(o - 2, o - 20, -2):
+                h = u16(d, k)
+                if h >> 8 == 0xB5:
+                    break
+                if h >> 12 in (0xD, 0xE, 0xF) or h >> 8 in (0x47, 0xBC, 0xBD):
+                    yield o
+                    break
+            else:
+                yield o
 
 
 def routines(d: bytes, lo: int, hi: int) -> tuple[list, list, set]:
@@ -480,9 +509,9 @@ def _reads(d: bytes, r: Routine, lo: int, hi: int, field: int) -> bool:
 
 # ---- putting it together ---------------------------------------------------------------------------------------------------------------
 
-def _copy(d: bytes, r: Routine, at: int, moved) -> bytes:
-    """The routine as it has to be at `at` (which must sit in a word the way the old place does). `moved`: old address -> new, for the table.
-    The detours come behind it, then small bridges for calls that are too far away from here."""
+def _copy(d: bytes, r: Routine, at: int, moved, call=lambda t: BASE + t + 1) -> bytes:
+    """The routine as it has to be at `at` (which must sit in a word the way the old place does). `moved`: old address -> new, for the table; `call`: where a call to an
+    old place goes. The detours come behind it, then small bridges for calls that are too far away from here."""
     places, end = {}, at
     for p in r.parts:
         while end % 4 != p.start % 4:
@@ -506,11 +535,14 @@ def _copy(d: bytes, r: Routine, at: int, moved) -> bytes:
                 continue
             if t not in bridges:                         # push {r0, r1}; ldr r0, =target; str r0, [sp, #4]; pop {r0, pc}: spoils nothing
                 bridges[t] = base + len(tail)
-                tail += struct.pack("<4HI", 0xB403, 0x4801, 0x9001, 0xBD01, BASE + t + 1)
+                tail += struct.pack("<4HI", 0xB403, 0x4801, 0x9001, 0xBD01, call(t))
             rel = bridges[t] - (here + o - p.start + 4)
             struct.pack_into("<2H", body, o - p.start, 0xF000 | rel >> 12 & 0x7FF, 0xF800 | rel >> 1 & 0x7FF)
         for w in p.words | p.tables:
             struct.pack_into("<I", body, w - p.start, new(u32(d, w)))
+        for w, (t, n) in p.away.items():
+            struct.pack_into("<I", body, w - p.start, BASE + base + len(tail))
+            tail += struct.pack(f"<{n}I", *(new(u32(d, t + 4 * k)) for k in range(n)))
         out[here - at:here - at + len(body)] = body
     return bytes(out) + bytes(tail)
 
@@ -518,10 +550,22 @@ def _copy(d: bytes, r: Routine, at: int, moved) -> bytes:
 def plan(d: bytes, lo: int, hi: int, team: int, heads: dict | None = None) -> dict:
     """Everything the switch needs to know, or NoSwitch. lo to hi: the table of trainers; team: where an entry has the pointer to its team;
     heads: the maps, (group, number) -> header."""
-    line, block = button_line(d) or style_line(d), save_block(d)
+    from . import menu                                   # it builds on this one
+    block, why = save_block(d), ""
+    try:
+        own = menu.line(d)
+        line = {"line": "own", "words": [], "over": []}
+    except NoSwitch as e:
+        own, why = None, str(e)
+        line = button_line(d) or style_line(d)
     over = list(line["over"])
     if line["line"] == "button":                         # to the rest of the game the buttons are on LR: movs rd, #1
         over += [(o, struct.pack("<H", 0x2001 | rd << 8)) for o, rd in _button_tests(d, block)]
+    if own and own["kind"] == "firered":                 # the options of a new save: movs rd, #0; strb rd, [save, #buttons]; bx lr
+        last = [m.start() for m in re.finditer(rb"\x00[\x20-\x27][\xc0-\xff]\x74\x70\x47", d[:0x200000]) if not m.start() & 1 and d[m.start() + 1] & 7 == d[m.start() + 2] & 7
+                and struct.pack("<I", block) in d[m.start() + 6:m.start() + 16]]
+        if len(last) == 1:
+            over.append((last[0], b"\1"))
     start = first_map(d)
     found, lost, aside = routines(d, lo, hi)
     good, bad = [], []
@@ -537,11 +581,16 @@ def plan(d: bytes, lo: int, hi: int, team: int, heads: dict | None = None) -> di
             raise NoSwitch("its trainer code is woven together in a way that can't be split")
     if not any(_reads(d, r, lo, hi, team) for r in good):
         raise NoSwitch("the code that makes a trainer's team couldn't be found")
-    return {"aside": aside, "line": line["line"], "words": line["words"], "over": over, "first": (heads or {}).get(start) if line["line"] == "button" else None, "block": block, "routines": good, "bad": bad, "lost": lost, "lo": lo, "hi": hi}
+    return {"aside": aside, "line": line["line"], "words": line["words"], "over": over, "first": (heads or {}).get(start) if line["line"] != "style" else None, "own": own, "not_own": why, "firered": bool(own and own["kind"] == "firered"), "block": block, "routines": good, "bad": bad, "lost": lost, "lo": lo, "hi": hi}
 
 
 def size_of(p: dict) -> int:
-    return sum(2 * r.size + 56 for r in p["routines"]) + sum(len(t) + 4 for _, t in p["words"]) + 64 + (1200 if p["first"] else 0)
+    return sum(2 * r.size + 56 for r in p["routines"]) + sum(len(t) + 4 for _, t in p["words"]) + 64 + (1200 if p["first"] else 0) + (_menu().size_of(p["own"]) if p["own"] else 0)
+
+
+def _menu():
+    from . import menu
+    return menu
 
 
 def install(out: bytearray, d: bytes, p: dict, at: int, table: int) -> bytes:
@@ -561,7 +610,7 @@ def install(out: bytearray, d: bytes, p: dict, at: int, table: int) -> bytes:
         stub = at + len(b)
         # ldr ip, =save; ldr ip, [ip]; ldrb ip, [ip, #options]; tst ip, #style; ldreq ip, =normal; ldrne ip, =hard; bx ip
         # or, for the buttons: ldrb ip, [ip, #buttons]; teq ip, #1; the other way round
-        ask = (0xE5DCC000 | OPTIONS, 0xE31C0000 | STYLE_BIT, 0x059FC008, 0x159FC008) if p["line"] == "style" else (0xE5DCC000 | BUTTONS, 0xE33C0001, 0x159FC008, 0x059FC008)
+        ask = (0xE5DCC000 | OPTIONS, 0xE31C0000 | STYLE_BIT, 0x059FC008, 0x159FC008) if p["line"] == "style" else (0xE5DCC000 | OPTIONS, 0xE31C0000 | OWN_BIT, 0x059FC008, 0x159FC008) if p["line"] == "own" else (0xE5DCC000 | BUTTONS, 0xE33C0001, 0x159FC008, 0x059FC008)
         b += struct.pack("<7I3I", 0xE59FC014, 0xE59CC000, *ask, 0xE12FFF1C, p["block"], BASE + places[0] + 1, BASE + places[1] + 1)
         s = r.start
         if s % 4:
@@ -572,7 +621,11 @@ def install(out: bytearray, d: bytes, p: dict, at: int, table: int) -> bytes:
         while (at + len(b)) % 4:
             b += b"\0"
         struct.pack_into("<I", out, p["first"] + 8, BASE + at + len(b))
-        b += question(d, p["first"], p["block"], p["line"], at + len(b))
+        b += question(d, p["first"], p["block"], p["line"], at + len(b), p["firered"])
+    if p["own"]:
+        while (at + len(b)) % 4:
+            b += b"\0"
+        b += _menu().install(out, d, p["own"], at + len(b), p["block"])
     for o, new in p["over"]:
         out[o:o + len(new)] = new
     for refs, new in p["words"]:
