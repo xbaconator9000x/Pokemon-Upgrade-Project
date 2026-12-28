@@ -90,6 +90,7 @@ function home(at) {
     { label: 'Convert a save', act: chooseSave, off: !Object.keys(state.saves).length, help: 'Moves an old save file over to a game you upgraded here.' },
     { label: going() ? 'Carry on' : 'Start', act: () => start(), off: !ready, line: true, help: () => (going() ? 'This one was cut off. It goes on from where it stopped.' : 'Takes 5 to 30 minutes. Nothing you picked gets changed or sent anywhere.') + (small ? ' This device is short on memory, so close other apps first.' : '') },
   ];
+  if (state.source && !(state.last && state.last.source)) rows.push({ label: 'Save the source', value: state.source, act: () => saveSource(state.source), help: 'The last game you upgraded here, as files you can open and change. For a computer.' });
   if (state.last) rows.push({ label: 'Last game', value: state.last.name, act: () => done(state.last.name, state.last, state.last.took), help: 'The last one you upgraded here. Save it again or see what came across.' });
   if (at === undefined) at = !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
   menu($('menu'), rows, at);
@@ -306,6 +307,7 @@ async function start(tries = 0) {
   timer = setInterval(clock, 1000); clock(); away(true);
   const cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 4, workers = Math.max(1, Math.min(memory <= 2 ? 1 : memory <= 4 ? 2 : 4, cores - 1 || 1) >> tries);
   const [base, engineZip, sources] = await Promise.all([store.get('original ' + need()), store.get('engine'), store.get(notes())]);
+  state.source = null; store.set('source', null); if (state.last) state.last.source = false;      // the next one takes its room
   await remember({ name: g.name, bytes: g.bytes, title: g.title, need: need(), choices: { ...state.choices }, switches: { ...state.switches }, tries });
   const room = await (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(() => null) : null);
   if (room && room.quota - room.usage < 250e6) { full = true; tell(words()); }
@@ -322,7 +324,8 @@ async function start(tries = 0) {
     if (data.what === 'done') {
       const took = Math.max(1, Math.round((Date.now() - began) / 60000));
       remember(null);
-      if (!inApp) { finish(); state.last = { name: g.name, rom: data.rom, summary: data.summary, log: data.log, took }; store.set('last', state.last); done(g.name, data, took); return; }
+      state.source = data.source ? g.name : null; store.set('source', state.source);
+      if (!inApp) { finish(); state.last = { name: g.name, rom: data.rom, summary: data.summary, log: data.log, source: data.source, took }; store.set('last', state.last); done(g.name, data, took); return; }
       keep(`${g.name} upgraded.gba`, data.rom).then(said => { finish(); done(g.name, data, took, said); });      // Android may close the app before anyone looks: save first
     }
   };
@@ -354,6 +357,7 @@ function done(name, r, took, said) {
   menu($('finishmenu'), [
     { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Play it in any GBA emulator.` },
     { label: 'Convert a save', act: () => convertSave(name), off: !state.saves[name], help: 'Brings your old save along. Pick the .sav from the old game.' },
+    { label: 'Save the source', act: () => saveSource(name), off: !r.source, help: 'The game as files you can open and change, with names and notes. A zip of about 60 MB, for a computer.' },
     { label: 'What came across', act: () => { $('details').hidden = !$('details').hidden; }, help: 'What was moved, and what the new engine has no place for.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(r.log || ''))), off: !r.log, help: 'Everything it did, as a text file. Send it along if something’s wrong with the game.' },
     { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
@@ -371,6 +375,19 @@ function trouble(name, text, log) {
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(log))), help: 'A text file to send along when you ask for help.' },
   ]);
   tell(memory ? 'It ran out of memory. Close other apps and start it again. It keeps what was finished.' : 'It couldn’t finish this one. Save the report if you want to ask about it.');
+}
+
+async function saveSource(name) {
+  if (saveSource.on) return tell('Still putting it together.');
+  saveSource.on = true;
+  tell('Naming things and writing the notes. This takes a minute or two.');
+  const w = new Worker('host.js', { type: 'module' }), over = said => { saveSource.on = false; w.terminate(); tell(said); };      // its own, so that a save can be converted meanwhile
+  w.onerror = () => over('That didn’t work. Close other apps and try again.');
+  w.onmessage = async ({ data }) => {
+    if (data.what === 'wrong') over(/no source here/.test(data.text) ? 'The source of this one isn’t here any more. Upgrade it again to get it.' : 'That didn’t work. Close other apps and try again.');
+    if (data.what === 'source') over(`${await keep(`${name} source.zip`, data.zip)} Unpack it on a computer and start with SOURCE_GUIDE.md.`);
+  };
+  w.postMessage({ cmd: 'source', name, engineZip: await store.get('engine') });
 }
 
 function chooseSave() {
@@ -403,6 +420,8 @@ async function convertSave(name) {
   for (const k of Object.keys(NAME)) if (await store.get('original ' + k)) state.originals[k] = true;
   state.engine = !!await store.get('engine'); for (const n of ['sources', 'sources emerald']) state.sources[n] = !!await store.get(n);
   state.last = await store.get('last') || null;
+  state.source = await store.get('source') || null;
+  if (state.last && !state.source) state.last.source = false;
   const cut = await store.get('going');
   if (cut) {
     state.going = cut; state.game = { name: cut.name, bytes: cut.bytes, title: cut.title }; state.need = cut.need; state.choices = cut.choices; state.switches = cut.switches;

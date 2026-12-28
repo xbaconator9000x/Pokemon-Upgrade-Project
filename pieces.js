@@ -85,7 +85,7 @@ const Pieces = (() => {
 
   // ---- the converted game, before the build: [[path, bytes] ...] in parts of a few MB, packed ----
   const squeeze = async (b, how) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new (how ? CompressionStream : DecompressionStream)('gzip'))).arrayBuffer());
-  async function keepMoved(key, files, log) {
+  async function keepMoved(key, files, log, same) {
     await quietly(async () => {
       await ask('moved', 'readwrite', s => s.clear());
       let part = [], size = 0, n = 0;
@@ -98,7 +98,7 @@ const Pieces = (() => {
       };
       for (const f of files) { part.push(f); size += f[1].length; if (size > 6000000) await put(); }
       if (part.length) await put();
-      await ask('moved', 'readwrite', s => s.put({ key, parts: n, log }, 'done'));          // last, so a half written one doesn't count
+      await ask('moved', 'readwrite', s => s.put({ key, parts: n, log, same }, 'done'));          // last, so a half written one doesn't count
     });
   }
   async function getMoved(key) {
@@ -111,10 +111,42 @@ const Pieces = (() => {
         let at = 0;
         for (const [p, n] of names) files.push([p, all.slice(at, at += n)]);
       }
-      return { files, log: head.log };
+      return { files, log: head.log, same: head.same };
     }, null);
   }
+  // once the game is done only the files that aren't the engine's own are kept, for "Save the source"; they go when the next game starts
+  async function keepSource(folder) {
+    await quietly(async () => {
+      const head = await ask('moved', 'readonly', s => s.get('done'));
+      if (!head || !head.same) return;
+      const same = new Set(JSON.parse(head.same));
+      await ask('moved', 'readwrite', s => s.delete('done'));
+      for (let i = 0; i < head.parts; i++) {
+        const { names, body } = await ask('moved', 'readonly', s => s.get(i)), all = await squeeze(body, false), left = [], cut = [];
+        let at = 0;
+        for (const [p, n] of names) { if (p.startsWith(folder) && !same.has(p.slice(folder.length))) { left.push([p.slice(folder.length), n]); cut.push(all.subarray(at, at + n)); } at += n; }
+        await ask('moved', 'readwrite', s => s.delete(i));
+        const packed = await squeeze(new Blob(cut), true);
+        await ask('moved', 'readwrite', s => s.put({ names: left, body: packed }, ['source', i]));
+      }
+      await ask('moved', 'readwrite', s => s.put({ parts: head.parts, same: head.same }, 'source'));
+    });
+  }
+  async function getSource() {
+    return quietly(async () => {
+      const head = await ask('moved', 'readonly', s => s.get('source'));
+      if (!head) return null;
+      const files = [];
+      for (let i = 0; i < head.parts; i++) {
+        const { names, body } = await ask('moved', 'readonly', s => s.get(['source', i])), all = await squeeze(body, false);
+        let at = 0;
+        for (const [p, n] of names) files.push([p, all.slice(at, at += n)]);
+      }
+      return { files, same: head.same };
+    }, null);
+  }
+  const hasSource = () => quietly(async () => !!await ask('moved', 'readonly', s => s.getKey('source')), false);
   const dropMoved = () => quietly(() => ask('moved', 'readwrite', s => s.clear()));
-  return { start, find, add, flush, tidy, keepMoved, getMoved, dropMoved, sha, get off() { return off; } };
+  return { start, find, add, flush, tidy, keepMoved, getMoved, dropMoved, keepSource, getSource, hasSource, sha, get off() { return off; } };
 })();
 self.Pieces = Pieces;
