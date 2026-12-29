@@ -8,7 +8,7 @@ from upc import export_item_scripts as xi, export_rematch, native, script_code a
 from upc.rom import Rom
 
 ROMS = Path("/home/claude/rom")
-CACHE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+CACHE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
 
 
 def rom(name):

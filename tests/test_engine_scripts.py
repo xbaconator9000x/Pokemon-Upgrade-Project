@@ -8,7 +8,7 @@ from upc import export_engine_scripts as X
 from upc.rom import Rom
 
 BASE = Path("/home/claude/rom/fr10.gba")
-TREE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+TREE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
 rom_ = pytest.mark.skipif(not BASE.exists(), reason="needs FireRed")
 tree_ = pytest.mark.skipif(not TREE.exists(), reason="needs the expansion")
 

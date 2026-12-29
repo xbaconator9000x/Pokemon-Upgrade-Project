@@ -4,7 +4,7 @@ sys.path.insert(0,'/home/claude/pokemon-upgrade-project')
 from upc import codediff
 d=open(sys.argv[1],'rb').read()
 import re as _r,bisect
-_mt=open('/root/.cache/upc/pokefirered/pokefirered.map').read()
+_mt=open(__import__('os').path.expanduser('~')+'/.cache/upc/pokefirered/pokefirered.map').read()
 names=sorted({(int(a,16),n) for a,n in _r.findall(r'^\s+0x([0-9a-f]{8})\s+([A-Za-z_]\w+)(?: = \.)?\s*$',_mt,_r.M)}); A=[a for a,_ in names]
 def sym(v):
     x=v&~1

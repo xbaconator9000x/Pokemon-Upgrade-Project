@@ -757,7 +757,7 @@ def install(tree: Path, rom) -> dict:
                                           ("UPC_RAID_FACILITY", _facility_flag(d, tree)), ("UPC_RAID_OFFSET", _offset_var(d)), ("UPC_RAID_STEP", _step(len(partners))))) + "\n"
     code += "".join(out) + "\nstatic const struct UpcRaidPlace sRaidPlaces[] =\n{\n" + "".join(rows) + "};\n\n"
     code += "static const struct UpcRaidPartner sRaidPartners[] =\n{\n" + ("".join(partners) or "    {NULL, {0}},\n") + "};\n\n"
-    code += f"static const u8 sRaidStarsByBadges[][2] = {pairs(data["badges"])};\nstatic const u8 sRaidLevels[][2] = {pairs(data["levels"])};\nstatic const u8 sRaidDropRates[] = {{{', '.join(map(str, RATES))}}};\n"
+    code += f"static const u8 sRaidStarsByBadges[][2] = {pairs(data['badges'])};\nstatic const u8 sRaidLevels[][2] = {pairs(data['levels'])};\nstatic const u8 sRaidDropRates[] = {{{', '.join(map(str, RATES))}}};\n"
     (tree / "src/upc_raids.c").write_text(code + C_BODY)
     (tree / "include/upc_raids.h").write_text(HEADER)
     _engine(tree, rep)

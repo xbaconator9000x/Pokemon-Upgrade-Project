@@ -81,7 +81,7 @@ def test_modern_tm_prices(tmp_path):
     from upc import export_rules as r
     from upc.rom import Rom
     p = Path("/home/claude/rom/jj_qol_v12_patcher.gba")
-    cache = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+    cache = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
     if not p.exists() or not cache.exists():
         pytest.skip("no ROM or expansion cache")
     d = p.read_bytes()

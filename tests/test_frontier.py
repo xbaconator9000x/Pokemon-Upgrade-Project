@@ -30,7 +30,7 @@ def test_other_games_have_none():
 
 
 def test_engine_hooks(tmp_path):
-    trees = sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/src/frontier_util.c"))
+    trees = sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/src/frontier_util.c"))
     if not trees:
         pytest.skip("needs the engine")
     root = trees[0].parent.parent

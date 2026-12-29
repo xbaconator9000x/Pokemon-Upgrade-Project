@@ -87,7 +87,7 @@ def main():
             tests.append((n, fight(v), "1500 A"))
     else:
         # the game's own maps: FireRed's, and any the expansion does not have
-        cache = sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/data/maps"))
+        cache = sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/data/maps"))
         stock = {d.name for d in cache[-1].iterdir()} if cache else set()
         names = [m for p in sorted(o.tree.glob("data/maps/*/scripts.inc")) if p.parent.name.endswith("_Frlg") or p.parent.name not in stock for m in re.findall(r"^(\w+_EventScript_\w+)::?", p.read_text(errors="replace"), re.M)]
         names = [n for n in dict.fromkeys(names) if n in sym and not re.search(r"_S\d+$|MapScript_", n) and re.search(o.like, n)][::o.every]

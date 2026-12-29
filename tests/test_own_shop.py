@@ -6,7 +6,7 @@ import pytest
 
 from upc import own_shop as S
 
-TREE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+TREE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
 pytestmark = pytest.mark.skipif(not TREE.exists(), reason="needs the expansion")
 
 

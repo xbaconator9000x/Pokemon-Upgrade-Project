@@ -24,7 +24,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends binutils-arm-none-eabi
-          python -m pip install -q pytest
+          python -m pip install -q pytest pillow
+      - name: The expansion's source, for the tests that read it
+        run: |
+          base=$(cat packs/quest_log/expansion/BASE_COMMIT)
+          dir=~/.cache/upc/pokeemerald-expansion-${base:0:10}
+          git init -q "$dir"
+          git -C "$dir" fetch -q --depth 1 https://github.com/rh-hideout/pokeemerald-expansion.git "$base"
+          git -C "$dir" checkout -q FETCH_HEAD
       - name: Run the tests
         run: python -m pytest tests -q
 

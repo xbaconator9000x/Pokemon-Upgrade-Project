@@ -101,7 +101,7 @@ def summary(rep: dict) -> dict:
 def render(rep: dict) -> str:
     s = summary(rep)
     lines = [f"{len(rep['rows'])} functions differ from the vanilla build: {s['carried']} carried by the data exporters, "
-             f"{s["handled"]} handled by a resolver, {s["reviewed"]} read against the expansion, {s["review"]} still unread."]
+             f"{s['handled']} handled by a resolver, {s['reviewed']} read against the expansion, {s['review']} still unread."]
     rev = sorted((r for r in rep["rows"] if r["status"] == "review"), key=lambda r: -r["changed"])
     if rev:
         lines.append("Not carried (the port runs the expansion's own version):")

@@ -5,7 +5,7 @@ import pytest
 
 from upc import own_teachy_tv as T
 
-SRC = Path("/root/.cache/upc/pokefirered/src/teachy_tv.c")
+SRC = Path.home() / ".cache/upc/pokefirered/src/teachy_tv.c"
 
 
 @pytest.mark.skipif(not SRC.exists(), reason="needs the pokefirered checkout")

@@ -21,7 +21,7 @@ def test_put_by_label_and_by_words(tmp_path):
 
 def test_carried_from_a_real_hack():
     import pytest
-    rom, mp = Path("/home/claude/rom"), Path("/root/.cache/upc/pokefirered/pokefirered.map")
+    rom, mp = Path("/home/claude/rom"), Path.home() / ".cache/upc/pokefirered/pokefirered.map"
     if not (rom / "jj_official_v12.gba").exists() or not mp.exists():
         pytest.skip("needs the ROMs")
     c = {x["name"]: x["new"] for x in rs.script_texts((rom / "jj_official_v12.gba").read_bytes(), (rom / "fr10.gba").read_bytes(), mp.read_text())}
@@ -55,7 +55,7 @@ def test_every_text_of_the_same_place_is_in_the_expansion():
     import pytest
 
     from upc import resolve_strings as R
-    tree = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+    tree = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
     if not tree.exists():
         pytest.skip("needs the expansion")
     said = {R._loose(m.group(2)) for f in (tree / "src").glob("*.c") for m in R._LITERAL.finditer(f.read_text())}

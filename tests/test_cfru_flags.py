@@ -8,7 +8,7 @@ from upc import export_cfru as c
 from upc.rom import Rom
 
 ROMS = Path("/home/claude/rom")
-CACHE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+CACHE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
 
 
 def test_numbers():
@@ -42,7 +42,7 @@ def test_apply(tmp_path, name):
 def test_titles_that_need_more_tiles(tmp_path):
     """Odyssey's title is one 601 tile picture; Ghost Grey's and Ash Gray's text and monster pictures are longer than FireRed's."""
     from upc import resolve as R
-    mp = Path("/root/.cache/upc/pokefirered/pokefirered.map")
+    mp = Path.home() / ".cache/upc/pokefirered/pokefirered.map"
     if not (ROMS / "odyssey.gba").exists() or not CACHE.exists() or not mp.exists():
         pytest.skip("no ROM or caches")
     base = (ROMS / "fr10.gba").read_bytes()

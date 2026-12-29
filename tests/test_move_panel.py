@@ -42,7 +42,7 @@ def test_a_tree_that_is_not_expected_says_so(tmp_path):
 
 
 def test_on_the_engine(tmp_path):
-    trees = sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/src/battle_z_move.c"))
+    trees = sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/src/battle_z_move.c"))
     if not trees:
         pytest.skip("needs the engine")
     (tmp_path / "src").mkdir()

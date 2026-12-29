@@ -8,7 +8,7 @@ import pytest
 
 from upc import export_text, own_menus, own_pokedex, own_summary, resolve, resolve_strings, text
 
-BASE, MAP = Path("/home/claude/rom/fr10.gba"), Path("/root/.cache/upc/pokefirered/pokefirered.map")
+BASE, MAP = Path("/home/claude/rom/fr10.gba"), Path.home() / ".cache/upc/pokefirered/pokefirered.map"
 real = pytest.mark.skipif(not (BASE.exists() and MAP.with_suffix(".elf").exists()), reason="needs the ROM and the built decomp")
 
 
@@ -112,7 +112,7 @@ def test_ghost_grey_is_grey():
 
 @real
 def test_battle_messages_come_from_the_rom(tmp_path):
-    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/src/battle_message.c"))), None)
+    tree = next(iter(sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/src/battle_message.c"))), None)
     if not tree:
         pytest.skip("no expansion here")
     from upc import battle_text
@@ -127,7 +127,7 @@ def test_battle_messages_come_from_the_rom(tmp_path):
 
 @real
 def test_message_box_bag_and_colours(tmp_path):
-    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/"))), None)
+    tree = next(iter(sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/"))), None)
     if not tree:
         pytest.skip("no expansion here")
     for f in ("src/battle_bg.c", "src/battle_anim.c", "src/battle_message.c", "src/item_menu.c", "src/pokemon.c", "include/battle_message.h", "graphics/text_window/text_pal2.pal"):
@@ -148,7 +148,7 @@ def test_message_box_bag_and_colours(tmp_path):
 @real
 def test_credits_name_the_hacks_people(tmp_path):
     from upc import own_credits
-    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/src/credits_frlg.c"))), None)
+    tree = next(iter(sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/src/credits_frlg.c"))), None)
     if not tree:
         pytest.skip("no expansion here")
     (tmp_path / "src").mkdir()
@@ -199,7 +199,7 @@ def test_new_game_settings(tmp_path):
 
 @real
 def test_space_inside_a_name_is_as_wide_as_a_space(tmp_path):
-    tree = next(iter(sorted(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/"))), None)
+    tree = next(iter(sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/"))), None)
     if not tree:
         pytest.skip("no expansion here")
     import shutil

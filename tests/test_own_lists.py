@@ -7,7 +7,7 @@ from upc.export_scripts import HELPERS
 
 from pathlib import Path
 
-TREE = next(iter(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/")), None) if Path("/root/.cache/upc").is_dir() else None
+TREE = next(iter((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/")), None) if (Path.home() / ".cache/upc").is_dir() else None
 
 
 class Plain:

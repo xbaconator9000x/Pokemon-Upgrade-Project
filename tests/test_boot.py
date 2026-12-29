@@ -6,7 +6,7 @@ import pytest
 
 from upc import resolve_boot as b
 
-ROMS, C = Path("/home/claude/rom"), Path("/root/.cache/upc")
+ROMS, C = Path("/home/claude/rom"), (Path.home() / ".cache/upc")
 
 
 @pytest.mark.parametrize("name,skips,splash", [("odyssey", True, True), ("jj_official_v12", True, False), ("unbound", False, True), ("ashgray", False, False)])

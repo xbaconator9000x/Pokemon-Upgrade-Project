@@ -123,6 +123,7 @@ int main(int argc, char **argv)
         shot(argv[10], "2_cursor", choice);
         tap(KEY_A);
         shot(argv[10], "3_confirm", choice);
+        run(600, 0); // until all of the question is there: a key pressed before that only hurries the text
         tap(6); // up, to YES
         tap(KEY_A);
         for (f = 0; f < 20000 && !reached; f++) {

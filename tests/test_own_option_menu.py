@@ -5,8 +5,8 @@ import pytest
 
 from upc import own_option_menu as M
 
-SRC = Path("/root/.cache/upc/pokefirered/src/option_menu.c")
-TREE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+SRC = Path.home() / ".cache/upc/pokefirered/src/option_menu.c"
+TREE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
 
 
 @pytest.mark.skipif(not SRC.exists(), reason="needs the pokefirered checkout")
@@ -23,7 +23,7 @@ def test_the_expansion_calls_it_by_that_name():
 
 
 RED = Path("/home/claude/rom/radicalred.gba")
-BUILT = Path("/root/.cache/upc/pokefirered/pokefirered.map")
+BUILT = Path.home() / ".cache/upc/pokefirered/pokefirered.map"
 
 
 @pytest.mark.skipif(not (RED.exists() and BUILT.exists() and TREE.exists()), reason="needs the hack and both checkouts")

@@ -11,7 +11,8 @@ from upc.export_effects import EFFECTS
 from upc.rom import Rom
 
 ROMS = Path("/home/claude/rom")
-CACHE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+CACHE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
+tree_ = pytest.mark.skipif(not CACHE.exists(), reason="needs the expansion")
 
 
 @pytest.fixture(autouse=True)
@@ -125,6 +126,7 @@ def test_an_added_species_is_an_entry_of_its_own(tmp_path):
     assert got[c].count(".baseHP") == 1 == got["SPECIES_ONIX"].count(".baseHP") and ".evolutions" not in got[c] and ".formSpeciesIdTable" not in got[c]
 
 
+@tree_
 def test_species_written_by_a_macro_get_an_entry_with_fields(tmp_path):
     from upc import unroll
     from upc.export_species import _blocks
@@ -160,6 +162,7 @@ def test_a_layout_only_a_script_uses_is_named_and_written(tmp_path):
     assert p._value("setstepcallback", "stepCbId", 4) == "STEP_CB_ICEFALL_CAVE"
 
 
+@tree_
 def test_every_firered_movement_becomes_a_step():
     """A movement the expansion has no word for used to vanish, and the character ended a tile short."""
     import re
@@ -179,6 +182,7 @@ def test_expandable_tutors_are_read():
     assert len(moves) == 35 and moves[5:8] == [7, 8, 9] and learn[1] and max(learn) > 300
 
 
+@tree_
 def test_more_than_255_object_palettes_can_be_searched():
     from upc.export_newobjects import _wide_palette_search
     t = _wide_palette_search((CACHE / "src/event_object_movement.c").read_text())
@@ -187,6 +191,7 @@ def test_more_than_255_object_palettes_can_be_searched():
     assert "u32 i;" in f[:200] and "return 0xFFFF;" in f[:400]
 
 
+@tree_
 def test_no_entry_swallows_the_next():
     from upc.export_species import _blocks
     from upc.export_learnsets import _move_description
@@ -211,6 +216,7 @@ def test_a_group_of_new_maps_stays_within_a_signed_byte(tmp_path):
     assert sum(len(g[k]) for k in mine) == rep["new_maps"]
 
 
+@tree_
 def test_the_trainers_a_hack_put_in_unused_slots_are_carried(tmp_path):
     from upc import export, firered
     for f in ("include/constants", "src/data"):
@@ -230,6 +236,7 @@ def test_the_trainers_a_hack_put_in_unused_slots_are_carried(tmp_path):
     assert trainer_flag(0x567) == "TRAINER_FLAGS_START + " + export.TABLES["trainers"][str(0x67)]
 
 
+@tree_
 def test_ghost_greys_second_counter(tmp_path):
     from upc import export_rules
     (tmp_path / "src").mkdir()
@@ -252,7 +259,7 @@ def test_every_ai_flag_a_trainer_can_have_is_one_the_expansion_knows():
     from pathlib import Path
 
     import pytest
-    h = next(iter(Path("/root/.cache/upc").glob("pokeemerald-expansion-*/include/constants/battle_ai.h")), None)
+    h = next(iter((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/include/constants/battle_ai.h")), None)
     if h is None:
         pytest.skip("needs the expansion")
     have = set(re.findall(r"#define (AI_FLAG_\w+)", h.read_text()))

@@ -15,7 +15,7 @@ def main(tree: Path, decomp: Path | None = None) -> int:
     m = re.search(r"\[SPECIES_BULBASAUR\] =.*?\.baseHP\s*=\s*(\d+)", fam, re.S)
     checks["Bulbasaur base HP 99"] = bool(m) and m[1] == "99"
     checks["Bulbasaur evolves at 17"] = bool(re.search(r"\.evolutions = EVOLUTION\(\{EVO_LEVEL, 17, SPECIES_IVYSAUR\}\)", fam))
-    checks["Ivysaur renamed"] = '.speciesName = _("Ivysaurus")' in fam
+    checks["Ivysaur renamed, spelt as in the hack"] = '.speciesName = _("IVYSAURUS")' in fam
     for f in (tree / "src/data/pokemon/level_up_learnsets").glob("gen_*.h"):
         t = f.read_text()
         m = re.search(r"sBulbasaurLevelUpLearnset\[\] = \{(.*?)\};", t, re.S)
@@ -25,7 +25,7 @@ def main(tree: Path, decomp: Path | None = None) -> int:
     checks["Route 1 slot 0 is 4-5 Pidgey"] = e["land_mons"]["mons"][0] == {"min_level": 4, "max_level": 5, "species": "SPECIES_PIDGEY"}
     moves = (tree / "src/data/moves_info.h").read_text()
     m = re.search(r"\[MOVE_POUND\] =.*?\.name = COMPOUND_STRING\(\"([^\"]*)\"\),\s*\.description = COMPOUND_STRING\((.*?)\),\n\s*\.effect", moves, re.S)
-    checks["Pound is Bash"] = bool(m) and m[1] == "Bash"
+    checks["Pound is BASH, spelt as in the hack"] = bool(m) and m[1] == "BASH"
     checks["Pound description edited"] = bool(m) and "big bash" in m[2]
     def block(name):
         m = re.search(r"\[" + name + r"\] =\n    \{\n(.*?)\n    \},", moves, re.S)

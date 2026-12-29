@@ -6,8 +6,8 @@ import pytest
 
 from upc import own_credits, own_main_menu, own_menus, own_opening, own_start_menu, own_summary, party_grid
 
-ROMS, MAP = Path("/home/claude/rom"), Path("/root/.cache/upc/pokefirered/pokefirered.map")
-TREE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+ROMS, MAP = Path("/home/claude/rom"), Path.home() / ".cache/upc/pokefirered/pokefirered.map"
+TREE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
 real = pytest.mark.skipif(not ((ROMS / "fr10.gba").exists() and MAP.with_suffix(".elf").exists() and TREE.exists()), reason="needs the ROMs, the built decomp and the expansion")
 
 

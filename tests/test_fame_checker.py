@@ -5,7 +5,7 @@ import pytest
 
 from upc import own_fame_checker as F
 
-SRC = Path("/root/.cache/upc/pokefirered/src/fame_checker.c")
+SRC = Path.home() / ".cache/upc/pokefirered/src/fame_checker.c"
 
 
 @pytest.mark.skipif(not SRC.exists(), reason="needs the pokefirered checkout")

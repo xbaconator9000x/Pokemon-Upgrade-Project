@@ -9,7 +9,7 @@ from upc import export_behaviors as b
 from upc.rom import Rom
 
 ROMS = Path("/home/claude/rom")
-CACHE = Path("/root/.cache/upc/pokeemerald-expansion-c9a7ce3b25")
+CACHE = Path.home() / ".cache/upc/pokeemerald-expansion-c9a7ce3b25"
 
 
 def _rom(name):
