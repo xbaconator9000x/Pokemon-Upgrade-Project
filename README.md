@@ -1,8 +1,15 @@
-# Upgrade Project app 1.11
+# Upgrade Project app 1.12
 
 The app takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
 New in this one:
+- **Your hack's own menus come across.** The little boxes where you pick an answer were getting mixed up when a hack added its own or changed the words. Jessie & James' STEAL / BUY / QUIT box in the shops and Ash Gray's list of towns on the PC are right now. So is the Joyful Game Corner menu in plain FireRed.
+- **The right items and Pokémon.** The berry powder shop in Cerulean handed over the wrong item, and the Pokémon on Birth Island wasn't set up as Deoxys. Both fixed, and the rock on Birth Island is told the right map.
+- **The Trainer Fan Club in Saffron** gets its members right again.
+
+A game you've already converted needs converting again to get these.
+
+New since 1.10:
 - **L and R work in battle.** With the button setting on HELP, which is how the game starts, L opened the help screen instead of the move info. Now L shows the move info and R throws the quick ball. The help screen still opens everywhere outside battle. A game you've already converted needs converting again, or you can change the button setting in its options.
 
 New since 1.9:
