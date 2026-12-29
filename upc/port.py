@@ -397,7 +397,8 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     emerald = r.game_code == "BPEE"
     if r.is_rse_family and not emerald:
         return _fail(f"{rom} is a Ruby or Sapphire ROM (game code {r.game_code}). FireRed, LeafGreen and Emerald are supported.", 2)
-    if r.source_built:
+    own_base = r.code_moved and base and Path(base).is_file() and not compiled_anew(r.data, Path(base).read_bytes())   # the same build without the hack
+    if r.source_built and not own_base:
         return _fail(f"{rom} was compiled from the {r.source_built} source code (game code {r.game_code}), not made by editing the original ROM. "
                      "Its engine can only be upgraded in its own source: there is nothing here to convert.", 2)
     if not r.is_firered_family and not emerald:

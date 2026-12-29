@@ -69,3 +69,12 @@ def test_the_conversion_says_no(tmp_path, capsys):
     assert port.run_easy(str(p), str(tmp_path / "out")) == 2
     out = capsys.readouterr()
     assert "compiled from the FireRed source code" in out.out + out.err
+
+
+def test_a_rebuilt_game_with_the_same_build_as_base_goes_on(tmp_path, capsys):
+    p = tmp_path / "g.gba"
+    p.write_bytes(rebuilt())
+    (tmp_path / "out").write_text("in the way")                                   # stops it at the next check
+    port.run_easy(str(p), str(tmp_path / "out"), base=str(p))
+    out = capsys.readouterr()
+    assert "compiled from" not in out.out + out.err
