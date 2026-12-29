@@ -289,9 +289,10 @@ def register_trainer_pics(tree: Path, ids: list[int], dry_run: bool = False) -> 
     return todo
 
 
-def export_trainer_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
+def export_trainer_graphics(rom: Rom, tree: Path, dry_run: bool = False, new_only: bool = False) -> dict:
     """Trainer front pictures and their palettes into the files `src/data/graphics/trainers.h` names (a palette that
-    the expansion takes from the PNG itself is written into the PNG)."""
+    the expansion takes from the PNG itself is written into the PNG). `new_only`: just the pictures the expansion does not
+    have, which the trainers need to compile."""
     tree = Path(tree)
     gfx = firered_gfx.read_trainer_graphics(rom)
     sym = _symbol_paths(tree / "src/data/graphics/trainers.h")
@@ -301,7 +302,7 @@ def export_trainer_graphics(rom: Rom, tree: Path, dry_run: bool = False) -> dict
     plan: dict[str, dict] = {}
     seen = 0
     for pid, g in gfx.items():
-        title = TABLES["trainer_pic"].get(str(pid))  # a title like "Elite Four Lorelei Frlg": the party format's name
+        title = None if new_only else TABLES["trainer_pic"].get(str(pid))  # a title like "Elite Four Lorelei Frlg": the party format's name
         if not title:
             continue
         name = "TRAINER_PIC_" + re.sub(r"[^A-Z0-9]+", "_", title.upper()).strip("_")

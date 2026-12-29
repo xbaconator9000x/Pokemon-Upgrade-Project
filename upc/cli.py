@@ -163,6 +163,9 @@ def _export(a: argparse.Namespace) -> int:
     step("move_ability_names", lambda: species_names.apply_moves(rom, tree))  # first: every exporter reads the id -> constant table it updates
     step("new_entries", lambda: export_new.add(rom, tree, dry))
     step("trainers", lambda: export.export_trainers(firered.read_trainers(rom), tree))
+    if not a.graphics and (tree / "src/data/graphics/trainers.h").exists():
+        from . import export_graphics as _eg
+        step("trainer_graphics", lambda: _eg.export_trainer_graphics(rom, tree, dry, new_only=True))   # the trainers name them
     if a.music:
         from . import export_music
         base = Path(a.base).read_bytes() if a.base else None
