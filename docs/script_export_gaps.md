@@ -39,22 +39,21 @@ Quest Log and Help System specials exist only because the packs are applied; the
 - The expansion's own port restructures about 45 scripts, which `tools/compare_scripts.py` reports as `command` differences.
 - Re-exporting into an already exported tree keeps earlier compat blocks. Exporting a scratch tree needs `--no-scripts`.
 
-## Remaining differences against the expansion's own ports (CI: 84 of 2,941 scripts, regression guard `--max-different 84`)
+## Remaining differences against the expansion's own ports (CI: 72 of 2,947 scripts, regression guard `--max-different 72`)
 
-`tools/compare_scripts.py` decodes both builds and compares them command by command. After the fixes below, 2,857 of 2,941
-compared scripts are identical. The 84 that differ, by cause (first difference per script, so one script can hide more):
+`tools/compare_scripts.py` decodes both builds and compares them command by command. What is left is deliberate or cosmetic:
 
-| Count | Category | Cause | Real semantic difference? |
-| --- | --- | --- | --- |
-| 33 | `setvar` value | Item, TM and move numbers kept in plain variables (vending machine, game corner prize clerk, powder exchange, thirsty girl). FireRed ids are written as numbers; the expansion's item ids differ, so the numbers point at other items. The consumer sits in another script node, so the exporter cannot see that the variable holds an item. | **Yes**, until a data-flow pass names them. |
-| 5 | `compare` value | Same cause (compare against an item id, for example Daisy's tea). | **Yes**. |
-| 3 | `setfieldeffectargument`, `multichoice` id, `loadword` | Numeric families without a name pairing (slot machine arguments, two multichoice ids, one Trainer Tower pointer to a script of a different size). | Yes, small. |
-| about 20 | `setorcopyvar` or other command against `nop` | The exporter writes `nop` for a FireRed special that has no expansion counterpart; the expansion's port does the job with other commands (starter and gift Pokemon, fossil, prize Pokemon, Safari Zone and Museum entrance, Cinnabar). Listed under "UNMAPPED" in `translation_issues_export.json`. | **Yes**: that behaviour is missing. |
-| 6 | `fadescreenswapbuffers` against `fadescreen` | The expansion's port chose the buffer-swapping fade in these scripts. FireRed's own scripts use `fadescreen`. | No (equivalent fade). |
-| about 10 | Restructured scripts | The expansion rewrote a script (in-game trade, day care, Bike Shop, Badge Guy, Nurse, vending machine exit, Oak's Lab). Commands differ but the intent is the same. | Not checked line by line. |
-| 14 | `text` | The expansion edited the text (clerk greeting, size record units, gym defeat lines, Daisy's colour code). The ROM's text is exported, so for an edited hack the exported text is the right one. | No, expected. |
-| 1 | `movement` | Day care woman: the expansion's port has an extra step. | No (port edit). |
-| 1 each | `copyvar` destination, `specialvar` output | Variable renumbering inside the restructured trade script. | No. |
+| Category | Cause |
+| --- | --- |
+| `special`, `specialvar`, and most of `setvar` | Tutors, trades, list menus and the Trainer Fan Club keep FireRed's own numbers and go through helpers (`UpcMoveTutor`, `UpcTradeInfo`, `UpcListMenu`, `UpcFanName`, `UpcIsFan`). |
+| `compare_var_to_value` variable | The rival's starter lives in FireRed's variable here. |
+| `command`, `length` | The expansion rewrote the script (day care, trade, Bike Shop, nurse), or gives the present another way after `givemon`. |
+| `text` | The game's own words, which is the point. |
+| `setfieldeffectargument` | The slot machine's smiley: FireRed swaps two numbers there, and the player is found either way. |
+| `loadword` | Trainer Tower scripts of another size. |
+
+Item numbers in variables (berry powder shop, vending machine, Game Corner), choice box numbers, the Deoxys rock's map and the
+Pokémon of `CreateEnemyEventMon` were on this list and are written by name now.
 
 ### Fixed in this pass
 

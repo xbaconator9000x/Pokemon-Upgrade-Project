@@ -26,6 +26,7 @@ USES = {
 # FireRed's specials that take one from a variable, or leave one there
 SPECIAL_USES = {n: [(0x8004, "species")] for n in ("SetSeenMon", "DoesPlayerPartyContainSpecies", "PlayerPartyContainsSpeciesWithPlayerID",
                                                    "OpenMuseumFossilPic", "CloseMuseumFossilPic")}
+SPECIAL_USES["CreateEnemyEventMon"] = [(0x8004, "species"), (0x8006, "item")]                 # Deoxys on Birth Island, Lugia and Ho-Oh
 SPECIAL_GIVES = {"GetPartyMonSpecies": "species"}
 NUMBER = "number"               # a use that says the value names nothing
 OBTAIN_STDS = (0, 1, 8, 9)      # callstd: obtain, find, put away, receive: the item is in VAR_0x8000
@@ -159,7 +160,12 @@ def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict |
     """`touched(command)` gives the variables that one of the hack's own routines, run by this command, may read or write. With it,
     `crossing` is filled in: {offset of such a command: ((variable, family), ...)} for the variables that hold one of the numbers there.
     `unread(command)`: the command runs a routine of the hack's that nothing is known about."""
-    flow = Flow(rom, scripts)
+    from .translate import _cfru_lists
+    flow, own_lists = Flow(rom, scripts), _cfru_lists(rom)
+
+    def used_for(c, v):
+        return [f for f in uses(c, v) if f != NUMBER or own_lists]    # FireRed's list menu is picked by VAR_0x8004
+
     found: dict[int, set[str]] = {}
     saved: dict[int, set[str]] = {}         # a saved variable -> what any script uses it for
     sets, compares, starts = {}, {}, []
@@ -186,7 +192,7 @@ def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict |
         t, u = writes.get(c["offset"], ((), False))
         return v in t or u and v >= 0x8000
     for o, (var, _) in {**sets, **compares}.items():
-        got = {f for c, v in flow.reach(o, var, stop if o in compares else None) for f in uses(c, v)}
+        got = {f for c, v in flow.reach(o, var, stop if o in compares else None) for f in used_for(c, v)}
         if got:
             found[o] = got
             if o in sets:
@@ -201,7 +207,7 @@ def families(rom, scripts: dict[int, list[dict]], touched=None, crossing: dict |
         for o, vars_ in own.items():                # what the routine leaves there and the script then uses
             for var in vars_:
                 for c, v in flow.reach(o, var):
-                    for fam in uses(c, v):
+                    for fam in used_for(c, v):
                         at.setdefault(o, {}).setdefault(var, set()).add(fam)
                         starts.append((o, var, fam))
         for o, var, fam in list(starts):            # what the script put there and the routine then reads

@@ -422,7 +422,7 @@ jobs:
           grep -aq "^RESULT PASS" ql-smoke-all-maps.txt
       - name: Compare exported scripts with the expansion's own FRLG scripts
         run: |
-          python3 tools/compare_scripts.py stock.gba stock.map src/pokefirered.gba src/pokefirered.map --labels-from src --out script-compare.json --max-different 84
+          python3 tools/compare_scripts.py stock.gba stock.map src/pokefirered.gba src/pokefirered.map --labels-from src --out script-compare.json --max-different 72
       - name: Exported tilesets match the ROM in the built game
         run: |
           python3 tools/verify_tilesets_build.py "$RUNNER_TEMP/vanilla.gba" src src/pokefirered.gba src/pokefirered.map export-report-all-built.json --out tileset-verify.json

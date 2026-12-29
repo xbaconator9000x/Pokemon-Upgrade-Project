@@ -586,6 +586,31 @@ def _calls_special(rom: Rom, ptr: int, special: str, depth: int = 3) -> bool:
     return False
 
 
+# field effects that look for a person or thing on a map: argument 0 is its number, 1 and 2 the map's number and group
+EFFECTS_ON_OBJECT = {"FLDEFF_EXCLAMATION_MARK_ICON", "FLDEFF_QUESTION_MARK_ICON", "FLDEFF_HEART_ICON", "FLDEFF_X_ICON", "FLDEFF_SMILEY_FACE_ICON",
+                     "FLDEFF_DOUBLE_EXCL_MARK_ICON", "FLDEFF_DESTROY_DEOXYS_ROCK"}
+
+
+def effect_map(cmds: list[dict], i: int) -> str | None:
+    """`setfieldeffectargument 1, 56` ahead of such an effect: the expansion's map groups have other numbers."""
+    c = cmds[i]
+    if c["name"] != "setfieldeffectargument" or c["args"]["argNum"] not in (1, 2):
+        return None
+    first = i - c["args"]["argNum"]
+    run = cmds[first:first + 4] if first >= 0 else []
+    if [x["name"] for x in run] != ["setfieldeffectargument"] * 3 + ["dofieldeffect"] or [x["args"]["argNum"] for x in run[:3]] != [0, 1, 2]:
+        return None
+    if _FIELD_EFFECTS.get(str(run[3]["args"]["animation"])) not in EFFECTS_ON_OBJECT:
+        return None
+    name = _MAP_NAMES.get(f"{run[2]['args']['value']}.{run[1]['args']['value']}")
+    if not name or VALID_MAPS is not None and name not in VALID_MAPS:
+        return None
+    return f"\tsetfieldeffectargument {c['args']['argNum']}, {'MAP_NUM' if c['args']['argNum'] == 1 else 'MAP_GROUP'}({name})"
+
+
+_FIELD_EFFECTS = _json.loads((_Path(__file__).parent / "data" / "script_values.json").read_text())["categories"]["fldeff"]
+
+
 def _setvar_family(cmds: list[dict], i: int, rom: Rom | None = None) -> str | None:
     c = cmds[i]
     if c["name"] != "setvar" or i + 1 >= len(cmds):
@@ -878,7 +903,7 @@ def translate_body(rom: Rom, cmds: list[dict], em_macros: dict[str, list[str]], 
             ctx.cond_mode = "cmp"
         elif ctx and c["name"] in FLAG_CHECKS:
             ctx.cond_mode = "flag"
-        line = translate_command(rom, c, em_macros, res, ctx)
+        line = effect_map(cmds, i) or translate_command(rom, c, em_macros, res, ctx)
         if line:
             out.append(line)
         if line and "__" in line and (own := line.split()[-1]) in relink.CROSSING and relink.resumes(own):

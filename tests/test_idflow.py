@@ -2,6 +2,7 @@
 import struct
 
 from upc import idflow, scripts
+from upc.translate import specials
 
 
 class FakeRom:
@@ -76,11 +77,39 @@ def test_a_command_the_hack_rewrote_is_read_its_way():
     assert defs[0x6A]["name"] == "lock" and scripts.load_defs("firered")[0x81]["name"] == "bufferdecorationname"
 
 
-def test_nothing_waits_again_after_a_list_menu():
+def test_nothing_waits_again_after_a_list_menu(monkeypatch):
     from upc import translate
+    monkeypatch.setattr(translate, "CFRU_LISTS", {})
     n = next(iter(translate.CFRU_LISTS), None)
     if n is None:
         translate.CFRU_LISTS[0] = ["One", "Two"]
         n = 0
     out = translate._dynamic_multichoice([f"\tsetvar VAR_0x8000, {n}", "\t@upc-cfrulist", "\twaitstate", "\tend"], translate.Result())
     assert "\tspecial UpcListMenuResult" in out and "\twaitstate" not in out
+
+
+def test_a_shop_that_goes_back_to_its_list_keeps_its_item():
+    # Cerulean City's berry powder shop: after the sale the list (special ListMenu) opens again with the item still in VAR_0x8000
+    n = next(i for i in range(0x200) if specials.fr_name(i) == "ListMenu")
+    s = {0x100: [cmd(0x100, "special", special_id=n), cmd(0x103, "setvar", destination=0x8008, value=30), cmd(0x108, "setorcopyvar", destination=0x8000, source=0x8008),
+                 cmd(0x10D, "callstd", function=0), cmd(0x10F, "goto", destination=P + 0x100)]}
+    assert idflow.families(FakeRom(), s) == {0x103: "item"}
+
+
+def test_the_pokemon_a_special_battles_with():
+    n = next(i for i in range(0x200) if specials.fr_name(i) == "CreateEnemyEventMon")
+    s = {0x100: [cmd(0x100, "setvar", destination=0x8004, value=410), cmd(0x105, "special", special_id=n), cmd(0x108, "end")]}
+    assert idflow.families(FakeRom(), s) == {0x100: "species"}
+
+
+def test_a_field_effect_names_its_map():
+    # the rock on Birth Island breaks only when the effect finds it on its map, whose number is another one in the expansion
+    from upc import translate
+    def script(first, second):
+        return [cmd(0x100, "setfieldeffectargument", argNum=0, value=1), cmd(0x104, "setfieldeffectargument", argNum=1, value=first),
+                cmd(0x108, "setfieldeffectargument", argNum=2, value=second), cmd(0x10C, "dofieldeffect", animation=66)]
+    g, n = next(tuple(map(int, k.split("."))) for k, v in translate._MAP_NAMES.items() if v == "MAP_BIRTH_ISLAND_EXTERIOR_FRLG")
+    assert translate.effect_map(script(n, g), 1) == "\tsetfieldeffectargument 1, MAP_NUM(MAP_BIRTH_ISLAND_EXTERIOR_FRLG)"
+    assert translate.effect_map(script(n, g), 2) == "\tsetfieldeffectargument 2, MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR_FRLG)"
+    assert translate.effect_map(script(n, g), 0) is None
+    assert translate.effect_map(script(n, g)[:3], 1) is None                    # nothing says it is a map
