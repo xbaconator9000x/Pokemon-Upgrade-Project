@@ -1,10 +1,10 @@
 /* A page of our own in front of a game's options, for games whose options screen is their own work: Game options, Hard Mode, Back.
-   It uses nothing of the game but gMain and the save, and draws everything itself (mode 3: a plain picture), so it doesn't matter how the game
+   It uses nothing of the game but a few fields of gMain and the save, and draws everything itself (mode 3: a plain picture), so it doesn't matter how the game
    does its menus. It takes the place of the options in the START menu's own code. build.py and upc/hardrom/menu.py as with menu.c. */
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define AT(n) (0x0B005A00 + 0x1D3A7 * (n))
 #define SAVE    (*(u8 *volatile *)AT(1))
-#define MAIN    ((volatile u8 *)AT(2))
+#define CALLBACK ((volatile u32 *)AT(2))               /* gMain.callback2; [2] and [3]: what runs at VBlank and HBlank */
 #define OPTIONS word(AT(3))                                  /* the game's own screen */
 #define BACK word(AT(4))                                  /* back to the game, with the START menu open */
 #define BYTE    word(AT(5))                           /* where in the save the setting is: a place and a bit */
@@ -16,9 +16,8 @@ static inline u32 word(u32 at) { asm("" : "+r"(at)); return at; }
 #define IO(r)    (*(volatile u16 *)(0x04000000 + (r)))
 #define VRAM     ((volatile u16 *)0x06000000)
 #define KEPT     ((volatile u16 *)0x06013000)          /* behind the picture: what has to be remembered while the page is up */
-#define CALLBACK (*(volatile u32 *)(MAIN + 4))
-#define NEWKEYS  (*(volatile u16 *)(MAIN + 0x2E))
-#define STATE    MAIN[0x438]
+#define NEWKEYS  (*(volatile u16 *)AT(7))
+#define STATE    (*(volatile u8 *)AT(8))
 #define ROWS 3
 enum { A = 1, B = 2, START = 8, RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128 };
 enum { LINE, STEP, NEXT, HELP, REGS };                 /* in KEPT */
@@ -82,8 +81,8 @@ static const u8 kept[] = {0x00, 0x08, 0x0A, 0x0C, 0x0E, 0x48, 0x4A, 0x50, 0x52};
 static void open(void)
 {
     int i;
-    *(volatile u32 *)(MAIN + 0x0C) = 0;                /* the screen before this one has nothing left to do at VBlank and HBlank */
-    *(volatile u32 *)(MAIN + 0x10) = 0;
+    CALLBACK[2] = 0;                                   /* the screen before this one has nothing left to do at VBlank and HBlank */
+    CALLBACK[3] = 0;
     IO(0xBA) = 0;                                      /* nor DMA 0 */
     for (i = 0; i < (int)sizeof kept; i++)
         KEPT[REGS + i] = IO(kept[i]);
@@ -121,7 +120,7 @@ static void leave(u32 to)
     box(0, 0, 240, 160, 0);
     IO(0) = i;
     STATE = 0;
-    CALLBACK = to;
+    CALLBACK[0] = to;
 }
 
 void my_page(void)

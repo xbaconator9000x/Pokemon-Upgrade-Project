@@ -1020,7 +1020,7 @@ def lint(w: World, before: Trainer, t: Trainer, way: str) -> list:
                 say(m, f"uses {x}")
         if sum(x in LOCKED for x in m.moves) > 1:
             say(m, "two moves it cannot stop")
-        n = _sides(data, m.moves)
+        n = _sides(data, [x for x in m.moves if data.moves[x].power > 1])         # Mirror Coat and Counter don't go by its own stats
         ups = [x for x in m.moves if x in SETUP]
         if any(x in SETUP_P for x in ups) and n[SPECIAL] > n[PHYSICAL] or any(x in SETUP_S for x in ups) and n[PHYSICAL] > n[SPECIAL]:
             say(m, "sets up the wrong side")

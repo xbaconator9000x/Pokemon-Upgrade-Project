@@ -74,6 +74,7 @@ class Fight:
     raw: list                   # each Pokemon's bytes in the ROM
     double: bool = False
     smart: bool = False
+    flags: int = 0              # what the entry said a Pokemon has: 1 moves, 2 an item
 
 
 @dataclass

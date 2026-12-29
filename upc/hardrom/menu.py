@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import struct
+from collections import Counter
 from pathlib import Path
 
 from .. import text
@@ -254,16 +255,17 @@ def page(d: bytes) -> dict:
     for word in ("OPTION", "Option", "OPTIONS", "Options"):
         for _, _, refs in _whole(d, word):
             for r in refs:
-                row = lambda k: k >= 0 and u32(d, k) >> 24 in (8, 9) and u32(d, k + 4) >> 24 in (8, 9) and u32(d, k + 4) & 1 and u32(d, k + 4) - BASE < len(d)          # noqa: E731
-                if not row(r) or not (row(r - 8) and row(r + 8)):
+                row = lambda k: 0 <= k < len(d) - 8 and u32(d, k) >> 24 in (8, 9) and u32(d, k + 4) >> 24 in (8, 9) and u32(d, k + 4) & 1 and u32(d, k + 4) - BASE < len(d)          # noqa: E731
+                step = next((n for n in (8, 12, 16, 20, 24) if row(r) and row(r - n) and row(r + n)), 0)               # some keep more than those two
+                if not step:
                     continue
                 first, last = r, r
-                while row(first - 8) and r - first < 200:
-                    first -= 8
-                while row(last + 8) and last - r < 200:
-                    last += 8
+                while row(first - step) and r - first < 25 * step:
+                    first -= step
+                while row(last + step) and last - r < 25 * step:
+                    last += step
                 others = set()
-                for k in range(first, last + 8, 8):
+                for k in range(first, last + step, step):
                     if u32(d, k + 4) != u32(d, r + 4):
                         try:
                             others |= set(_words(d, Routine(d, u32(d, k + 4) - BASE - 1)))
@@ -275,15 +277,35 @@ def page(d: bytes) -> dict:
                     continue
                 code = {v for v in _words(d, opens) if v & 1 and v >> 24 in (8, 9) and v - BASE < len(d)}
                 back, screen = code & others, code - others
-                # gMain: where it puts the way back, 8 bytes in
-                main = {v for v in _words(d, opens) if v >> 24 == 3 and _puts(d, opens, v, 8)}
+                # gMain: where it puts the way back, 8 bytes in; or further in, where a game has it in another order
+                main = {(v, n) for v in _words(d, opens) if v >> 24 in (2, 3) for n in (8, *range(12, 64, 4)) if _puts(d, opens, v, n)}
                 if len(back) == len(screen) == len(main) == 1:
                     found[opens.start] = (screen.pop(), back.pop(), main.pop(), opens)
     if len(found) != 1:
         raise NoSwitch("the way from its START menu to the options couldn't be found")
-    screen, back, main, opens = found.popitem()[1]
+    screen, back, (main, at), opens = found.popitem()[1]
+    keys, state = (0x2E, 0x438) if at == 8 else _fields(d, main)
     places = [w for p in opens.parts for w in p.words if u32(d, w) == screen]
-    return {"kind": "page", "options": screen, "back": back, "main": main, "places": places}
+    return {"kind": "page", "options": screen, "back": back, "main": main + at - 4, "keys": main + keys, "state": main + state, "places": places}
+
+
+def _fields(d: bytes, main: int) -> tuple[int, int]:
+    """Where gMain has the keys just pressed and the number of the step a screen is at: what the code reads most as a halfword, and as a byte."""
+    half, byte, i, w = Counter(), Counter(), -1, struct.pack("<I", main)
+    while (i := d.find(w, i + 1)) >= 0:
+        for q in _loads(d, i) if not i & 3 else ():
+            for o in range(q + 2, q + 14, 2):
+                h = u16(d, o)
+                if h >> 11 == 9 and h >> 8 & 7 == d[q + 1] & 7:
+                    break
+                if h >> 3 & 7 == d[q + 1] & 7:
+                    if h >> 11 == 0x11:
+                        half[(h >> 6 & 31) * 2] += 1
+                    elif h >> 11 == 0x0F:
+                        byte[h >> 6 & 31] += 1
+    if not half or not byte or half.most_common(1)[0][1] < 50 or byte.most_common(1)[0][1] < 30:
+        raise NoSwitch("what its screens keep in common couldn't be found")
+    return half.most_common(1)[0][0], byte.most_common(1)[0][0]
 
 
 def _puts(d: bytes, r: Routine, base: int, field: int) -> bool:
@@ -304,7 +326,7 @@ def _puts(d: bytes, r: Routine, base: int, field: int) -> bool:
 def _install_page(out: bytearray, p: dict, at: int, block: int) -> bytes:
     ours = _CODE["page"]
     b = bytearray(bytes.fromhex(ours["code"]))
-    code = (BASE + at, block, p["main"], p["options"], p["back"], *SPARE)                                # AT(n) in page.c
+    code = (BASE + at, block, p["main"], p["options"], p["back"], *SPARE, p["keys"], p["state"])                                # AT(n) in page.c
     for k, (n, more) in ours["words"].items():
         struct.pack_into("<I", b, int(k), code[n] + more)
     for w in p["places"]:

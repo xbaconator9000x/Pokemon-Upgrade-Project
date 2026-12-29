@@ -72,7 +72,10 @@ def read(d: bytes, say=lambda s: None) -> Game:
         species_n = fr.species_count(rom)
         names_at, moves_at, move_names_at, stats_at = fr.anchor_species_names(rom), fr.anchor_moves(rom), fr.anchor_move_names(rom), fr.anchor_base_stats(rom)
         items_at = fr.anchor_items(rom)
-    except RomError as e:
+    except RomError:
+        if built:                                        # its makers changed the tables themselves
+            from . import shape
+            return shape.read(d, rom, f"{built} hack", say)
         raise NotRead("its Pokémon, moves and items aren't where they can be found")
     lists = _levels(d, rom, species_n)
     top = max([m for v in lists.values() for _, m in v if m < 1200], default=354)

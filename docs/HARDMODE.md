@@ -45,6 +45,8 @@ Some trainers stay as they were: entries that can't be read, expansion trainers 
 
 `upc/hardrom/menu.py` adds the line. It finds every routine of the options screen and copies the lot to free space, and the copy draws its lines and reads its keys through the small program in `tools/hardmenu/menu.c`. `python3 tools/hardmenu/build.py` compiles that one. The page is `tools/hardmenu/page.c`: `menu.py` finds the routine behind Option in the START menu's list, and swaps the screen it opens for the page. The page's setting is kept in a byte of the Pokédex's part of the save that the games never read, because hacks do use the spare bits by the options.
 
+Games compiled from the decompilation with tables of their own (other Pokémon in another order, entries of another width) are read by `upc/hardrom/shape.py`. It finds each table by what it looks like, and uses the names many games share to work out where each value sits. Monomyth is one.
+
 ## Building the app
 
     python3 app/tools/make_hard.py PYODIDE FONT.woff2 SITE
@@ -56,9 +58,9 @@ The Android shell is the Upgrade Project's, with its own name, colours and icon.
 
 - 15 ROMs, read back after writing: the teams are the ones that were meant, and nothing outside the trainers' entries and one empty stretch changed. They're FireRed 1.0 and 1.1, Emerald, Ash Gray, Rocket Edition, Jessie & James, Ghost Grey, Radical Red, Unbound, Team Rocket Edition (expansion 1.14.4) and plain expansion builds of 1.7.4, 1.9.4, 1.12.3, 1.15.2 and 1.18.0. `UPC_TEST_ROMS=folder python3 -m pytest tests/test_hardrom.py` runs this on your own.
 - The new line, in an emulator: moving on and off it both ways, switching it, the lines around it, leaving and coming back. FireRed 1.0 and 1.1, Emerald, Ash Gray, Rocket Edition, Jessie & James, Ghost Grey and expansion 1.7.4, 1.12.3 and 1.18.0.
-- The page, in an emulator: Radical Red, Unbound and a Jessie & James style hack with renamed options. Switching it, going back, opening the game's own options and coming back from there, and the question at the start.
+- The page, in an emulator: Radical Red, Unbound, Pokémon Monomyth and a Jessie & James style hack with renamed options. Switching it, going back, opening the game's own options and coming back from there, and the question at the start.
 - Team Rocket Edition's own code for picking a trainer's set, run for all 2,858 trainers: Normal and Easy give what they gave before, and Hard gives the new teams.
 - Every jump the switch adds, run with it off and on in 12 games: off goes to the Normal trainers, on to the Hard ones. And a whole battle's start on expansion 1.12.3: Roxanne has levels 12, 12 and 15 with it off, 13, 13 and 17 with it on.
-- The game's own code for making a trainer's team, run by itself on about 20 trainers each in FireRed, Emerald, Ash Gray, Rocket Edition, Ghost Grey, Radical Red and Unbound. Off gives the original team, On gives the Hard one.
+- The game's own code for making a trainer's team, run by itself on about 20 trainers each in FireRed, Emerald, Ash Gray, Rocket Edition, Ghost Grey, Radical Red, Unbound and Monomyth. Off gives the original team, On gives the Hard one.
 - An Ash Gray save, loaded in the new game.
-- Not tested: LeafGreen, Ruby and Sapphire, playing a whole game through, and playing Radical Red or Unbound with it. Pokémon Monomyth's Pokémon, moves and items can't be read yet, so it can't be done at all.
+- Not tested: LeafGreen, Ruby and Sapphire, playing a whole game through, and playing Radical Red or Unbound with it.

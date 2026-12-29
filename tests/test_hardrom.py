@@ -198,7 +198,7 @@ def test_a_whole_game_with_the_option(rom):
 
 
 def test_the_code_for_the_line_has_every_address():
-    for kind, last in (("firered", 14), ("emerald", 11), ("page", 7)):
+    for kind, last in (("firered", 14), ("emerald", 11), ("page", 9)):
         c = menu._CODE[kind]
         assert {n for n, _ in c["words"].values()} - {0} == set(range(1, last))
         if kind == "page":
@@ -244,3 +244,35 @@ def test_room_in_a_full_game():
     assert all(d[o - 1:o + 1001] == b"\xff" * 1002 for o in got) and len({o // 0x4000 for o in got}) > 1
     with pytest.raises(common.NotRead):
         g.take(0x5000)
+
+
+def test_tables_are_found_by_what_they_look_like():
+    from upc.hardrom import shape
+    # 24 bytes an entry, stats first: Tangela is 5th and Larvitar 38th here
+    d = bytearray(0x101000)
+    base = 0x100100
+    for i, b in ((5, (65, 55, 115, 60, 100, 40)), (38, (50, 64, 50, 41, 45, 50)), (13, (60, 40, 80, 40, 60, 45))):
+        d[base + 24 * i:base + 24 * i + 6] = bytes(b)
+    assert shape._vote(bytes(d), {5: bytes((65, 55, 115, 60, 100, 40)), 38: bytes((50, 64, 50, 41, 45, 50)), 13: bytes((60, 40, 80, 40, 60, 45))}, range(20, 49, 2), 0x100000, len(d)) == (3, 24, base)
+
+
+def test_a_party_with_a_layout_of_its_own():
+    from upc.hardrom import shape
+    mons = {0: 12, 1: 20, 2: 16, 3: 24}
+    d, entries = bytearray(0x400), []
+    names, items = {k: "x" for k in range(1, 401)}, {k: "x" for k in range(1, 400)}
+    for n in range(240):
+        flags = n % 4
+        at = len(d)
+        b = bytearray(mons[flags])
+        struct.pack_into("<IHHH", b, 0, 0xFFFFFFFE if n % 9 == 0 else 0, 100 + n % 150, 5 + n % 90, 1 + n * 7 % 400)
+        o = 10
+        if flags & 2:
+            struct.pack_into("<H", b, o, 1 + n % 300)
+            o += 2
+        if flags & 1:
+            struct.pack_into("<4H", b, o, 33, 40 + n % 300, 0, 0)
+        d += b
+        entries.append((flags, 1, at))
+    ways = shape._party(bytes(d), entries, names, names, items)
+    assert ways == {f: {"size": mons[f], "iv": 4, "level": 6, "species": 8, "item": 10 if f & 2 else None, "moves": (12 if f & 2 else 10) if f & 1 else None} for f in range(4)}

@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as t:
     rows = [line.split() for line in (HERE / "letters.txt").read_text().splitlines()]
     Path(f"{t}/letters.h").write_text("static const struct { char c; u8 w; u8 rows[11]; } letters[] = {\n" + "".join(
         "{'%s', %d, {%s}},\n" % (c, len(r[0]), ", ".join(str(int(x.replace("#", "1").replace(".", "0").ljust(8, "0"), 2)) for x in r)) for c, *r in rows) + "};\n")
-    for screen, source, flags, most in (("firered", "menu.c", ["-DFR"], 13), ("emerald", "menu.c", [], 10), ("page", "page.c", [f"-I{t}"], 6)):
+    for screen, source, flags, most in (("firered", "menu.c", ["-DFR"], 13), ("emerald", "menu.c", [], 10), ("page", "page.c", [f"-I{t}"], 8)):
         o, b = f"{t}/m.elf", f"{t}/m.bin"
         subprocess.run(["arm-none-eabi-gcc", "-mthumb", "-mcpu=arm7tdmi", "-mthumb-interwork", "-Os", "-ffreestanding", "-fno-jump-tables", "-nostdlib", "-Wall", "-Wno-int-to-pointer-cast",
                         "-fno-toplevel-reorder", "-Wl,--no-warn-rwx-segments", *flags, f"-T{t}/one.ld", str(HERE / source), "-lgcc", "-o", o], check=True)

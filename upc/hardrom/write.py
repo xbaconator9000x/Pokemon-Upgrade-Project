@@ -82,6 +82,32 @@ def _pair(t, f) -> list:
     return out
 
 
+def shaped_team(game, t, f, no) -> tuple[bytes, int]:
+    """The same for a game with a layout of its own (shape.py). What isn't known about a Pokemon's bytes stays, and is 0 for a new one."""
+    moves, out = any(m.moves for m in t.mons), b""
+    items = any(m.item for m in t.mons)
+    flags = next(k for k in ((3,) if moves and items else (1, 3) if moves else (2, 3) if items else (0, 2, 1, 3)) if k in game.layout["ways"])
+    way, was = game.layout["ways"][flags], game.layout["ways"][min(f.flags, 3)]
+    for m, raw in _pair(t, f):
+        b = bytearray(way["size"])
+        if raw:
+            b[:was["iv"]] = raw[:was["iv"]]
+            tail = min(way["size"] - end_of(way), was["size"] - end_of(was))
+            b[end_of(way):end_of(way) + tail] = raw[end_of(was):end_of(was) + tail]
+        for what, v in (("iv", max(_iv(m, s) for s in STATS) * 255 // 31), ("level", m.level), ("species", no["species"][m.species]), ("item", no["items"].get(m.item, 0))):
+            if way[what] is not None:
+                struct.pack_into("<H", b, way[what], v)
+        if way["moves"] is not None:
+            ids = [no["moves"][x] for x in m.moves or hard_teams.level_moves(game.data, m.species, m.level) if x in no["moves"]][:4]
+            struct.pack_into("<4H", b, way["moves"], *(ids + [0] * 4)[:4])
+        out += b
+    return out, flags
+
+
+def end_of(way: dict) -> int:
+    return max(way["species"] + 2, (way["item"] or 0) + 2, (way["moves"] or -8) + 8)
+
+
 def gen3_team(game, t, f, no) -> tuple[bytes, int]:
     """(the team, the entry's flags: 1 with moves, 2 with items). FireRed's trainers have no nature, EVs or ability of their own."""
     moves, out = any(m.moves for m in t.mons), b""
@@ -211,11 +237,12 @@ def put(game: Game, d: bytes, trainers: list, plan: dict | None = None) -> bytes
         e, old, spot = f.at + shift, f.at, 0x08000000 + at + len(block)
         items = [no["items"][i] for i in t.items if i in no["items"]]
         if game.kind == "gen3":
-            team, flags = gen3_team(game, t, f, no)
+            team, flags = (shaped_team if game.layout.get("ways") else gen3_team)(game, t, f, no)
             out[e] = flags
             if items:
                 struct.pack_into("<4H", out, e + 16, *(items + [0] * 4)[:4])
-            struct.pack_into("<3I", out, e + 28, u32(d, old + 28) | _ai(game, t), len(t.mons), spot)
+            # some games keep something of their own behind the number of Pokemon
+            struct.pack_into("<3I", out, e + 28, u32(d, old + 28) | _ai(game, t), u32(d, old + 32) & ~0xFF | len(t.mons), spot)
         else:
             team = expansion_team(game, t, f, no, spreads.__getitem__, blank)
             b, left, mask = lay["count"]

@@ -211,7 +211,10 @@ DONE, FLAG = 0x400F, 0x03007FFA                      # a variable that is 0 agai
 
 
 def first_map(d: bytes) -> tuple[int, int] | None:
-    found = {(m["group"][0], m["map"][0]) for shape in _FIRST for m in re.finditer(shape, d, re.S)}
+    hits = [m for shape in _FIRST for m in re.finditer(shape, d, re.S)]
+    found = {(m["group"][0], m["map"][0]) for m in hits}
+    if len(found) > 1:                                   # the one that does nothing else: two calls, and back
+        found = {(m["group"][0], m["map"][0]) for m in hits if re.match(rb".[\xf0-\xf7].[\xf8-\xff].[\xf0-\xf7].[\xf8-\xff]\x01\xb0(?:\x01\xbc\x00\x47|\x00\xbd)", d[m.end():m.end() + 14], re.S)}
     return found.pop() if len(found) == 1 else None
 
 
