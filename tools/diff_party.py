@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Semantic diff of two trainers_frlg.party files (stock expansion vs exported).
 
-usage: diff_party.py STOCK EXPORTED [--out report.json] [--max-other N]
+usage: diff_party.py STOCK EXPORTED [--out report.json] [--max-other N] [--slots N]
 Ignores trainer-block order, AI flag order, constant vs display-name spelling, and reports:
   gender    trainers whose Gender differs (the expansion's stock file writes Male for every trainer)
   pinned    trainers where the stock file lists moves and the export leaves them to the level-up learnset
   other     everything else (printed)
+  only_in_export  trainers the stock file does not have. FireRed's unused trainers with a party are carried, because hacks fill
+            those in: --slots says how many there should be
 """
 import difflib, json, re, sys
 from pathlib import Path
@@ -57,10 +59,11 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     out = args[args.index("--out") + 1] if "--out" in args else None
     mx = int(args[args.index("--max-other") + 1]) if "--max-other" in args else 10**9
+    slots = int(args[args.index("--slots") + 1]) if "--slots" in args else 0
     r = compare(Path(args[0]).read_text(), Path(args[1]).read_text())
     if out:
         Path(out).write_text(json.dumps(r, indent=1))
     print({k: v for k, v in r.items() if k != "other_detail"})
     for n, d in r["other_detail"].items():
         print("\n".join(d))
-    sys.exit(1 if len(r["other"]) > mx or r["only_in_export"] else 0)
+    sys.exit(1 if len(r["other"]) > mx or len(r["only_in_export"]) != slots else 0)

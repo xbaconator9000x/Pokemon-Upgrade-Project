@@ -136,6 +136,9 @@ def _export(a: argparse.Namespace) -> int:
         for k in ("species", "moves", "items", "effects", "graphics", "learnsets", "evolutions", "text", "encounters", "music", "region_map", "rules"):
             setattr(a, k, True)
     report: dict = {}
+    from .export_rules import MovedTable
+    if rom.code_moved:
+        print("warning: this game was built from source. Its data is exported; rules written in its code are not read.", file=sys.stderr)
 
     def step(name: str, fn) -> None:
         """One exporter. A table that a hack rebuilt must not stop the rest of the export."""
@@ -144,6 +147,8 @@ def _export(a: argparse.Namespace) -> int:
             port.ON_OUTPUT("step", name)
         try:
             report[name] = fn()
+        except MovedTable as e:
+            report[name] = {"skipped": str(e), "difference_counts": {}}
         except Exception as e:  # noqa: BLE001 - reported, and the exit status says so
             report[name] = {"failed": f"{type(e).__name__}: {e}", "difference_counts": {}}
             print(f"error: {name}: {type(e).__name__}: {e}", file=sys.stderr)

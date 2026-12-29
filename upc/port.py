@@ -316,7 +316,7 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
 
 
 MAKE = {b"BPRE": "firered", b"BPGE": "leafgreen", b"BPEE": "emerald"}
-COMPILED = ("{} was compiled from Emerald's source code (like every hack made with pokeemerald or pokeemerald-expansion), not made by editing the original ROM. "
+COMPILED = ("{} was compiled from Emerald's source code (like every hack made with pokeemerald or pokeemerald-expansion), not made by editing the original ROM. A game this tool already converted looks the same. "
             "Its engine can only be upgraded in its own source: there is nothing here to convert.")
 
 

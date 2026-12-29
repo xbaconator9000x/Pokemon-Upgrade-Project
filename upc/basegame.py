@@ -31,3 +31,21 @@ def detect(data: bytes, revision: int) -> tuple[str, float] | None:
     if total < 40:
         return None
     return ("BPRE", fr / total) if fr >= lg else ("BPGE", lg / total)
+
+
+def code_moved(data: bytes) -> bool:
+    """True for a game that carries the retail game code but was built again from source: nothing of the retail code is where it was,
+    so nothing may be read by its retail address. An edited ROM keeps nearly all of it (the busiest hacks keep 99 words in 100)."""
+    code, rev = data[0xAC:0xB0], str(data[0xBC])
+    if code in (b"BPRE", b"BPGE"):
+        words = json.loads(_FP.read_text()).get(rev)
+        at = 1 if code == b"BPRE" else 2
+        pairs = [(e[0], e[at]) for e in words or ()]
+    else:
+        return False
+    if not pairs:
+        return False
+    there = [(data[o:o + 4], struct.pack("<I", w)) for o, w in pairs if o + 4 <= len(data)]
+    if sum(a not in (bytes(4), b"\xff" * 4) for a, _ in there) * 2 < len(pairs):
+        return False                                     # no code there at all: not a whole game
+    return sum(a == b for a, b in there) * 10 < len(pairs)

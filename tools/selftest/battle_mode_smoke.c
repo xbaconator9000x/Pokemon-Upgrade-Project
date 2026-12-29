@@ -123,9 +123,12 @@ int main(int argc, char **argv)
         shot(argv[10], "2_cursor", choice);
         tap(KEY_A);
         shot(argv[10], "3_confirm", choice);
-        run(600, 0); // until all of the question is there: a key pressed before that only hurries the text
-        tap(6); // up, to YES
-        tap(KEY_A);
+        // two pages about the choice, then YES or NO with the cursor on YES: A each time, once the text has stopped
+        for (int k = 0; k < 6 && core->busRead32(core, gMain + 4) == menu + 1; k++) {
+            run(400, 0);
+            if (core->busRead32(core, gMain + 4) == menu + 1)
+                tap(KEY_A);
+        }
         for (f = 0; f < 20000 && !reached; f++) {
             run(1, f % 40 < 4 ? 1 << KEY_B : 0);
             reached = core->busRead32(core, gMain + 4) == overworld + 1;

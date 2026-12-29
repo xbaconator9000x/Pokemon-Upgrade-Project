@@ -374,7 +374,7 @@ jobs:
           "
       - name: Compare exported trainers with the expansion's own FRLG data
         run: |
-          python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5
+          python3 tools/diff_party.py stock_trainers_frlg.party src/src/data/trainers_frlg.party --out trainer-diff.json --max-other 5 --slots 119
       - name: Compare exported maps with the expansion's own FRLG data
         run: |
           # 75 of 419 maps differ only cosmetically (see docs/progress_2026-11-30.md); the limit guards against regressions.

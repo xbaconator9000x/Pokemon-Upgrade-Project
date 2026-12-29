@@ -112,7 +112,7 @@ def whiteout_table(rom: Rom) -> dict:
 
 def read(rom: Rom) -> dict:
     """{FireRed's script: the hack's}, for the ones that say or do something else; the whiteout's rows under their names."""
-    if rom.game_code != "BPRE" or rom.revision != 0 or rom.size < 0x1C0000:
+    if rom.game_code != "BPRE" or rom.revision != 0 or rom.size < 0x1C0000 or rom.code_moved:
         return {}
     out: dict = {}
     for at, (_, _, how) in SCRIPTS.items():

@@ -46,6 +46,8 @@ def _entry(rom: Rom, table: str) -> dict:
 def table_offset(rom: Rom, table: str) -> int:
     """Where the table is in this ROM: the address the code's literal words agree on, else the retail place."""
     e = _entry(rom, table)
+    if rom.code_moved:
+        return _table_by_content(rom, table)
     votes: Counter = Counter()
     for s in e["slots"]:
         if s + 4 <= rom.size:
@@ -55,6 +57,59 @@ def table_offset(rom: Rom, table: str) -> int:
     if votes:
         return votes.most_common(1)[0][0]
     return e["offset"]
+
+
+class MovedTable(RomError):
+    """The game was built again from source and this table could not be told apart; the rest of the export goes on without it."""
+
+
+def _type_name_tables(data: bytes) -> list[int]:
+    """Where 18 names of 7 bytes each sit in a row, most of them FireRed's own (a hack may rename a few)."""
+    from . import text
+    names = [text.encode(n) for n in VANILLA["type_names"]]
+    names = [n.rstrip(b"\xff") + b"\xff" for n in names]
+    votes: Counter = Counter()
+    for i, n in enumerate(names):
+        k = data.find(n)
+        while k >= 0:
+            votes[k - NAME_LEN * i] += 1
+            k = data.find(n, k + 1)
+    return [o for o, v in votes.items() if v >= 9 and o >= 0]
+
+
+def _near_copies(data: bytes, retail: bytes, window: int = 24, alike: float = 0.8) -> list[int]:
+    """Where a table that is `retail` but for a few values sits: every stretch of it that is still whole votes for a place."""
+    votes: Counter = Counter()
+    for i in range(0, len(retail) - window):
+        w = retail[i:i + window]
+        if sum(map(bool, w)) < 3:
+            continue
+        k = data.find(w)
+        while k >= 0:
+            votes[k - i] += 1
+            k = data.find(w, k + 1)
+    set_ = [i for i, v in enumerate(retail) if v]
+    return [o for o in votes if o >= 0 and sum(data[o + i:o + i + 1] == retail[i:i + 1] for i in set_) >= alike * len(set_)]
+
+
+def _table_by_content(rom: Rom, table: str) -> int:
+    """The table in a game whose code words are not where retail has them, found by what is in it."""
+    d, hits = rom.data, []
+    if table == "gTypeEffectiveness":            # attacker, defender, x0/x0.5/x2; the Foresight marker; the end
+        row = rb"(?:[\x00-\x1f][\x00-\x1f][\x00\x05\x14])"
+        hits = [m.start() for m in re.finditer(row + rb"{60,}\xfe\xfe\x00" + row + rb"*\xff\xff\x00", d, re.S)]
+        hits = [h + 3 * next((k for k in range(20) if any(d[h + 3 * k:h + 3 * k + 3])), 0) for h in hits]    # not the zeros before it
+    elif table == "gTypeNames":
+        hits = _type_name_tables(d)
+    elif table == "gEnemyMonElevation":
+        hits = _near_copies(d, bytes(VANILLA["elevation"]))
+    elif table in ("gTrainerBackPicTable", "gTrainerBackPicPaletteTable"):       # {pointer, size, number}, then {pointer, number}
+        pics = b"".join(rb"(?:..[\x00-\xff][\x08\x09].[\x20\x28]" + re.escape(bytes([i])) + rb"\x00)" for i in range(6))
+        pals = b"".join(rb"(?:..[\x00-\xff][\x08\x09]" + re.escape(bytes([i])) + rb"\x00\x00\x00)" for i in range(6))
+        hits = [m.start() + (48 if table.endswith("PaletteTable") else 0) for m in re.finditer(pics + pals, d, re.S) if m.start() % 4 == 0]
+    if len(hits) != 1:
+        raise MovedTable(f"{table} was not found: the game was built from source, so its code is not where FireRed has it")
+    return hits[0]
 
 
 # ---- type chart ---------------------------------------------------------------------------------------------------
@@ -1169,7 +1224,7 @@ def set_repel_prompt(rom: Rom, tree: Path) -> bool:
     """A hack whose repel counter was rewritten asks whether to use another one. The expansion does too, once it has a variable to
     remember which repel was last used (kept with the hack's own variables, see hack_save_ids)."""
     p = Path(tree) / "include/config/item.h"
-    if rom.game_code != "BPRE" or rom.revision != 0 or rom.data[0x830B8:0x830F6] == REPEL_BASE or not p.exists():
+    if rom.game_code != "BPRE" or rom.revision != 0 or rom.code_moved or rom.data[0x830B8:0x830F6] == REPEL_BASE or not p.exists():
         return False
     t, n = re.subn(r"^(#define VAR_LAST_REPEL_LURE_USED\s+)0\b", rf"\g<1>{REPEL_VAR:#x}", p.read_text(), count=1, flags=re.M)
     t = re.sub(r"^(#define I_REPEL_LURE_MENU\s+)TRUE", r"\1FALSE", t, count=1, flags=re.M)
@@ -1182,6 +1237,9 @@ def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     rep: dict = {"difference_counts": {}}
     if rom.game_code != "BPRE" or rom.revision != 0:
         rep["skipped"] = "only read from FireRed 1.0 hacks"
+        return rep
+    if rom.code_moved:
+        rep["skipped"] = "the game was built from source: its code is not where FireRed has it"
         return rep
     rules = read_field_rules(rom.data)
     if not rules:
@@ -1225,6 +1283,8 @@ def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     for name, rel, old, new in edits:
         p = tree / rel
         t = p.read_text() if p.exists() else ""
+        if new in t:                     # exported into this tree before
+            continue
         if old not in t:
             failed.append(name)
             continue
