@@ -256,6 +256,8 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step) -> None:
     while songs != ref.at["gSongTable"] and n < 2000 and rom.ptr_at(songs + 8 * n) is not None and rom.u16(songs + 8 * n + 4) < 4 and rom.u16(songs + 8 * n + 6) < 8:
         n += 1
     step("music", lambda: export_music.export_music(rom.data, tree, base=base.data, dry_run=dry, vanilla=610, names=NAMES["songs"], tables=((songs, n), (ref.at["gSongTable"], 610))))
+    from . import own_choices
+    own_choices.emerald(ref, name)
     scripts, held = Scripts(ref, tree), {}
     def maps():
         held["maps"] = Maps(ref, tree, scripts)
@@ -264,6 +266,8 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step) -> None:
         return held["maps"].write()
     step("maps", maps)
     step("scripts", lambda: held["scripts"])
+    if not dry:
+        step("choice_boxes", lambda: own_choices.install(tree))
     where = held["maps"].const if "maps" in held else lambda g, n: None
     learn.BASE, before = base, learn.BASE
     try:

@@ -548,6 +548,7 @@ FIRERED_ARGUMENTS = {"ChooseMonForMoveTutor": "UpcMoveTutor", "GetInGameTradeSpe
                      "GetTradeSpecies": "UpcTradeSpecies", "CreateInGameTradePokemon": "UpcTradeCreate",
                      "AnimatePcTurnOn": "UpcPcScreenOn", "AnimatePcTurnOff": "UpcPcScreenOff",
                      "ChangeBoxPokemonNickname": "UpcNameBoxMon",
+                     "Script_BufferFanClubTrainerName": "UpcFanName", "Script_IsFanClubMemberFanOfPlayer": "UpcIsFan",
                      "ListMenu": "UpcListMenu"}
 
 # FireRed counts its tutor moves from 0 (MOVETUTOR_*); the expansion's FRLG scripts pass the move itself (see UpcMoveTutor).

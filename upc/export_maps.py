@@ -337,6 +337,8 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     translate.UNMAPPED_MAP_REFS.clear()
     from . import relink
     relink.begin(rom)
+    from . import own_choices
+    own_choices.begin()
     own, plain = {}, maps
     while True:                    # the hack's own routines start scripts too, and those can run more routines
         decoded = scr.decode_all(rom, maps)
@@ -360,6 +362,7 @@ def _export_scripts(rom: Rom, maps: dict, tree: Path, only: set[str] | None, rep
     srep["reconcile"] = xs.reconcile(tree, stock, new_labels, names)
     xs.hook_includes(tree)
     xs.install_helpers(tree, rom)
+    srep["choice_boxes"] = own_choices.install(tree)
     srep["relinked_code"] = relink.install(rom, tree, lambda i: plan.song_name(i) and plan._defined("song", plan.song_name(i), i),
                                           {v: plan.maps[relink.OWNER]["root_label"][("bg", k)] for k, v in own.items()} if own else {},
                                           {n[1] | 0x08000000: label for n, label in plan.node_label.items() if n[0] == "text"})

@@ -139,7 +139,7 @@ def decode_command(rom: Rom, o: int, defs: dict[int, dict]) -> tuple[dict, int]:
     if c is None or c["fields"] is None or c["name"] in ("nop1",) and op != 1:
         raise ScriptError(f"unknown opcode 0x{op:02x} at 0x{o:x}")
     p = o + 1
-    if c["name"] == "trainerbattle" and rom.u8(p) > 9:
+    if c["name"] == "trainerbattle" and c.get("cases") and rom.u8(p) > 9:        # the expansion's has flags there, and one layout
         t = rom.u8(p)
         head, texts = CFRU_BATTLES[t] if t in CFRU_BATTLES and cfru_battles(rom) else CFRU_BATTLES[13]
         p, got = p + 1, {"type": t}

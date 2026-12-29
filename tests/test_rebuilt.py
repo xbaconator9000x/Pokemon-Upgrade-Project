@@ -78,3 +78,11 @@ def test_a_rebuilt_game_with_the_same_build_as_base_goes_on(tmp_path, capsys):
     port.run_easy(str(p), str(tmp_path / "out"), base=str(p))
     out = capsys.readouterr()
     assert "compiled from" not in out.out + out.err
+
+
+def test_the_expansions_own_trainerbattle_keeps_its_layout():
+    from upc import scripts
+    d = bytearray(0x200)
+    d[0x100:0x104] = b"\x5c\x24\x00\xa5"
+    c, end = scripts.decode_command(Rom(bytes(d)), 0x100, scripts.load_defs("expansion"))
+    assert c["args"]["trainer_a"] == 0xA5 and end == 0x100 + 41

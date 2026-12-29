@@ -928,7 +928,13 @@
    "64": "MULTI_TRAINER_TOWER_MODE",
    "7": "MULTI_HOF_VICTORIES_QUIT",
    "8": "MULTI_EGGS_VICTORIES_QUIT",
-   "9": "MULTI_HOF_EGGS_VICTORIES_QUIT"
+   "9": "MULTI_HOF_EGGS_VICTORIES_QUIT",
+   "0": "MULTI_YESNO",
+   "17": "MULTI_BATTLE_MODE",
+   "18": "MULTI_YESNOINFO_2",
+   "29": "MULTI_RIGHTLEFT",
+   "49": "MULTI_WIRELESS_MINIGAME",
+   "63": "MULTI_LINK_LEADER"
   },
   "song": {
    "0": "MUS_DUMMY",
@@ -1974,7 +1980,7 @@
   "item": 71,
   "move": 1,
   "movement_type": 7,
-  "multichoice": 19,
+  "multichoice": 13,
   "song": 3,
   "species": 27,
   "stdstring": 1

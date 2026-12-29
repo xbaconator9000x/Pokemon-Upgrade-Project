@@ -330,7 +330,11 @@ class Scripts:
                 return name("vars", v) or f"0x{v:X}"
             if kind == "graphicsId" or kind == "gfx" and v > 255:
                 return str(v)
-            if n := name(kind, v):
+            n = name(kind, v)
+            if kind == "multi":
+                from . import own_choices
+                n = own_choices.emerald_constant(v, n)
+            if n:
                 return n
             if kind == "songs" and v == 0xFFFF:
                 return "MUS_NONE"

@@ -487,6 +487,9 @@ class Plan:
         for cat, spec in self.values["decoded_args"].items():
             if spec.get(cmd) == arg:
                 name = self.values["categories"][cat].get(str(v))
+                if cat == "multichoice" and v < 0x100:
+                    from . import own_choices
+                    name = own_choices.constant(self.rom, v, name)
                 if cat == "species":  # the hack's own numbering, matched by name
                     name = species_names.RENUMBERED.get(v, name)
                 if cat == "item" and v < 0x4000 and not (name or "").startswith(("ITEM_TM", "ITEM_HM")):
@@ -994,6 +997,31 @@ void UpcTradeCreate(void)
     gSpecialVar_0x8004 = gSpecialVar_0x8005;
     gSpecialVar_0x8005 = trade;
     CreateInGameTradePokemon();
+}
+""",
+    "UpcFanName": """
+// FireRed counts the Trainer Fan Club's members from 0, the expansion by the flag each one has.
+void Script_BufferFanClubTrainerName(void);
+void UpcFanName(void)
+{
+    u16 member = gSpecialVar_0x8004;
+
+    gSpecialVar_0x8004 = member + FANCLUB_MEMBER1;
+    Script_BufferFanClubTrainerName();
+    gSpecialVar_0x8004 = member;
+}
+""",
+    "UpcIsFan": """
+bool16 Script_IsFanClubMemberFanOfPlayer(void);
+u16 UpcIsFan(void)
+{
+    u16 member = gSpecialVar_0x8004;
+    bool32 fan;
+
+    gSpecialVar_0x8004 = member + FANCLUB_MEMBER1;
+    fan = Script_IsFanClubMemberFanOfPlayer();
+    gSpecialVar_0x8004 = member;
+    return fan;
 }
 """,
     "UpcNameBoxMon": """
@@ -2238,7 +2266,7 @@ def install_helpers(tree: Path, rom=None) -> list[str]:
         head += '#include "coins.h"\n'
     if "UpcNameBoxMon" in used and '"constants/party_menu.h"' not in head:
         head += '#include "constants/party_menu.h"\n'
-    if any(n in used for n in ("UpcPcScreenOn", "UpcPcScreenOff", "UpcListMenu")) and '"constants/field_specials.h"' not in head:
+    if any(n in used for n in ("UpcPcScreenOn", "UpcPcScreenOff", "UpcListMenu", "UpcFanName", "UpcIsFan")) and '"constants/field_specials.h"' not in head:
         head += '#include "constants/field_specials.h"\n'
     if "UpcListMenu" in used:
         from . import own_lists
