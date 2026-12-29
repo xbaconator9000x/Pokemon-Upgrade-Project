@@ -27,4 +27,6 @@ Things to know:
 - Ash Gray has been converted start to finish on a real phone. Nobody has played a converted game through to the end yet, so keep your original ROM and save.
 - [What doesn't come across yet](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/blob/main/docs/limits.md)
 
+Only after a Hard Mode? There's a separate app for that: [Hard Mode Maker](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/blob/downloads/HARD-MODE.md).
+
 GCC and binutils are inside, under the GPL v3. [Their sources and my changes](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/blob/main/docs/APP.md#licences).
