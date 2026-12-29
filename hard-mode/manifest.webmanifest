@@ -1,0 +1,2 @@
+{"name": "Hard Mode Maker", "short_name": "Hard Mode", "start_url": "./", "display": "standalone", "background_color": "#b85840", "theme_color": "#8a3428",
+ "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
