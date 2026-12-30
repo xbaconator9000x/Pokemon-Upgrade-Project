@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 ASSETS = "build/assets"
+LEAFGREEN = ".upc-leafgreen"
 EMERALD = ".upc-emerald"                                    # a file of this name marks the tree of an Emerald hack
 SPLIT = ["-ffunction-sections", "-fdata-sections", "-fno-asynchronous-unwind-tables"]
 CFLAGS = ["-mthumb", "-mthumb-interwork", "-O2", "-mabi=apcs-gnu", "-mtune=arm7tdmi", "-march=armv4t", "-std=gnu17", "-Wno-strict-aliasing", "-w"]
@@ -32,15 +33,17 @@ def party_file(tree: Path) -> Path:
 
 
 class Game:
-    """What differs between the two builds of the engine."""
+    """What differs between the three builds of the engine."""
 
     def __init__(self, tree: Path):
-        self.name = "emerald" if (Path(tree) / EMERALD).exists() else "firered"
+        self.name = "emerald" if (Path(tree) / EMERALD).exists() else "leafgreen" if (Path(tree) / LEAFGREEN).exists() else "firered"
+        self.maps = "emerald" if self.name == "emerald" else "firered"              # LeafGreen's maps are FireRed's
         up = self.name.upper()
         self.obj, self.rom = f"build/{self.name}-release", f"poke{self.name}-release"
         self.cpp = ["-iquote", "include", "-Wno-trigraphs", "-DMODERN=1", "-DTESTING=0", f"-D{up}", "-std=gnu17", "-DRELEASE"]
         self.asm = ["-mcpu=arm7tdmi", "-march=armv4t", "-meabi=5", "--defsym", "MODERN=1", "--defsym", f"{up}=1"]
-        self.header = ["-tPOKEMON EMER", "-cBPEE", "-m01", "-r0", "--silent"] if self.name == "emerald" else ["-tPOKEMON FIRE", "-cBPRE", "-m01", "-r0", "--silent"]
+        title, code = {"emerald": ("EMER", "BPEE"), "leafgreen": ("LEAF", "BPGE"), "firered": ("FIRE", "BPRE")}[self.name]
+        self.header = [f"-tPOKEMON {title}", f"-c{code}", "-m01", "-r0", "--silent"]
 
 
 
@@ -165,11 +168,11 @@ def _generated(tree: Path):
     def proc(a, b, c):
         return {"kind": "tool", "argv": ["jsonproc", a, b, c], "inputs": [a, b], "outputs": [c]}
     yield "maps and tables", [
-        {"kind": "tool", "argv": ["mapjson", "groups", game.name, "data/maps/map_groups.json", *jsons, "data/maps", const], "inputs": ["data/maps/map_groups.json", needed, *jsons],
+        {"kind": "tool", "argv": ["mapjson", "groups", game.maps, "data/maps/map_groups.json", *jsons, "data/maps", const], "inputs": ["data/maps/map_groups.json", needed, *jsons],
          "outputs": ["data/maps/connections.inc", "data/maps/groups.inc", "data/maps/events.inc", "data/maps/headers.inc", const + "/map_groups.h", "src/data/map_group_count.h",
                      "src/data/heal_locations.json"], "reads": "tree"}]                      # it also takes places nobody can wake up in out of the list
     yield "maps and tables", [
-        {"kind": "tool", "argv": ["mapjson", "layouts", game.name, layouts, "data/layouts", const], "inputs": [layouts, needed],
+        {"kind": "tool", "argv": ["mapjson", "layouts", game.maps, layouts, "data/layouts", const], "inputs": [layouts, needed],
          "outputs": ["data/layouts/layouts.inc", "data/layouts/layouts_table.inc", const + "/layouts.h"], "reads": "tree"},              # looks whether each layout's files are there
         {"kind": "tool", "argv": ["mapjson", "event_constants", "emerald", *jsons, const + "/map_event_ids.h"], "inputs": [needed, "src/data/heal_locations.json", *jsons], "outputs": [const + "/map_event_ids.h"]},
         proc(enc + ".json", enc + ".constants.json.txt", const + "/wild_encounter.h"),

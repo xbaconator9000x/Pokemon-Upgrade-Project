@@ -147,9 +147,10 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   // a fresh Python for the build: the first one grew to half a gigabyte
   say('stage', { stage: 'pictures' });
   kept = [];
-  const walk = d => { for (const n of files.list(d)) { const p = `${d}/${n}`; if (files.isDir(p)) walk(p); else if (!/^orig\/.*\.(lz|4bpp|8bpp|gbapal|bin|gba|sym)$/.test(p)) kept.push([p, files.get(p)]); } };
+  const walk = d => { for (const n of files.list(d)) { const p = `${d}/${n}`; if (files.isDir(p)) walk(p); else if (!/^orig\/.*\.(lz|4bpp|8bpp|gbapal|bin|gba|sym)$/.test(p) || /^orig\/poke(leafgreen|firered_rev)\w*\.gba$/.test(p)) kept.push([p, files.get(p)]); } };
   walk(GAME.slice(1));
   walk('orig');
+  // (LeafGreen and FireRed 1.1: the save converter lays the original out anew, so that one stays)
   kept.push(['hack.gba', files.get('hack.gba')]);
   files = python = null;
   await Pieces.keepMoved(about, kept, log, same);

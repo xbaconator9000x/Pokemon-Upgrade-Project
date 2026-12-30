@@ -35,7 +35,7 @@ def parse_map(text: str) -> list[dict]:
 
 
 def parse_symbols(text: str) -> list[tuple[int, str]]:
-    syms = sorted({(int(m[1], 16) - ROM_BASE, m[2]) for m in re.finditer(r"^\s+(0x08[0-9a-f]{6})\s+([A-Za-z_]\w*)\s*$", text, re.M)})
+    syms = sorted({(int(m[1], 16) - ROM_BASE, m[2]) for m in re.finditer(r"^\s+(0x0[89][0-9a-f]{6})\s+([A-Za-z_]\w*)\s*$", text, re.M)})
     return syms
 
 

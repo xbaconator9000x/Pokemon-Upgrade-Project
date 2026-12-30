@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 from . import resolve
-from .build_plan import EMERALD
+from .build_plan import EMERALD, LEAFGREEN
 from .rom import Rom, RomError
 
 TREE_MARKER = "include/constants/opponents_frlg.h"
@@ -467,6 +467,8 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             if existing:
                 return _fail(f"{out_dir} holds the port of a {'FireRed or LeafGreen' if emerald else 'Emerald'} game. Choose another folder.", 2)
             (out / EMERALD).write_text("This is the port of an Emerald game (upc).\n")
+        if game == b"BPGE":
+            (out / LEAFGREEN).write_text("This is the port of a LeafGreen game (upc).\n")
         # 3. the vanilla base
         print(f"[3/{steps}] vanilla {name} base (for songs, cries and the resolve step)")
         if emerald:

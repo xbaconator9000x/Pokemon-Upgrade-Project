@@ -707,7 +707,7 @@ def cmd_upgrade(a: argparse.Namespace) -> int:
                        keep_cries=ns.keep_cries, keep_all_species=ns.keep_all_species, modernise=ns.modernise,
                        keep_intro=ns.keep_intro, look=ns.look, keep=tuple(ns.keep), shiny_odds=ns.shiny_odds, choices=s["options"], switches=s["set"])
     if rc == 0:
-        for name in ("pokefirered-release.gba", "pokeleafgreen-release.gba", "pokefirered.gba", "pokeleafgreen.gba"):
+        for name in ("pokefirered-release.gba", "pokeleafgreen-release.gba", "pokeemerald-release.gba", "pokefirered.gba", "pokeleafgreen.gba", "pokeemerald.gba"):
             built = out / name
             if built.is_file():
                 dest = rom.with_name(rom.stem + " upgraded.gba")

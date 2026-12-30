@@ -70,3 +70,13 @@ def test_the_tables_are_there_for_three_games_and_mark_the_result(tmp_path):
     rom = Rom.load(f)
     assert rom.game_code == "BPGE" and is_fr10(rom) and layout.key_of(rom) is None
     assert Path(layout.DATA).stat().st_size < 400_000
+
+
+def test_a_leafgreen_tree_is_built_as_leafgreen(tmp_path):
+    from upc import build_plan, codediff
+    assert build_plan.Game(tmp_path).rom == "pokefirered-release"
+    (tmp_path / build_plan.LEAFGREEN).touch()
+    g = build_plan.Game(tmp_path)
+    assert g.rom == "pokeleafgreen-release" and "-DLEAFGREEN" in g.cpp and "-cBPGE" in g.header and g.maps == "firered"
+    # what LeafGreen keeps behind the 16 MB is still a name of the list
+    assert codediff.parse_symbols("                0x09019ecc                gLogo\n") == [(0x1019ECC, "gLogo")]
