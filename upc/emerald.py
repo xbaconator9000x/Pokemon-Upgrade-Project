@@ -112,7 +112,7 @@ TABLES = {
 
 def report(rom: Rom, rep: dict) -> dict:
     """Fill a doctor report for a Ruby, Sapphire or Emerald ROM."""
-    can = "`upc port` can take it" if rom.game_code == "BPEE" else "nothing can be exported from Ruby and Sapphire"
+    can = "`upc port` can take it"
     rep["info"] = [can, "scripts, learnsets, evolutions, graphics and encounters are not checked here"]
     if rom.size > 0x1000000:
         rep["hack_signs"].append(f"ROM is {rom.size // 1024 // 1024} MB, the original is 16 MB (expanded ROM)")
@@ -165,7 +165,7 @@ def write_save_converter(rom: Rom, tree, decomp: str | None = None) -> bool:
         envsetup.ensure_generated(tree, lambda m: print(m))
         sc = tree / "save-converter"
         sc.mkdir(exist_ok=True)
-        with ruby.names() if rs else contextlib.nullcontext():
+        with ruby.names(tree) if rs else contextlib.nullcontext():
             shape = savemap.build(rom, tree, base, "RUBY" if rs else "EMERALD", "EMERALD")
         (sc / "map.json").write_text(json.dumps(shape))
         shutil.copy(savecv.__file__, sc / "convert_save.py")

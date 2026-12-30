@@ -13,8 +13,14 @@ ROM_BASE = 0x08000000
 KNOWN_ROMS = {
     "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc": "FireRed (USA) v1.0 [BPRE rev0]",
     "dd5945db9b930750cb39d00c84da8571feebf417": "FireRed (USA) v1.1 [BPRE rev1]",
+    "574fa542ffebb14be69902d1d36f1ec0a4afd71e": "LeafGreen (USA) v1.0 [BPGE rev0]",
+    "7862c67bdecbe21d1d69ce082ce34327e1c6ed5e": "LeafGreen (USA) v1.1 [BPGE rev1]",
     "f3ae088181bf583e55daf962a92bb46f4f1d07b7": "Emerald (USA, Europe) [BPEE rev0]",
+    "f28b6ffc97847e94a6c21a63cacf633ee5c8df1e": "Ruby (USA) v1.0 [AXVE rev0]",
     "610b96a9c9a7d03d2bafb655e7560ccff1a6d894": "Ruby (USA, Europe) v1.1 [AXVE rev1]",
+    "5b64eacf892920518db4ec664e62a086dd5f5bc8": "Ruby (USA, Europe) rev 2 [AXVE rev2]",
+    "3ccbbd45f8553c36463f13b938e833f652b793e4": "Sapphire (USA) v1.0 [AXPE rev0]",
+    "4722efb8cd45772ca32555b98fd3b9719f8e60a9": "Sapphire (USA, Europe) v1.1 [AXPE rev1]",
     "89b45fb172e6b55d51fc0e61989775187f6fe63c": "Sapphire (USA, Europe) rev 2 [AXPE rev2]",
 }
 

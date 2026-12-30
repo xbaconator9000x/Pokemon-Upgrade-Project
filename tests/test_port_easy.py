@@ -20,7 +20,7 @@ def cache(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("name,code,message", [
-    ("hack.zip", b"BPRE", "zip"), ("hack.bps", b"BPRE", "patch"), ("r.gba", b"AXVE", "Ruby or Sapphire"),
+    ("hack.zip", b"BPRE", "zip"), ("hack.bps", b"BPRE", "patch"),
     ("x.gba", b"AAAA", "not FireRed"), ("gone.gba", None, "ROM not found")])
 def test_bad_roms_are_explained(tmp_path, capsys, name, code, message):
     path = str(tmp_path / name)
@@ -29,6 +29,11 @@ def test_bad_roms_are_explained(tmp_path, capsys, name, code, message):
     assert cli.main(["port", path, str(tmp_path / "out"), "--no-build"]) == 2
     assert message in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+def test_a_ruby_of_another_revision_is_explained(tmp_path, capsys):
+    assert cli.main(["port", rom(tmp_path / "r.gba", b"AXVE", 5), str(tmp_path / "out"), "--no-build"]) == 2
+    assert "no Ruby of revision 5" in capsys.readouterr().err
 
 
 def test_a_folder_with_other_files_is_not_clobbered(tmp_path, capsys):

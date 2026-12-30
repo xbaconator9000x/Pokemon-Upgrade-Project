@@ -408,6 +408,20 @@ def _remap_ids(sb1: bytearray, ls: dict, ld: dict, m: dict, report: dict):
     report["ids_renumbered_elsewhere"] = n
 
 
+def renumber(sb1: bytes, was: dict, now: dict, m: dict) -> dict[str, bytes]:
+    """Flags and variables put where the port has the ones of the same meaning. `was` and `now` say where the two lists lie: [offset, size]."""
+    flags, vars_ = bytearray(now["flags"][1]), bytearray(now["vars"][1])
+    for old, new in m["flag_numbers"].items():
+        o = int(old)
+        if o < 8 * was["flags"][1] and new < 8 * len(flags) and sb1[was["flags"][0] + (o >> 3)] >> (o & 7) & 1:
+            flags[new >> 3] |= 1 << (new & 7)
+    for old, new in m["var_numbers"].items():
+        a, b = 2 * (int(old) - 0x4000), 2 * (new - 0x4000)
+        if 0 <= a < was["vars"][1] and 0 <= b < len(vars_):
+            vars_[b:b + 2] = sb1[was["vars"][0] + a:was["vars"][0] + a + 2]
+    return {"flags": bytes(flags), "vars": bytes(vars_)}
+
+
 def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     ls, ld = m["layout"]["src"], m["layout"]["dst"]
     tail = m["hack"].get("bag_tail")
@@ -600,16 +614,8 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     n_vars = min(vr_s[1], vr_d[1])
     sb1[vr_d[0]:vr_d[0] + n_vars] = sb1s[vr_s[0]:vr_s[0] + n_vars]
     if m.get("flag_numbers"):  # Ruby and Sapphire: another list of flags and variables, moved by name
-        sb1[fl_d[0]:fl_d[0] + fl_d[1]] = bytes(fl_d[1])
-        for old, new in m["flag_numbers"].items():
-            old = int(old)
-            if old < 8 * fl_s[1] and new < 8 * fl_d[1] and sb1s[fl_s[0] + (old >> 3)] >> (old & 7) & 1:
-                sb1[fl_d[0] + (new >> 3)] |= 1 << (new & 7)
-        sb1[vr_d[0]:vr_d[0] + vr_d[1]] = bytes(vr_d[1])
-        for old, new in m["var_numbers"].items():
-            a, b = 2 * (int(old) - 0x4000), 2 * (new - 0x4000)
-            if 0 <= a < vr_s[1] and 0 <= b < vr_d[1]:
-                sb1[vr_d[0] + b:vr_d[0] + b + 2] = sb1s[vr_s[0] + a:vr_s[0] + a + 2]
+        for f, now in ((fl_d, "flags"), (vr_d, "vars")):
+            sb1[f[0]:f[0] + f[1]] = renumber(sb1s, {"flags": fl_s, "vars": vr_s}, {"flags": fl_d, "vars": vr_d}, m)[now]
         for n in ("trainerRematches", "externalEventData", "externalEventFlags"):            # who wants to fight again goes by the place in a list of its own
             if (f := _field(ld, "SaveBlock1", n)):
                 sb1[f[0]:f[0] + f[1]] = bytes(f[1])

@@ -41,6 +41,11 @@ SPECIAL = {"BattleTowerUtil": "", "SpawnBerryBlenderLinkPlayerSprites": "SpawnLi
               "SaveBattleTowerProgress BattleTower_SoftReset DetermineBattleTowerPrize GiveBattleTowerPrize AwardBattleTowerRibbons ChooseBattleTowerPlayerParty".split()}}
 
 
+# names `values` takes for bounds of a list
+ALSO = {"flags": {"FLAG_SYS_TV_START": 0x832},
+        "vars": {"VAR_REPEL_STEP_COUNT": 0x4021, "VAR_ICE_STEP_COUNT": 0x4022, "VAR_ASH_GATHER_COUNT": 0x4048, "VAR_CRUISE_STEP_COUNT": 0x404A}}
+
+
 def constants(root: Path, kind: str) -> dict[str, int]:
     prefix, header = g.KINDS[kind]
     for h in dict.fromkeys([header, *sorted(f.name for f in (root / "include/constants").glob("*.h"))]):
@@ -58,13 +63,13 @@ def main(old: Path, new: Path, emerald: Path | None = None) -> None:
     for kind in ("songs", "action", "class", "pic", "mapsec", "heal", "maps", "layouts", "vars", "flags", "trainers"):
         have = g.values(new, g.KINDS[kind][1], g.KINDS[kind][0], [])
         mine: dict[int, list[str]] = {}
-        for n, v in constants(old, kind).items():
+        for n, v in {**constants(old, kind), **ALSO.get(kind, {})}.items():
             mine.setdefault(v, []).append(n)
         rows: dict[int, str] = {}
         for v, ns in mine.items():
             hit = next((n for n in (ALIAS.get(n, n) for n in ns) if n in have), None)
-            if hit:
-                rows[v] = hit
+            if hit or ns[0] in ALSO.get(kind, {}):
+                rows[v] = hit or ns[0]
         taken, left = set(rows.values()), []
         em = {int(k): n for k, n in EM[kind].items()}
         for v, ns in sorted(mine.items()):
@@ -98,6 +103,8 @@ def main(old: Path, new: Path, emerald: Path | None = None) -> None:
                 if v not in rows:
                     rows[v] = pool.pop(0)
             print(kind, "given a free one:", len(left), "still free:", len(pool))
+            if kind != "trainers":
+                out.setdefault("free", {})[kind] = pool                        # for the numbers Ruby leaves unused and a hack takes
             left = []
         notes[kind] = left
         out[kind] = {str(k): rows.get(k, "?" + mine[k][0]) for k in sorted(mine)}

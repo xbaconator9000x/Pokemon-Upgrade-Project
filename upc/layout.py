@@ -18,6 +18,8 @@ import struct
 from itertools import accumulate
 from pathlib import Path
 
+from .rom import MOVED
+
 ROM = 0x08000000
 DATA = Path(__file__).parent / "data" / "layouts.json.gz"
 SCRIPTS = (0x160000, 0x1E9000)                # the original's scripts and their texts
@@ -72,7 +74,7 @@ def call(frm: int, to: int) -> bytes | None:
 def key_of(rom) -> str | None:
     """The table a game needs, None for FireRed 1.0 and everything that is not one of the four."""
     k = f"{rom.game_code}{rom.revision}"
-    return k if k in ("BPRE1", "BPGE0", "BPGE1") and not rom.code_moved else None
+    return k if k in ("BPRE1", "BPGE0", "BPGE1") and not rom.code_moved and MOVED not in rom.data[0xB5:0xBB] else None
 
 
 def load(key: str) -> dict:
@@ -271,7 +273,6 @@ def _loaded(d: bytes, o: int) -> bool:
 
 def to_firered(data: bytes, clean: bytes, key: str, t: dict | None = None) -> tuple[bytes, dict]:
     """The game in FireRed 1.0's layout. Its header says so: it still is a LeafGreen game, but no longer revision 1 of anything."""
-    from .rom import MOVED
     out, rep = rebase(data, clean, t or load(key))
     out = bytearray(out)
     out[0xBC] = 0

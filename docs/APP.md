@@ -5,7 +5,7 @@ The converter as a web page and as an Android app. Both are the same files; ever
 ## What the player needs
 
 - The hack (`.gba`).
-- An untouched copy of the game it was made from: FireRed 1.0 or 1.1, LeafGreen 1.0 or 1.1, or Emerald. The app says which.
+- An untouched copy of the game it was made from: FireRed 1.0 or 1.1, LeafGreen 1.0 or 1.1, Ruby or Sapphire 1.0, 1.1 or 1.2, or Emerald. The app says which.
 - The engine, once: 60 MB from GitHub. The Android app fetches it. A web page isn't allowed to, so there the browser downloads the zip and you pick it.
 
 An upgrade takes 5 to 30 minutes, depending on the device. If it gets cut off, open the app again and press "Carry on". The Android app goes on while you use other apps, and puts the finished game in Downloads.
@@ -28,7 +28,7 @@ round at once in Ash Gray, which still played a battle; that says nothing about 
 `host.js` keeps a copy of the converted sources as well until the game is done, gives a failed job to a new helper up to three times, and works with fewer helpers when memory runs out.
 
 Nothing of a game is in the app. `app/web/base/` has the names and addresses of the original's routines and where in the ROM its pictures are; the pictures are cut out of the
-player's own copy, and the source files of pret/pokefirered and pret/pokeemerald that the converter reads are fetched from GitHub.
+player's own copy, and the source files of pret/pokefirered, pret/pokeruby and pret/pokeemerald that the converter reads are fetched from GitHub.
 
 ## Building it
 
@@ -42,6 +42,7 @@ app/toolchain/tools.sh ~/.cache/upc/pokeemerald-expansion-* programs
 # the addresses of the original games, only when pret's builds change
 python3 app/tools/make_base.py ~/.cache/upc/pokefirered app/web/base
 python3 app/tools/make_base.py ~/.cache/upc/pokeemerald app/web/base
+python3 app/tools/make_base.py ~/.cache/upc/pokeruby app/web/base          # make ruby sapphire ruby_rev1 ... in there first
 
 # the page: npm pack pyodide and @fontsource/jersey-10 first
 python3 app/tools/make_app.py programs pyodide/package jersey-10-latin-400-normal.woff2 site

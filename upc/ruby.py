@@ -36,12 +36,41 @@ def NAMES_ARE_RUBYS() -> bool:
     return "special_names" in NAMES
 
 
+class Handing(dict):
+    """Names of flags or variables. One that Ruby leaves unused and a hack asks for gets the name of one that only Emerald's story has."""
+
+    def __init__(self, table: dict, free: list[str], first: int, last: int):
+        super().__init__(table)
+        self.free, self.first, self.last, self.given = list(free), first, last, {}
+
+    def get(self, key, other=None):
+        if key not in self and self.first < 0x4000 and str(key).isdigit() and 0x500 < int(key) < 0x800:   # that a trainer was beaten
+            who = NAMES["trainers"].get(str(int(key) - 0x500), "?")
+            return other if who[0] == "?" else f"(TRAINER_FLAGS_START + {who})"
+        if key not in self and self.free and str(key).isdigit() and self.first <= int(key) <= self.last:
+            self[key] = self.given[key] = self.free.pop(0)
+        return super().get(key, other)
+
+
+GIVEN = "upc-ruby-numbers.json"         # in the tree: what was handed out, for the save converter
+
+
 @contextlib.contextmanager
-def names():
-    """emerald_base's tables hold Ruby's while this is open."""
+def names(tree: Path | str | None = None):
+    """emerald_base's tables hold Ruby's while this is open. `tree`: a finished port, whose own numbers count too."""
     was = dict(NAMES)
     NAMES.clear()
     NAMES.update(json.loads((Path(__file__).parent / "data" / "ruby_names.json").read_text()))
+    free = NAMES.pop("free")
+    for kind, first, last in (("flags", 0x20, 0x8FF), ("vars", 0x4010, 0x40FF)):
+        NAMES[kind] = Handing(NAMES[kind], free[kind], first, last)
+    f = Path(tree) / GIVEN if tree else None
+    if f and f.is_file():
+        for kind, rows in json.loads(f.read_text()).items():
+            table = NAMES[kind]
+            table.update(rows)
+            table.given.update(rows)
+            table.free = [n for n in table.free if n not in rows.values()]
     try:
         yield
     finally:
@@ -249,11 +278,17 @@ class RubyMaps(Maps):
 
 # ---- what a comparison with Emerald's own source cannot give -----------------------------------------------------------------------------------
 def the_rest(ref: Ref, maps: RubyMaps | None, tree: Path, dry: bool, step) -> None:
-    if maps is None:
-        return
+    if maps is not None:
+        _the_rest(ref, maps, tree, dry, step)
+    if not dry:
+        (tree / GIVEN).write_text(json.dumps({k: NAMES[k].given for k in ("flags", "vars")}))
+
+
+def _the_rest(ref: Ref, maps: RubyMaps, tree: Path, dry: bool, step) -> None:
     from . import ruby_pictures, ruby_title
     step("title_screen", lambda: ruby_title.apply(ref, tree, ref.base.game_code == "AXVE", dry))
     step("moving_tiles", lambda: ruby_pictures.moving_tiles(ref, tree, dry))
+    step("doors", lambda: ruby_pictures.doors(ref, tree, dry))
     step("window_frames", lambda: ruby_pictures.windows(ref, tree, dry))
     step("introduction", lambda: ruby_pictures.birch(ref, tree, dry))
     step("rematches", lambda: rematches(ref, maps, tree, dry))

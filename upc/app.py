@@ -5,7 +5,8 @@ import gzip
 import json
 from pathlib import Path
 
-GAMES = {(b"BPRE", 0): "BPRE0", (b"BPRE", 1): "BPRE1", (b"BPGE", 0): "BPGE0", (b"BPGE", 1): "BPGE1", (b"BPEE", 0): "BPEE0"}
+GAMES = {(b"BPRE", 0): "BPRE0", (b"BPRE", 1): "BPRE1", (b"BPGE", 0): "BPGE0", (b"BPGE", 1): "BPGE1", (b"BPEE", 0): "BPEE0",
+         **{(c.encode(), r): f"{c}{r}" for c in ("AXVE", "AXPE") for r in range(3)}}
 
 
 def game_of(rom: bytes) -> str | None:
@@ -164,12 +165,18 @@ def summary(tree: str) -> str:
 
 def save_map(tree: str) -> str | None:
     """The numbers the save converter needs for this port, as JSON."""
-    from . import savemap
+    from . import layout, ruby, savemap
     from .rom import Rom
-    maps = [p for p in Path("/orig").glob("*.map")]
+    maps, rom = [p for p in Path("/orig").glob("*.map")], Rom.load("/hack.gba")
+    if maps and ruby.is_ruby(rom):
+        with ruby.names(tree):
+            return json.dumps(savemap.build(rom, Path(tree), Path("/orig"), "RUBY", "EMERALD"))
+    if maps and layout.key_of(rom):                                       # LeafGreen and FireRed 1.1, as the conversion saw them
+        game, _, listed, _ = layout.prepare(rom, str(maps[0].with_suffix(".gba")), str(maps[0]), Path("/tmp/layout"))
+        maps, rom = [Path(listed)], Rom.load(game)
     if maps and maps[0].stem == "pokeemerald":
-        return json.dumps(savemap.build(Rom.load("/hack.gba"), Path(tree), Path("/orig"), "EMERALD"))
-    return json.dumps(savemap.build(Rom.load("/hack.gba"), Path(tree), Path("/orig"), map_file=maps[0])) if maps else None
+        return json.dumps(savemap.build(rom, Path(tree), Path("/orig"), "EMERALD"))
+    return json.dumps(savemap.build(rom, Path(tree), Path("/orig"), map_file=maps[0])) if maps else None
 
 
 def convert_save(old: str, numbers: str, new: str) -> str:

@@ -4,13 +4,15 @@
 const Scene = (() => {
   // the words of the game's code that hold these tables' addresses: a hack that moves a table has to change them
   const OLD = { groups: 0x5524c, layouts: 0x55194, looks: 0x5f2f4, colours: 0x5f4d8, start: 0x549f8, flowers: 0x3a7660, moves: 0x70155 }, NEW = { groups: 0x55260, layouts: 0x551a8, looks: 0x5f308, colours: 0x5f4ec, start: 0x54a0c, flowers: 0x3a76d0, moves: 0x70169 };
-  const PLACES = { BPRE0: OLD, BPGE0: { ...OLD, flowers: 0x3a7640 }, BPRE1: NEW, BPGE1: { ...NEW, flowers: 0x3a76b0 }, BPEE0: { groups: 0x84aa4, layouts: 0x849cc, looks: 0x8e6d8, colours: 0x8e8bc, start: 0x8444c, flowers: 0x510764, moves: 0xa0b21 } };
+  const red = (n, m, flowers) => ({ groups: 0x53324 + n, layouts: 0x5326c + n, looks: 0x5bc3c + n + m, colours: 0x5bf0c + n + m, start: 0x52e04 + n, flowers, moves: 0x72fc5 + n + m });      // Ruby and Sapphire: revisions 1 and 2 are 32 bytes further
+  const PLACES = { BPRE0: OLD, BPGE0: { ...OLD, flowers: 0x3a7640 }, BPRE1: NEW, BPGE1: { ...NEW, flowers: 0x3a76b0 }, BPEE0: { groups: 0x84aa4, layouts: 0x849cc, looks: 0x8e6d8, colours: 0x8e8bc, start: 0x8444c, flowers: 0x510764, moves: 0xa0b21 },
+    AXVE0: red(0, 0, 0x376f24), AXVE1: red(0x20, 0, 0x376f3c), AXVE2: red(0x20, 0, 0x376f3c), AXPE0: red(0, 4, 0x376eb4), AXPE1: red(0x20, 4, 0x376ecc), AXPE2: red(0x20, 4, 0x376ecc) };
   const TOWNS = 5, FAR = 34, NEAR = 10, STEPS = [[0, 1], [0, -1], [-1, 0], [1, 0]];          // down, up, left, right
 
   function read(buffer) {
     const b = new Uint8Array(buffer), v = new DataView(b.buffer, b.byteOffset, b.length), code = String.fromCharCode(...b.subarray(0xAC, 0xB0)) + b[0xBC], at = PLACES[code];
     if (!at) return null;
-    const emerald = code === 'BPEE0', NURSE = emerald ? 58 : 64, FIRST = emerald ? 512 : 640, PALS = emerald ? 6 : 7;
+    const emerald = /^(BPE|AX)/.test(code), NURSE = emerald ? 58 : 64, FIRST = emerald ? 512 : 640, PALS = emerald ? 6 : 7;
     const u8 = o => b[o], u16 = o => v.getUint16(o, true), s16 = o => v.getInt16(o, true), u32 = o => v.getUint32(o, true);
     const ptr = o => { if (o === null || o < 0 || o + 4 > b.length) return null; const p = u32(o) - 0x08000000; return p > 0 && p < b.length ? p : null; };
     const header = h => h !== null && h % 4 === 0 && h + 28 <= b.length && ptr(h) !== null && (u32(h + 4) === 0 || ptr(h + 4) !== null) && u16(h + 18) < 0x800;

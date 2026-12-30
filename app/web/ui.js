@@ -4,7 +4,9 @@ const ENGINE = { sha: 'ENGINE_SHA', repo: 'rh-hideout/pokeemerald-expansion', mb
 ENGINE.url = `https://codeload.github.com/${ENGINE.repo}/zip/${ENGINE.sha}`;
 const ORIGINALS = {
   '41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc': ['BPRE0', 'FireRed 1.0'], 'dd5945db9b930750cb39d00c84da8571feebf417': ['BPRE1', 'FireRed 1.1'],
-  '574fa542ffebb14be69902d1d36f1ec0a4afd71e': ['BPGE0', 'LeafGreen 1.0'], '7862c67bdecbe21d1d69ce082ce34327e1c6ed5e': ['BPGE1', 'LeafGreen 1.1'], 'f3ae088181bf583e55daf962a92bb46f4f1d07b7': ['BPEE0', 'Emerald'] };
+  '574fa542ffebb14be69902d1d36f1ec0a4afd71e': ['BPGE0', 'LeafGreen 1.0'], '7862c67bdecbe21d1d69ce082ce34327e1c6ed5e': ['BPGE1', 'LeafGreen 1.1'], 'f3ae088181bf583e55daf962a92bb46f4f1d07b7': ['BPEE0', 'Emerald'],
+  'f28b6ffc97847e94a6c21a63cacf633ee5c8df1e': ['AXVE0', 'Ruby 1.0'], '610b96a9c9a7d03d2bafb655e7560ccff1a6d894': ['AXVE1', 'Ruby 1.1'], '5b64eacf892920518db4ec664e62a086dd5f5bc8': ['AXVE2', 'Ruby 1.2'],
+  '3ccbbd45f8553c36463f13b938e833f652b793e4': ['AXPE0', 'Sapphire 1.0'], '4722efb8cd45772ca32555b98fd3b9719f8e60a9': ['AXPE1', 'Sapphire 1.1'], '89b45fb172e6b55d51fc0e61989775187f6fe63c': ['AXPE2', 'Sapphire 1.2'] };
 const SKIP_SWITCHES = 'SWITCHES_LEFT_OUT'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
@@ -76,14 +78,15 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 const small = (navigator.deviceMemory || 4) <= 2;
 const going = () => state.going && state.game && state.going.name === state.game.name && state.going.bytes.byteLength === state.game.bytes.byteLength;
 const need = () => state.need || 'BPRE0';
-const emerald = () => need() === 'BPEE0';
-const notes = () => emerald() ? 'sources emerald' : 'sources';          // the original's source, which the converter reads names from
+const red = () => /^AX/.test(need());                                  // Ruby or Sapphire
+const emerald = () => need() === 'BPEE0' || red();                      // they move into Emerald's side of the engine
+const notes = () => red() ? 'sources ruby' : emerald() ? 'sources emerald' : 'sources';          // the original's source, which the converter reads names from
 const gotEngine = () => state.engine && state.sources[notes()];
 function home(at) {
   show('home'); Route.mood('idle');
   const g = state.game, base = state.originals[need()], ready = g && base && gotEngine();
   const rows = [
-    { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed, LeafGreen or Emerald hack you want to upgrade. It has to be a .gba file.' },
+    { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed, LeafGreen, Ruby, Sapphire or Emerald hack you want to upgrade. It has to be a .gba file.' },
     { label: NAME[need()], value: base ? 'Ready' : 'Pick it', todo: !base, act: pickBase, help: base ? 'The untouched original. Remembered on this device.' : `Your own untouched copy of ${NAME[need()]}. Your game gets compared with it. You only pick it once.` },
     { label: 'New engine', value: gotEngine() ? 'Ready' : state.engine ? 'Get the notes' : `Get it, ${ENGINE.mb} MB`, todo: !gotEngine(), act: getEngine, help: gotEngine() ? 'pokeemerald-expansion by RHH. Remembered on this device.' : state.engine ? `The engine is here. This game also needs the notes on ${NAME[need()]}, a few MB, once.` : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
     { label: 'Options', value: changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more.' },
@@ -102,9 +105,9 @@ async function pickGame() {
   if (!f) return;
   const bytes = await f.arrayBuffer(), b = new Uint8Array(bytes), code = String.fromCharCode(...b.subarray(0xAC, 0xB0));
   if (b.length < 0x100000 || b[0xB2] !== 0x96) return tell(`${f.name} isn’t a GBA game. If it’s a .zip, unpack it first.`);
-  if (!/^BP[RGE]E$/.test(code)) return tell(`That game’s code is ${code}. This only does English FireRed, LeafGreen, Emerald and their hacks.`);
+  if (!/^(BP[RGE]|AX[VP])E$/.test(code)) return tell(`That game’s code is ${code}. This only does English FireRed, LeafGreen, Ruby, Sapphire, Emerald and their hacks.`);
   const sum = hex(await crypto.subtle.digest('SHA-1', bytes));
-  state.need = code + (b[0xBC] ? 1 : 0);
+  state.need = code + Math.min(b[0xBC], code[0] === 'A' ? 2 : 1);
   state.game = { name: f.name.replace(/\.gba$/i, ''), bytes, title: ORIGINALS[sum] ? `The original ${ORIGINALS[sum][1]}` : `A hack of ${NAME[state.need]}` };
   Route.town(Scene.read(bytes));
   home();
@@ -146,7 +149,7 @@ async function getEngine() {
       state.engine = true;
       navigator.storage && navigator.storage.persist && navigator.storage.persist();
     }
-    const kept = notes(), from = emerald() ? 'pokeemerald' : 'pokefirered', list = await (await fetch(emerald() ? 'base/list-emerald.json' : 'base/list.json')).json();
+    const kept = notes(), from = red() ? 'pokeruby' : emerald() ? 'pokeemerald' : 'pokefirered', list = await (await fetch(red() ? 'base/list-ruby.json' : emerald() ? 'base/list-emerald.json' : 'base/list.json')).json();
     const files = JSON.parse(await store.get(kept + ' so far') || '{}'), left = list.files.filter(p => !(p in files));
     // GitHub turns a phone away for a while when it asks for a lot of small files; the same files are at jsDelivr
     const places = [`https://raw.githubusercontent.com/pret/${from}/${list.commit}/`, `https://cdn.jsdelivr.net/gh/pret/${from}@${list.commit}/`];
@@ -418,7 +421,7 @@ async function convertSave(name) {
   state.switches = await store.get('switches') || {};
   state.saves = await store.get('saves') || {};
   for (const k of Object.keys(NAME)) if (await store.get('original ' + k)) state.originals[k] = true;
-  state.engine = !!await store.get('engine'); for (const n of ['sources', 'sources emerald']) state.sources[n] = !!await store.get(n);
+  state.engine = !!await store.get('engine'); for (const n of ['sources', 'sources emerald', 'sources ruby']) state.sources[n] = !!await store.get(n);
   state.last = await store.get('last') || null;
   state.source = await store.get('source') || null;
   if (state.last && !state.source) state.last.source = false;

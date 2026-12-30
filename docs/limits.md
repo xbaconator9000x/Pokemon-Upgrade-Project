@@ -70,7 +70,7 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 
 - The app (`app/`, docs/APP.md) makes the same ROM as `python3 -m upc build`, byte for byte. That is not the ROM `make` gives by default: link time optimisation needs the whole
   game in memory at once, so the app leaves it out. The game plays the same and is about as large.
-- It takes FireRed, LeafGreen, Emerald and their hacks. The CSV of Hard teams is for the command line.
+- It takes FireRed, LeafGreen, Ruby, Sapphire, Emerald and their hacks. The CSV of Hard teams is for the command line.
 - What a build has finished is kept (about 115 MB). It goes on from there after being cut off, and a second conversion with other options only makes what is different.
   Android's web engine freezes a page a few minutes after it goes out of sight, whatever the notification and the wake lock do (Rocket Edition took 65 minutes on a phone
   because of it). Since app 1.7 the page isn't told it is out of sight while a game is in the works. That hasn't been tried on a phone yet.
@@ -79,9 +79,30 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 
 ## Games and revisions
 
-- Ruby and Sapphire hacks do not port. Emerald hacks made with map and hex editors do; see "Emerald hacks" below. Hacks compiled from source (Polished TRE, Monomyth) are refused: their engine is upgraded in their own source.
-- Real hacks tested so far are built on FireRed 1.0, plus the Jessie & James work. LeafGreen and FireRed 1.1 are covered by
-  clean ROMs and synthetic hacks.
+- Ruby and Sapphire games go into the engine's Emerald; see "Ruby and Sapphire" below. Emerald hacks made with map and hex editors port too; see "Emerald hacks". Hacks compiled from source (Polished TRE, Monomyth) are refused: their engine is upgraded in their own source.
+- Real hacks tested so far are built on FireRed 1.0 and Emerald, plus the Jessie & James work.
+- LeafGreen and FireRed 1.1 games are first moved into FireRed 1.0's layout (`upc/layout.py`), so everything that was made for FireRed 1.0 works on them.
+  Every address the original has is known from its source. The hack's own addresses are recognised by what they lead to; a few that look like something
+  else can be missed. Five FireRed hacks were moved into LeafGreen's layout and back to test it: Ash Gray lost 1 or 2 addresses, Unbound (32 MB) about 780.
+  No hack that was really made from LeafGreen has been through it.
+
+## Ruby and Sapphire
+
+`upc/ruby*.py` reads the game next to pret/pokeruby and writes its whole Hoenn over the engine's: all 394 maps with their people and scripts, trainers, rematches,
+wild Pokemon, trades, the region map, tilesets with their moving tiles and doors, the pictures of people and trainers, the title screen, the message box and what
+Professor Birch says. The three tombs of the Regis, Regice's two minutes, the turning gates, the switches in Mauville's Gym and who roams are Ruby's again.
+
+- It becomes an Emerald build (`pokeemerald-release.gba`), and saves go through the same save converter.
+- The Battle Tower's own code doesn't come along. Behind its door is Emerald's Battle Tower, which gives Battle Points nobody takes. A hack that built something else there keeps that.
+- The Trainer's Eyes in the PokeNav are gone. Trainers still want rematches, but no list says who.
+- The film before the title is Emerald's, without Rayquaza.
+- Pokemon Contests keep Ruby's halls and texts and run on Emerald's rules.
+- Trading, record mixing and contests over a link cable were not tried.
+- Menus, the bag and battles look like Emerald's.
+- Flags, variables and trainers got new numbers (`upc/data/ruby_names.json`). The first 200 or so flags and 60 variables a hack uses that Ruby
+  itself leaves unused get a place of their own; past that they keep their number and could meet something of the engine's.
+- No real Ruby or Sapphire hack has been through it: only the clean games and a test hack with a change of each kind (`tools/harness/make_ruby_test.py`).
+
 
 ## Project
 

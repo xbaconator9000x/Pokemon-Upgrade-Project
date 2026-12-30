@@ -2,7 +2,7 @@
 
 Upgrade your romhack to a superior engine!
 
-I'm building a tool that takes a FireRed, LeafGreen or Emerald game, or a hack of one, and moves it onto
+I'm building a tool that takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto
 [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion). You give it your ROM. It reads
 it, writes what it understands into a fresh copy of the expansion, and builds that into a new ROM. You get the newer engine
 without rebuilding your game by hand.
@@ -38,9 +38,10 @@ Use it in the [browser](https://xbaconator9000x.github.io/Pokemon-Upgrade-Projec
 - Python 3.10 or newer, git, make, and the ARM build tools. `upc check-env` lists what's missing and gives you the install line
   for Debian or Ubuntu, macOS and Windows WSL. On Debian or Ubuntu it's:
   `sudo apt-get install build-essential git binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`
-- Your own FireRed, LeafGreen or Emerald game or hack as a plain `.gba` file (not a zip, not a patch). For FireRed and LeafGreen it knows
-  v1.0 and v1.1. Emerald support is newer and has been tried on far fewer hacks. Hacks that were compiled from source can't be converted.
-- The internet the first time, and about 2 GB of disk. The tool downloads the expansion and pret/pokefirered or pret/pokeemerald itself, builds the
+- Your own FireRed, LeafGreen, Ruby, Sapphire or Emerald game or hack as a plain `.gba` file (not a zip, not a patch), in English. For FireRed
+  and LeafGreen it knows v1.0 and v1.1, for Ruby and Sapphire v1.0, v1.1 and v1.2. I've tried it on a lot of FireRed hacks, only a few Emerald ones, and
+  no real LeafGreen, Ruby or Sapphire hack yet, just the original games and test hacks I made. Hacks that were compiled from source can't be converted.
+- The internet the first time, and about 2 GB of disk. The tool downloads the expansion and pret/pokefirered, pret/pokeruby or pret/pokeemerald itself, builds the
   vanilla game it compares your hack against, and keeps all of that in a cache folder (`~/.cache/upc` on Linux) so the next
   conversion doesn't repeat it.
 
@@ -59,12 +60,12 @@ python3 -m upc port /path/to/your-hack.gba ~/my-port
 
 1. Works out which game and revision your ROM is.
 2. Makes the expansion tree in your output folder, at the commit this tool is tested against, with my Quest Log and Help System packs.
-3. Builds the matching vanilla FireRed or LeafGreen from pret/pokefirered (cached).
+3. Builds the matching vanilla game from pret's source (cached).
 4. Exports your game into the tree, then runs the second pass (title screen, interface graphics, new game changes, engine text).
 5. Builds it.
 6. Prints a summary: what was carried, what wasn't, the size of the ROM and how much of the 32 MB is free.
 
-Your game is `pokefirered-release.gba` (or `pokeleafgreen-release.gba`) in the output folder. Run it in mGBA or on a flash
+Your game is `pokefirered-release.gba` in the output folder (`pokeleafgreen-release.gba` for LeafGreen, `pokeemerald-release.gba` for Emerald, Ruby and Sapphire). Run it in mGBA or on a flash
 cart. The reports and build log are in `upc-reports/` in the same folder.
 
 It builds the release version by default, because the developer build stops on a blue error screen when a hack's script does
@@ -129,8 +130,10 @@ started with an empty cache, so its time includes the downloads and the vanilla 
 | Rocket Edition | 8 min | 17.6 MB of 32 MB (55%) | the new game intro, then the hideout |
 | FireRed v1.1, clean | 5 min | 16.0 MB of 32 MB (50%) | the title screen, then the player's bedroom |
 
-I also ran a clean LeafGreen v1.1 through `port --no-build`, which exported and resolved fine. I haven't built a LeafGreen game
-with it.
+On 30 December 2026 I did the same with LeafGreen, Ruby and Sapphire. LeafGreen v1.0 and v1.1 built and booted, and so did Ash Gray moved into
+LeafGreen's layout, which stands in for a LeafGreen hack. Ruby and Sapphire built too. I compared Ruby's opening with the original side by side up
+to the bedroom, looked at a picture of nearly every map, ran a few thousand of its scripts without a crash, and played a Pokémon Contest to the end.
+Nobody has played any of them through.
 
 Earlier runs, built by hand on 5 December against a matching pokefirered build, got Odyssey 4.1.1, Ash Gray 4.5.3, Rocket Edition
 and Unbound 2.1.1 to build and boot. The sizes in [docs/matrix.md](docs/matrix.md) are from those runs. Booting is the bar:
