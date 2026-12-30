@@ -133,8 +133,8 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   FS.writeFile('/engine.zip', new Uint8Array(engineZip), { canOwn: true });
   FS.writeFile('/sources.json', sources);
   const which = python.runPython('import json\nfrom pathlib import Path\nfrom upc import app\napp.game_of(Path("/base.gba").read_bytes()[:0x200])');
-  if (!which) throw new Error('That base game is not FireRed, LeafGreen or Emerald.');
-  FS.writeFile('/list.json', await bytesOf(which === 'BPEE0' ? 'base/list-emerald.json' : 'base/list.json'));
+  if (!which) throw new Error('That base game is not FireRed, LeafGreen, Ruby, Sapphire or Emerald.');
+  FS.writeFile('/list.json', await bytesOf(which === 'BPEE0' ? 'base/list-emerald.json' : which.startsWith('AX') ? 'base/list-ruby.json' : 'base/list.json'));
   FS.writeFile('/index.gz', await bytesOf(`base/${which}.json.gz`));
   say('stage', { stage: 'convert' });
   python.globals.set('options_json', JSON.stringify(options));
@@ -147,9 +147,10 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   // a fresh Python for the build: the first one grew to half a gigabyte
   say('stage', { stage: 'pictures' });
   kept = [];
-  const walk = d => { for (const n of files.list(d)) { const p = `${d}/${n}`; if (files.isDir(p)) walk(p); else if (!/^orig\/.*\.(lz|4bpp|8bpp|gbapal|bin|gba|sym)$/.test(p)) kept.push([p, files.get(p)]); } };
+  const walk = d => { for (const n of files.list(d)) { const p = `${d}/${n}`; if (files.isDir(p)) walk(p); else if (!/^orig\/.*\.(lz|4bpp|8bpp|gbapal|bin|gba|sym)$/.test(p) || /^orig\/poke(leafgreen|firered_rev)\w*\.gba$/.test(p)) kept.push([p, files.get(p)]); } };
   walk(GAME.slice(1));
   walk('orig');
+  // (LeafGreen and FireRed 1.1: the save converter lays the original out anew, so that one stays)
   kept.push(['hack.gba', files.get('hack.gba')]);
   files = python = null;
   await Pieces.keepMoved(about, kept, log, same);
