@@ -332,18 +332,27 @@ WHY = {"questLog": "Quest Log (the port's engine has none)", "fameChecker": "Fam
 # fields the port keeps under another name or in another block, and ones that shrank (the first bytes are the ones that mean anything)
 ALIASES = [("SaveBlock1", "additionalPhrases", "SaveBlock1", "unlockedTrendySayings"),   # FireRed's extra easy chat phrases
            ("SaveBlock1", "giftRibbons", "SaveBlock1", "giftRibbons"),
-           ("SaveBlock1", "unused_9C2", "SaveBlock1", "unused_9C2")]
+           ("SaveBlock1", "unused_9C2", "SaveBlock1", "unused_9C2"),
+           # Ruby and Sapphire have older names for much of it
+           *[("SaveBlock1", a, "SaveBlock1", b) for a, b in (("warp1", "continueGameWarp"), ("warp4", "escapeWarp"), ("playerRoomDecor", "playerRoomDecorations"), ("playerRoomDecorPos", "playerRoomDecorationPositions"),
+             ("decorDesk", "decorationDesks"), ("decorChair", "decorationChairs"), ("decorPlant", "decorationPlants"), ("decorOrnament", "decorationOrnaments"), ("decorMat", "decorationMats"),
+             ("decorPoster", "decorationPosters"), ("decorDoll", "decorationDolls"), ("decorCushion", "decorationCushions"), ("outbreakUnk5", "outbreakDaysLeft"), ("unk2D8C", "unlockedTrendySayings"),
+             ("mauvilleMan", "oldMan"), ("easyChatPairs", "dewfordTrends"), ("contestWinners", "contestWinners"), ("linkBattleRecords", "linkBattleRecords"))],
+           ("SaveBlock1", "filler_2D90", "SaveBlock1", "unlockedTrendySayings", 4), ("SaveBlock1", "museumPortraits", "SaveBlock1", "contestWinners", 256),
+           *[("SaveBlock1", "easyChats", "SaveBlock1", n, 0, 12 * i) for i, n in enumerate(("easyChatProfile", "easyChatBattleStart", "easyChatBattleWon", "easyChatBattleLost"))],
+           ("PokemonStorage", "wallpaper", "PokemonStorage", "boxWallpapers")]
 
 
 def _alias_fields(srcs: dict, dsts: dict, ls: dict, ld: dict, report: dict):
     es = {st: _extents(ls, st) for st in ls}
     ed = {st: _extents(ld, st) for st in ld}
-    for sst, sn, dst_, dn in ALIASES:
+    for sst, sn, dst_, dn, *at in ALIASES:
         so, do = es.get(sst, {}).get(sn), ed.get(dst_, {}).get(dn)
         if not so or not do:
             continue
-        n = min(so[1], do[1])
-        dsts[dst_][do[0]:do[0] + n] = srcs[sst][so[0]:so[0] + n]
+        into, out_of = (*at, 0, 0)[:2]
+        n = min(so[1] - out_of, do[1] - into)
+        dsts[dst_][do[0] + into:do[0] + into + n] = srcs[sst][so[0] + out_of:so[0] + out_of + n]
         for nm in (sn,):
             if nm in report["dropped"].get(sst, []):
                 report["dropped"][sst].remove(nm)
@@ -423,12 +432,12 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
 
     for st, s, d in (("SaveBlock2", sb2s, sb2), ("SaveBlock1", sb1s, sb1), ("PokemonStorage", pcs, pc)):
         report["dropped"][st] = _copy_fields(s, d, ls, ld, st)
-    _alias_fields({"SaveBlock2": sb2s, "SaveBlock1": sb1s}, {"SaveBlock2": sb2, "SaveBlock1": sb1}, ls, ld, report)
+    _alias_fields({"SaveBlock2": sb2s, "SaveBlock1": sb1s, "PokemonStorage": pcs}, {"SaveBlock2": sb2, "SaveBlock1": sb1, "PokemonStorage": pc}, ls, ld, report)
 
     # --- SaveBlock2: keep the encryption key (money, coins, game stats and item counts stay valid), the Pokedex flags
-    ks = _field(ls, "SaveBlock2", "encryptionKey")[0]
+    ks = _field(ls, "SaveBlock2", "encryptionKey")
     kd = _field(ld, "SaveBlock2", "encryptionKey")[0]
-    key = struct.unpack_from("<I", sb2s, ks)[0]
+    key = struct.unpack_from("<I", sb2s, ks[0])[0] if ks else 0          # Ruby and Sapphire hide nothing
     struct.pack_into("<I", sb2, kd, key)
     pks = _field(ls, "SaveBlock2", "pokedex")[0]
     pkd = _field(ld, "SaveBlock2", "pokedex")[0]
@@ -540,9 +549,9 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
         sb1[f[0]:f[0] + f[1]] = bytes(f[1])
     report["map_found"] = ok
     # day care: each DaycareMon is a BoxPokemon plus mail and a step count; the counters after the two of them grew
-    def daycare_mon(so: int, do: int):
+    def daycare_mon(so: int, do: int, rest: bytes | None = None):
         sb1[do:do + 80] = convert_box_mon(sb1s[so:so + 80], m)
-        sb1[do + 80:do + 0x8C] = sb1s[so + 80:so + 0x8C]
+        sb1[do + 80:do + 0x8C] = rest or sb1s[so + 80:so + 0x8C]
         pr = (m.get("probe") or {}).get("dst", {})
         for k, tab in (("daycare_mail_species", m["species"]), ("daycare_mail_item", m["items"])):   # mail held by the day care mon
             if k in pr:
@@ -553,8 +562,13 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
     ex_s, ex_d = _extents(ls, "SaveBlock1"), _extents(ld, "SaveBlock1")
     if "daycare" in ex_s and "daycare" in ex_d:
         so, do = ex_s["daycare"][0], ex_d["daycare"][0]
+        apart = (m.get("daycare") or {}).get("src", {})
         for i in range(2):
-            daycare_mon(so + i * 0x8C, do + i * 0x8C)
+            if "mail" in apart:
+                letter, steps = so + apart["mail"] + i * apart["mail_sz"], so + apart["steps"] + 4 * i
+                daycare_mon(so + i * apart["mon"], do + i * 0x8C, sb1s[letter:letter + apart["mail_sz"]] + sb1s[steps:steps + 4])
+            else:
+                daycare_mon(so + i * 0x8C, do + i * 0x8C)
         dc = m.get("daycare") or {"src": {"mon": 0x8C, "pers_off": 0x118, "pers_sz": 2, "step_off": 0x11A, "step_sz": 1},
                                   "dst": {"mon": 0x8C, "pers_off": 0x118, "pers_sz": 4, "step_off": 0x11C, "step_sz": 4}}
         rd = lambda b, base, o, n: int.from_bytes(b[base + o:base + o + n], "little")
@@ -585,6 +599,20 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
                 sb1[fl_d[0] + (j >> 3)] |= 1 << (j & 7)
     n_vars = min(vr_s[1], vr_d[1])
     sb1[vr_d[0]:vr_d[0] + n_vars] = sb1s[vr_s[0]:vr_s[0] + n_vars]
+    if m.get("flag_numbers"):  # Ruby and Sapphire: another list of flags and variables, moved by name
+        sb1[fl_d[0]:fl_d[0] + fl_d[1]] = bytes(fl_d[1])
+        for old, new in m["flag_numbers"].items():
+            old = int(old)
+            if old < 8 * fl_s[1] and new < 8 * fl_d[1] and sb1s[fl_s[0] + (old >> 3)] >> (old & 7) & 1:
+                sb1[fl_d[0] + (new >> 3)] |= 1 << (new & 7)
+        sb1[vr_d[0]:vr_d[0] + vr_d[1]] = bytes(vr_d[1])
+        for old, new in m["var_numbers"].items():
+            a, b = 2 * (int(old) - 0x4000), 2 * (new - 0x4000)
+            if 0 <= a < vr_s[1] and 0 <= b < vr_d[1]:
+                sb1[vr_d[0] + b:vr_d[0] + b + 2] = sb1s[vr_s[0] + a:vr_s[0] + a + 2]
+        for n in ("trainerRematches", "externalEventData", "externalEventFlags"):            # who wants to fight again goes by the place in a list of its own
+            if (f := _field(ld, "SaveBlock1", n)):
+                sb1[f[0]:f[0] + f[1]] = bytes(f[1])
     hv, hf = m["hack"]["vars"], m["hack"]["flag_bytes"]
     v_off, f_off = m["hack"]["sb3_vars_offset"], m["hack"]["sb3_flags_offset"]
     for i, vid in enumerate(hv):

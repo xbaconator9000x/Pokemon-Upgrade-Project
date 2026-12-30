@@ -17,7 +17,8 @@ from pathlib import Path
 CC = "arm-none-eabi-gcc"
 def flags(game: str = "FIRERED") -> list[str]:
     """Compiler flags for a tree of `game` ("FIRERED" or "EMERALD"): the define that picks which game's structs get compiled."""
-    return ["-mthumb", "-mabi=apcs-gnu", "-march=armv4t", "-mcpu=arm7tdmi", "-DMODERN=1", f"-D{game}", "-DTESTING=0", "-std=gnu17"]
+    own = ["-DRUBY", "-DENGLISH", "-DREVISION=0", "-DDEBUG=0"] if game == "RUBY" else [f"-D{game}"]                # Sapphire saves as Ruby does
+    return ["-mthumb", "-mabi=apcs-gnu", "-march=armv4t", "-mcpu=arm7tdmi", "-DMODERN=1", *own, "-DTESTING=0", "-std=gnu17"]
 
 
 FLAGS = flags()
@@ -103,6 +104,7 @@ def layout(tree: Path, game: str = "FIRERED") -> dict:
     return lay
 
 
+RUBYS_COUNTS = {"pc_items": "pcItems", "bag_items": "bagPocket_Items", "bag_key": "bagPocket_KeyItems", "bag_balls": "bagPocket_PokeBalls", "bag_tm": "bagPocket_TMHM", "bag_berries": "bagPocket_Berries"}
 COUNTS = {"pc_items": "PC_ITEMS_COUNT", "bag_items": "BAG_ITEMS_COUNT", "bag_key": "BAG_KEYITEMS_COUNT",
           "bag_balls": "BAG_POKEBALLS_COUNT", "bag_tm": "BAG_TMHM_COUNT", "bag_berries": "BAG_BERRIES_COUNT"}
 
@@ -174,7 +176,7 @@ def map_layouts(tree: Path) -> dict:
     return out
 
 
-def map_ids(tree: Path, game: str = "FIRERED") -> dict:
+def map_ids(tree: Path, game: str = "FIRERED", rubys: bool = False) -> dict:
     """{"g.n": [group, num, layout]}: where each of the hack's maps (by its group and number there) is in the port. A FireRed map keeps
     FireRed's constant (the expansion may rename it); a hack's own map is MAP_UPC_MAP_<group>_<num>. In an Emerald port the
     expansion numbers Emerald's maps the same way Emerald does, so every map the port has maps to itself."""
@@ -183,11 +185,19 @@ def map_ids(tree: Path, game: str = "FIRERED") -> dict:
     ports = {m.group(1): (int(m.group(3)), int(m.group(2)), lay.get(m.group(1), 0)) for m in
              re.finditer(r"\b(MAP_\w+)\s*=\s*\((\d+)\s*\|\s*\((\d+)\s*<<\s*8\)\)", text)}
     out = {}
-    if game == "EMERALD":
+    if rubys:
+        from .emerald_base import NAMES
+        for key, n in NAMES["map_names"].items():
+            for folder in (f"{n[1:]}_RS", n[1:]) if n[0] == "?" else (n,):
+                f = Path(tree) / "data/maps" / folder / "map.json"
+                if f.is_file() and (p := ports.get(json.loads(f.read_text())["id"])):
+                    out[key] = list(p)
+                    break
+    elif game == "EMERALD":
         return {f"{g}.{n}": [g, n, k] for g, n, k in ports.values()}
     from .export_maps import T
 
-    for key, ent in T["maps"].items():
+    for key, ent in ({} if rubys else T["maps"]).items():
         for c in (ent.get("exp_const"), ent.get("const")):
             if c in ports:
                 out[key] = list(ports[c])
@@ -209,6 +219,8 @@ DAYCARE = ("#include <stddef.h>\nconst unsigned dc_mon = sizeof(struct DaycareMo
 def daycare_layout(tree: Path, game: str = "FIRERED") -> dict:
     """Sizes inside the day care block: the converter walks it by these, so Emerald's (a u32 personality and a u8 step counter)
     and FireRed's (a u16 and a u8) both convert."""
+    if game == "RUBY":            # both Pokemon, then both letters, then both step counts
+        return {"mon": 80, "mail": 160, "mail_sz": 56, "steps": 272, "pers_off": 280, "pers_sz": 2, "step_off": 282, "step_sz": 1}
     asm = _run(["-S"], tree, PRELUDE + DAYCARE, game)
     return {m.group(1): int(m.group(2)) - 1 for m in re.finditer(r"^dc_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
 
@@ -335,6 +347,9 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
     counts = {}
     for k, t, g in (("src", base_tree, src_game), ("dst", tree, dst_game)):
         src = PRELUDE + "".join(f"const unsigned c_{n} = ({m}) + 1;\n" for n, m in COUNTS.items())
+        if g == "RUBY":
+            counts[k] = {n: lay[k]["SaveBlock1"]["fields"][f][1] // 4 for n, f in RUBYS_COUNTS.items()}
+            continue
         asm = _run(["-S"], t, src, g)
         counts[k] = {m.group(1): int(m.group(2)) - 1 for m in re.finditer(r"^c_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
     if src_game == "FIRERED":
@@ -358,7 +373,11 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
                 more[key] = ask(tree, dst_game)
             except (RuntimeError, OSError, KeyError) as e:
                 print(f"      save converter: {key} left as they are ({str(e)[:200]})")
-    return {**more, "version": 4, "game": src_game, "target": dst_game, "maps": map_ids(tree, dst_game), "layout": lay, "counts": counts,
+    if src_game == "RUBY":
+        got = by_name(tree, ("flags", "vars", "trainers", "mapsec"))
+        more = {"flag_numbers": {k: v for k, v in got["flags"].items() if int(k) >= 0x20} | {str(0x500 + int(k)): 0x500 + v for k, v in got["trainers"].items()},
+                "var_numbers": {k: v for k, v in got["vars"].items() if 0x4010 <= int(k) < 0x8000}, "sections": got["mapsec"]}
+    return {**more, "version": 4, "game": src_game, "target": dst_game, "maps": map_ids(tree, dst_game, src_game == "RUBY"), "layout": lay, "counts": counts,
             "daycare": {"src": daycare_layout(base_tree, src_game), "dst": daycare_layout(tree, dst_game)},
             "probe": {"src": probe(base_tree, src_game), "dst": probe(tree, dst_game)},
             "move_pp": move_pp(rom) if shape and "boxes" in shape else {}, "species": maps["species"], "items": maps["items"], "moves": maps["moves"],
@@ -367,6 +386,13 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
             "hack": {"vars": vars_, "flag_bytes": flag_bytes, "shape": shape,
                      "bag_tail": detect_bag_tail(rom, shape), "modes": detect_modes(rom, tree, dst_game),
                      "sb3_vars_offset": f3.get("upcHackVars", [0])[0], "sb3_flags_offset": f3.get("upcHackFlags", [0])[0]}}
+
+
+def by_name(tree: Path, kinds: tuple[str, ...]) -> dict[str, dict[str, int]]:
+    """Ruby's numbers of these -> the port's."""
+    from .emerald_base import NAMES
+    src = PRELUDE + "".join(f'#include "constants/{h}.h"\n' for h in ("flags", "vars", "opponents", "region_map_sections"))
+    return {k: _numbers(tree, "EMERALD", src, {i: n for i, n in NAMES[k].items() if n[0] != "?"}) for k in kinds}
 
 
 README = """Save converter

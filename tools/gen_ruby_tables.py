@@ -70,7 +70,7 @@ def main(old: Path, new: Path, emerald: Path | None = None) -> None:
         for v, ns in sorted(mine.items()):
             if v in rows:
                 continue
-            e = em.get(v, "?")
+            e = em.get(v + 0x60 if kind == "flags" and v >= 0x800 else v, "?")          # the system's flags moved up as one block
             if kind == "flags" and ns[0].startswith("FLAG_HIDDEN_ITEM_"):                 # the engine finds these by counting from the first
                 rows[v] = next((n for n, k in have.items() if n.startswith("FLAG_HIDDEN_ITEM") and k == v - 600 + 500), f"(FLAG_HIDDEN_ITEMS_START + {v - 600})")
                 continue
@@ -124,6 +124,8 @@ def main(old: Path, new: Path, emerald: Path | None = None) -> None:
                     names[i] = x if x in engine else None
             else:
                 print("  specials to look at:", listed[a:b], EM["specials"][c:d])
+    for n, own in (("DoBrailleWait", "UpcBrailleWait"), ("GetNonMassOutbreakActiveTVShow", "UpcSkipOutbreakShow")):       # upc/ruby_engine.py writes these
+        names[listed.index(n)] = own
     out["specials"] = names
     out["std"] = EM["std"]
     out["multi"] = choices(old, emerald) if emerald else json.loads((DATA / "ruby_names.json").read_text())["multi"]

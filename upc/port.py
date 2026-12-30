@@ -621,7 +621,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     if built or (out / "include/constants/map_groups.h").is_file():
         if emerald:
             from . import emerald as _em
-            _em.write_save_converter(r, out, None if rs else decomp)
+            _em.write_save_converter(r, out, decomp)
         else:
             write_save_converter(rom, out, map_file, decomp)
     else:

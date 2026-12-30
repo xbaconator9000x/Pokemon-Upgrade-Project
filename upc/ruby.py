@@ -74,6 +74,19 @@ class RubyScripts(Scripts):
     def _same(self, kind: str, off: int) -> bool:
         return self._shared(off) and super()._same(kind, off)
 
+    def from_the_game(self) -> None:
+        super().from_the_game()
+        if (at := self.ref.at.get("S_OpenRegiceChamber")) is not None:   # ruby_engine's script goes there
+            self.label("script", self.ref.where(at), None)
+
+    def body(self, off: int, owner: str | None) -> list[str]:
+        out, records = super().body(off, owner), False
+        for i, l in enumerate(out):                                      # Ruby wipes the screen where Emerald takes a window away
+            records |= l == "\tspecial ShowLinkBattleRecords"
+            if records and l.startswith("\terasebox"):
+                out[i], records = "\tspecial RemoveRecordsWindow", False
+        return out
+
     def choose(self) -> None:
         """Nothing to go back to: the original's script is another story here."""
         roots = [k for k in self.roots | set(self.replace.values()) if k in self.nodes]
@@ -83,6 +96,8 @@ class RubyScripts(Scripts):
 
 
 class RubyMaps(Maps):
+    hidden = 0x258                                                      # FLAG_HIDDEN_ITEMS_START
+
     def __init__(self, ref: Ref, tree: Path, scripts: Scripts):
         super().__init__(ref, tree, scripts)
         self.old = {}
@@ -197,8 +212,28 @@ class RubyMaps(Maps):
         self.scripts_ready, self._dry = out, dry
         return self.rep
 
+    def battle_tower(self) -> None:
+        """Ruby's Battle Tower runs on code of its own that the engine has not: behind the door is Emerald's, unless the hack built something else there."""
+        same = all(any(m == n for n in self.was["maps"] if (n["group"], n["num"]) == (m["group"], m["num"])) for m in self.now["maps"]
+                   if self.ids.get((m["group"], m["num"])) in ("MAP_BATTLE_TOWER_LOBBY", "MAP_BATTLE_TOWER_BATTLE_ROOM"))
+        door = next(((f, j, i) for f, j in self.scripts_ready.items() for i, w in enumerate(j["warp_events"]) if w["dest_map"] == "MAP_BATTLE_TOWER_LOBBY"), None)
+        inside = self.tree / "data/maps/BattleFrontier_BattleTowerLobby/map.json"
+        if not same or not door or not inside.exists():
+            return
+        f, j, i = door
+        for w in j["warp_events"]:
+            if w["dest_map"] == "MAP_BATTLE_TOWER_LOBBY":
+                w["dest_map"] = "MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY"
+        lobby = json.loads(inside.read_text())
+        for w in lobby["warp_events"]:
+            if w["dest_map"].startswith("MAP_BATTLE_FRONTIER_OUTSIDE"):
+                w["dest_map"], w["dest_warp_id"] = j["id"], str(i)
+        self.scripts_ready[inside] = lobby
+        self.rep["battle_tower"] = "Emerald's"
+
     def write(self) -> dict:
         self.new = {k: self.folders[k] for k in self.added}
+        self.battle_tower()
         self.rep["new_maps"] = list(self.new.values())
         rep = super().write()
         gone = self.lost_ids - self.kept_ids
@@ -218,6 +253,7 @@ def the_rest(ref: Ref, maps: RubyMaps | None, tree: Path, dry: bool, step) -> No
         return
     from . import ruby_pictures, ruby_title
     step("title_screen", lambda: ruby_title.apply(ref, tree, ref.base.game_code == "AXVE", dry))
+    step("moving_tiles", lambda: ruby_pictures.moving_tiles(ref, tree, dry))
     step("window_frames", lambda: ruby_pictures.windows(ref, tree, dry))
     step("introduction", lambda: ruby_pictures.birch(ref, tree, dry))
     step("rematches", lambda: rematches(ref, maps, tree, dry))

@@ -24,6 +24,8 @@ def _const(name_: str) -> str:
 
 
 class Maps:
+    hidden = HIDDEN
+
     def __init__(self, ref: Ref, tree: Path, scripts: Scripts):
         self.ref, self.hack, self.base, self.tree, self.scripts = ref, ref.hack, ref.base, Path(tree), scripts
         self.now, self.was = fr.read_maps(ref.hack), fr.read_maps(ref.base)
@@ -230,7 +232,7 @@ class Maps:
         at, raw = {"x": b["x"], "y": b["y"], "elevation": b["elevation"]}, bytes.fromhex(b["data"])
         if b["kind"] == 7:
             item, flag = struct.unpack("<HH", raw)
-            return {"type": "hidden_item", **at, "item": name("items", item) or self._miss("items", item, "ITEM_NONE"), "flag": name("flags", HIDDEN + flag) or hex(HIDDEN + flag)}
+            return {"type": "hidden_item", **at, "item": name("items", item) or self._miss("items", item, "ITEM_NONE"), "flag": name("flags", self.hidden + flag) or hex(self.hidden + flag)}
         if b["kind"] == 8:
             return {"type": "secret_base", **at, "secret_base_id": self.secret_base(int.from_bytes(raw, "little"))}
         if b["kind"] > 4:

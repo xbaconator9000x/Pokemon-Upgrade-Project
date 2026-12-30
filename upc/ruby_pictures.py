@@ -239,6 +239,13 @@ def birch(ref: Ref, tree: Path, dry: bool = False) -> dict:
             _diff(rep, "introduction", n)
             if not dry:
                 g.write_text(gba_pal_to_jasc(r.raw(at, 32)), newline="")
+    shadow, m = tree / "graphics/birch_speech/shadow.png", tree / "graphics/birch_speech/map.bin"
+    tiles, cells = ri.lz77_decompress(r.data, ref.symbol("gBirchIntroShadowGfx")), ri.lz77_decompress(r.data, ref.symbol("gUnknown_081E7834"))
+    if len(cells) == m.stat().st_size and m.read_bytes() != cells or png_to_tiles(shadow.read_bytes()) != tiles:
+        _diff(rep, "introduction", "ground")
+        if not dry:
+            m.write_bytes(cells)
+            shadow.write_bytes(tiles_to_png(tiles, None, read_png(shadow.read_bytes())[0] // 8))
     table = ref.at["gMonFrontPicTable"]
     azurill = next(o for o in range(ref.at["CB2_InitMainMenu"] & ~3, ref.at["CB2_InitMainMenu"] + 0x4000, 4) if ref.base.u32(o) == 0x08000000 + table + 8 * 350)
     who = name("species", (r.u32(azurill) - 0x08000000 - ref.symbol("gMonFrontPicTable")) // 8 & 0xFFFF)
@@ -248,4 +255,84 @@ def birch(ref: Ref, tree: Path, dry: bool = False) -> dict:
         if not dry:
             f.write_text(t)
             g.write_text(g.read_text().replace("SPECIES_LOTAD", who))
+    return _finish(rep)
+
+
+MOVING = {"General0": "primary/general/anim/flower", "InsideBuilding0": "primary/building/anim/tv_turned_on", "Mauville0": "secondary/mauville/anim/flower_1", "Mauville1": "secondary/mauville/anim/flower_2",
+          "Pacifidlog0": "secondary/pacifidlog/anim/log_bridges", "Rustboro1": "secondary/rustboro/anim/fountain"}       # drawn anew for Emerald
+STILL = ("Dewford", "Slateport", "Sootopolis")                          # they move in Emerald only
+
+
+def moving_tiles(ref: Ref, tree: Path, dry: bool = False) -> dict:
+    """Flowers, water, the television: the frames the engine keeps for Emerald's tiles become Ruby's."""
+    tree, rep, have = Path(tree), {}, {}
+    f = tree / "src/tileset_anims.c"
+    t = f.read_text()
+    for rel in dict.fromkeys(re.findall(r'"(data/tilesets/[^"]+\.png)"', t)):
+        if (tree / rel).is_file() and "frlg" not in rel:
+            have.setdefault(bytes(png_to_tiles((tree / rel).read_bytes())), rel)
+    for n, at in ref.at.items():
+        m = re.fullmatch(r"gTilesetAnims_(\w+)_Frame(\d+)", n)
+        if not m or "Unused" in n:
+            continue
+        size = ref.size(at) & ~31
+        rel = f"data/tilesets/{MOVING[m[1]]}/{m[2]}.png" if m[1] in MOVING else next((have[ref.base.raw(at, k)] for k in range(size, 0, -32) if ref.base.raw(at, k) in have), None)
+        if not rel or not (tree / rel).is_file():
+            rep.setdefault("not_in_tree", []).append(n)
+            continue
+        old = (tree / rel).read_bytes()
+        was = bytes(png_to_tiles(old))
+        now = ref.hack.raw(ref.symbol(n), len(was))
+        if now != was:
+            _diff(rep, "moving tiles", rel[len("data/tilesets/"):-4])
+            if not dry:
+                (tree / rel).write_bytes(tiles_to_png(now, None, read_png(old)[0] // 8))
+    for n in STILL:
+        a = f"sSecondaryTilesetAnimCallback = TilesetAnim_{n};"
+        if a in t:
+            t = t.replace(a, f"sSecondaryTilesetAnimCallback = FALSE ? TilesetAnim_{n} : NULL; // UPC: nothing moves there in Ruby and Sapphire")
+            _diff(rep, "moving tiles", f"{n} stands still")
+    if not dry:
+        f.write_text(t)
+    return _finish(rep)
+
+
+def doors(ref: Ref, tree: Path, dry: bool = False) -> dict:
+    """How doors open. The two lists have Ruby's doors in one order; a door the hack put in another place gets that place."""
+    tree, r, rep = Path(tree), ref.hack, {}
+    f = tree / "src/field_door.c"
+    t = f.read_text()
+    labels = {n: int(v, 0) for n, v in re.findall(r"#define (METATILE_\w+)\s+(0x[0-9A-Fa-f]+|\d+)", (tree / "include/constants/metatile_labels.h").read_text())}
+    body = t[t.index("sDoorAnimGraphicsTable[] ="):]
+    rows = [m.groups() for x in re.findall(r"\n    \{\n(.*?)\n    \}", body[:body.index("BattleFrontier_Door_Elevator")], re.S)
+            if (m := re.search(r"\.metatileNum = (\w+),.*?(?:\.tiles = |DOOR_SIZE_1x2, )(\w+),\s*\.palettes = (\w+)", x, re.S))]
+    a, base = ref.symbol("gDoorAnimGraphicsTable"), ref.at["gDoorAnimGraphicsTable"]
+    for i in range(ref.size(base) // 12):
+        was, now = ref.base.u16(base + 12 * i), r.u16(a + 12 * i)
+        tiles, pals = r.ptr_at(a + 12 * i + 4), r.ptr_at(a + 12 * i + 8)
+        k = i if i < len(rows) and labels.get(rows[i][0]) == was else next((k for k, x in enumerate(rows) if labels.get(x[0]) == was and k > i), -1)
+        if tiles is None or pals is None or k < 0:
+            if tiles is not None:
+                rep.setdefault("not_in_tree", []).append(f"door {i} ({was:#x})")
+            continue
+        label, sheet, colours = rows[k]
+        png = re.search(rf'{sheet}\[\] = INCGFX_\w+\("([^"]+)"', t)
+        if png and (tree / png[1]).is_file():
+            raw = (tree / png[1]).read_bytes()
+            s = Sheet(tree, png[1], 2, 4)
+            new = b"".join(r.raw(tiles + 256 * k, 256) for k in range(3))
+            if s.count == 3 and any([s.put(k, new[256 * k:256 * k + 256]) for k in range(3)]):
+                _diff(rep, "doors", label)
+                if not dry:
+                    s.f.write_bytes(tiles_to_png(bytes(s.tiles), None, s.cols))
+        want = ", ".join(map(str, r.raw(pals, 8)))
+        m = re.search(rf"({colours}\[\] = \{{)([^}}]*)(\}})", t)
+        if m and re.sub(r"\s", "", m[2]).rstrip(",") != want.replace(" ", ""):
+            _diff(rep, "door colours", label)
+            t = t[:m.start(2)] + want + t[m.end(2):]
+        if now != was:
+            _diff(rep, "door places", label)
+            t = t.replace(f".metatileNum = {label},", f".metatileNum = {now:#x},", 1)
+    if not dry:
+        f.write_text(t)
     return _finish(rep)

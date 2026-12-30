@@ -152,17 +152,22 @@ def report(rom: Rom, rep: dict) -> dict:
 def write_save_converter(rom: Rom, tree, decomp: str | None = None) -> bool:
     """<tree>/save-converter: moves a save of the Emerald hack into the expansion. Reads Emerald's save structs from the vanilla
     pokeemerald source (`decomp`, or a cached clone) and the expansion's from `tree`."""
+    import contextlib
     import json
     import shutil
     from pathlib import Path
     from . import envsetup, savecv, savemap
     try:
         tree = Path(tree)
-        base = Path(decomp) if decomp else envsetup.ensure_pokeemerald(lambda m: print(m))
+        from . import ruby
+        rs = ruby.is_ruby(rom)
+        base = Path(decomp) if decomp else envsetup.ensure_ruby(ruby.STEMS[(rom.game_code, rom.revision)], lambda m: print(m))[0].parent if rs else envsetup.ensure_pokeemerald(lambda m: print(m))
         envsetup.ensure_generated(tree, lambda m: print(m))
         sc = tree / "save-converter"
         sc.mkdir(exist_ok=True)
-        (sc / "map.json").write_text(json.dumps(savemap.build(rom, tree, base, "EMERALD")))
+        with ruby.names() if rs else contextlib.nullcontext():
+            shape = savemap.build(rom, tree, base, "RUBY" if rs else "EMERALD", "EMERALD")
+        (sc / "map.json").write_text(json.dumps(shape))
         shutil.copy(savecv.__file__, sc / "convert_save.py")
         (sc / "README.txt").write_text(savemap.README)
         print(f"save converter: {sc} (python3 convert_save.py OLD.sav NEW.sav)")
@@ -252,12 +257,16 @@ def cmd_export(a, rom: Rom) -> int:
 
 def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step, kinds=None) -> None:
     """What needs the names of the original's source: everything but the numbers of species, moves, items and trainers."""
+    from pathlib import Path
     from . import emerald_data as data, emerald_graphics as pictures, export_learnsets as learn, export_music
     from .emerald_base import NAMES, Ref, name
     from .emerald_maps import Maps
     from .emerald_scripts import Scripts
     Ref_, Maps_, Scripts_ = kinds or (Ref, Maps, Scripts)
     ref = Ref_(rom, base, decomp)
+    if ref.full:
+        from . import ruby_engine
+        step("engine", lambda: ruby_engine.apply(ref, Path(tree), base.game_code == "AXVE", dry))
     species, move, item = learn._maps(rom, tree)
     rom.emerald_tutors, base.emerald_tutors = (data.tutors(ref, "hack"), data.tutors(ref, "base")) if "gTutorMoves" in ref.at else (([], {s: [] for s in range(NUM_SPECIES)}),) * 2
     songs, n = ref.symbol("gSongTable"), (retail := ref.size(ref.at["gSongTable"]) // 8 if ref.full else 610)
