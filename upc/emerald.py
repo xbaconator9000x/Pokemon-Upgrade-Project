@@ -185,16 +185,21 @@ def cmd_export(a, rom: Rom) -> int:
     from pathlib import Path
     from . import export_new, export_species
     tree = Path(a.tree)
-    if rom.game_code != "BPEE":
-        print(f"error: only Emerald (BPEE) is exported so far; {rom.game_code} is read by the doctor only", file=sys.stderr)
+    from . import ruby
+    rs = ruby.is_ruby(rom)
+    if rom.game_code != "BPEE" and not rs:
+        print(f"error: {rom.game_code} is no Emerald, Ruby or Sapphire", file=sys.stderr)
         return 2
     if not (tree / "include/constants/species.h").exists():
         print(f"error: {tree} does not look like a pokeemerald-expansion checkout", file=sys.stderr)
         return 2
     base = Rom.load(a.base) if a.base else None
-    if base is not None and base.game_code != "BPEE":
-        print("error: --base must be a vanilla Emerald ROM", file=sys.stderr)
+    if base is not None and base.game_code != rom.game_code:
+        print("error: --base must be the clean ROM of the same game", file=sys.stderr)
         return 2
+    if rs and not ruby.NAMES_ARE_RUBYS():
+        with ruby.names():
+            return cmd_export(a, rom)
     if a.all or a.data:
         for k in ("species", "moves", "items"):
             setattr(a, k, True)
@@ -225,9 +230,11 @@ def cmd_export(a, rom: Rom) -> int:
         for k in ("species", "moves", "items"):
             if getattr(a, k):
                 step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
-        step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=base))     # like FireRed, always
-        if base is not None and decomp and (decomp / "pokeemerald.map").is_file() and (a.all or a.maps):
-            everything(a, rom, base, decomp, tree, dry, step)
+        order = {int(k): v for k, v in NAMES["trainers"].items() if v[0] != "?"} if rs else None
+        step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=None if rs else base, order=order))     # like FireRed, always
+        stem = ruby.STEMS.get((base.game_code, base.revision)) if rs and base else "pokeemerald"
+        if base is not None and decomp and (decomp / f"{stem}.map").is_file() and (a.all or a.maps):
+            everything(a, rom, base, decomp, tree, dry, step, (ruby.RubyRef, ruby.RubyMaps, ruby.RubyScripts) if rs else None)
             finish(a, rom, base, tree, dry, step)
         elif a.all or a.maps:
             report["maps"] = {"skipped": "maps, scripts, texts, pictures and music need --base (a clean Emerald) and --decomp (pret/pokeemerald, built)", "difference_counts": {}}
@@ -243,24 +250,25 @@ def cmd_export(a, rom: Rom) -> int:
     return 1 if failed else 0
 
 
-def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step) -> None:
+def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step, kinds=None) -> None:
     """What needs the names of the original's source: everything but the numbers of species, moves, items and trainers."""
     from . import emerald_data as data, emerald_graphics as pictures, export_learnsets as learn, export_music
     from .emerald_base import NAMES, Ref, name
     from .emerald_maps import Maps
     from .emerald_scripts import Scripts
-    ref = Ref(rom, base, decomp)
+    Ref_, Maps_, Scripts_ = kinds or (Ref, Maps, Scripts)
+    ref = Ref_(rom, base, decomp)
     species, move, item = learn._maps(rom, tree)
-    rom.emerald_tutors, base.emerald_tutors = data.tutors(ref, "hack"), data.tutors(ref, "base")
-    songs, n = ref.symbol("gSongTable"), 610
+    rom.emerald_tutors, base.emerald_tutors = (data.tutors(ref, "hack"), data.tutors(ref, "base")) if "gTutorMoves" in ref.at else (([], {s: [] for s in range(NUM_SPECIES)}),) * 2
+    songs, n = ref.symbol("gSongTable"), (retail := ref.size(ref.at["gSongTable"]) // 8 if ref.full else 610)
     while songs != ref.at["gSongTable"] and n < 2000 and rom.ptr_at(songs + 8 * n) is not None and rom.u16(songs + 8 * n + 4) < 4 and rom.u16(songs + 8 * n + 6) < 8:
         n += 1
-    step("music", lambda: export_music.export_music(rom.data, tree, base=base.data, dry_run=dry, vanilla=610, names=NAMES["songs"], tables=((songs, n), (ref.at["gSongTable"], 610))))
+    step("music", lambda: export_music.export_music(rom.data, tree, base=base.data, dry_run=dry, vanilla=retail, names=NAMES["songs"], tables=((songs, n), (ref.at["gSongTable"], retail))))
     from . import own_choices
     own_choices.emerald(ref, name)
-    scripts, held = Scripts(ref, tree), {}
+    scripts, held = Scripts_(ref, tree), {}
     def maps():
-        held["maps"] = Maps(ref, tree, scripts)
+        held["maps"] = Maps_(ref, tree, scripts)
         held["maps"].export(dry)
         held["scripts"] = scripts.write(dry)
         return held["maps"].write()
@@ -295,6 +303,9 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step) -> None:
         r = resolve_strings.apply(tree, resolve_strings.changed_strings(rom.data, base.data, ref.every_name), dry)
         return {**{k: v[:40] if isinstance(v, list) else v for k, v in r.items()}, "difference_counts": {"interface texts": len(r["written"])}}
     step("strings", strings)
+    if ref.full:
+        from . import ruby
+        ruby.the_rest(ref, held.get("maps"), tree, dry, step)
     step("left_behind", lambda: {"tables": data.left_behind(ref), "difference_counts": {}})
 
 
@@ -364,7 +375,7 @@ def _label(kind: str, v: int) -> str | None:
 MUSIC = ["Male", "Female", "Girl", "Suspicious", "Intense", "Cool", "Aqua", "Magma", "Swimmer", "Twins", "Elite Four", "Hiker", "Interviewer", "Rich"]
 
 
-def export_trainers(rom: Rom, tree, dry_run: bool = False, base: Rom | None = None) -> dict:
+def export_trainers(rom: Rom, tree, dry_run: bool = False, base: Rom | None = None, order: dict[int, str] | None = None) -> dict:
     """Trainer names, items, double battle flag, AI flags and parties into src/data/trainers.party. Delta mode as for species:
     a trainer that equals the vanilla ROM's is not touched."""
     import re
@@ -375,7 +386,7 @@ def export_trainers(rom: Rom, tree, dry_run: bool = False, base: Rom | None = No
     hack = fr.read_trainers(rom, n)
     ref = {t["id"]: t for t in fr.read_trainers(base, n)} if base else {}
     skip = ("offset", "party_offset")
-    order = {int(m[2]): m[1] for m in re.finditer(r"#define (TRAINER_\w+)\s+(\d+)\s*$",
+    order = order or {int(m[2]): m[1] for m in re.finditer(r"#define (TRAINER_\w+)\s+(\d+)\s*$",
                                                    (tree / "include/constants/opponents.h").read_text(), re.M)}
     path = tree / "src/data/trainers.party"
     text_ = path.read_text()

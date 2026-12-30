@@ -340,6 +340,31 @@ def ensure_emerald(say=print, jobs: int | None = None) -> tuple[Path, Path]:
     return rom, mp
 
 
+POKERUBY_URL = "https://github.com/pret/pokeruby.git"
+
+
+def ensure_ruby(stem: str, say=print, jobs: int | None = None) -> tuple[Path, Path]:
+    """(clean Ruby or Sapphire, linker map) of one revision, built from pret/pokeruby and kept in the cache; the source's own checksums say it is right."""
+    root = cache_dir() / "pokeruby"
+    rom, mp, log = root / f"{stem}.gba", root / f"{stem}.map", cache_dir() / "logs" / f"{stem}.log"
+    if (root / f".upc-built-{stem}").is_file() and rom.is_file() and mp.is_file():
+        return rom, mp
+    if not (root / "include" / "global.h").is_file():
+        say("      cloning pret/pokeruby (once)")
+        shutil.rmtree(root, ignore_errors=True)
+        git(["clone", "-q", "--depth", "1", POKERUBY_URL, str(root)], None, cache_dir() / "logs" / "pokeruby-clone.log", "cloning pret/pokeruby")
+    _agbcc(root, say)
+    say(f"      building the clean {'Sapphire' if 'sapphire' in stem else 'Ruby'} ROM with agbcc (a few minutes, once)")
+    j = f"-j{jobs or os.cpu_count() or 2}"
+    if run_logged(["make", "tools", j], root, log, "pokeruby's tools", say) or run_logged(["make", stem.removeprefix("poke"), j], root, log, stem, say):
+        raise SetupError(f"building pokeruby failed: {_error_lines(log)}. See {log}")
+    import hashlib
+    if (root / f"{stem}.sha1").read_text().split()[0] != hashlib.sha1(rom.read_bytes()).hexdigest():
+        raise SetupError(f"the {stem} that was built does not match retail. It cannot serve as a base.")
+    (root / f".upc-built-{stem}").write_text("ok")
+    return rom, mp
+
+
 def ensure_generated(tree: Path, say=print) -> None:
     """The headers a build generates (map_groups.h and friends), made without building the ROM, so the structs can be read."""
     tree = Path(tree)

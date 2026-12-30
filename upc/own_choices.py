@@ -23,6 +23,7 @@ def begin() -> None:
     USED.clear()
     INSTEAD.clear()
     _held.clear()
+    CHANGED.clear()
     _tables.clear()
 
 
@@ -93,18 +94,21 @@ def emerald(ref, name) -> None:
         a, b = words(ref.base, n, was) if n < count else None, words(ref.hack, n, now) if n < count or now != was else None
         if n >= count and b is None:
             break
-        if b is not None and b != a:
-            stock = name("multi", n) if n < count else None
+        stock = name("multi", n) if n < count else None
+        if b is not None and (b != a or ref.full and not stock):
             _held[n] = b
-            if stock:
+            if ref.full:
+                CHANGED.add(n)
+            elif stock:
                 USED[n], INSTEAD[stock] = b, n
 
 
 _held: dict[int, list[str]] = {}
+CHANGED: set[int] = set()        # Ruby and Sapphire: the boxes that are not Emerald's
 
 
 def emerald_constant(n: int, stock: str | None) -> str | None:
-    if stock or n not in _held:
+    if stock and n not in CHANGED or n not in _held:
         return stock
     USED[n] = _held[n]
     return f"MULTI_UPC_{n}"

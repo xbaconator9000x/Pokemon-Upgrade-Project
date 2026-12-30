@@ -63,6 +63,9 @@ FONT_NAMES = {0: "FONT_SMALL", 1: "FONT_NORMAL", 2: "FONT_NORMAL", 3: "FONT_NORM
 KNOWN_NAMES: set[str] | None = None  # control code names the target tree's charmap defines; None = trust the names
 
 
+INSTEAD: dict[str, str] = {}        # names a game has under a code that says something else, or nothing, in the expansion (Ruby's {EVIL_TEAM})
+
+
 def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
     """Decode a FireRed string to the text a `.string "..."` line in the expansion takes (without quotes
     or terminator). Returns (text, problems); control codes without a name are kept as raw `{XX XX}`.
@@ -103,7 +106,9 @@ def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
                         i += n + k
                         continue
                 n += k
-            if name is None:
+            if name in INSTEAD:
+                out.append(INSTEAD[name])
+            elif name is None:
                 problems.append(f"no charmap name for {seq}")
                 out.append("?")            # a code the expansion's charmap lacks would not compile
             elif KNOWN_NAMES is not None and _RENAME.get(name, name) not in KNOWN_NAMES:

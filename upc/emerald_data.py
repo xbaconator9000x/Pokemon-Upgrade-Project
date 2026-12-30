@@ -30,7 +30,7 @@ def _row(rom, at: int, size: int) -> str:
 def _both(ref: Ref, symbol: str, stride: int, count: int | None = None):
     """(index, bytes of the original, bytes of the hack, where in the original, where in the hack) of the rows of a table that differ."""
     a, b = ref.at[symbol], ref.symbol(symbol)
-    for i in range(count if count is not None else ref.size(a) // stride):
+    for i in range(ref.size(a) // stride if count is None else min(count, ref.size(a) // stride) if ref.full else count):
         yield i, a + i * stride, b + i * stride
 
 
@@ -51,7 +51,7 @@ def _wild(rom, o: int) -> list[dict]:
 
 def encounters(ref: Ref, tree: Path, species, map_name, dry: bool = False) -> dict:
     rep: dict = {"unmapped": []}
-    now, was = _wild(ref.hack, ref.symbol("gWildMonHeaders")), _wild(ref.base, ref.at["gWildMonHeaders"])
+    now, was = _wild(ref.hack, ref.symbol("gWildMonHeaders")), [] if ref.full else _wild(ref.base, ref.at["gWildMonHeaders"])
     f = tree / "src/data/wild_encounters.json"
     data = json.loads(f.read_text())
     group = next(g for g in data["wild_encounter_groups"] if g.get("for_maps"))
@@ -62,6 +62,16 @@ def encounters(ref: Ref, tree: Path, species, map_name, dry: bool = False) -> di
     for e in group["encounters"]:
         mine.setdefault(e["map"], []).append(e)
     changed = False
+    if ref.full:                                                    # what only the other game has goes
+        here: dict[str, int] = {}
+        for e in now:
+            if const := map_name(*e["map"]):
+                here[const] = here.get(const, 0) + 1
+        ours = {map_name(g, n) for g in range(64) for n in range(128)}
+        for const, rows in mine.items():
+            for e in rows[here.get(const, 0):] if const in ours else []:
+                group["encounters"].remove(e)
+            mine[const] = rows[:here.get(const, 0)] if const in ours else rows
     for e in now:
         key = a[id(e)]
         before = old.get(key)
@@ -204,14 +214,16 @@ def classes(ref: Ref, tree: Path, dry: bool = False) -> dict:
             o += 4
         return out
     pays0, pays1 = money(ref.base, ref.at["gTrainerMoneyTable"]), money(ref.hack, ref.symbol("gTrainerMoneyTable"))
+    done: set[str] = set()
     for i, a, b in _both(ref, "gTrainerClassNames", 13, 66):
         n = name("class", i)
         x, y = ref.base.raw(a, 13).split(b"\xff")[0], ref.hack.raw(b, 13).split(b"\xff")[0]
         m = n and re.search(r"\[" + n + r"\]\s*=\s*\{\s*_\(\"([^\"]*)\"\)(?:,\s*(\d+))?", new)
-        if not m or x == y and pays0.get(i) == pays1.get(i):
+        if not m or n in done or not ref.full and x == y and pays0.get(i) == pays1.get(i):
             continue
-        said = textmod.to_source(y + b"\xff")[0] if x != y else m[1]
-        pay = str(pays1[i]) if pays0.get(i) != pays1.get(i) and i in pays1 else m[2]
+        done.add(n)
+        said = textmod.to_source(y + b"\xff")[0] if x != y or ref.full else m[1]
+        pay = str(pays1[i]) if (ref.full or pays0.get(i) != pays1.get(i)) and i in pays1 else m[2]
         if (said, pay) != (m[1], m[2]):
             _diff(rep, "class", n)
             new = new[:m.start()] + f'[{n}] = {{ _("{said}")' + (f", {pay}" if pay else "") + new[m.end():]
@@ -227,21 +239,23 @@ def region_map(ref: Ref, tree: Path, dry: bool = False) -> dict:
     f = tree / "src/data/region_map/region_map_sections.json"
     data = json.loads(f.read_text())
     by_id = {e["id"]: e for e in data["map_sections"]}
+    done: set[str] = set()
     for i, a, b in _both(ref, "gRegionMapEntries", 8, 213):
         n = name("mapsec", i)
         x, y = tuple(ref.base.raw(a, 4)), tuple(ref.hack.raw(b, 4))
         s, t = _text(ref.base, ref.base.ptr_at(a + 4)), _text(ref.hack, ref.hack.ptr_at(b + 4))
         e = by_id.get(n)
-        if not e or (x, s) == (y, t):
+        if not e or not ref.full and (x, s) == (y, t) or n in done:
             continue
+        done.add(n)
         _diff(rep, "place", n)
-        if x != y:
+        if x != y or ref.full:
             e.update(dict(zip(("x", "y", "width", "height"), y)))
-        if t is not None and s != t:
+        if t is not None and (s != t or ref.full):
             e["name"] = t
     if rep.get("differences") and not dry:
         f.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-    if not ref.same("sRegionMap_MapSectionLayout"):
+    if ref.full or not ref.same("sRegionMap_MapSectionLayout"):
         at = ref.symbol("sRegionMap_MapSectionLayout")
         rows = [[name("mapsec", v) or "MAPSEC_NONE" for v in ref.hack.raw(at + 28 * y, 28)] for y in range(15)]
         g = tree / "src/data/region_map/region_map_layout.h"
@@ -262,7 +276,7 @@ def heal_locations(ref: Ref, tree: Path, map_name, dry: bool = False) -> dict:
     by_id = {e["id"]: e for e in data["heal_locations"]}
     for i, a, b in _both(ref, "sHealLocations", 8, 22):
         n = name("heal", i + 1)
-        if ref.base.raw(a, 8) == ref.hack.raw(b, 8) or n not in by_id:
+        if not ref.full and ref.base.raw(a, 8) == ref.hack.raw(b, 8) or n not in by_id:
             continue
         const = map_name(ref.hack.u8(b), ref.hack.u8(b + 1))
         if const:
@@ -329,6 +343,9 @@ def beginning(ref: Ref, tree: Path, map_name, species, dry: bool = False) -> dic
     n0 = ref.at["NewGameInitData"]
     size = ref.size(n0)
     def money(rom):                                                 # ldr r1, =3000 just before the call of SetMoney
+        if ref.full:                                                # Ruby writes it by itself
+            at = next((o for o in range(n0 & ~3, n0 + size, 4) if ref.base.u32(o) == 3000), None)
+            return rom.u32(at) if at else None
         d, target = rom.raw(n0, size), ref.at["SetMoney"]
         for o in range(0, size - 4, 2):
             hi, lo = struct.unpack_from("<HH", d, o)
@@ -390,11 +407,11 @@ def trades(ref: Ref, tree: Path, species, item, dry: bool = False) -> dict:
     for i, a, b in _both(ref, "sIngameTrades", 60, 4):
         x, y = read(ref.base, a), read(ref.hack, b)
         m = re.search(r"\[" + TRADES[i] + r"\]\s*=\s*\{.*?\n    \}", new, re.S)
-        if x == y or not m:
+        if x == y and not ref.full or not m:
             continue
         body = m[0]
         for k, v in y.items():
-            if v != x[k] and v is not None:
+            if (v != x[k] or ref.full) and v is not None:
                 body = re.sub(rf"(\.{k} = )[^\n]*?(,?)$", lambda z: z[1] + v + z[2], body, count=1, flags=re.M)
         if body != m[0]:
             _diff(rep, "trade", TRADES[i])

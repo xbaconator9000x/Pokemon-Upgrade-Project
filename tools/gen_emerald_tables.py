@@ -62,6 +62,8 @@ def main(old: Path, new: Path) -> None:
         for n, v in a.items():
             if n in have and (v not in rows or rows[v][0] == "?"):
                 rows[v] = n
+            elif m := re.fullmatch(r"ITEM_ROOM_(\d)_KEY", n):
+                rows[v] = f"ITEM_KEY_TO_ROOM_{m[1]}"
             elif v not in rows:
                 rows[v] = "?" + n
         out[kind] = {str(k): rows[k] for k in sorted(rows)}

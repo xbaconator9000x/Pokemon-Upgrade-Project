@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).parent
-MGBA = Path("/tmp/mgbah")
+MGBA = Path(os.environ.get("MGBA", "/tmp/mgbah"))
 MARK = int(os.environ.get("SCRATCH", "0203FE30"), 16)
 
 
@@ -27,7 +27,7 @@ def build() -> Path:
     if not exe.exists() or exe.stat().st_mtime < (HERE / "runscripts.c").stat().st_mtime:
         exe.unlink(missing_ok=True)          # one that is running keeps its own copy
         subprocess.run(["gcc", "-O2", "-D_GNU_SOURCE", "-DENABLE_VFS", "-DENABLE_VFS_FD", "-DHAVE_LOCALE", "-DUSE_PNG", "-DUSE_ZLIB", "-DM_CORE_GBA", "-DHAVE_STRDUP", "-DHAVE_STRNDUP", "-DHAVE_STRLCPY", "-DENABLE_DEBUGGERS", "-DENABLE_DIRECTORIES",
-                        "-o", exe, HERE / "runscripts.c", f"-I{MGBA}/include", f"-I{MGBA}/bld/include", MGBA / "bld/libmgba.a", "-lz", "-lpng", "-lm", "-lpthread", "-lfreetype"], check=True)
+                        "-o", exe, HERE / "runscripts.c", f"-I{MGBA}/include", f"-I{MGBA}/bld/include", *([MGBA / "bld/libmgba.a"] if (MGBA / "bld").is_dir() else [f"-I{MGBA}/build/include", f"-L{MGBA}/build", f"-Wl,-rpath,{MGBA}/build", "-lmgba"]), "-lz", "-lpng", "-lm", "-lpthread", "-lfreetype"], check=True)
     return exe
 
 
@@ -62,6 +62,7 @@ def main():
     a.add_argument("out", type=Path)
     a.add_argument("--like", default="")
     a.add_argument("--every", type=int, default=1)
+    a.add_argument("--all", action="store_true", help="every map, for Ruby and Sapphire (their whole land is written)")
     a.add_argument("--frames", type=int, default=1200)
     o = a.parse_args()
     sym = symbols(o.elf)
@@ -89,7 +90,7 @@ def main():
         # the game's own maps: FireRed's, and any the expansion does not have
         cache = sorted((Path.home() / ".cache/upc").glob("pokeemerald-expansion-*/data/maps"))
         stock = {d.name for d in cache[-1].iterdir()} if cache else set()
-        names = [m for p in sorted(o.tree.glob("data/maps/*/scripts.inc")) if p.parent.name.endswith("_Frlg") or p.parent.name not in stock for m in re.findall(r"^(\w+_EventScript_\w+)::?", p.read_text(errors="replace"), re.M)]
+        names = [m for p in sorted(o.tree.glob("data/maps/*/scripts.inc")) if (not p.parent.name.endswith("_Frlg") if o.all else p.parent.name.endswith("_Frlg") or p.parent.name not in stock) for m in re.findall(r"^(\w+_EventScript_\w+)::?", p.read_text(errors="replace"), re.M)]
         names = [n for n in dict.fromkeys(names) if n in sym and not re.search(r"_S\d+$|MapScript_", n) and re.search(o.like, n)][::o.every]
         import json
         maps, at = {}, None

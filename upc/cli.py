@@ -321,7 +321,7 @@ def cmd_resolve(a: argparse.Namespace) -> int:
     from . import resolve
     base = Path(a.base).read_bytes()
     hack = Path(a.rom).read_bytes()
-    if hack[0xAC:0xB0] == b"BPEE":
+    if hack[0xAC:0xB0] in (b"BPEE", b"AXVE", b"AXPE"):
         from . import emerald
         return emerald.resolve(a)
     wrong = resolve.base_mismatch(hack, base)

@@ -48,7 +48,7 @@ def _load(path: str, what: str, emerald: bool = False) -> Rom:
         rom = Rom.load(p)
     except (RomError, OSError) as e:
         raise PortError(f"cannot read {what} {path}: {e}") from e
-    if not rom.is_firered_family and not (emerald and rom.game_code == "BPEE"):
+    if not rom.is_firered_family and not (emerald and rom.is_rse_family):
         raise PortError(f"{what} {path} has game code {rom.game_code!r}. Only FireRed (BPRE) and LeafGreen (BPGE) work.")
     return rom
 
@@ -315,7 +315,7 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
     return out
 
 
-MAKE = {b"BPRE": "firered", b"BPGE": "leafgreen", b"BPEE": "emerald"}
+MAKE = {b"BPRE": "firered", b"BPGE": "leafgreen", b"BPEE": "emerald", b"AXVE": "emerald", b"AXPE": "emerald"}
 COMPILED = ("{} was compiled from Emerald's source code (like every hack made with pokeemerald or pokeemerald-expansion), not made by editing the original ROM. A game this tool already converted looks the same. "
             "Its engine can only be upgraded in its own source: there is nothing here to convert.")
 
@@ -395,21 +395,23 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         r = Rom.load(p)
     except (RomError, OSError) as e:
         return _fail(f"cannot read {rom} as a GBA ROM: {e}", 2)
-    emerald = r.game_code == "BPEE"
-    if r.is_rse_family and not emerald:
-        return _fail(f"{rom} is a Ruby or Sapphire ROM (game code {r.game_code}). FireRed, LeafGreen and Emerald are supported.", 2)
+    emerald = r.is_rse_family                    # Emerald's side of the engine, which Ruby and Sapphire games move into too
+    from . import ruby
+    rs = ruby.is_ruby(r)
+    if rs and (r.game_code, r.revision) not in ruby.STEMS:
+        return _fail(f"{rom}: there is no {'Ruby' if r.game_code == 'AXVE' else 'Sapphire'} of revision {r.revision}. Revisions 0, 1 and 2 are supported.", 2)
     own_base = r.code_moved and base and Path(base).is_file() and not compiled_anew(r.data, Path(base).read_bytes())   # the same build without the hack
     if r.source_built and not own_base:
         return _fail(f"{rom} was compiled from the {r.source_built} source code (game code {r.game_code}), not made by editing the original ROM. "
                      "Its engine can only be upgraded in its own source: there is nothing here to convert.", 2)
     if not r.is_firered_family and not emerald:
-        return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE), LeafGreen (BPGE) or Emerald (BPEE). That is the only thing the tool supports.", 2)
+        return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE), LeafGreen (BPGE), Ruby (AXVE), Sapphire (AXPE) or Emerald (BPEE). That is the only thing the tool supports.", 2)
     game = r.game_code.encode() if isinstance(r.game_code, str) else r.game_code
     try:
-        target_v, stem = ("emerald", "pokeemerald") if emerald else es.vanilla_names(game, r.revision)
+        target_v, stem = (ruby.STEMS[(r.game_code, r.revision)],) * 2 if rs else ("emerald", "pokeemerald") if emerald else es.vanilla_names(game, r.revision)
     except es.SetupError as e:
         return _fail(f"{e}. Revisions 0 and 1 of FireRed and LeafGreen are supported.", 2)
-    name = {"BPRE": "FireRed", "BPGE": "LeafGreen", "BPEE": "Emerald"}[game.decode()]
+    name = {"BPRE": "FireRed", "BPGE": "LeafGreen", "BPEE": "Emerald", "AXVE": "Ruby", "AXPE": "Sapphire"}[game.decode()]
     print(f"      {name} revision {r.revision} ({target_v})")
 
     out = Path(out_dir)
@@ -469,7 +471,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         print(f"[3/{steps}] vanilla {name} base (for songs, cries and the resolve step)")
         if emerald:
             if not (base and map_file):
-                vrom, vmap = es.ensure_emerald(say=print, jobs=jobs)
+                vrom, vmap = es.ensure_ruby(stem, say=print, jobs=jobs) if rs else es.ensure_emerald(say=print, jobs=jobs)
                 base, map_file = base or str(vrom), map_file or str(vmap)
             decomp = decomp or str(Path(map_file).parent)
             if compiled_anew(r.data, Path(base).read_bytes()):
@@ -619,7 +621,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     if built or (out / "include/constants/map_groups.h").is_file():
         if emerald:
             from . import emerald as _em
-            _em.write_save_converter(r, out, decomp)
+            _em.write_save_converter(r, out, None if rs else decomp)
         else:
             write_save_converter(rom, out, map_file, decomp)
     else:

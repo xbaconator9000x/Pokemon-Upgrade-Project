@@ -296,4 +296,4 @@ def prepare(rom, base: str, map_file: str, folder: Path) -> tuple[str, str, str,
 def map_text(text: str, t: dict, size: int) -> str:
     """A linker map (or list of names) with the addresses of the other layout."""
     here = Moves(t["runs"], t["apart"], size)
-    return re.sub(r"\b(0x0{8})?(08[0-9a-f]{6})\b", lambda m: (m[1] or "") + f"{ROM + here(int(m[2], 16) - ROM):08x}", text)
+    return re.sub(r"(\b0x(?:0{8})?|\b)(08[0-9a-f]{6})\b", lambda m: m[1] + f"{ROM + here(int(m[2], 16) - ROM):08x}", text)

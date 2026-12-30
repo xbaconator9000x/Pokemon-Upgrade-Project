@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -80,7 +81,7 @@ class Maps:
         return best
 
     def write_tilesets(self, dry: bool) -> None:
-        known, need = parse_tree(self.tree), self._used()
+        known, need, all_of = parse_tree(self.tree), self._used(), set()
         for off, n in sorted(self.tilesets.items()):
             h = self._header(self.hack, off)
             if None in (h["tiles"], h["palettes"], h["metatiles"], h["attributes"]):
@@ -103,7 +104,7 @@ class Maps:
             size = lambda k: self.ref.size(was[k])
             then = {"tiles": old_tiles, "palettes": self.base.raw(was["palettes"], 512), "metatiles": self.base.raw(was["metatiles"], min(16 * count, size("metatiles"))),
                     "attributes": self.base.raw(was["attributes"], min(2 * count, size("metatiles") // 8))} if was else {}
-            diff = [k for k in now if now[k] != then.get(k)]
+            diff = [k for k in now if now[k] != then.get(k) or getattr(self, "all_tilesets", False)]
             if not diff:
                 continue
             if n not in known:
@@ -123,14 +124,18 @@ class Maps:
                 (self.tree / rel).parent.mkdir(parents=True, exist_ok=True)
             if "tiles" in diff:
                 (self.tree / files["tiles"]).write_bytes(tiles_to_png(tiles, now["palettes"][:32]))
+                all_of.add(files["tiles"])
             if "palettes" in diff:
                 for i, rel in enumerate(files["palettes"][:16]):
-                    if now["palettes"][32 * i:32 * i + 32] != then.get("palettes", b"")[32 * i:32 * i + 32]:
+                    if "tiles" in diff or now["palettes"][32 * i:32 * i + 32] != then.get("palettes", b"")[32 * i:32 * i + 32]:
                         with open(self.tree / rel, "w", newline="") as f:
                             f.write(gba_pal_to_jasc(now["palettes"][32 * i:32 * i + 32]))
             if "metatiles" in diff or "attributes" in diff:
                 (self.tree / files["metatiles"]).write_bytes(now["metatiles"])
                 (self.tree / files["attributes"]).write_bytes(now["attributes"])
+        f = self.tree / "src/data/tilesets/graphics.h"                      # the engine's source cuts some pictures after so many tiles: Emerald's number
+        if all_of and f.exists():
+            f.write_text(re.sub(r'("(data/tilesets/[^"]+/tiles\.png)", "[^"]+"), "-num_tiles \d+ -Wnum_tiles"', lambda m: m[1] if m[2] in all_of else m[0], f.read_text()))
 
     # ---- layouts -----------------------------------------------------------------------------------------------------------------------------
     def layout_for_script(self, lid: int) -> str | None:

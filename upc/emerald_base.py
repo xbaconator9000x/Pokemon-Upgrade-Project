@@ -29,9 +29,11 @@ def name(kind: str, v: int) -> str | None:
 
 
 class Ref:
-    def __init__(self, hack: Rom, base: Rom, decomp: Path):
-        self.hack, self.base, self.decomp = hack, base, Path(decomp)
-        self.map_text = (self.decomp / f"{STEM}.map").read_text()
+    full = False                    # the tree holds another game than `base`: compare nothing, write all (ruby.py)
+
+    def __init__(self, hack: Rom, base: Rom, decomp: Path, stem: str = STEM):
+        self.hack, self.base, self.decomp, self.stem = hack, base, Path(decomp), stem
+        self.map_text = (self.decomp / f"{stem}.map").read_text()
         self.names: dict[int, list[str]] = {}
         self.at: dict[str, int] = {}
         for addr, n in self._symbols():
@@ -45,7 +47,7 @@ class Ref:
         self.code_end = max((int(a, 16) + int(b, 16) - ROM_BASE for a, b in re.findall(r"^ \.text\S*\s+(0x08[0-9a-f]+)\s+(0x[0-9a-f]+)\s+src/\S+\.o", self.map_text, re.M)), default=self.scripts[0])
 
     def _symbols(self) -> list[tuple[int, str]]:
-        elf, listed, lines = self.decomp / f"{STEM}.elf", self.decomp / f"{STEM}.sym", []
+        elf, listed, lines = self.decomp / f"{self.stem}.elf", self.decomp / f"{self.stem}.sym", []
         nm = shutil.which("arm-none-eabi-nm")
         if elf.is_file() and nm:
             lines = subprocess.run([nm, str(elf)], capture_output=True, text=True, check=False).stdout.splitlines()

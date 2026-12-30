@@ -46,8 +46,9 @@ class Scripts:
         self.macros = translate_macros(self.tree)
         self.where_defined: dict[str, Path] = {}
         files = [*sorted((self.tree / "data").rglob("*.inc")), *sorted((self.tree / "data").glob("*.s"))]
+        kanto = {self.tree / x for part in re.findall(r"^\.if IS_FRLG\b.*?^\.endif", (self.tree / "data/event_scripts.s").read_text(), re.M | re.S) for x in re.findall(r'\.include "([^"]+)"', part)}
         for f in files:
-            if f.name in ("events.inc", "header.inc", "connections.inc"):
+            if f in kanto or f.name in ("events.inc", "header.inc", "connections.inc"):
                 continue
             for l in LABEL.findall(f.read_text(errors="replace")):
                 self.where_defined.setdefault(l, f)
@@ -402,6 +403,8 @@ class Scripts:
                 flag = False
             elif n in ("checkflag", "checktrainerflag"):
                 flag = True
+            if n not in self.macros and (short := self.defs.get(c["opcode"], {}).get("macro")) in self.macros:
+                n = short                                          # applymovementat is applymovement with a map behind it
             if n == "copylocal" or n not in self.macros and n not in ("nop", "nop1"):
                 out.append(f"\tnop @ UPC: {n} is not in the expansion")
                 self.rep["issues"].append(f"{n} has no counterpart")
@@ -523,7 +526,7 @@ class Scripts:
         files: dict[Path, str] = {}
         read = lambda f: files.setdefault(f, f.read_text() if f.exists() else "")
         for lab, (kind, off) in sorted(self.replace.items()):
-            owner = self.owner.get((kind, off))
+            owner = lab.removesuffix("_MapScripts") if kind == "map_scripts" else self.owner.get((kind, off))      # maps can share a table
             try:
                 lines = self.render(kind, off, lab, owner)
             except (scr.ScriptError, struct.error, IndexError) as e:
