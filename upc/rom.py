@@ -49,6 +49,15 @@ class Ledger:
         return out
 
 
+MOVED = b"UPC1.0"         # in the header's unused bytes: a LeafGreen game in FireRed 1.0's layout (layout.py)
+
+
+def is_fr10(rom) -> bool:
+    """Everything the original has lies where FireRed 1.0 has it."""
+    code, data = getattr(rom, "game_code", ""), getattr(rom, "data", b"")
+    return getattr(rom, "revision", 0) == 0 and (code == "BPRE" or code == "BPGE" and data[0xB5:0xBB] == MOVED)
+
+
 class Rom:
     def __init__(self, data: bytes, name: str = "") -> None:
         if len(data) < 0xC0:

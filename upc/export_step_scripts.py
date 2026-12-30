@@ -9,7 +9,7 @@ import re
 import struct
 from pathlib import Path
 
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 STEP_FUNCTION = (0x6D698, 0x6D7A0)          # TryStartStepCountScript, FireRed 1.0
 SETUP_SCRIPT, VAR_GET = 0x08069AE5, 0x0806E569
@@ -18,7 +18,7 @@ OWNER = "255.254"
 
 def read_step_scripts(rom: Rom) -> dict:
     """{"var": variable, "scripts": {value: script offset}} or {}."""
-    if rom.game_code != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         return {}
     from . import scripts
     d = rom.data

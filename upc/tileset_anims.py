@@ -14,6 +14,8 @@ import re
 import struct
 from pathlib import Path
 
+from .rom import is_fr10
+
 EW, IW, ROM = 0x02000000, 0x03000000, 0x08000000
 M32 = 0xFFFFFFFF
 FAKE_LAYOUT, STACK = 0x0203F800, IW + 0x7F00
@@ -248,7 +250,7 @@ def find(rom) -> int | None:
     m = _UPDATE_CODE.search(rom.data)
     if m:
         return ROM + m.start()
-    return UPDATE if rom.game_code == "BPRE" and rom.revision == 0 else None
+    return UPDATE if is_fr10(rom) else None
 
 
 def record(rom, tileset: int, secondary: bool, limit: int = 1024) -> tuple[int, list[tuple]] | None:

@@ -10,6 +10,8 @@ import json
 import re
 from pathlib import Path
 
+from .rom import is_fr10
+
 RETAIL = json.loads((Path(__file__).parent / "data" / "frlg_choices.json").read_text())    # FireRed's boxes, in source form
 TABLE_REF = 0x9CB58          # FireRed 1.0: where DrawMultichoiceMenu keeps the table's address
 MOST = 20                    # lines a box can have
@@ -34,7 +36,7 @@ def table(rom) -> int | None:
 def _find(rom) -> int | None:
     if rom.game_code not in ("BPRE", "BPGE"):
         return None
-    if rom.game_code == "BPRE" and rom.revision == 0 and not rom.code_moved and TABLE_REF + 4 <= rom.size:
+    if is_fr10(rom) and not rom.code_moved and TABLE_REF + 4 <= rom.size:
         at = rom.ptr_at(TABLE_REF)
         return at if at and at % 4 == 0 and at + 8 * 60 <= rom.size else None
     counts, best = [len(x) for x in RETAIL], []

@@ -12,7 +12,7 @@ import json
 import struct
 from pathlib import Path
 
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 GET_HEAL = (0xBFCB0, 0xBFCD0)        # FireRed 1.0 GetHealLocation
 WHITEOUT = (0xBFCD0, 0xBFE10)        # FireRed 1.0 SetWhiteoutRespawnWarpAndHealerNpc
@@ -32,7 +32,7 @@ def _pc_literals(d: bytes, lo: int, hi: int) -> list[int]:
 def read_heal_locations(rom: Rom) -> dict | None:
     """{"points": {id: (group, num, x, y)}, "centers": {id: (group, num, npc)}} or None when the code is not FireRed 1.0's."""
     d = rom.data
-    if rom.game_code != "BPRE" or rom.revision != 0 or d[GET_HEAL[0] + 7] != 0x28:   # cmp r0,#count
+    if not is_fr10(rom) or d[GET_HEAL[0] + 7] != 0x28:   # cmp r0,#count
         return None
     count = d[GET_HEAL[0] + 6]
     ptrs = [v - 0x08000000 for v in _pc_literals(d, *GET_HEAL) if v >> 24 in (8, 9)]

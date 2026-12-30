@@ -9,7 +9,7 @@ import re
 import struct
 from pathlib import Path
 
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 LITERALS = (0x10C7EC, 0x10CC58, 0x10CD70, 0x10CEA4)   # FireRed 1.0: code words that name the table
 ROWS, MAX_TRAINER = 221, 0x7FF
@@ -107,7 +107,7 @@ static bool32 UpcDeclinesRematch(s32 idx)
 
 def read_rematches(rom: Rom) -> list[list[int]]:
     d = rom.data
-    if rom.game_code != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         return []
     at = {struct.unpack_from("<I", d, p)[0] for p in LITERALS}
     if len(at) != 1:

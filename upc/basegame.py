@@ -39,7 +39,7 @@ def code_moved(data: bytes) -> bool:
     code, rev = data[0xAC:0xB0], str(data[0xBC])
     if code in (b"BPRE", b"BPGE"):
         words = json.loads(_FP.read_text()).get(rev)
-        at = 1 if code == b"BPRE" else 2
+        at = 1 if code == b"BPRE" or data[0xB5:0xBB] == b"UPC1.0" else 2
         pairs = [(e[0], e[at]) for e in words or ()]
     else:
         return False

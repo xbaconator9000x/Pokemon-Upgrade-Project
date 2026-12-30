@@ -8,6 +8,8 @@ import re
 import struct
 from pathlib import Path
 
+from .rom import is_fr10
+
 from . import raids
 
 # ---- memory the scripts name by address ---------------------------------------------------------------------------------------
@@ -1120,7 +1122,7 @@ PORTRAIT_DIR = "graphics/upc_portraits"
 def has_shiny_counter(rom) -> bool:
     """SetBoxMonData, where the trainer id is set, calls a routine that looks at VAR_0x8003 (J&J, Ghost Grey)."""
     d = getattr(rom, "data", b"")
-    if getattr(rom, "game_code", "") != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         return False
     p = struct.unpack_from("<I", d, 0x406D4)[0]
     o = (p & 0x1FFFFFF) - 1

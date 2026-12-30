@@ -27,7 +27,7 @@ from pathlib import Path
 
 from . import literals
 from .export_species import ST
-from .rom import ROM_BASE, Rom, RomError
+from .rom import ROM_BASE, Rom, RomError, is_fr10
 
 SLOTS = json.loads((Path(__file__).parent / "data" / "code_slots.json").read_text())
 VANILLA = SLOTS["vanilla"]
@@ -1050,7 +1050,7 @@ def read_seconds_counter(rom: Rom) -> tuple[int, int] | None:
     the player is free to move, for scenes that wait on the player's time (Ghost Grey: 0x4C8, 0x40D5)."""
     import struct
     d = rom.data
-    if rom.game_code != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         return None
     for o in range(0x5486C, 0x548B0, 4):
         f = struct.unpack_from("<I", d, o)[0]
@@ -1224,7 +1224,7 @@ def set_repel_prompt(rom: Rom, tree: Path) -> bool:
     """A hack whose repel counter was rewritten asks whether to use another one. The expansion does too, once it has a variable to
     remember which repel was last used (kept with the hack's own variables, see hack_save_ids)."""
     p = Path(tree) / "include/config/item.h"
-    if rom.game_code != "BPRE" or rom.revision != 0 or rom.code_moved or rom.data[0x830B8:0x830F6] == REPEL_BASE or not p.exists():
+    if not is_fr10(rom) or rom.code_moved or rom.data[0x830B8:0x830F6] == REPEL_BASE or not p.exists():
         return False
     t, n = re.subn(r"^(#define VAR_LAST_REPEL_LURE_USED\s+)0\b", rf"\g<1>{REPEL_VAR:#x}", p.read_text(), count=1, flags=re.M)
     t = re.sub(r"^(#define I_REPEL_LURE_MENU\s+)TRUE", r"\1FALSE", t, count=1, flags=re.M)
@@ -1235,7 +1235,7 @@ def set_repel_prompt(rom: Rom, tree: Path) -> bool:
 def export_field_rules(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     tree = Path(tree)
     rep: dict = {"difference_counts": {}}
-    if rom.game_code != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         rep["skipped"] = "only read from FireRed 1.0 hacks"
         return rep
     if rom.code_moved:

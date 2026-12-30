@@ -12,7 +12,7 @@ import re
 import struct
 from pathlib import Path
 
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 OWNER = "255.251"
 # FireRed 1.0's script -> (the expansion's file, its label, how much of a difference counts: "always", "text" or "order" of commands)
@@ -112,7 +112,7 @@ def whiteout_table(rom: Rom) -> dict:
 
 def read(rom: Rom) -> dict:
     """{FireRed's script: the hack's}, for the ones that say or do something else; the whiteout's rows under their names."""
-    if rom.game_code != "BPRE" or rom.revision != 0 or rom.size < 0x1C0000 or rom.code_moved:
+    if not is_fr10(rom) or rom.size < 0x1C0000 or rom.code_moved:
         return {}
     out: dict = {}
     for at, (_, _, how) in SCRIPTS.items():

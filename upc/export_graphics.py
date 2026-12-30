@@ -26,7 +26,7 @@ from .export_rules import SLOTS
 from .export_species import TABLES, _blocks, _set, _summarise, aliases, config_values
 from .export import second_item
 from .export_tilesets import _chunk, gba_pal_to_jasc, jasc_to_gba_pal, png_palette, png_to_tiles, read_png, tiles_to_png
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 KINDS = ("front", "back", "pal", "shiny", "icon", "icon_pal", "footprint")
 SYMBOLS = {"front": "frontPic", "back": "backPic", "pal": "palette", "shiny": "shinyPalette", "icon": "iconSprite", "footprint": "footprint",
@@ -605,7 +605,7 @@ def back_anims(rom: Rom, i: int, size: int) -> str:
     """Which of the expansion's throws goes with back picture `i`: the hack's own animation table says which frame stands still (the first,
     or as in Hoenn the last) and how many the throw has. By the number of frames alone when the table cannot be read."""
     guess = "sBackAnims_Kanto" if size > 0x2000 else "sBackAnims_Hoenn"
-    if rom.game_code != "BPRE" or rom.revision or i > 63:
+    if not is_fr10(rom) or i > 63:
         return guess
     table = rom.ptr_at(BACK_ANIMS_WORD)
     row = rom.ptr_at(table + 4 * i) if table else None

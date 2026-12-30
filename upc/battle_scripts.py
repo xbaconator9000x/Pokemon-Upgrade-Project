@@ -9,7 +9,7 @@ import json
 import struct
 from pathlib import Path
 
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 DATA = json.loads((Path(__file__).parent / "data/battle_scripts.json").read_text())
 CMDS = {int(k): v for k, v in DATA["commands"].items()}
@@ -32,7 +32,7 @@ COMMAND = {"healpartystatus": "EFFECT_HEAL_BELL", "setsafeguard": "EFFECT_SAFEGU
 
 
 def table(rom: Rom) -> int | None:
-    if getattr(rom, "game_code", "") != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         return None
     t = struct.unpack_from("<I", rom.data, DATA["literal"])[0]
     return t & 0x1FFFFFF if t >> 24 in (8, 9) and (t & 0x1FFFFFF) + 4 * 256 < rom.size else None

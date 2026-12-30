@@ -9,7 +9,7 @@ import struct
 from pathlib import Path
 
 from . import firered
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 SETUP_SCRIPT = 0x08069AE5          # ScriptContext1_SetupScript, FireRed 1.0
 ITEM_CB, SETUP_CB = 0x02039998, 0x080A103D
@@ -45,7 +45,7 @@ def _script_of(d: bytes, f: int) -> int | None:
 
 def read_item_scripts(rom: Rom) -> dict[int, int]:
     """{item id: script offset}"""
-    if rom.game_code != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         return {}
     d, out = rom.data, {}
     for it in firered.read_items(rom):

@@ -18,7 +18,7 @@ import struct
 from pathlib import Path
 
 from . import text as _text
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 CHECKS = json.loads((Path(__file__).parent / "data" / "frlg_behavior_checks.json").read_text())
 NAMED = set(CHECKS["named"])
@@ -179,7 +179,7 @@ def tile_scripts(data: bytes) -> dict[int, int]:
 def analyse(rom: Rom, used: set[int]) -> dict:
     """What the ids `used` on the hack's maps mean. {"map": {id: constant name}, "scripts": {id: ...}, "unknown": [...]}"""
     data = rom.data
-    rev0 = rom.game_code == "BPRE" and rom.revision == 0
+    rev0 = is_fr10(rom)
     names: dict[int, str] = {}
     msgs: dict[int, tuple[str, int]] = {}
     unknown: list[int] = []

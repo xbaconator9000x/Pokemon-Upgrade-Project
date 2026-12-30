@@ -11,7 +11,7 @@ import struct
 from functools import lru_cache
 from importlib import resources
 
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 # FireRed constants (include/constants/battle_setup.h)
 TRAINER_BATTLE_TYPES = {
@@ -83,7 +83,7 @@ def defs_for(rom: Rom) -> dict[int, dict]:
         return rom._script_defs
     out = defs
     d = rom.data
-    if len(d) > SCRIPT_TABLE_REF + 4 and rom.game_code == "BPRE" and rom.revision == 0:
+    if len(d) > SCRIPT_TABLE_REF + 4 and is_fr10(rom):
         at = struct.unpack_from("<I", d, SCRIPT_TABLE_REF)[0]
         if at >> 24 in (8, 9) and (at & 0x1FFFFFF) + 4 * SCRIPT_TABLE_SIZE <= len(d):
             for op, ptr in enumerate(struct.unpack_from(f"<{SCRIPT_TABLE_SIZE}I", d, at & 0x1FFFFFF)):
@@ -111,7 +111,7 @@ def replaced_commands(rom: Rom, decoded: dict) -> dict[str, int]:
     """{command: uses} for the script commands whose routine the hack moved out of FireRed's script engine and nothing here knows: they are
     carried by FireRed's meaning, which may not be theirs."""
     d, out = rom.data, {}
-    if len(d) <= SCRIPT_TABLE_REF + 4 or rom.game_code != "BPRE" or rom.revision != 0:
+    if len(d) <= SCRIPT_TABLE_REF + 4 or not is_fr10(rom):
         return out
     at, defs = struct.unpack_from("<I", d, SCRIPT_TABLE_REF)[0], defs_for(rom)
     if at >> 24 not in (8, 9) or (at & 0x1FFFFFF) + 4 * SCRIPT_TABLE_SIZE > len(d):

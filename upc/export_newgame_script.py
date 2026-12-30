@@ -7,7 +7,7 @@ import re
 import struct
 from pathlib import Path
 
-from .rom import Rom
+from .rom import Rom, is_fr10
 
 OWNER = "255.252"
 FUNCTION, SCRIPT, RUN = (0x54A60, 0x54B70), 0x1A6481, 0x08069B48        # NewGameInitData; EventScript_ResetAllMapFlags; RunScriptImmediately
@@ -18,7 +18,7 @@ def read(rom: Rom) -> int | None:
     """Where the hack's script is; None: FireRed's own, 0: nothing that runs."""
     from . import scripts
     d = rom.data
-    if rom.game_code != "BPRE" or rom.revision != 0 or len(d) < FUNCTION[1]:
+    if not is_fr10(rom) or len(d) < FUNCTION[1]:
         return None
     at = None
     for p in range(*FUNCTION, 2):               # ldr r0, =script; bl RunScriptImmediately

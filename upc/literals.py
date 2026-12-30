@@ -14,7 +14,7 @@ from collections import Counter
 from functools import wraps
 from pathlib import Path
 
-from .rom import Rom, RomError
+from .rom import Rom, RomError, is_fr10
 
 DATA = Path(__file__).parent / "data" / "table_literals.json"
 ROM_BASE = 0x08000000
@@ -22,7 +22,7 @@ MODULES = ("firered", "firered_data", "firered_gfx", "export_encounters")
 
 
 def version_key(rom: Rom) -> str:
-    return f"{rom.game_code[:4]}{rom.revision}"
+    return "BPRE0" if is_fr10(rom) else f"{rom.game_code[:4]}{rom.revision}"
 
 
 def _anchors():

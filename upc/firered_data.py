@@ -13,7 +13,7 @@ import struct
 from . import firered, text
 from .firered import anchor_vote
 from . import literals
-from .rom import Rom, RomError
+from .rom import Rom, RomError, is_fr10
 
 NUM_SPECIES = firered.NUM_SPECIES
 NUM_MOVES = firered.NUM_MOVES
@@ -138,7 +138,7 @@ def anchor_tmhm_moves(rom: Rom) -> int:
 def machines(rom: Rom) -> dict | None:
     """More than FireRed's 50 TMs (CFRU: 120): the engine reads the four tables through the words at fixed places, each species' TM row
     is 16 bytes, and the tutor rows are as many words as the tutors need. None for a hack with FireRed's tables."""
-    if getattr(rom, "game_code", "") != "BPRE" or rom.revision != 0:
+    if not is_fr10(rom):
         return None
     if not hasattr(rom, "_machines"):
         rom._machines = None

@@ -20,6 +20,8 @@ import re
 import struct
 from pathlib import Path
 
+from .rom import is_fr10
+
 ROM = 0x08000000
 MAX_CODE, MAX_DATA, MAX_TOTAL = 24000, 16384, 0xC0000      # instructions a routine may reach; bytes of one data object; of all it needs
 _API = None
@@ -2111,7 +2113,7 @@ def begin(rom, base: bytes | None = None) -> None:
     CROSSING.clear()
     SPECIALS.clear()
     base = base or BASE
-    LINKER = Linker(rom.data, base) if base and rom.game_code == "BPRE" and rom.revision == 0 else None
+    LINKER = Linker(rom.data, base) if base and is_fr10(rom) else None
     if LINKER:
         known, reach = moved_tables(rom, base)
         LINKER.known = {**known, **known_tables(rom)}
