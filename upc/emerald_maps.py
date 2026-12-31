@@ -225,7 +225,7 @@ class Maps:
     def coord(self, c: dict, map_: str, i: int) -> dict:
         at = {"x": c["x"], "y": c["y"], "elevation": c["elevation"]}
         if c["script_offset"] is None:
-            return {"type": "weather", **at, "weather": name("coord_weather", c["trigger_var"]) or "COORD_EVENT_WEATHER_NONE"}
+            return {"type": "weather", **at, "weather": name("coord_weather", c["trigger_var"]) or "0"}
         return {"type": "trigger", **at, "var": name("vars", c["trigger_var"]) or hex(c["trigger_var"]), "var_value": str(c["trigger_value"]), "script": self.scripts.label("script", c["script_offset"], map_)}
 
     def bg(self, b: dict, map_: str, i: int) -> dict:

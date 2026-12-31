@@ -64,7 +64,8 @@ class Scripts:
         self.following = False
         self.map_name = lambda g, n: None                       # set by the maps exporter
         self.layout_name = lambda i: name("layouts", i)
-        self.rep: dict = {"changed": [], "new": 0, "issues": [], "own_code": Counter(), "difference_counts": {}}
+        self.rep: dict = {"changed": [], "new": 0, "issues": [], "own_code": Counter(), "left_out": Counter(), "difference_counts": {}}
+        self.shiny = False                    # a script turns shiny Pokemon on (see shiny_switch)
 
     # ---- which node a pointer is ------------------------------------------------------------------------------------------------------------
     def label(self, kind: str, off: int, owner: str | None, hint: str = "") -> str:
@@ -262,8 +263,8 @@ class Scripts:
             out.append((r.u16(off + 8 * i), r.u16(off + 8 * i + 2), r.ptr_at(off + 8 * i + 4)))
         return out
 
-    def map_scripts(self, map_: str, off: int | None, was: int | None) -> None:
-        """A map's table of scripts that run by themselves."""
+    def map_scripts(self, map_: str, off: int | None, was: int | None, always: bool = False) -> None:
+        """A map's table of scripts that run by themselves. `always`: what the tree has is another game's, even where this one has none."""
         def read(rom, o):
             out = []
             while o is not None and len(out) < 32 and rom.u8(o):
@@ -275,7 +276,7 @@ class Scripts:
         for i, (t, p) in enumerate(now):
             if p is not None:
                 ask("table" if t in scr.MAP_SCRIPT_TABLE_TYPES else "script", p, map_)
-        if now != then:
+        if always or now != then:
             lab = f"{map_}_MapScripts"
             self.replace[lab] = ("map_scripts", off if off is not None else -1)
             self.roots.add(self.replace[lab])
@@ -339,6 +340,8 @@ class Scripts:
                 return n
             if kind == "songs" and v == 0xFFFF:
                 return "MUS_NONE"
+            if kind == "items" and self.hack.u16(self.ref.symbol("gItems") + 44 * v + 14) in (0, v) and "?" in textmod.decode(self.hack.raw(self.ref.symbol("gItems") + 44 * v, 14)):
+                return "ITEM_NONE"                  # one of the gaps in the list; its number is something else in the engine
             if kind not in ("flags",) and v:
                 self.rep["issues"].append(f"{cmd}: {kind} {v} has no name")
             return f"0x{v:X}" if kind == "flags" else str(v)
@@ -368,6 +371,10 @@ class Scripts:
                 continue
             if n in ("callnative", "gotonative"):
                 f = a["func"]
+                if n == "callnative" and shiny_switch(self.hack, f):
+                    self.shiny = True
+                    out.append("\tcallnative UpcSwitchShiny")
+                    continue
                 known = [x for x in self.ref.names.get((f & ~1) - 0x08000000, []) if self._has_routine(x)] if f >> 24 == 8 else []
                 if known and self._same_code((f & ~1) - 0x08000000):
                     out.append(f"\t{n} {known[0]}")
@@ -380,10 +387,15 @@ class Scripts:
                 k = a["special_id"]
                 s = NAMES["specials"][k] if k < len(NAMES["specials"]) else None
                 ok = s in self.specials and self._same_special(k)
-                if not ok:
+                plain = not s and 4 * k < self.ref.size(self.ref.at["gSpecials"]) and self._same_special(k)       # the original's, and the engine hasn't got it
+                if plain:
+                    was = (self.ref.names.get((self.base.u32(self.ref.at["gSpecials"] + 4 * k) & ~1) - 0x08000000) or ["?"])[0]
+                    self.rep["left_out"][f"special {k} ({was})"] += 1
+                elif not ok:
                     self.rep["own_code"][f"special {k} ({s or 'not one of the original'})"] += 1
                 if not ok and s not in self.specials:
-                    out.append(f"\tnop @ UPC: special {k} is the hack's own routine, not carried" if n == "special" else f"\tsetvar {self.value(n, 'output', a['output'])}, 0 @ UPC: special {k} is the hack's own routine, not carried")
+                    why = f"special {k} ({was}) is a routine the engine doesn't have" if plain else f"special {k} is the hack's own routine, not carried"
+                    out.append(f"\tnop @ UPC: {why}" if n == "special" else f"\tsetvar {self.value(n, 'output', a['output'])}, 0 @ UPC: {why}")
                     skip = n == "special" and i + 1 < len(cmds) and cmds[i + 1]["name"] == "waitstate"
                 else:
                     out.append(f"\tspecial {s}" if n == "special" else f"\tspecialvar {self.value(n, 'output', a['output'])}, {s}")
@@ -449,8 +461,11 @@ class Scripts:
         return n in self._routines
 
     def _same_code(self, off: int) -> bool:
+        """The routine as it was. Addresses it reads may lead elsewhere: a table that moved."""
         n = self.ref.size(off)
-        return self.hack.raw(off, n) == self.base.raw(off, n)
+        a, b = self.base.raw(off, n), self.hack.raw(off, n)
+        i = -off % 4
+        return a[:i] == b[:i] and all(a[k:k + 4] == b[k:k + 4] or len(b) >= k + 4 and a[k + 3] == b[k + 3] == 8 for k in range(i, n, 4))
 
     def _same_special(self, k: int) -> bool:
         a, b = self.ref.at["gSpecials"] + 4 * k, self.ref.symbol("gSpecials") + 4 * k
@@ -459,9 +474,11 @@ class Scripts:
 
     def battle(self, c: dict, ptr: dict) -> str:
         a, t = c["args"], c["args"]["type"]
+        if t > 9:                                   # the game treats a kind it doesn't know as an ordinary battle
+            t = 0
         mac, fields, extra = translate._TB.get(t, (None, [], {}))
         who = self.value("trainerbattle", "trainer", a["trainer"])
-        if mac is None or t > 9:
+        if mac is None:
             self.rep["issues"].append(f"trainerbattle type {t} not carried")
             return f"\tnop @ UPC: trainerbattle type {t}"
         args = [who] + [ptr.get(f, "NULL") for f in fields]
@@ -560,7 +577,10 @@ class Scripts:
                 f.write_text(t)
             if any("UpcCheckPartyMove" in t for t in files.values()):
                 party_move(self.tree)
+            if self.shiny:
+                write_shiny_switch(self.tree)
         self.rep["own_code"] = dict(self.rep["own_code"].most_common(60))
+        self.rep["left_out"] = dict(self.rep["left_out"])
         self.rep["issues"] = sorted(set(self.rep["issues"]))
         return self.rep
 
@@ -577,6 +597,39 @@ def put_block(text: str, lab: str, lines: list[str]) -> str:
     while rows and TAIL.match(rows[-1]):
         keep.insert(0, rows.pop())
     return text[:m.end()] + new + "\n".join(keep if keep else [""]) + (text[after.start():] if after else "")
+
+
+def shiny_switch(rom: Rom, f: int) -> bool:
+    """A small routine that goes round: it turns a word in memory over, and SetBoxMonData, when that word is 1, gives a Pokemon its
+    trainer's number as its own, which makes it shiny."""
+    o = (f & ~1) - 0x08000000
+    if not 0 <= o < rom.size - 20 or rom.raw(o, 14) != bytes.fromhex("07b50348016801225140016007bd"):
+        return False
+    word = rom.raw(o + 16, 4)
+    i = rom.data.find(bytes.fromhex("79603960"))                               # str r1,[r7,#4]; str r1,[r7]
+    return i >= 0 and word in rom.raw(i, 12)
+
+
+def write_shiny_switch(tree: Path) -> None:
+    (tree / "src/upc_shiny.c").write_text('''#include "global.h"
+#include "upc_shiny.h"
+
+EWRAM_DATA bool8 gUpcShiny = FALSE;
+
+// A script switches it on before a battle and off after it: the Pokemon made in between are shiny (upc)
+void UpcSwitchShiny(void)
+{
+    gUpcShiny ^= TRUE;
+}
+''')
+    (tree / "include/upc_shiny.h").write_text("#ifndef GUARD_UPC_SHINY_H\n#define GUARD_UPC_SHINY_H\n\nextern bool8 gUpcShiny;\nvoid UpcSwitchShiny(void);\n\n#endif // GUARD_UPC_SHINY_H\n")
+    f = tree / "src/pokemon.c"
+    t = f.read_text()
+    if "upc_shiny.h" not in t:
+        head = "bool32 ComputePlayerShinyOdds(u32 personality, u32 value)\n{\n"
+        assert head in t
+        t = t.replace(head, head + "    if (gUpcShiny)\n        return TRUE;\n\n", 1).replace('#include "global.h"\n', '#include "global.h"\n#include "upc_shiny.h"\n', 1)
+        f.write_text(t)
 
 
 def add_include(tree: Path, rel: str) -> None:

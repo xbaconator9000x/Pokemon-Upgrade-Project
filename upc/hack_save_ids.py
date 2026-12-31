@@ -14,8 +14,15 @@ import json
 import re
 from pathlib import Path
 
+from .build_plan import EMERALD
+
 VAR_LO, VAR_HI = 0x4100, 0x7FFF
 FLAG_LO, FLAG_HI = 0x900, 0x3FFF   # FRLG FLAGS_COUNT is 0x900; special flags start at 0x4000
+SPECIAL = range(0x4080, 0x10000)   # past the special flags. The original keeps nothing there: the hack works until something else uses that memory
+
+
+def _own_flag(n: int, emerald: bool) -> bool:
+    return FLAG_LO <= n <= FLAG_HI or emerald and n in SPECIAL
 
 _NUM = re.compile(r"\b(?:0x[0-9A-Fa-f]+|\d+)\b")
 
@@ -91,6 +98,7 @@ def installed(tree: Path) -> tuple[list[int], list[int]]:
 def collect(tree: Path) -> tuple[list[int], list[int]]:
     """Hack variable ids and hack flag bytes (id >> 3) that the exported scripts and maps use."""
     tree = Path(tree)
+    emerald = (tree / EMERALD).exists()
     vars_, flag_bytes = set(), set()
     files = list((tree / "data/maps").rglob("scripts.inc")) + list((tree / "data/scripts").glob("upc_*.inc"))
     for f in files:
@@ -101,7 +109,7 @@ def collect(tree: Path) -> tuple[list[int], list[int]]:
             cmd = s.split(None, 1)[0]
             body = s.split("@", 1)[0]
             if "flag" in cmd:
-                flag_bytes.update(n >> 3 for n in _nums(body) if FLAG_LO <= n <= FLAG_HI)
+                flag_bytes.update(n >> 3 for n in _nums(body) if _own_flag(n, emerald))
             vars_.update(n for n in _nums(body) if VAR_LO <= n <= VAR_HI)
     for f in (tree / "data/maps").rglob("map.json"):
         try:
@@ -114,7 +122,7 @@ def collect(tree: Path) -> tuple[list[int], list[int]]:
                     v = ev.get(k)
                     if isinstance(v, str) and re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", v):
                         n = int(v, 0)
-                        if k == "flag" and FLAG_LO <= n <= FLAG_HI:
+                        if k == "flag" and _own_flag(n, emerald):
                             flag_bytes.add(n >> 3)
                         elif k == "var" and VAR_LO <= n <= VAR_HI:
                             vars_.add(n)
@@ -217,7 +225,7 @@ u16 *UpcHackVarPointer(u16 id)
         t = t[:at] + ours + t[at:]
         t = t.replace("u8 *GetFlagPointer(u16 id)\n{\n",
                       "u8 *GetFlagPointer(u16 id)\n{\n"
-                      "    if (id >= FLAGS_COUNT && id < SPECIAL_FLAGS_START)\n        return UpcHackFlagPointer(id);\n", 1)
+                      f"    if ({'(id >= FLAGS_COUNT && id < SPECIAL_FLAGS_START) || id > SPECIAL_FLAGS_END' if (tree / EMERALD).exists() else 'id >= FLAGS_COUNT && id < SPECIAL_FLAGS_START'})\n        return UpcHackFlagPointer(id);\n", 1)
         ev.write_text(t)
     return len(vars_), len(flag_bytes)
 

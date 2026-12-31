@@ -224,6 +224,7 @@ def cmd_export(a, rom: Rom) -> int:
     from .export import TABLES
     from .emerald_base import NAMES, Ref, name
     known = dict(TABLES)
+    was = {k: NAMES[k] for k in ("species", "moves", "items")}
     TABLES["items"] = {k: v for k, v in NAMES["items"].items() if v[0] != "?"}      # FireRed's numbers are not Emerald's
     from . import unroll
     decomp = Path(a.decomp) if getattr(a, "decomp", None) else None
@@ -232,6 +233,8 @@ def cmd_export(a, rom: Rom) -> int:
         step("species_names", lambda: species_names.apply(rom, tree))
         step("move_ability_names", lambda: species_names.apply_moves(rom, tree))
         step("new_entries", lambda: export_new.add(rom, tree, dry))
+        for k in was:                                   # scripts, maps and trades call the hack's Pokemon, moves and items what its lists do
+            NAMES[k] = {**was[k], **{i: n for i, n in TABLES[k].items() if n and n[0] != "?"}}
         for k in ("species", "moves", "items"):
             if getattr(a, k):
                 step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
@@ -245,6 +248,7 @@ def cmd_export(a, rom: Rom) -> int:
             report["maps"] = {"skipped": "maps, scripts, texts, pictures and music need --base (a clean Emerald) and --decomp (pret/pokeemerald, built)", "difference_counts": {}}
     finally:
         TABLES.update(known)
+        NAMES.update(was)
     if getattr(a, "save_converter", False) or getattr(a, "decomp", None):
         write_save_converter(rom, tree, getattr(a, "decomp", None))
     text_ = json.dumps(report, indent=1, default=lambda o: sorted(o, key=str) if isinstance(o, (set, frozenset)) else str(o))
@@ -315,6 +319,12 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step, kinds=None
     if ref.full:
         from . import ruby
         ruby.the_rest(ref, held.get("maps"), tree, dry, step)
+    if not dry:
+        from . import hack_save_ids
+        def own_numbers():
+            n, m = hack_save_ids.install(Path(tree))
+            return {"variables": n, "flag_bytes": m, "difference_counts": {}}
+        step("own_numbers", own_numbers)
     step("left_behind", lambda: {"tables": data.left_behind(ref), "difference_counts": {}})
 
 
@@ -346,6 +356,8 @@ def audit(base: bytes, hack: bytes, map_text: str, report: dict) -> str:
         out += ["", "## Scripts that stay the original's", "", *[f"- {k}" for k in s["kept"]]]
     if s.get("own_code"):
         out += ["", "## Routines of its own that its scripts call", "", *[f"- {k}: {n}" for k, n in s["own_code"].items()]]
+    if s.get("left_out"):
+        out += ["", "## Routines of the original that the expansion doesn't have", "", *[f"- {k}: {n}" for k, n in s["left_out"].items()]]
     return "\n".join(out) + "\n"
 
 

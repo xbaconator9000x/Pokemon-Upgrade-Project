@@ -154,6 +154,25 @@ def apply(ref: Ref, tree: Path, red: bool, dry: bool = False) -> dict:
         todo[f] = t[:m.end(1)] + ",\n".join(f"    {{{r.u8(a + 2 * i) - 7} + MAP_OFFSET, {r.u8(a + 2 * i + 1) - 7} + MAP_OFFSET}}" for i in range(3)) + t[m.start(2):]
         _diff(rep, "engine", "switches of Mauville's Gym")
 
+    # how far one sees in the dark: Ruby has fewer steps than Emerald
+    f, at = tree / "src/field_screen_effect.c", ref.at.get("sFlashLevelPixelRadii")
+    t = todo.get(f) or f.read_text()
+    m = re.search(r"(sFlashLevelToRadius\[\] = \{ ).*?( \};)", t)
+    if m and at is not None:
+        at = ref.symbol("sFlashLevelPixelRadii")
+        todo[f] = t[:m.end(1)] + ", ".join(str(r.u16(at + 2 * i)) for i in range(6)) + t[m.start(2):]
+        _diff(rep, "engine", "sight in the dark")
+
+    # Mauville's old men: in Ruby each has a number of its own that a hack can give to anybody, the engine only has the one that changes
+    f, g = tree / "include/constants/event_objects.h", tree / "src/data/object_events/object_event_graphics_info_pointers.h"
+    t, u = todo.get(f) or f.read_text(), todo.get(g) or g.read_text()
+    men = [n for n in ("HIPSTER", "TRADER", "STORYTELLER", "GIDDY", "UNUSED_MAUVILLE_OLD_MAN_1", "UNUSED_MAUVILLE_OLD_MAN_2") if f"OBJ_EVENT_GFX_{n}," not in t]
+    end = re.search(r"(gObjectEventGraphicsInfoPointers\[NUM_OBJ_EVENT_GFX\] = \{.*?)\n\};", u, re.S)
+    if men and end and "    NUM_OBJ_EVENT_GFX,\n" in t:
+        info = lambda n: "".join(w.title() for w in n.split("_"))
+        todo[f] = t.replace("    NUM_OBJ_EVENT_GFX,\n", "".join(f"    OBJ_EVENT_GFX_{n},\n" for n in men) + "    NUM_OBJ_EVENT_GFX,\n", 1)
+        todo[g] = u[:end.end(1)] + "".join(f"\n    [OBJ_EVENT_GFX_{n}] = &gObjectEventGraphicsInfo_{info(n)}," for n in men) + u[end.end(1):]
+
     # Pokemon named in the code
     big = [name("species", _literal(ref, "pokemon_size_record", v) or v) or d for v, d in ((306, "SPECIES_SHROOMISH"), (323, "SPECIES_BARBOACH"))]
     edit("src/pokemon_size_record.c", f"size records: {big[0]}, {big[1]}", ("(SPECIES_SEEDOT,", f"({big[0]},"), ("(SPECIES_LOTAD,", f"({big[1]},"), every=True)

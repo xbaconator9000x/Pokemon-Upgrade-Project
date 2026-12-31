@@ -359,7 +359,7 @@ def ensure_ruby(stem: str, say=print, jobs: int | None = None) -> tuple[Path, Pa
     if run_logged(["make", "tools", j], root, log, "pokeruby's tools", say) or run_logged(["make", stem.removeprefix("poke"), j], root, log, stem, say):
         raise SetupError(f"building pokeruby failed: {_error_lines(log)}. See {log}")
     import hashlib
-    if (root / f"{stem}.sha1").read_text().split()[0] != hashlib.sha1(rom.read_bytes()).hexdigest():
+    if (root / f"{stem.removeprefix('poke')}.sha1").read_text().split()[0] != hashlib.sha1(rom.read_bytes()).hexdigest():
         raise SetupError(f"the {stem} that was built does not match retail. It cannot serve as a base.")
     (root / f".upc-built-{stem}").write_text("ok")
     return rom, mp

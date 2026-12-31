@@ -352,10 +352,7 @@ def build(rom, tree: Path, base_tree: Path, src_game: str = "FIRERED", dst_game:
             continue
         asm = _run(["-S"], t, src, g)
         counts[k] = {m.group(1): int(m.group(2)) - 1 for m in re.finditer(r"^c_(\w+):\n(?:\s*\.(?:align|global|type|size|section)[^\n]*\n)*\s*\.word\s+(\d+)", asm, re.M)}
-    if src_game == "FIRERED":
-        vars_, flag_bytes = hack_save_ids.installed(tree)
-    else:
-        vars_, flag_bytes = [], []  # an Emerald hack's flags and variables fit Emerald's arrays; nothing lives past them
+    vars_, flag_bytes = hack_save_ids.installed(tree)
     sb3 = lay["dst"].get("SaveBlock3", {})
     f3 = sb3.get("fields", {})
     maps = id_maps(rom, tree, dst_game)

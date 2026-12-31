@@ -30,7 +30,7 @@ def _anchors():
     for m in MODULES:
         mod = importlib.import_module(f"upc.{m}")
         for name in dir(mod):
-            if name.startswith("anchor_") and name != "anchor_vote" and callable(getattr(mod, name)) \
+            if name.startswith("anchor_") and name not in ("anchor_vote", "anchor_names") and callable(getattr(mod, name)) \
                     and getattr(getattr(mod, name), "__module__", "") == mod.__name__:
                 yield mod, name
 
@@ -112,7 +112,14 @@ def lookup(rom: Rom, key: str) -> int | None:
     return addr
 
 
-RETAIL_END = 0x71A000        # FireRed and LeafGreen use the ROM up to about here
+# what the retail games leave free, where a hack puts its things: FireRed and LeafGreen use the ROM up to about 0x71A000
+FREE = {"BPR": [(0x71A000, 1 << 25)], "BPG": [(0x71A000, 1 << 25)], "BPE": [(0x9C0C00, 0xB00000), (0xB98C00, 0xC00000), (0xDE4100, 0xE38000), (0xE3D000, 1 << 25)],
+        "AXV": [(0x6B1000, 0xD00000), (0xEAF000, 1 << 25)], "AXP": [(0x6B1000, 0xD00000), (0xEAF000, 1 << 25)]}
+
+
+def past_retail(rom: Rom, o: int) -> bool:
+    """Is this a place the retail game leaves empty?"""
+    return any(a <= o < b for a, b in FREE.get(rom.game_code[:3], FREE["BPR"]))
 
 
 def track(rom: Rom, key: str, finder):
@@ -125,7 +132,7 @@ def track(rom: Rom, key: str, finder):
             raise
     else:
         # the old copy of a moved table still matches the signature: when the code reads a place past the retail game, that is the live one
-        if RECORD is None and isinstance(v, int) and v < RETAIL_END and (w := lookup(rom, key)) is not None and w != v and _better(rom, w, v):
+        if RECORD is None and isinstance(v, int) and not past_retail(rom, v) and (w := lookup(rom, key)) is not None and w != v and _better(rom, w, v):
             v = w
     if RECORD is not None:
         RECORD[key] = v
@@ -135,13 +142,13 @@ def track(rom: Rom, key: str, finder):
 def _better(rom: Rom, said: int, found: int) -> bool:
     """`said` is what the code reads, `found` what looks right. The code wins when it reads a place past the retail game, or when nothing
     points at the other: FireRed keeps a second list of TM moves nobody reads, still the old one in a hack with new TMs."""
-    return said >= RETAIL_END or found not in rom.referenced()
+    return past_retail(rom, said) or found not in rom.referenced()
 
 
 def _live(rom: Rom, key: str, v):
     """The same preference as in `track` for an anchor's result (an address or a pair of them)."""
     def one(k, x):
-        w = lookup(rom, k) if isinstance(x, int) and x < RETAIL_END else None
+        w = lookup(rom, k) if isinstance(x, int) and not past_retail(rom, x) else None
         return w if w is not None and w != x and _better(rom, w, x) else x
     return tuple(one(f"{key}#{i}", x) for i, x in enumerate(v)) if isinstance(v, tuple) else one(key, v)
 

@@ -199,7 +199,7 @@ class RubyMaps(Maps):
             out[key] = [make(e, folder, i) for i, e in enumerate(lists[mine])]
         out["connections"] = out["connections"] or None
         self._local_ids(old.get("object_events") or [], out["object_events"])
-        self.scripts.map_scripts(folder, m["scripts_offset"], None)
+        self.scripts.map_scripts(folder, m["scripts_offset"], None, always=True)
         self.rep["changed"].setdefault("maps", []).append(folder)
         order = ("id", "name", "layout", "music", "region", "region_map_section", "requires_flash", "weather", "map_type", "allow_cycling", "allow_escaping", "allow_running",
                  "show_map_name", "battle_scene", "connections", "object_events", "warp_events", "coord_events", "bg_events")

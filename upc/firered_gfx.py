@@ -158,7 +158,7 @@ def anchor_footprints(rom: Rom) -> int:
                 return bits / n if n else 1e9
             live = sorted(live, key=density)
         # a hack that blanked footprints has no ascending table any more, only the look-alike: then what the Pokedex code reads is meant
-        return live[0] if said is None or live[0] >= literals.RETAIL_END else said
+        return live[0] if said is None or literals.past_retail(rom, live[0]) else said
     if said is not None:
         return said
     raise RomError("could not anchor the footprint table")

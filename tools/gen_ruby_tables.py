@@ -29,8 +29,7 @@ ALIAS = {"TRAINER_CLASS_POKEMON_TRAINER_1": "TRAINER_CLASS_PKMN_TRAINER_1", "TRA
          "MOVEMENT_ACTION_WALK_DOWN_AFFINE_1": "MOVEMENT_ACTION_WALK_DOWN_AFFINE",
          "MAP_SINGLE_BATTLE_COLOSSEUM": "MAP_BATTLE_COLOSSEUM_2P", "MAP_DOUBLE_BATTLE_COLOSSEUM": "MAP_BATTLE_COLOSSEUM_4P",
          "LAYOUT_SINGLE_BATTLE_COLOSSEUM": "LAYOUT_BATTLE_COLOSSEUM_2P", "LAYOUT_DOUBLE_BATTLE_COLOSSEUM": "LAYOUT_BATTLE_COLOSSEUM_4P"}
-GFX = {41: "OBJ_EVENT_GFX_ANABEL", 70: "OBJ_EVENT_GFX_MAUVILLE_OLD_MAN_1", 71: "OBJ_EVENT_GFX_MAUVILLE_OLD_MAN_1", 72: "OBJ_EVENT_GFX_MAUVILLE_OLD_MAN_1", 73: "OBJ_EVENT_GFX_MAUVILLE_OLD_MAN_1",
-       74: "OBJ_EVENT_GFX_MAUVILLE_OLD_MAN_1", 75: "OBJ_EVENT_GFX_MAUVILLE_OLD_MAN_2"}
+GFX = {41: "OBJ_EVENT_GFX_ANABEL", **{70 + i: f"OBJ_EVENT_GFX_{n}" for i, n in enumerate("HIPSTER TRADER STORYTELLER GIDDY UNUSED_MAUVILLE_OLD_MAN_1 UNUSED_MAUVILLE_OLD_MAN_2".split())}}     # ruby_engine puts the last six in
 # Ruby's routine -> the engine's, where their place in the list does not say it; "" is none
 SPECIAL = {"BattleTowerUtil": "", "SpawnBerryBlenderLinkPlayerSprites": "SpawnLinkPartnerObjectEvent", "Berry_FadeAndGoToBerryBagMenu": "Bag_ChooseBerry", "sub_808350C": "TryRecordMixLinkup",
            "special_0x44": "GetRandomActiveShowIdx", "GetTVShowType": "GetSelectedTVShow", "sub_8083614": "TryBerryBlenderLinkup", "sub_80835D8": "", "nullsub_814B200": "",

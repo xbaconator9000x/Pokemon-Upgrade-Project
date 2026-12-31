@@ -596,7 +596,7 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
             report["dropped"]["SaveBlock1"].remove(n)
 
     # --- flags and variables, including the hack's own that lived past the arrays
-    past = bytes(sb1s) + bytes(SB1_VAR_GAP) + bytes(pcs)   # the RAM the hack's unchecked accesses saw
+    past = bytes(sb1s) + (bytes(SB1_VAR_GAP) + bytes(pcs) if m["game"] == "FIRERED" else b"")   # the RAM the hack's unchecked accesses saw
     # (the gap is measured from the end of SaveBlock1, i.e. from the start of this concatenation's tail)
     fl_s = _field(ls, "SaveBlock1", "flags")
     vr_s = _field(ls, "SaveBlock1", "vars")
@@ -635,7 +635,7 @@ def convert(raw: bytes, m: dict) -> tuple[bytes, dict]:
                 sb3[f_off + i] = at(a, 1)
             continue
         a = fl_s[0] + fb
-        if a < len(past):
+        if a < len(past) and fb < 0x4000 >> 3:
             sb3[f_off + i] = past[a]
     report["hack_vars"], report["hack_flag_bytes"] = len(hv), len(hf)
 
