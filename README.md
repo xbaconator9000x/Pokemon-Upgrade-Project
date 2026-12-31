@@ -1,8 +1,20 @@
-# Upgrade Project app 1.14
+# Upgrade Project app 1.15
 
 The app takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
-New in this one: Pokémon Snakewood went through, the first real Ruby hack I've tried, and it turned up a lot.
+New in this one: **Play rules.** Turn it on under Options, The game, and your upgraded game asks how you want to play when you start a new one. It's the rules screen from Pokémon Heart & Soul:
+- **Randomiser:** starters and gifts, wild Pokémon, trainers, moves, abilities, types, evolutions and items.
+- **Nuzlocke:** first encounters, dupes and shiny clauses, nicknames, and a hard one that deletes your save when you lose.
+- **Difficulty:** level caps from your game's own gym leaders, exp rate, no items in battle, and tougher trainer stats.
+- **Challenges:** party limit, one type only, no healing at the Centre, dearer shops, mirror mode and more.
+
+Open it again with SELECT in the game's options. Once you've started, most rules can only be loosened. It's off unless you pick it, and it's there for every kind of game the app takes.
+
+The screen and the rules are Heart & Soul's code, which builds on TheXaman's and Modern Emerald. I fitted it to the newer engine and to any game that goes through. They're credited in the game's credits too.
+
+I tried nearly every rule on FireRed and Snakewood, and the main ones on Emerald, Unbound and Radical Red, all in an emulator on a computer. I haven't tried a LeafGreen or Sapphire game with them, and nobody has played a whole game with them yet. If something's off, tap Save the report and send it to me.
+
+New since 1.13: Pokémon Snakewood went through, the first real Ruby hack I've tried, and it turned up a lot.
 - **Cutscenes move the right people.** When a hack had removed someone from a map, its scripts could move the wrong person. This one goes for Emerald hacks too.
 - **Every Pokémon looks like your game's.** Ruby, Sapphire and Emerald hacks had their new sprites next to the engine's redrawn ones. Now they're all the game's own, like FireRed hacks already were. The same goes for names and descriptions.
 - **Your own Pokémon listen to you.** In Ruby, Sapphire and Emerald games the ones you caught could ignore you until you had the badges. Now it's only traded ones, like the original.
@@ -11,7 +23,7 @@ New in this one: Pokémon Snakewood went through, the first real Ruby hack I've 
 
 A game you've already converted needs converting again to get these.
 
-I compared Snakewood's opening, fights and maps with the original, ran about 2,600 of its scripts and moved a save across. I haven't played it through. No real LeafGreen or Sapphire hack yet. If something's off, tap Save the report and send it to me.
+I compared Snakewood's opening, fights and maps with the original, ran about 2,600 of its scripts and moved a save across. I haven't played it through. No real LeafGreen or Sapphire hack yet.
 
 New since 1.12:
 - **Ruby and Sapphire.** Pick a Ruby or Sapphire game (1.0, 1.1 or 1.2) and it keeps its own Hoenn: maps, people, story, trainers, wild Pokémon, contests, title screen and Professor Birch's intro. The Battle Tower is Emerald's, the PokéNav has no Trainer's Eyes list, and the film before the title is Emerald's.
