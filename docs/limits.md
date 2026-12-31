@@ -134,6 +134,7 @@ The option "Play rules" puts Heart and Soul's rules screen into a game: `upc/pla
   knows them.
 - Where the scripts pick the leader's team while the game runs (Unbound, for its difficulties) the leaders are found by their class and name, and the easiest team counts.
 - Unbound with the rules has 26 KB of its 32 MB left. Its options with more on top may not fit; the build then says by how much.
+- The web app makes a FireRed with the rules too, and an Ash Gray save carries over into a game with them.
 - Tried in an emulator, rule by rule: FireRed and Snakewood for nearly all of them, and the screen, both ways in, random wild Pokemon and a Nuzlocke death on Unbound and
   Radical Red. Nobody has played a whole game with them, and nobody has tried them on a phone.
 
