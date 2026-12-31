@@ -3,6 +3,8 @@
      .60       wait 60 frames            a100    press A, then wait 100 frames (a b s=Start e=Select u d l r, L=L R=R)
      u16x5     the same five times       U80     hold Up for 80 frames (U D F=left G=right, B=hold B)
      !name     save the picture          ?addr   print the word at this address
+     %5        five times a frame later: where the program is (PC and LR)
+     =addr:hex  write these bytes there
      ^hex      run these script bytes (CTX, STATUS and LOCK in the environment: sGlobalScriptContext, sGlobalScriptContextStatus,
                sLockFieldControls)     @  back to STATE_IN
      SAV=file in the environment: the cartridge's save, read at the start and written back at the end */
@@ -11,6 +13,7 @@
 #include <mgba/core/log.h>
 #include <mgba/core/serialize.h>
 #include <mgba/gba/core.h>
+#include <mgba/internal/arm/arm.h>
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -47,6 +50,8 @@ int main(int argc, char **argv)
             fclose(o); continue;
         }
         if (*t == '?') { unsigned a = strtoul(t + 1, NULL, 16); printf("%08x: %08x\n", a, core->busRead32(core, a)); continue; }
+        if (*t == '%') { struct ARMCore *cpu = core->cpu; for (int n = atoi(t + 1); n > 0; n--) { run(0, 1); printf("PC %08x LR %08x SP %08x\n", cpu->gprs[15], cpu->gprs[14], cpu->gprs[13]); } continue; }
+        if (*t == '=') { char *x; unsigned at = strtoul(t + 1, &x, 16), v; for (x++; x[0] && x[1]; x += 2) { sscanf(x, "%2x", &v); core->busWrite8(core, at++, v); } continue; }
         if (*t == '@') { struct VFile *s = VFileOpen(argv[2], O_RDONLY); mCoreLoadStateNamed(core, s, SAVESTATE_ALL); s->close(s); continue; }
         if (*t == '^') {
             unsigned at = 0x0203FE40, c = strtoul(getenv("CTX"), NULL, 16), v;

@@ -105,6 +105,13 @@ None of the hack ports has been played through. See [How well it's been tested](
 - The hack's own look: battle messages, texts, spelling of names and letters, and its boot-up, main menu, START menu,
   team screen, summary screen, Pokedex, map name sign and the people in its credits. `--look words` keeps the texts but has the expansion's screens, `--look expansion` has the expansion's for both.
 
+## Play rules
+
+Turn on "Play rules" (`--option play_rules=on`) and a new game asks how you want to play, on the screen from Pokémon Heart & Soul: a randomiser, a Nuzlocke, level caps,
+party limits, one type only and plenty more. You can open it again with SELECT in the game's options. Most rules can only be loosened once you've started, same as in Heart & Soul.
+It's their code. I fitted it to the newer engine and to any game that goes through, so the level caps come from your hack's own gym leaders and the randomiser uses
+the Pokémon your hack has. It's off unless you pick it.
+
 ## What doesn't
 
 - Custom code: new battle mechanics, engine features, inserted routines. That includes most of what CFRU style hacks add.
@@ -225,5 +232,5 @@ listens on your own computer and nothing is uploaded anywhere.
 
 ## Thanks
 
-RHH for pokeemerald-expansion, pret for the decompilations, and the Pokémon Showdown team, whose random battle sets the Hard mode's team
+RHH for pokeemerald-expansion, pret for the decompilations, the Pokémon Heart & Soul team and TheXaman for the play rules (randomiser, Nuzlocke, level caps and challenges), and the Pokémon Showdown team, whose random battle sets the Hard mode's team
 builder learns its roles and movesets from. Their licence is in [THIRD_PARTY.md](THIRD_PARTY.md).

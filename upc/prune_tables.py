@@ -6,6 +6,7 @@
 
 - Only when the game is within a megabyte of the 32 MB a cartridge holds: the program the intro hands to a GameCube with Pokemon Colosseum on the
   other end of the cable, 160 KB. The one the GameCube sent itself is started then.
+- Then too, in a FireRed game none of whose maps play it: the film of Rayquaza over Sootopolis, 70 KB.
 
 They come back by setting the switch at the top of the file to TRUE.
 """
@@ -70,7 +71,24 @@ def colosseum(tree: Path) -> bool:
     return bool(done)
 
 
+def rayquaza(tree: Path) -> bool:
+    """Script_DoRayquazaScene goes straight on to what comes after the film, and the compiler leaves out what only the film uses."""
+    tree = Path(tree)
+    p = tree / "src/rayquaza_scene.c"
+    t = p.read_text() if p.exists() else ""
+    start = "void DoRayquazaScene(u8 animId, bool8 endEarly, MainCallback exitCallback)\n{\n"
+    if start not in t or "UPC_RAYQUAZA" in t:
+        return False
+    for f in list(tree.glob("data/maps/*/scripts.inc")) + list(tree.glob("data/scripts/upc_*.inc")):
+        if (f.parent.name.startswith("UpcMap") or f.parent.name.endswith("_Frlg") or f.name.startswith("upc_")) and "Script_DoRayquazaScene" in f.read_text(errors="replace"):
+            return False            # the hack plays it
+    t = t.replace(start, start + "    if (!UPC_RAYQUAZA_SCENE)\n    {\n        SetMainCallback2(exitCallback);\n        return;\n    }\n", 1)
+    i = t.index("#include")
+    p.write_text(t[:i] + "#define UPC_RAYQUAZA_SCENE FALSE // Emerald's film of Rayquaza over Sootopolis left out: 70 KB (TRUE brings it back)\n" + t[i:])
+    return True
+
+
 def apply(tree: Path, frlg: bool = True) -> dict:
     from . import romsize
     tight = romsize.estimate(Path(tree)) > romsize.LIMIT - 1024 * 1024
-    return {"colosseum": tight and colosseum(tree), "trainer_slides": slides(tree), "bard": frlg and bard(tree)}
+    return {"colosseum": tight and colosseum(tree), "rayquaza_scene": tight and frlg and rayquaza(tree), "trainer_slides": slides(tree), "bard": frlg and bard(tree)}

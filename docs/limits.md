@@ -115,6 +115,28 @@ Professor Birch says. The three tombs of the Regis, Regice's two minutes, the tu
 - There is no licence file yet.
 - CI does not build any real hack.
 
+## The play rules (31 December 2026)
+
+The option "Play rules" puts Heart and Soul's rules screen into a game: `upc/play_rules.py`, with the adapted sources in `upc/data/play_rules`.
+
+- Left out of their screen: the MODE tab (how Sturdy, Synchronize, the Sitrus Berry and so on work) and the clock, because the app's own options set those. Frontier bans and
+  the second set of shiny colours belong to their game.
+- A Pokemon that waits on the map keeps its looks there when STATIC is random; the battle shows who it really is. People who say a name in plain text still say the old one. A
+  name or picture that a script looks up is right. In-game trades, roamers and the Battle Frontier are not randomised.
+- Items a script asks for later, key items and HMs are never exchanged, and the first Poke Balls stay Poke Balls.
+- Level caps are those of the gym leaders the scripts lead to, in the order of their levels, then the champion, then none. A game where fewer than six are found gets
+  Heart and Soul's own numbers, which won't fit it. The report says which it was.
+- A Nuzlocke begins with the first Poke Ball and ends with the champion. Every place name on the map is one area. When nobody is left in the party the next one comes out of the
+  PC; when nobody is left there either, the run is over and the game goes on without the rules. On HARD, losing a battle deletes the save.
+- CHAOS leaves types, abilities and the type chart alone. In Heart and Soul they change each time the game looks.
+- Infinite Rare Candies are 999 ordinary ones, which can be sold.
+- With few or random Pokemon there may be nobody who can learn an HM. Cut, Surf and the like then work if you have the HM and the badge. Fly and Flash still need somebody who
+  knows them.
+- Where the scripts pick the leader's team while the game runs (Unbound, for its difficulties) the leaders are found by their class and name, and the easiest team counts.
+- Unbound with the rules has 26 KB of its 32 MB left. Its options with more on top may not fit; the build then says by how much.
+- Tried in an emulator, rule by rule: FireRed and Snakewood for nearly all of them, and the screen, both ways in, random wild Pokemon and a Nuzlocke death on Unbound and
+  Radical Red. Nobody has played a whole game with them, and nobody has tried them on a phone.
+
 ## ROM size
 
 The expansion links nine generations of Pokemon, about 10 MB of sprites, icons and cries that a FireRed or LeafGreen hack
@@ -300,7 +322,8 @@ settings a new game starts with and the credits. `--look words|expansion` change
 - The DexNav is the expansion's own, behind the hack's flag. It looks different from the hacks' and lists by its own rules. It keeps a search level for each Pokemon (since 26 December 2026).
 - Radical Red's level cap is the game's: at the cap one point of experience for each battle, no Rare Candies past it. The difficulty options of the
   converter still add no cap to any game.
-- A game within a megabyte of the 32 MB limit (Unbound) has the sounds nothing uses taken out by itself (as `--prune-sound` does), and leaves out the program for Pokemon Colosseum on a GameCube that FireRed's intro carries.
+- A game within a megabyte of the 32 MB limit (Unbound) has the sounds nothing uses taken out by itself (as `--prune-sound` does), and leaves out the program for Pokemon Colosseum on a GameCube that FireRed's intro carries, and
+  Emerald's film of Rayquaza over Sootopolis if none of its maps play it.
 - The Move Relearner is FireRed's screen in every port, with the hack's pictures and words.
 - Items a hack added or put in place of another, songs it added and pictures it keeps in the empty places after Celebi (Ghost Grey's 25
   portraits) have their right number in scripts since 26 December 2026. Before that a script could hand out another item than the game

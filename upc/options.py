@@ -30,6 +30,9 @@ SECTIONS = [
         _port("hard_generate", "Hard mode", ("off", "Off", "Trainers stay as they are.", {}),
               ("on", "On", "New games ask for a difficulty. On Hard, trainers play smarter, have stronger sets and items, and fill up their teams.", {"hard_generate": "full"}),
               ("own", "Same teams", "Like On, but no trainer gets a Pokémon the game didn’t give them.", {"hard_generate": "own"})),
+        _o("play_rules", "Play rules", ("off", "Off", "The game plays by its own rules."),
+           ("on", "In the game", "New games ask how you want to play, on Heart & Soul’s own screen: randomiser, Nuzlocke, level caps, challenges. SELECT in the game’s options opens it again.",
+            {"@play_rules": "on"})),
         _port("keep_intro", "Start-up", ("own", "The game’s own", "Starts up like the original game.", {}),
               ("engine", "New engine", "Shows the engine makers’ splash screen first.", {"keep_intro": True})),
     ]},
@@ -211,6 +214,7 @@ def apply(tree: Path, chosen: dict, more: dict | None = None) -> list[str]:
     """Sets what was chosen, after everything the converter decides by itself. `more`: switches of the engine by name, straight from the player."""
     tree, said = Path(tree), []
     want = {**switches(chosen), **(more or {})}
+    rules = want.pop("@play_rules", None)
     for name, value in want.items():
         value = str(value)
         if name == "@rules":
@@ -236,6 +240,10 @@ def apply(tree: Path, chosen: dict, more: dict | None = None) -> list[str]:
                 said.append(f"followers: {n} sprites on the map are Pokemon; the follower steps aside for its own kind")
         else:
             raise OptionError(f"the engine has no switch {name}")
+    if rules:                   # last: it hangs into what all the others left behind
+        from . import play_rules
+        r = play_rules.apply(tree)
+        said += [f"play rules: {x}" for x in r["applied"]] + [f"play rules: FAILED: {x}" for x in r["failed"]]
     return said
 
 

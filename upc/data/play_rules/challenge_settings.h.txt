@@ -1,0 +1,57 @@
+// UPC: the play rules, from Pokemon Heart and Soul. All zero is the game as it is
+struct ChallengeSettings
+{
+    // Randomizer
+    u32 tx_Random_Chaos:1;
+    u32 tx_Random_WildPokemon:1;
+    u32 tx_Random_Similar:1;
+    u32 tx_Random_MapBased:1;
+    u32 tx_Random_IncludeLegendaries:1;
+    u32 tx_Random_Type:1;
+    u32 tx_Random_TypeEffectiveness:1;
+    u32 tx_Random_Abilities:1;
+    u32 tx_Random_Moves:1;
+    u32 tx_Random_Trainer:1;
+    u32 tx_Random_Evolutions:1;
+    u32 tx_Random_EvolutionMethods:1;
+    u32 tx_Random_Items:1;
+    u32 tx_Random_Static:1;
+    u32 tx_Random_Starter:1;
+    u32 tx_Random_GenScope:1; // 0 = all gens, 1 = Gen 1-3 families only
+    // Features
+    u32 tx_Features_ShinyChance:3;  // 0 = the game's
+    u32 tx_Features_WildMonDropItems:1;
+    u32 tx_Mode_InfiniteTMs:1;
+    u32 tx_Mode_Poison:2;           // 0 = the game's, 1 = battles only, 2 = down to 1 HP, 3 = until they faint
+    // Nuzlocke
+    u32 tx_Challenges_Nuzlocke:2;   // 0 = off, 1 = easy, 2 = normal, 3 = hard
+    u32 tx_Nuzlocke_SpeciesClause:1;
+    u32 tx_Nuzlocke_ShinyClause:1;
+    u32 tx_Nuzlocke_Nicknaming:1;
+    u32 tx_Nuzlocke_Deletion:1;
+    u32 tx_Nuzlocke_RareCandy:1;
+    u32 nuzlockeStarted:1;          // the player has had a ball
+    u32 nuzlockeOver:1;             // nobody was left
+    // Difficulty
+    u32 tx_Challenges_PartyLimit:3;
+    u32 tx_Challenges_LevelCap:2;
+    u32 tx_Challenges_ExpMultiplier:2;
+    u32 tx_Challenges_NoItemPlayer:1;
+    u32 tx_Challenges_NoItemTrainer:1;
+    u32 tx_Challenges_MaxPartyIVs:2;
+    u32 tx_Challenges_TrainerScalingIVs:2;
+    u32 tx_Challenges_NoEVs:1;
+    u32 tx_Challenges_TrainerScalingEVs:2;
+    u32 tx_Challenges_LessEscapes:1;
+    u32 tx_Difficulty_EscapeRopeDig:1;
+    // Challenges
+    u32 tx_Challenges_PkmnCenter:1;
+    u32 tx_Challenges_Expensive:2;
+    u32 tx_Challenges_EvoLimit:2;
+    u32 tx_Challenges_OneTypeChallenge:5;   // 0 = off, else the type
+    u32 tx_Challenges_BaseStatEqualizer:2;
+    u32 tx_Challenges_Mirror:1;
+    u32 tx_Challenges_Mirror_Thief:1;
+    u8 nuzlockeEncounterFlags[32];  // a bit for each place on the map
+};
+
