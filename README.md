@@ -40,7 +40,7 @@ Use it in the [browser](https://xbaconator9000x.github.io/Pokemon-Upgrade-Projec
   `sudo apt-get install build-essential git binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`
 - Your own FireRed, LeafGreen, Ruby, Sapphire or Emerald game or hack as a plain `.gba` file (not a zip, not a patch), in English. For FireRed
   and LeafGreen it knows v1.0 and v1.1, for Ruby and Sapphire v1.0, v1.1 and v1.2. I've tried it on a lot of FireRed hacks, only a few Emerald ones, and
-  no real LeafGreen, Ruby or Sapphire hack yet, just the original games and test hacks I made. Hacks that were compiled from source can't be converted.
+  one Ruby hack (Pokémon Snakewood). No real LeafGreen or Sapphire hack yet, just the original games and test hacks I made. Hacks that were compiled from source can't be converted.
 - The internet the first time, and about 2 GB of disk. The tool downloads the expansion and pret/pokefirered, pret/pokeruby or pret/pokeemerald itself, builds the
   vanilla game it compares your hack against, and keeps all of that in a cache folder (`~/.cache/upc` on Linux) so the next
   conversion doesn't repeat it.
@@ -134,6 +134,10 @@ On 30 December 2026 I did the same with LeafGreen, Ruby and Sapphire. LeafGreen 
 LeafGreen's layout, which stands in for a LeafGreen hack. Ruby and Sapphire built too. I compared Ruby's opening with the original side by side up
 to the bedroom, looked at a picture of nearly every map, ran a few thousand of its scripts without a crash, and played a Pokémon Contest to the end.
 Nobody has played any of them through.
+
+On 31 December 2026 Pokémon Snakewood went through, the first real Ruby hack. It turned up a pile of things the clean game never showed: people in cutscenes
+mixed up, hack sprites next to the engine's redrawn ones, flags of its own landing in the wrong place. Those are fixed for every Ruby, Sapphire and Emerald
+hack, not just this one. I compared its opening, fights and maps with the original, ran about 2,600 of its scripts, and moved a save across. I haven't played it through.
 
 Earlier runs, built by hand on 5 December against a matching pokefirered build, got Odyssey 4.1.1, Ash Gray 4.5.3, Rocket Edition
 and Unbound 2.1.1 to build and boot. The sizes in [docs/matrix.md](docs/matrix.md) are from those runs. Booting is the bar:

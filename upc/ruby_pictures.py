@@ -275,6 +275,7 @@ def _speech_as_in_ruby(ref: Ref, t: str, rep: dict) -> str:
     what is said, and the names to choose from."""
     from . import text as textmod
     t = t.replace("BLDCNT_EFFECT_DARKEN | BLDCNT_TGT1_BG0);", "BLDCNT_EFFECT_DARKEN | BLDCNT_TGT1_BG0 | BLDCNT_TGT1_OBJ | BLDCNT_TGT1_BD);")
+    t = t.replace("palette = RGB(12, 12, 12);", "palette = RGB_BLACK;")               # the words of the main menu
     box = "        .tilemapLeft = 2,\n        .tilemapTop = 15,\n        .width = 27,\n        .height = 4,\n"
     frame = "DrawDialogFrameWithCustomTile(0, TRUE, BIRCH_DLG_BASE_TILE_NUM);"
     if t.count(box) == 1 and frame in t:

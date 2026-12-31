@@ -98,10 +98,16 @@ Professor Birch says. The three tombs of the Regis, Regice's two minutes, the tu
 - The film before the title is Emerald's, without Rayquaza.
 - Pokemon Contests keep Ruby's halls and texts and run on Emerald's rules.
 - Trading, record mixing and contests over a link cable were not tried.
-- Menus, the bag and battles look like Emerald's.
+- The bag, the team screen, the summary and the frame of the battle menu look like Emerald's. What battles say, the start menu's and message boxes' frames, the sign with a place's name, the opening and the Pokedex's colours are the game's own.
 - Flags, variables and trainers got new numbers (`upc/data/ruby_names.json`). The first 200 or so flags and 60 variables a hack uses that Ruby
   itself leaves unused get a place of their own; past that they keep their number and could meet something of the engine's.
-- No real Ruby or Sapphire hack has been through it: only the clean games and a test hack with a change of each kind (`tools/harness/make_ruby_test.py`).
+- Pokemon Snakewood (Ruby 1.0) is the one real Ruby hack that has been through it, on 31 December 2026. No real Sapphire hack has. Snakewood builds and boots; its opening, its first fight, a trainer
+  fight and 906 spots on its maps were put next to the original, 2,591 scripts of its own were run, and a save made in the original loads in the port. It has not been played through. What stays different:
+  - Nine of its maps have a broken pointer to their layout. An accurate emulator can't show them in the original; the port can.
+  - Three of its pictures are broken in the ROM (Chansey's back, one Unown, a Magma grunt) and stay the engine's.
+  - The e-Reader trainer's room in Mossdeep restarts the game if you get into it without an e-Reader trainer. The way in is closed without one.
+- Variables and flags a hack takes beyond the end of Ruby's lists get storage of their own (Snakewood has 20 variables and 93 bytes of flags out there), and the save converter fills it.
+- A script that writes into the original's memory is only understood when it moves the player (a trick to point the camera somewhere). Anything else like that is left out and listed in the report.
 
 
 ## Project

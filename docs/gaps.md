@@ -20,8 +20,8 @@ against what `export` and `resolve` write. Read it as an evidence based to do li
 Hacks scanned: Ash Gray 4.5.3, Rocket Edition, Unbound 2.1.1 and Odyssey 4.1.1, all on FireRed 1.0 (Unbound and Odyssey are the
 official patches applied to the clean 1.0 dump). Two of the six ROMs in the test repo are not hacks. The file called Squirrels
 FireRed is a clean FireRed 1.0 dump (CRC dd88761c) and the one called Ultra Violet is a clean FireRed 1.1 dump (CRC 84ee4776), so
-both diff to nothing. A real Ultra Violet ROM, and any LeafGreen, Ruby or
-Sapphire hack, are still needed.
+both diff to nothing. A real Ultra Violet ROM, and any LeafGreen or
+Sapphire hack, are still needed. (Pokemon Snakewood, a Ruby hack, came later; see limits.md.)
 
 Caveat on the counts. A symbol's extent runs to the next global symbol, so static data after it can make it look changed. The
 counts are upper bounds. Where it mattered I read the table itself: enemy elevation changes in two hacks (Odyssey 36 species,

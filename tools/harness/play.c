@@ -4,7 +4,8 @@
      u16x5     the same five times       U80     hold Up for 80 frames (U D F=left G=right, B=hold B)
      !name     save the picture          ?addr   print the word at this address
      ^hex      run these script bytes (CTX, STATUS and LOCK in the environment: sGlobalScriptContext, sGlobalScriptContextStatus,
-               sLockFieldControls)     @  back to STATE_IN */
+               sLockFieldControls)     @  back to STATE_IN
+     SAV=file in the environment: the cartridge's save, read at the start and written back at the end */
 #include <mgba/core/core.h>
 #include <mgba/core/config.h>
 #include <mgba/core/log.h>
@@ -32,7 +33,7 @@ int main(int argc, char **argv)
     struct VFile *rom = VFileOpen(argv[1], O_RDONLY);
     if (!rom || !core->loadROM(core, rom)) return 2;
     core->rtc.override = RTC_FIXED; core->rtc.value = 1767225600000LL;
-    core->loadSave(core, VFileMemChunk(NULL, 0)); core->reset(core);
+    core->loadSave(core, getenv("SAV") ? VFileOpen(getenv("SAV"), O_CREAT | O_RDWR) : VFileMemChunk(NULL, 0)); core->reset(core);
     if (strcmp(argv[2], "-")) {
         struct VFile *s = VFileOpen(argv[2], O_RDONLY);
         if (!s || !mCoreLoadStateNamed(core, s, SAVESTATE_ALL)) return 3;
@@ -68,5 +69,6 @@ int main(int argc, char **argv)
         struct VFile *s = VFileOpen(argv[3], O_CREAT | O_TRUNC | O_RDWR);
         mCoreSaveStateNamed(core, s, SAVESTATE_ALL); s->close(s);
     }
+    core->unloadROM(core);
     return 0;
 }

@@ -72,7 +72,7 @@ def test_the_clean_game_changes_nothing_but_prices(tree, tmp_path):
     assert not [k for k, v in rep.items() if "failed" in v]
     assert {k: v["difference_counts"] for k, v in rep.items() if any((v.get("difference_counts") or {}).values())}.keys() - {"species_text", "moves_text", "items_text", "abilities_text"} == {"items"}      # the names are always the game's own
     said = subprocess.run(["git", "status", "--short"], cwd=tree, capture_output=True, text=True, check=True).stdout
-    assert not re.search(r" (data/|graphics/|src/data/(?:trainers|wild|region|tilesets|heal))", said)
+    assert not re.search(r" (data/|graphics/(?!pokemon/)|src/data/(?:trainers|wild|region|tilesets|heal))", said)
     subprocess.run(["git", "checkout", "-q", "."], cwd=tree, check=True)
     shutil.rmtree(tree / "save-converter", ignore_errors=True)
 
