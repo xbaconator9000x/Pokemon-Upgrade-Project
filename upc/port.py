@@ -318,6 +318,8 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
 MAKE = {b"BPRE": "firered", b"BPGE": "leafgreen", b"BPEE": "emerald", b"AXVE": "emerald", b"AXPE": "emerald"}
 COMPILED = ("{} was compiled from Emerald's source code (like every hack made with pokeemerald or pokeemerald-expansion), not made by editing the original ROM. A game this tool already converted looks the same. "
             "Its engine can only be upgraded in its own source: there is nothing here to convert.")
+HAS_ENGINE = ("{} was made with pokeemerald-expansion {} and has the engine already, so there is nothing to convert. "
+              "`upc rules GAME.gba NEW.gba` puts Heart and Soul's play rules into it.")
 
 
 def compiled_anew(hack: bytes, base: bytes) -> bool:
@@ -400,6 +402,10 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     rs = ruby.is_ruby(r)
     if rs and (r.game_code, r.revision) not in ruby.STEMS:
         return _fail(f"{rom}: there is no {'Ruby' if r.game_code == 'AXVE' else 'Sapphire'} of revision {r.revision}. Revisions 0, 1 and 2 are supported.", 2)
+    from . import graft
+    made_with = graft.version(r.data)
+    if made_with and made_with[:2] in graft.VERSIONS:
+        return _fail(HAS_ENGINE.format(rom, ".".join(map(str, made_with))), 2)
     own_base = r.code_moved and base and Path(base).is_file() and not compiled_anew(r.data, Path(base).read_bytes())   # the same build without the hack
     if r.source_built and not own_base:
         return _fail(f"{rom} was compiled from the {r.source_built} source code (game code {r.game_code}), not made by editing the original ROM. "

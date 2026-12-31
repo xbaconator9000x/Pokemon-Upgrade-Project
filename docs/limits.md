@@ -79,7 +79,7 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 
 ## Games and revisions
 
-- Ruby and Sapphire games go into the engine's Emerald; see "Ruby and Sapphire" below. Emerald hacks made with map and hex editors port too; see "Emerald hacks". Hacks compiled from source (Polished TRE, Monomyth) are refused: their engine is upgraded in their own source.
+- Ruby and Sapphire games go into the engine's Emerald; see "Ruby and Sapphire" below. Emerald hacks made with map and hex editors port too; see "Emerald hacks". Hacks compiled from source (Polished TRE, Monomyth) are refused: their engine is upgraded in their own source. One made with pokeemerald-expansion 1.14 can get the play rules instead (`upc rules`, see [GRAFT.md](GRAFT.md)).
 - Real hacks tested so far are built on FireRed 1.0 and Emerald, plus the Jessie & James work.
 - LeafGreen and FireRed 1.1 games are first moved into FireRed 1.0's layout (`upc/layout.py`), so everything that was made for FireRed 1.0 works on them.
   Every address the original has is known from its source. The hack's own addresses are recognised by what they lead to; a few that look like something

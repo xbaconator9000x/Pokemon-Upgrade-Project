@@ -1116,6 +1116,16 @@ static u8 GetLockPolicy(u8 tab, u8 itemIndex)
 
 static bool8 CheckConditions(u8 tab, u8 itemIndex)
 {
+#ifdef UPC_GRAFT
+    static const u8 sNotHere[][2] = { UPC_NOT_HERE };       // rules that have no place to hang in this game (upc/graft.py)
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sNotHere); i++)
+    {
+        if (sNotHere[i][0] == tab && sNotHere[i][1] == itemIndex)
+            return FALSE;
+    }
+#endif
     if (GetLockPolicy(tab, itemIndex) == LOCK_FULL)
         return FALSE;
 
@@ -2140,3 +2150,7 @@ void UpcPlayRules_LeaveOptions(void)
     sOpenRules = FALSE;
     SetMainCallback2(gMain.savedCallback);
 }
+
+#ifdef UPC_GRAFT
+void UpcPlayRules_OpenFromGraft(void) { sOpenRules = TRUE; }
+#endif

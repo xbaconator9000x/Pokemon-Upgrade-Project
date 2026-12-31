@@ -695,9 +695,11 @@ def cmd_settings(a: argparse.Namespace) -> int:
 
 def cmd_upgrade(a: argparse.Namespace) -> int:
     """Re-run the whole upgrade for a ROM with the saved settings; the finished ROM lands next to the original."""
-    from . import port, settings
+    from . import graft, port, settings
     s = settings.load(a.settings)
     rom = Path(a.rom)
+    if rom.is_file() and (graft.version(rom.read_bytes()) or (0, 0))[:2] in graft.VERSIONS:      # it has the engine already
+        return cmd_rules(argparse.Namespace(rom=a.rom, out=str(rom.with_name(rom.stem + " upgraded.gba")), engine=None, jobs=0))
     out = Path(a.out_dir) if a.out_dir else rom.with_name(rom.stem + "-upgrade-tree")
     ns = argparse.Namespace(**{k: getattr(a, k, None) for k in ("base", "map", "decomp", "reports")})
     ns.modernise = False; ns.keep = []; ns.keep_intro = False; ns.look = "auto"; ns.shiny_odds = 16
@@ -747,6 +749,22 @@ def cmd_port(a: argparse.Namespace) -> int:
 def cmd_port_tree(a: argparse.Namespace) -> int:
     from . import port
     return port.run(a.rom, a.tree, a.base, a.map, a.decomp, a.reports)
+
+
+def cmd_rules(a) -> int:
+    """The play rules for a game that was compiled from pokeemerald-expansion."""
+    from . import envsetup, graft
+    try:
+        rom, rep = graft.graft(Path(a.rom).read_bytes(), Path(a.engine) if a.engine else None, a.jobs or 0)
+    except (graft.GraftError, envsetup.SetupError, OSError) as e:
+        print(f"error: {a.rom}: {e}", file=sys.stderr)
+        return 2
+    Path(a.out).write_bytes(rom)
+    print(f"{a.out}: a new game asks for the rules, and SELECT on the options screen opens them later. Old saves go on working.")
+    if rep["missing"]:
+        print("routines of the engine the author changed too much to use: " + ", ".join(rep["missing"]))
+    print("rules that are greyed out in this game: " + ", ".join(graft.ROWS.get(x, x) for x in rep["off"]))
+    return 0
 
 
 def cmd_hardmode(a) -> int:
@@ -842,6 +860,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("out", help="a .zip, or a new folder")
     p.add_argument("--name", default="", help="what to call the game in the guide (default: the tree's name)")
     p.set_defaults(fn=lambda a: __import__("upc.source_names", fromlist=["save"]).save(a.tree, a.out, a.name))
+    p = sub.add_parser("rules", help="Heart and Soul's play rules (randomiser, Nuzlocke, difficulty) for a game that was compiled from pokeemerald-expansion 1.14")
+    p.add_argument("rom")
+    p.add_argument("out")
+    p.add_argument("--engine", help="a clean checkout of that version of pokeemerald-expansion (default: fetched once and kept)")
+    p.add_argument("--jobs", type=int)
+    p.set_defaults(fn=cmd_rules)
     p = sub.add_parser("hardmode", help="a copy of a finished ROM with harder trainers, without converting anything")
     p.add_argument("rom")
     p.add_argument("out")

@@ -29,4 +29,4 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 - [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion) by RHH, version 1.15 in Heart and Soul and 1.17 here
 - pret's decompilation of Pokémon Emerald
 
-A game that has the play rules names them in its credits.
+A game that was converted with the play rules names them in its credits. `upc rules` puts the rules into a finished game without touching its credits, so whoever passes such a game on has to name them himself.

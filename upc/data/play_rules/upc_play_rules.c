@@ -25,6 +25,10 @@
 #include "constants/region_map_sections.h"
 #include "data/upc_level_caps.h"
 
+#ifndef UPC_PLACE_MASK
+#define UPC_PLACE_MASK 0xFF
+#endif
+
 #define RULES (&gSaveBlock3Ptr->challengeSettings)
 #define EVO_LINE_TYPE_SEARCH_DEPTH 4 // deepest evolution chain worth walking
 #define NOT_A_REAL_BATTLE (BATTLE_TYPE_LINK | BATTLE_TYPE_LINK_IN_BATTLE | BATTLE_TYPE_FIRST_BATTLE | BATTLE_TYPE_CATCH_TUTORIAL \
@@ -67,12 +71,12 @@ bool32 IsNuzlockeNicknamingActive(void)
 // Heart and Soul lists its places one by one. A hack has its own, so here every place name on the map has a bit.
 bool32 NuzlockeFlagGet(u32 mapsec)
 {
-    return RULES->nuzlockeEncounterFlags[(mapsec & 0xFF) / 8] >> (mapsec & 7) & 1;
+    return RULES->nuzlockeEncounterFlags[(mapsec & UPC_PLACE_MASK) / 8] >> (mapsec & 7) & 1;
 }
 
 void NuzlockeFlagSet(u32 mapsec)
 {
-    RULES->nuzlockeEncounterFlags[(mapsec & 0xFF) / 8] |= 1 << (mapsec & 7);
+    RULES->nuzlockeEncounterFlags[(mapsec & UPC_PLACE_MASK) / 8] |= 1 << (mapsec & 7);
 }
 
 bool32 IsBoxMonNuzlockeDead(struct BoxPokemon *boxMon)
@@ -430,7 +434,18 @@ bool32 UpcRules_HmHelp(u16 move)
         return FALSE;
     if (!IsMoveHM(move))
         return FALSE;
+#ifdef UPC_GRAFT        // a finished game's own list of machines may be longer than the engine's
+    {
+        u32 i;
+        for (i = 1, item = ITEM_NONE; gTMHMItemMoveIds[i].itemId != ITEM_NONE; i++)
+        {
+            if (gTMHMItemMoveIds[i].moveId == move)
+                item = gTMHMItemMoveIds[i].itemId;      // the last one: HMs stand after the TMs
+        }
+    }
+#else
     item = GetTMHMItemIdFromMoveId(move);
+#endif
     return item != ITEM_NONE && CheckBagHasItem(item, 1);
 }
 

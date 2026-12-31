@@ -18,7 +18,11 @@
 #include "constants/pokedex.h"
 #include "constants/region_map_sections.h"
 
+#ifdef UPC_GRAFT
+#define RANDOMIZER_MAX_MON (UPC_NUM_SPECIES - 1)    // with those the author of a finished game added
+#else
 #define RANDOMIZER_MAX_MON (SPECIES_EGG - 1)
+#endif
 #define RANDOMIZER_SPECIES_COUNT (RANDOMIZER_MAX_MON + 1)
 #define RANDOMIZER_STREAM 17
 #define RANDOMIZER_MAX_EVO_STAGES 5
@@ -278,6 +282,12 @@ static bool32 IsSpeciesValidForRandomizer(u16 species)
 // randomizer can roll has to pass this, so the gen scope applies here.
 static bool32 IsSpeciesPermitted(u16 species)
 {
+#ifdef UPC_GRAFT
+    // Of an author's own, only those with a place of their own in the Pokedex and moves to learn: the rest are other looks of somebody, bosses and the like
+    if (species >= SPECIES_EGG && (gSpeciesInfo[species].natDexNum <= NATIONAL_DEX_COUNT || gSpeciesInfo[species].levelUpLearnset == NULL
+     || gSpeciesInfo[species].levelUpLearnset[0].move == MOVE_NONE || gSpeciesInfo[species].levelUpLearnset[0].move == LEVEL_UP_MOVE_END))
+        return FALSE;
+#endif
     return IsSpeciesValidForRandomizer(species) && IsSpeciesInGenScope(species);
 };
 
@@ -585,6 +595,17 @@ static u16 RandomizeMonFromSeed(struct Sfc32State *state, u16 species)
     if (!BuildSpeciesGroups(GetRandomizerSpeciesMode()))
         return species;
     group = sSpeciesGroups[species];
+#ifdef UPC_GRAFT
+    if (group == GROUP_INVALID && species >= SPECIES_EGG)       // an author's version of somebody stands where that one does
+    {
+        u32 i;
+        for (i = 1; i < SPECIES_EGG && group == GROUP_INVALID; i++)
+        {
+            if (gSpeciesInfo[i].natDexNum == gSpeciesInfo[species].natDexNum)
+                group = sSpeciesGroups[i];
+        }
+    }
+#endif
     // With a restricted gen scope the species being replaced can itself sit
     // outside the pool, so it has no group to be matched against. Draw from
     // the entire in-scope pool instead of leaving it unrandomized.
