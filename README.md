@@ -1,8 +1,10 @@
-# Upgrade Project app 1.15
+# Upgrade Project app 1.16
 
 The app takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
-New in this one: **Play rules.** Turn it on under Options, The game, and your upgraded game asks how you want to play when you start a new one. It's the rules screen from Pokémon Heart & Soul:
+New in this one: **the app tells you when there's a newer version.** It checks when you open it. Pick Update, Not now, or Skip this version. You can also check yourself with "App version" in the menu. Versions before this one can't check, so get this one by hand.
+
+New since 1.14: **Play rules.** Turn it on under Options, The game, and your upgraded game asks how you want to play when you start a new one. It's the rules screen from Pokémon Heart & Soul:
 - **Randomiser:** starters and gifts, wild Pokémon, trainers, moves, abilities, types, evolutions and items.
 - **Nuzlocke:** first encounters, dupes and shiny clauses, nicknames, and a hard one that deletes your save when you lose.
 - **Difficulty:** level caps from your game's own gym leaders, exp rate, no items in battle, and tougher trainer stats.
