@@ -1,14 +1,21 @@
-# Upgrade Project app 1.13
+# Upgrade Project app 1.14
 
 The app takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
-New in this one:
-- **Ruby and Sapphire.** Pick a Ruby or Sapphire game (1.0, 1.1 or 1.2) and it keeps its own Hoenn: maps, people, story, trainers, wild Pokémon, contests, title screen and Professor Birch's intro. The Regi tombs, turning gates and Mauville's switches work the way Ruby had them. Old saves can be converted too.
-- **LeafGreen works properly.** The app used to turn a LeafGreen game into FireRed. Now it stays LeafGreen, with its own title screen, and a hack's own title comes across. LeafGreen 1.1 and FireRed 1.1 go through the same steps.
+New in this one: Pokémon Snakewood went through, the first real Ruby hack I've tried, and it turned up a lot.
+- **Cutscenes move the right people.** When a hack had removed someone from a map, its scripts could move the wrong person. This one goes for Emerald hacks too.
+- **Every Pokémon looks like your game's.** Ruby, Sapphire and Emerald hacks had their new sprites next to the engine's redrawn ones. Now they're all the game's own, like FireRed hacks already were. The same goes for names and descriptions.
+- **Your own Pokémon listen to you.** In Ruby, Sapphire and Emerald games the ones you caught could ignore you until you had the badges. Now it's only traded ones, like the original.
+- **Ruby and Sapphire look more like themselves:** what battles say, coloured text, the sign with a place's name, the opening, Pokédex entries and colours. About 15 maps were running bits of Emerald's scripts, and that's fixed.
+- **A hack's own flags and variables** get a proper place in the save, and old saves carry them over.
 
-I haven't tried a real LeafGreen, Ruby or Sapphire hack yet. I tested the original games and test hacks I made, and I haven't played any of them through. If you try one and something's off, tap Save the report and send it to me.
+A game you've already converted needs converting again to get these.
 
-What's different in Ruby and Sapphire: the Battle Tower is Emerald's, the PokéNav has no Trainer's Eyes list, and the film before the title is Emerald's.
+I compared Snakewood's opening, fights and maps with the original, ran about 2,600 of its scripts and moved a save across. I haven't played it through. No real LeafGreen or Sapphire hack yet. If something's off, tap Save the report and send it to me.
+
+New since 1.12:
+- **Ruby and Sapphire.** Pick a Ruby or Sapphire game (1.0, 1.1 or 1.2) and it keeps its own Hoenn: maps, people, story, trainers, wild Pokémon, contests, title screen and Professor Birch's intro. The Battle Tower is Emerald's, the PokéNav has no Trainer's Eyes list, and the film before the title is Emerald's.
+- **LeafGreen works properly.** It stays LeafGreen now, with its own title screen, and a hack's own title comes across.
 
 New since 1.11:
 - **Your hack's own menus come across.** The little boxes where you pick an answer were getting mixed up when a hack added its own or changed the words. Jessie & James' STEAL / BUY / QUIT box in the shops and Ash Gray's list of towns on the PC are right now. So is the Joyful Game Corner menu in plain FireRed.
