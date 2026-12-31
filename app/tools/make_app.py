@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -61,11 +62,14 @@ sys.path.insert(0, str(root))
 from upc import options                                                   # noqa: E402
 (out / "options.json").write_text(json.dumps(options.SECTIONS, ensure_ascii=False, separators=(",", ":")))
 (out / "ui.js").write_text((out / "ui.js").read_text().replace("SWITCHES_LEFT_OUT", " ".join(sorted(options.LEFT_OUT))))
+version = re.search(r'versionName="([\d.]+)"', (root / "app/android/AndroidManifest.xml").read_text())[1]
+news = (root / "app/news.txt").read_text().strip()                         # a sentence or two about this version, for people who still have an older one
+(out / "ui.js").write_text((out / "ui.js").read_text().replace("APP_VERSION", version))
 (out / "engine-url.txt").write_text(f"https://codeload.github.com/rh-hideout/pokeemerald-expansion/zip/{sha}\n")
 size, h = 0, hashlib.sha256()
 files = sorted(p for p in out.rglob("*") if p.is_file() and p.name not in ("version.json", "sw.js"))
 for p in files:
     h.update(p.read_bytes()); size += p.stat().st_size
-(out / "version.json").write_text(json.dumps({"version": h.hexdigest()[:12], "files": [p.relative_to(out).as_posix() for p in files]}))
+(out / "version.json").write_text(json.dumps({"version": h.hexdigest()[:12], "app": version, "news": news, "files": [p.relative_to(out).as_posix() for p in files]}))
 (out / "sw.js").write_text((out / "sw.js").read_text().replace("VERSION", h.hexdigest()[:12]))
 print(f"{len(files)} files, {size / 1e6:.1f} MB, version {h.hexdigest()[:12]}")

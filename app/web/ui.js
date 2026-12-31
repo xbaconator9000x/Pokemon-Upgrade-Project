@@ -10,6 +10,7 @@ const ORIGINALS = {
 const SKIP_SWITCHES = 'SWITCHES_LEFT_OUT'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
+const APP = 'APP_VERSION', PAGES = 'https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/', FILES = 'https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/';
 const appKey = (location.hash.split('=')[1] || '').split('&')[0], again = location.hash.endsWith('&again');          // again: Android closed the page in the middle of a game
 
 // ---- what is kept between visits (the original game, the engine, options) --------------------------------------------------------
@@ -25,7 +26,7 @@ let SECTIONS = [];                                              // options.json,
 // ---- the text box and the menus --------------------------------------------------------------------------------------------------
 function tell(words) { $('words').textContent = words; $('text').classList.toggle('long', words.length > 150); $('words').scrollTop = 0; }
 function mb(n) { return `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`; }
-function show(id) { for (const s of ['home', 'options', 'work', 'finish']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['home', 'news', 'options', 'work', 'finish']) $(s).hidden = s !== id; }
 
 // rows: {label, value, todo, help, act, off, line, pick(step)}
 function menu(ul, rows, at = 0) {
@@ -95,6 +96,7 @@ function home(at) {
   ];
   if (state.source && !(state.last && state.last.source)) rows.push({ label: 'Save the source', value: state.source, act: () => saveSource(state.source), help: 'The last game you upgraded here, as files you can open and change. For a computer.' });
   if (state.last) rows.push({ label: 'Last game', value: state.last.name, act: () => done(state.last.name, state.last, state.last.took), help: 'The last one you upgraded here. Save it again or see what came across.' });
+  rows.push({ label: 'App version', value: fresh ? `${fresh.app} is out` : APP, todo: !!fresh, act: checkNow, help: fresh ? `You have ${APP}. Tap to see what’s new.` : 'Tap to check for a newer version.' });
   if (at === undefined) at = !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
   menu($('menu'), rows, at);
   tell(typeof rows[at].help === 'function' ? rows[at].help() : rows[at].help);
@@ -277,6 +279,57 @@ function switchList(key, label, i, at) {
   page(label, rows, at, () => switches(i));
 }
 
+// ---- a newer version of this app --------------------------------------------------------------------------------------------------------
+let fresh = null, touched = false;                              // fresh: {app, news} when there is a newer one
+addEventListener('pointerdown', () => { touched = true; }, true); addEventListener('keydown', () => { touched = true; }, true);
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function look() {                                        // true: there is one; false: there isn't; null: nobody answered
+  try {
+    const late = new AbortController(), t = setTimeout(() => late.abort(), 10000);
+    const r = await fetch(`${PAGES}version.json?${Date.now()}`, { cache: 'no-store', signal: late.signal }), v = r.ok ? await r.json() : null;
+    clearTimeout(t);
+    if (!v || !/^\d+(\.\d+)*$/.test(v.app || '')) return null;
+    fresh = newer(v.app, APP) ? { app: v.app, news: String(v.news || '').slice(0, 400) } : null;
+    return !!fresh;
+  } catch (e) { return null; }
+}
+async function checkAtStart() {
+  if (!await look() || $('home').hidden) return;
+  if (touched || await store.get('skipped') === fresh.app) { if (!touched) home(); return; }
+  offer();
+}
+async function checkNow() {
+  tell('Checking for a newer version.');
+  const found = await look();
+  if ($('home').hidden) return;
+  if (found) return offer();
+  tell(found === null ? 'Couldn’t reach GitHub. Try again when you’re online.' : `You have the newest version, ${APP}.`);
+}
+function offer() {
+  show('news'); $('newsname').textContent = `Version ${fresh.app} is out`;
+  const skip = async () => { await store.set('skipped', fresh.app); home(); };
+  menu($('newsmenu'), [
+    { label: 'Update', act: update, help: () => `${fresh.news || 'There’s a newer version of this app.'} ${inApp ? 'Downloads in your browser. Open it to install it over this one.' : ''}`.trim() },
+    { label: 'Not now', act: () => home(), help: 'Asks again next time you open the app.' },
+    { label: 'Skip this version', act: skip, help: 'Stays quiet until the next one. You can still get it from the menu.' },
+  ]);
+  tell(`${fresh.news || 'There’s a newer version of this app.'} You have ${APP}.`);
+}
+async function update() {
+  if (inApp) { location.href = `${FILES}Upgrade-Project.apk`; return tell('Your browser is getting it. Open the file when it’s done and Android installs it over this one. Your games and options stay.'); }
+  if (!PAGES.startsWith(location.origin)) { location.href = `${FILES}Upgrade-Project-web.zip`; return tell('Getting the zip. Unpack it over the folder this page runs from.'); }
+  tell('Getting the new version.');
+  const s = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
+  if (s) {
+    try {
+      await s.update();
+      const w = s.installing || s.waiting;
+      if (w) await new Promise(ok => { const see = () => { if (/activated|redundant/.test(w.state)) ok(); }; w.onstatechange = see; see(); });
+    } catch (e) { return tell('Couldn’t get it. Try again when you’re online.'); }
+  }
+  location.reload();
+}
+
 // ---- the work ----------------------------------------------------------------------------------------------------------------------------
 const STAGES = { tools: ['Packing', 'Getting the tools ready.'], convert: ['Moving in', 'Reading your game and moving maps, trainers, scripts and music across.'],
   pictures: ['Pictures and sound', 'Getting every picture and song ready for the new engine.'], compile: ['Building', 'Building the new game. This is the long part.'], link: ['Last bits', 'Putting the ROM together.'] };
@@ -433,5 +486,6 @@ async function convertSave(name) {
     if (again) fetch(`net/working?on=0&key=${appKey}`).catch(() => {});
   }
   home();
+  checkAtStart();
   if (!inApp && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();

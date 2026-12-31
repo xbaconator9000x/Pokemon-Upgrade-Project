@@ -123,3 +123,14 @@ def test_ball_colours(tmp_path):
     f.write_text(code)
     assert not party_skin.ball_colours(rom("unbound"), rom("fr10"), tmp_path, False) and f.read_text() == code
     assert party_skin.ball_colours(rom("ghostgrey"), rom("fr10"), tmp_path, False) and f.read_text().count("RGB(21, 21, 21)") == 2
+
+
+def test_version_is_told_to_older_apps():
+    """what an older app looks for in the page's version.json comes from these"""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    assert re.search(r'versionName="\d+(\.\d+)+"', (root / "app/android/AndroidManifest.xml").read_text())
+    assert 0 < len((root / "app/news.txt").read_text().strip()) <= 400
+    ui = (root / "app/web/ui.js").read_text()
+    assert "'APP_VERSION'" in ui and "checkAtStart();" in ui
