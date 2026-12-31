@@ -32,6 +32,8 @@ _FD = ("BUFF1 BUFF2 COPY_VAR_1 COPY_VAR_2 COPY_VAR_3 PLAYER_MON1_NAME OPPONENT_M
        "LAST_ITEM LAST_ABILITY ATK_ABILITY DEF_ABILITY SCR_ABILITY EFF_ABILITY TRAINER1_CLASS TRAINER1_NAME LINK_PLAYER_NAME LINK_PARTNER_NAME "
        "LINK_OPPONENT1_NAME LINK_OPPONENT2_NAME LINK_SCR_TRAINER_NAME PLAYER_NAME TRAINER1_LOSE_TEXT TRAINER1_WIN_TEXT 26 PC_CREATOR_NAME "
        "ATK_PREFIX1 DEF_PREFIX1 ATK_PREFIX2 DEF_PREFIX2 ATK_PREFIX3 DEF_PREFIX3 TRAINER2_LOSE_TEXT TRAINER2_WIN_TEXT BUFF3").split()
+# Ruby and Sapphire have other numbers
+RUBYS = [x for x in _FD[:37] if not x.startswith("COPY_VAR") and x != "TRAINER1_WIN_TEXT"] + ("26 PC_CREATOR_NAME ATK_PREFIX1 DEF_PREFIX1 ATK_PREFIX2 DEF_PREFIX2 ATK_PREFIX3 DEF_PREFIX3 BUFF3").split()
 _MORE = {0x34: "BUFF3", 0x37: "ATK_TEAM1", 0x38: "ATK_TEAM2", 0x3A: "DEF_NAME"}     # blanks the Complete FireRed Upgrade added
 
 # messages the expansion uses for something else, or whose blanks it fills with something else
@@ -58,7 +60,7 @@ def _bytes(rom: bytes, off: int) -> bytes | None:
     return rom[off:e + 1] if e >= 0 else None
 
 
-def decode(data: bytes, sounds: dict) -> str | None:
+def decode(data: bytes, sounds: dict, codes: list[str] | None = None) -> str | None:
     """A battle message as the expansion writes it; None when it holds a code FireRed does not have."""
     out, i, run = [], 0, b""
 
@@ -70,10 +72,10 @@ def decode(data: bytes, sounds: dict) -> str | None:
         return not bad
     while i < len(data) and data[i] != 0xFF:
         if data[i] == 0xFD:
-            if not flush() or i + 1 >= len(data) or data[i + 1] >= len(_FD) and data[i + 1] not in _MORE:
+            if not flush() or i + 1 >= len(data) or data[i + 1] >= len(codes or _FD) and (codes or data[i + 1] not in _MORE):
                 return None
             c = data[i + 1]
-            name = _MORE[c] if c in _MORE else _FD[c]
+            name = codes[c] if codes else _MORE[c] if c in _MORE else _FD[c]
             out.append("{" + name.replace("COPY_VAR", "STR_VAR") + "}" if name.startswith("COPY_VAR") else "{B_" + name + "}")
             i += 2
             continue
@@ -278,13 +280,34 @@ def _get(t: str, head: str) -> str | None:
     return m.group(1) if m.group(1) is not None else _get(t, m.group(2))
 
 
-def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False) -> dict:
+def collect_ruby(ref, songs: dict) -> dict:
+    """The same of a Ruby or Sapphire game (ref: emerald_base.Ref); `songs`: its numbers -> the expansion's names."""
+    d = json.loads((DATA.parent / "rs_battle_text.json").read_text())
+    snd = {k: v for k, v in songs.items() if v[0] != "?"}
+    out: dict = {"table": {}, "texts": {}}
+    a, b = ref.at["gBattleStringsTable"], ref.symbol("gBattleStringsTable")
+
+    def pair(o: int | None, h: int | None):
+        x, y = (o is not None and _bytes(ref.base.data, o)), (h is not None and _bytes(ref.hack.data, h))
+        was, new = decode(x, snd, RUBYS) if x else None, decode(y, snd, RUBYS) if y else None
+        if was is None or new is None or _KANA.search(new) or re.search("[A-Za-z]", was) and not re.search("[A-Za-z]", new):
+            return was, None
+        return was, new
+    for name, i in d["table"].items():
+        out["table"][name] = pair(ref.base.ptr_at(a + 4 * i), ref.hack.ptr_at(b + 4 * i))
+    for name, sym in d["texts"].items():
+        if sym in ref.at:
+            out["texts"][name] = pair(ref.at[sym], ref.symbol(sym))
+    return out
+
+
+def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = False, found: dict | None = None) -> dict:
     """Rewrite the tree's battle messages. Returns {"written": [...], "kept": [...]} (kept: the expansion's words stay)."""
     f = Path(tree) / FILE
     rep = {"written": [], "kept": []}
     if not f.exists():
         return rep
-    t, found = f.read_text(), collect(hack, base, map_text)
+    t, found = f.read_text(), found or collect(hack, base, map_text)
     if not found or MARK in t:
         return rep
     plain = t                             # the expansion's own wording, to read the blanks from
@@ -354,6 +377,8 @@ def apply(hack: bytes, base: bytes, map_text: str, tree: Path, dry_run: bool = F
         if name.startswith("gText_") and "{B_" not in was:
             lead = re.match(r"(?:\{[^}]*\})*", ours).group(0)      # colours are the port's
             words = lead + re.sub(r"^(?:\{[^}]*\})*", "", words)
+            if name == "gText_BattleMenu":
+                words = re.sub(r"\{CLEAR_TO \d+\}", "{CLEAR_TO 56}", words)
             if lead == words:
                 continue
         elif name == "gText_WhatWillPkmnDo":

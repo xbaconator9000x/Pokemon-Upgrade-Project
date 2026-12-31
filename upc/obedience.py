@@ -20,15 +20,15 @@ def _lit(d: bytes, a: int) -> int | None:
     return _w(d, (a + 4 & ~3) + 4 * (_h(d, a) & 0xFF)) if _h(d, a) >> 11 == 9 else None
 
 
-def _rungs(d: bytes, a: int, end: int) -> list[tuple[int | None, int]]:
+def _rungs(d: bytes, a: int, end: int, badge1: int = 0x820) -> list[tuple[int | None, int]]:
     """(badge flag or None, level) in the order the code sets them."""
     out, flag, until = [], None, 0
     while a < end:
         h, v = _h(d, a), _lit(d, a)
         if a >= until > 0:
             flag, until = None, 0
-        if v is not None and BADGE1 <= v < BADGE8:
-            flag, until = v, 0
+        if v is not None and badge1 <= v < badge1 + 7:
+            flag, until = v - badge1 + BADGE1, 0
         elif h >> 8 == 0xD0 and flag:                                      # beq: not that badge
             until = a + 4 + 2 * (h & 0xFF)
         elif h >> 8 == 0x26:                                               # movs r6, #level
@@ -58,11 +58,22 @@ def _limit(d: bytes) -> dict | None:
     return None
 
 
+def read_rse(d: bytes, start: int, badge1: int) -> dict | None:
+    """Ruby, Sapphire and Emerald ask the same questions in the same order. None: the hack's routine is another one."""
+    last = next((a for a in range(start, start + 0x100, 2) if _lit(d, a) == badge1 + 7 and _bl(d, a + 2) is not None), None)
+    if last is None:
+        return None
+    if _h(d, last - 2) >> 11 == 0x1C:                                      # b instead of beq behind "is it somebody else's?"
+        return {"always": True}
+    rungs = _rungs(d, last + 2, last + 0x44, badge1)
+    if not any(f is None for f, _ in rungs):
+        return None
+    return {"base": next(l for f, l in rungs if f is None), "flags": [(f, l) for f, l in rungs if f is not None]}
+
+
 def read(d: bytes) -> dict:
     """{always: True} or {flags: [(flag, level)], base} or {count: [level by number of badges 0..7], traders: those of in-game trades obey} or
     {bosses: flags, clear, levels: by bosses beaten, free: flags}, a limit for every Pokemon."""
-    if d[0xAC:0xAF] == b"BPE":                                             # Emerald has FireRed's ladder
-        return {"base": 10, "flags": [(0x821, 30), (0x823, 50), (0x825, 70)]}
     command = _w(d, _w(d, COMMANDS) - 0x08000000)
     if command != CANCELER:                                                # a routine of the hack's own
         at = -1
@@ -95,7 +106,8 @@ def read(d: bytes) -> dict:
     return {"base": base, "flags": [(f, l) for f, l in rungs if f is not None]}
 
 
-def apply(tree: Path, d: bytes, dry_run: bool = False, keep: tuple = ()) -> list[str]:
+def apply(tree: Path, d: bytes, dry_run: bool = False, keep: tuple = (), start: int | None = None) -> list[str]:
+    """`start`: where Ruby, Sapphire or Emerald has its IsMonDisobedient."""
     if "B_OBEDIENCE_MECHANICS" in keep:
         return []
     f, conf = tree / "src/battle_util.c", tree / "include/config/battle.h"
@@ -108,7 +120,12 @@ def apply(tree: Path, d: bytes, dry_run: bool = False, keep: tuple = ()) -> list
         return []
     if t.count(head) != 1 or t.count(tail) != 1 or c.count(old) != 1:
         return ["obedience: the engine's code is not in the expected shape, left alone"]
-    r = read(d)
+    if start is not None:
+        r = read_rse(d, start, 0x867 if d[0xAC:0xAF] == b"BPE" else 0x807)
+        if r is None:
+            return ["obedience: the hack has a routine of its own, left as the engine's"]
+    else:
+        r = read(d)
     if "bosses" in r:
         from .export_rules import flag_const
         name = lambda v: flag_const(tree, v)

@@ -117,20 +117,25 @@ def species_text(ref: Ref, tree: Path, species, dry: bool = False) -> dict:
     rep: dict = {}
     names, dex = {}, {}
     for i, a, b in _both(ref, "gSpeciesNames", 11):
-        if i and (x := _row(ref.hack, b, 11)) != _row(ref.base, a, 11) and (n := species(i)):
+        if i and ((x := _row(ref.hack, b, 11)) != _row(ref.base, a, 11) or ref.faithful and not x.startswith("?")) and (n := species(i)):
             names[n] = x
+    two = 4 if ref.full else 0                                      # Ruby's entries have a second page
     def entry(rom, o):
-        return {"category": _row(rom, o, 12), "height": rom.u16(o + 12), "weight": rom.u16(o + 14), "description": _text(rom, rom.ptr_at(o + 16)), "pokemonScale": rom.u16(o + 22),
-                "pokemonOffset": rom.s16(o + 24), "trainerScale": rom.u16(o + 26), "trainerOffset": rom.s16(o + 28)}
+        said = _text(rom, rom.ptr_at(o + 16))
+        if two and said and (more := _text(rom, rom.ptr_at(o + 20))):
+            said = said.removesuffix("$") + "\\n" + more
+        return {"category": _row(rom, o, 12), "height": rom.u16(o + 12), "weight": rom.u16(o + 14), "description": said, "pokemonScale": rom.u16(o + two + 22),
+                "pokemonOffset": rom.s16(o + two + 24), "trainerScale": rom.u16(o + two + 26), "trainerOffset": rom.s16(o + two + 28)}
+    size = 32 + two
     old_nat, new_nat = ref.at["sSpeciesToNationalPokedexNum"], ref.symbol("sSpeciesToNationalPokedexNum")
     da, db = ref.at["gPokedexEntries"], ref.symbol("gPokedexEntries")
     for s in range(1, 412):
         k0, k1 = ref.base.u16(old_nat + 2 * (s - 1)), ref.hack.u16(new_nat + 2 * (s - 1))
         n = species(s)
-        if not n or not 0 < k0 < 387 or not 0 < k1 < 1200 or db + 32 * k1 + 32 > ref.hack.size:
+        if not n or not 0 < k0 < 387 or not 0 < k1 < 1200 or db + size * k1 + size > ref.hack.size:
             continue
-        x, y = entry(ref.base, da + 32 * k0), entry(ref.hack, db + 32 * k1)
-        if d := {k: v for k, v in y.items() if v != x[k] and v is not None}:
+        x, y = entry(ref.base, da + size * k0), entry(ref.hack, db + size * k1)
+        if d := {k: v for k, v in y.items() if (v != x[k] or ref.faithful) and v is not None}:
             dex[n] = d
     if not names and not dex:
         return _finish(rep)
@@ -166,8 +171,8 @@ def moves_text(ref: Ref, tree: Path, move, dry: bool = False) -> dict:
             continue
         x, y = _row(ref.base, a, 13), _row(ref.hack, b, 13)
         p, q = _text(ref.base, ref.base.ptr_at(da + 4 * (i - 1))), _text(ref.hack, ref.hack.ptr_at(db + 4 * (i - 1)))
-        if x != y or q is not None and p != q:
-            rows[n] = (y if x != y else None, q if p != q else None)
+        if ref.faithful or x != y or q is not None and p != q:
+            rows[n] = (y if ref.faithful or x != y else None, q if ref.faithful or p != q else None)
     if rows:
         _table_text(ref.hack, tree, "moves.h", "MOVE_", tree / "src/data/moves_info.h", rows, rep, dry, "COMPOUND_STRING")
     return _finish(rep)
@@ -178,12 +183,12 @@ def items_text(ref: Ref, tree: Path, item, dry: bool = False) -> dict:
     for i, a, b in _both(ref, "gItems", 44, 377):
         x, y = _row(ref.base, a, 14), _row(ref.hack, b, 14)
         p, q = _text(ref.base, ref.base.ptr_at(a + 20)), _text(ref.hack, ref.hack.ptr_at(b + 20))
-        if not i or x == y and p == q or y.startswith("?"):
+        if not i or not ref.faithful and x == y and p == q or y.startswith("?"):
             continue
         if not (n := item(i)):
             continue
         tm = tms.get(n) or (n if n.startswith(("ITEM_TM", "ITEM_HM")) else None)
-        rows[tm or n] = (y if x != y and not tm else None, q if p != q else None)
+        rows[tm or n] = (y if (ref.faithful or x != y) and not tm else None, q if ref.faithful or p != q else None)
     if rows:
         _table_text(ref.hack, tree, "items.h", "ITEM_", tree / "src/data/items.h", rows, rep, dry, "ITEM_NAME")
     return _finish(rep)
@@ -195,8 +200,8 @@ def abilities_text(ref: Ref, tree: Path, dry: bool = False) -> dict:
     for i, a, b in _both(ref, "gAbilityNames", 13, 78):
         x, y = _row(ref.base, a, 13), _row(ref.hack, b, 13)
         p, q = _text(ref.base, ref.base.ptr_at(da + 4 * i)), _text(ref.hack, ref.hack.ptr_at(db + 4 * i))
-        if i and (n := name("abilities", i)) and (x != y or q is not None and p != q):
-            rows[n] = (y if x != y else None, q if p != q else None)
+        if i and (n := name("abilities", i)) and (ref.faithful or x != y or q is not None and p != q):
+            rows[n] = (y if ref.faithful or x != y else None, q if ref.faithful or p != q else None)
     if rows:
         _table_text(ref.hack, tree, "abilities.h", "ABILITY_", tree / "src/data/abilities.h", rows, rep, dry, "_")
     return _finish(rep)

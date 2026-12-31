@@ -29,6 +29,7 @@ def name(kind: str, v: int) -> str | None:
 
 
 class Ref:
+    faithful = False                # species, moves and items keep their GBA names and texts even where the hack left them alone
     full = False                    # the tree holds another game than `base`: compare nothing, write all (ruby.py)
 
     def __init__(self, hack: Rom, base: Rom, decomp: Path, stem: str = STEM):

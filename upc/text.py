@@ -63,6 +63,7 @@ FONT_NAMES = {0: "FONT_SMALL", 1: "FONT_NORMAL", 2: "FONT_NORMAL", 3: "FONT_NORM
 KNOWN_NAMES: set[str] | None = None  # control code names the target tree's charmap defines; None = trust the names
 
 
+COLOURS: dict[int, int] = {}         # another numbering of the colours a text can ask for (Ruby and Sapphire)
 INSTEAD: dict[str, str] = {}        # names a game has under a code that says something else, or nothing, in the expansion (Ruby's {EVIL_TEAM})
 
 
@@ -89,6 +90,8 @@ def to_source(data: bytes, song=None) -> tuple[str, list[str]]:
                     problems.append(f"unknown FC function {data[i + 1]:02X}")
                     k = 0
                 raw_args = list(data[i + 2:i + 2 + k])
+                if COLOURS and data[i + 1] in (1, 2, 3, 4):
+                    raw_args = [COLOURS.get(x, x) for x in raw_args]
                 args = [str(x) for x in raw_args]
                 if data[i + 1] in (0x0B, 0x10) and len(raw_args) == 2:
                     sid = raw_args[0] | raw_args[1] << 8

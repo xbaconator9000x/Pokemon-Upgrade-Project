@@ -204,7 +204,7 @@ def windows(ref: Ref, tree: Path, dry: bool = False) -> dict:
     f = d / "message_box.png"
     was, blue = _colours(f.read_bytes()), r.raw(ref.symbol("gFontDefaultPalette"), 32)
     ink = blue[2:4] + blue[16:18]                                       # what is written and its shadow: darker than Emerald's
-    put(f, r.raw(ref.symbol("gDialogueFrame_Gfx"), 32 * 14), was[:4] + ink + was[8:22] + blue[22:30] + was[30:], "message box")
+    put(f, r.raw(ref.symbol("gDialogueFrame_Gfx"), 32 * 14), was[:4] + ink + b"".join(blue[2 * i:2 * i + 2] for i in (2, 5, 3, 7, 4, 6, 9)) + blue[22:30] + was[30:], "message box")   # ruby.COLOURS
     for n, mine in (("std_menu", ink), ("main_menu_text", b"\0\0" + ink[2:])):
         g = tree / f"graphics/interface/{n}.pal"
         have = jasc_to_gba_pal(g.read_text())
@@ -212,6 +212,16 @@ def windows(ref: Ref, tree: Path, dry: bool = False) -> dict:
             _diff(rep, "window frames", f"colour of the text ({n})")
             if not dry:
                 g.write_text(gba_pal_to_jasc(have[:4] + mine + have[8:]), newline="")
+    # the Pokedex is the same drawing in Emerald, in green and yellow instead of blue and orange
+    for sym, n in (("gPokedexMenu_Pal", "bg_hoenn"), ("sPokedexSearchPalette", "search_results_bg"), ("sNationalPokedexPalette", "bg_national"), ("gPokedexMenuSearch_Pal", "search_menu")):
+        g = tree / f"graphics/pokedex/{n}.pal"
+        old = g.read_text().replace("\r", "").split("\n")[3:]
+        have = b"".join(jasc_to_gba_pal("\n\n\n" + "\n".join(old[i:i + 16]).rstrip()) for i in range(0, len(old) - 1, 16))
+        mine = r.raw(ref.symbol(sym), len(have))
+        if have != mine:
+            _diff(rep, "window frames", f"colours of the Pokedex ({n})")
+            if not dry:
+                g.write_text("\r\n".join(["JASC-PAL", "0100", str(len(mine) // 2), *(l for i in range(0, len(mine), 32) for l in gba_pal_to_jasc(mine[i:i + 32]).split("\r\n")[3:19])]) + "\r\n", newline="")
     for n in range(1, 21):
         put(d / f"{n}.png", r.raw(ref.symbol(f"gTextWindowFrame{n}_Gfx"), 32 * 9), r.raw(ref.symbol(f"gTextWindowFrame{n}_Pal"), 32), str(n))
     return _finish(rep)

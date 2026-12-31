@@ -90,6 +90,36 @@ def _literal(ref: Ref, obj: str, value: int) -> int | None:
     return None
 
 
+SIGN = '''static void UpcClearSign(void)
+{
+    FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 14, 4);
+    CopyBgTilemapBufferToVram(0);
+}
+
+// Ruby and Sapphire write a place's name into a small window with the first of the frames (upc)
+static void UpcDrawSign(const u8 *name)
+{
+    u32 window = GetMapNamePopUpWindowId(), tile = 0x21D;
+    u32 fontId = GetFontIdToFit(name, FONT_NORMAL, 0, 96);
+
+    LoadWindowGfx(window, 0, tile, BG_PLTT_ID(14));
+    FillBgTilemapBufferRect(0, tile, 0, 0, 1, 1, 14);
+    FillBgTilemapBufferRect(0, tile + 1, 1, 0, 12, 1, 14);
+    FillBgTilemapBufferRect(0, tile + 2, 13, 0, 1, 1, 14);
+    FillBgTilemapBufferRect(0, tile + 3, 0, 1, 1, 2, 14);
+    FillBgTilemapBufferRect(0, tile + 5, 13, 1, 1, 2, 14);
+    FillBgTilemapBufferRect(0, tile + 6, 0, 3, 1, 1, 14);
+    FillBgTilemapBufferRect(0, tile + 7, 1, 3, 12, 1, 14);
+    FillBgTilemapBufferRect(0, tile + 8, 13, 3, 1, 1, 14);
+    PutWindowTilemap(window);
+    FillWindowPixelBuffer(window, PIXEL_FILL(1));
+    AddTextPrinterParameterized(window, fontId, name, GetStringCenterAlignXOffset(fontId, name, 96), 1, TEXT_SKIP_DRAW, NULL);
+    CopyWindowToVram(window, COPYWIN_FULL);
+}
+
+'''
+
+
 def apply(ref: Ref, tree: Path, red: bool, dry: bool = False) -> dict:
     tree, rep, r = Path(tree), {}, ref.hack
     todo: dict[Path, str] = {}
@@ -134,6 +164,12 @@ def apply(ref: Ref, tree: Path, red: bool, dry: bool = False) -> dict:
          ("    u8 UNUSED right = ScriptReadByte(ctx);\n    u8 UNUSED bottom = ScriptReadByte(ctx);\n\n    CloseBraille", "    u8 right = ScriptReadByte(ctx);\n    u8 UNUSED bottom = ScriptReadByte(ctx);\n\n    CloseBraille"),
          ("    PutWindowTilemap(sBrailleWindowId);\n", "    PutWindowTilemap(sBrailleWindowId);\n    sUpcBrailleOpen = TRUE;\n"))
 
+    if ref.faithful:
+        edit("src/menu.c", "the sign with a place's name", ("AddWindowParameterized(0, 1, 1, 10, 3, 14, 0x107)", "AddWindowParameterized(0, 1, 1, 12, 2, 15, 0x107)"))
+        edit("src/map_name_popup.c", "the sign with a place's name", ("GEN_5) ? 24 : 40)", "GEN_5) ? 24 : 32)"), ("if (++task->tPrintTimer > 30)", "if (++task->tPrintTimer > 1)"),
+             *[("ClearStdWindowAndFrame(GetMapNamePopUpWindowId(), TRUE);", "UpcClearSign();")] * 2,
+             ("    LoadMapNamePopUpWindowBg();\n\n    mapDisplayHeader[0]", "    if (OW_POPUP_GENERATION != GEN_5)\n    {\n        UpcDrawSign(withoutPrefixPtr);\n        return;\n    }\n\n    LoadMapNamePopUpWindowBg();\n\n    mapDisplayHeader[0]"),
+             ("\nvoid ShowMapNamePopup(void)\n{", "\n" + SIGN + "void ShowMapNamePopup(void)\n{"), ('#include "text.h"\n', '#include "text.h"\n#include "text_window.h"\n'))
     # puzzles whose places are in the code
     shape, turn = ["L1", "L2", "L3", "L4", "T1", "T2", "T3", "T4"], [0, 90, 180, 270]
     f = tree / "src/rotating_gate.c"
@@ -153,6 +189,34 @@ def apply(ref: Ref, tree: Path, red: bool, dry: bool = False) -> dict:
     if m:
         todo[f] = t[:m.end(1)] + ",\n".join(f"    {{{r.u8(a + 2 * i) - 7} + MAP_OFFSET, {r.u8(a + 2 * i + 1) - 7} + MAP_OFFSET}}" for i in range(3)) + t[m.start(2):]
         _diff(rep, "engine", "switches of Mauville's Gym")
+
+    # two pages in Ruby's Pokedex are up to six lines: they go on the one page in small letters
+    f = tree / "src/pokedex.c"
+    t, was = todo.get(f) or f.read_text(), "    PrintInfoScreenText(description, GetStringCenterAlignXOffset(FONT_NORMAL, description, DISPLAY_WIDTH), 95);\n}\n"
+    if t.count(was) == 1:
+        t = t.replace(was, """    if (owned && !POKEDEX_PLUS_HGSS) // UPC: Ruby's entries are longer
+    {
+        static const u8 sColours[] = {TEXT_COLOR_TRANSPARENT, TEXT_DYNAMIC_COLOR_6, TEXT_COLOR_LIGHT_GRAY};
+
+        StringCopy(gStringVar4, description);
+        if (CountLineBreaks(gStringVar4) > 3)
+        {
+            StripLineBreaks(gStringVar4);
+            BreakStringAutomatic(gStringVar4, 228, 5, FONT_SMALL_NARROW, HIDE_SCROLL_PROMPT);
+            AddTextPrinterParameterized4(0, FONT_SMALL_NARROW, 6, 94, 0, 0, sColours, TEXT_SKIP_DRAW, gStringVar4);
+            return;
+        }
+    }
+""" + was)
+        todo[f] = t if '"line_break.h"' in t else t.replace('#include "global.h"\n', '#include "global.h"\n#include "line_break.h"\n', 1)
+        _diff(rep, "engine", "long Pokedex entries")
+
+    # in the shade people keep their light colours
+    f = tree / "src/field_weather.c"
+    t = todo.get(f) or f.read_text()
+    m = re.search(r"sBasePaletteColorMapTypes\[32\] =\n\{.*?// sprite palettes\n(.*?)\};", t, re.S)
+    if m:
+        todo[f] = t[:m.start(1)] + m[1].replace("COLOR_MAP_DARK_CONTRAST", "COLOR_MAP_CONTRAST") + t[m.end(1):]
 
     # how far one sees in the dark: Ruby has fewer steps than Emerald
     f, at = tree / "src/field_screen_effect.c", ref.at.get("sFlashLevelPixelRadii")

@@ -77,6 +77,11 @@ def names(tree: Path | str | None = None):
         NAMES.clear()
         NAMES.update(was)
         textmod.INSTEAD.clear()
+        textmod.COLOURS.clear()
+
+
+# the colours of a text: Ruby's place in the palette -> the engine's (ruby_pictures.windows puts Ruby's colours there)
+COLOURS = {1: 2, 2: 4, 3: 6, 4: 8, 5: 5, 6: 9, 7: 7, 8: 3, 9: 10, 10: 10, 15: 1}
 
 
 class RubyRef(Ref):
@@ -87,6 +92,7 @@ class RubyRef(Ref):
         for wanted, spelled in SPELLED.items():
             if spelled in self.at:
                 self.at.setdefault(wanted, self.at[spelled])
+        textmod.COLOURS.update(COLOURS)
         red = base.game_code == "AXVE"
         for code, *two in (("VERSION", "Ruby", "Sapphire"), ("EVIL_TEAM", "Magma", "Aqua"), ("GOOD_TEAM", "Aqua", "Magma"), ("EVIL_LEADER", "Maxie", "Archie"), ("GOOD_LEADER", "Archie", "Maxie"),
                            ("EVIL_LEGENDARY", "Groudon", "Kyogre"), ("GOOD_LEGENDARY", "Kyogre", "Groudon")):
@@ -286,6 +292,12 @@ def the_rest(ref: Ref, maps: RubyMaps | None, tree: Path, dry: bool, step) -> No
 
 def _the_rest(ref: Ref, maps: RubyMaps, tree: Path, dry: bool, step) -> None:
     from . import ruby_pictures, ruby_title
+    if ref.faithful:
+        from . import battle_text
+        def words():
+            r = battle_text.apply(ref.hack.data, ref.base.data, "", tree, dry, battle_text.collect_ruby(ref, NAMES["songs"]))
+            return {"kept": r["kept"], "difference_counts": {"battle messages": len(r["written"])}}
+        step("battle_text", words)
     step("title_screen", lambda: ruby_title.apply(ref, tree, ref.base.game_code == "AXVE", dry))
     step("moving_tiles", lambda: ruby_pictures.moving_tiles(ref, tree, dry))
     step("doors", lambda: ruby_pictures.doors(ref, tree, dry))

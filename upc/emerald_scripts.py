@@ -65,6 +65,7 @@ class Scripts:
         self.map_name = lambda g, n: None                       # set by the maps exporter
         self.layout_name = lambda i: name("layouts", i)
         self.rep: dict = {"changed": [], "new": 0, "issues": [], "own_code": Counter(), "left_out": Counter(), "difference_counts": {}}
+        self.pokes = False                    # a script moves the player by writing into memory (see memory)
         self.shiny = False                    # a script turns shiny Pokemon on (see shiny_switch)
 
     # ---- which node a pointer is ------------------------------------------------------------------------------------------------------------
@@ -357,6 +358,9 @@ class Scripts:
                 skip = False
                 continue
             n, a = c["name"], c["args"]
+            if ram := {k: v for k, v in a.items() if isinstance(v, int) and 0x02000000 <= v < 0x04000000 and n != "callnative"}:
+                out.append(self.memory(n, a, ram))
+                continue
             ptr = {k: self.label("mart" if kd == "decor" else kd, self.hack.off(v), owner) for k, v, kd in self.pointers(c)}
             if n == "loadword" and a["destIndex"] == 0 and "value" in ptr and i + 1 < len(cmds) and cmds[i + 1]["name"] == "callstd" \
                     and cmds[i + 1]["args"]["function"] in (2, 3, 4, 5, 6, 9, 10):
@@ -446,6 +450,23 @@ class Scripts:
                 args = ["NULL"]
             out.append(f"\t{n} {', '.join(args)}".rstrip())
         return out
+
+    def memory(self, n: str, a: dict, ram: dict[str, int]) -> str:
+        """A command that names a place in memory: the engine keeps its things somewhere else."""
+        if not hasattr(self, "_ram"):
+            self._ram = {int(x, 16): y for x, y in re.findall(r"^ +0x0*([23][0-9a-f]{6}) +(\w+)$", self.ref.map_text, re.M)}
+            self._save1 = next((x for x, y in self._ram.items() if y == "gSaveBlock1"), None)
+        said = {}
+        for k, v in ram.items():
+            if (there := self._ram.get(v, "")).startswith("gStringVar"):
+                said[k] = there
+            elif n == "setptr" and self._save1 and 0 <= v - self._save1 < 4:         # where the player stands: how hacks move the camera
+                self.pokes = True
+                return f"\tcallnative UpcSetPlayerPosByte\n\t.byte {v - self._save1}, {a['value']}"
+        if len(said) < len(ram):
+            self.rep["issues"].append(f"{n} with memory at {', '.join(hex(v) for k, v in ram.items() if k not in said)} left out")
+            return f"\tnop @ UPC: {n} {', '.join(hex(v) for v in a.values())} uses the original's memory"
+        return f"\t{n} {', '.join(said.get(k) or str(v) for k, v in a.items())}"
 
     def cond(self, v: int, flag: bool) -> str:
         return ("TRUE" if v else "FALSE") if flag and v < 2 else translate.COMPARE_NAMES[v] if v < 6 else str(v)
@@ -579,6 +600,18 @@ class Scripts:
                 party_move(self.tree)
             if self.shiny:
                 write_shiny_switch(self.tree)
+            if self.pokes:
+                (self.tree / "src/upc_memory.c").write_text('''#include "global.h"
+#include "script.h"
+
+// One byte of where the player stands. The hack's scripts wrote it straight into Ruby's memory to look somewhere else (upc)
+void UpcSetPlayerPosByte(struct ScriptContext *ctx)
+{
+    u32 at = ScriptReadByte(ctx);
+
+    ((u8 *)&gSaveBlock1Ptr->pos)[at] = ScriptReadByte(ctx);
+}
+''')
         self.rep["own_code"] = dict(self.rep["own_code"].most_common(60))
         self.rep["left_out"] = dict(self.rep["left_out"])
         self.rep["issues"] = sorted(set(self.rep["issues"]))

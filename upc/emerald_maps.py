@@ -373,6 +373,11 @@ class Maps:
                     if not s.exists() or f"{n}_MapScripts" not in s.read_text():
                         s.write_text(f"{n}_MapScripts::\n\t.byte 0\n\n" + (s.read_text() if s.exists() else ""))
                     add_include(self.tree, f"data/maps/{n}/scripts.inc")
+            from . import object_numbers
+            from .emerald_base import NAMES
+            where = {(m["group"], m["num"]): self._lists(m)["objects"] for m in self.now["maps"]}
+            folders = getattr(self, "folders", None) or {k: self.new.get(k) or NAMES["map_names"].get(f"{k[0]}.{k[1]}") for k in where}
+            rep["maps_with_numbers_of_their_own"] = object_numbers.apply(self.tree, {folders[k]: n for k, o in where.items() if folders.get(k) and folders[k][0] != "?" and (n := object_numbers.odd(o or []))})
         rep["difference_counts"] = {"maps": len(rep["changed"].get("maps", [])), "new_maps": len(rep["new_maps"]), "layouts": len(rep["changed"].get("layouts", [])),
                                     "new_layouts": len(rep["new_layouts"]), "tilesets": len(rep["tilesets"])}
         rep["issues"] = sorted(set(rep["issues"]))

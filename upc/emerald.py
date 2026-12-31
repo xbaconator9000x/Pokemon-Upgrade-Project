@@ -237,7 +237,7 @@ def cmd_export(a, rom: Rom) -> int:
             NAMES[k] = {**was[k], **{i: n for i, n in TABLES[k].items() if n and n[0] != "?"}}
         for k in ("species", "moves", "items"):
             if getattr(a, k):
-                step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base))
+                step(k, lambda k=k: getattr(export_species, "export_" + k)(rom, tree, dry_run=dry, base=base if getattr(a, "modernise", False) else None))
         order = {int(k): v for k, v in NAMES["trainers"].items() if v[0] != "?"} if rs else None
         step("trainers", lambda: export_trainers(rom, tree, dry_run=dry, base=None if rs else base, order=order))     # like FireRed, always
         stem = ruby.STEMS.get((base.game_code, base.revision)) if rs and base else "pokeemerald"
@@ -268,6 +268,8 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step, kinds=None
     from .emerald_scripts import Scripts
     Ref_, Maps_, Scripts_ = kinds or (Ref, Maps, Scripts)
     ref = Ref_(rom, base, decomp)
+    from . import export_text
+    ref.faithful = export_text.OWN_SPELLING                 # names and texts are the ROM's to the letter, not only the ones the hack changed
     if ref.full:
         from . import ruby_engine
         step("engine", lambda: ruby_engine.apply(ref, Path(tree), base.game_code == "AXVE", dry))
@@ -290,7 +292,7 @@ def everything(a, rom: Rom, base: Rom, decomp, tree, dry: bool, step, kinds=None
     if not dry:
         step("choice_boxes", lambda: own_choices.install(tree))
     where = held["maps"].const if "maps" in held else lambda g, n: None
-    learn.BASE, before = base, learn.BASE
+    learn.BASE, before = base if getattr(a, "modernise", False) else None, learn.BASE
     try:
         for k in ("level_up", "egg_moves", "tmhm_moves", "teachables", "evolutions"):
             step(k, lambda k=k: getattr(learn, "export_" + k)(rom, tree, dry_run=dry))
@@ -383,6 +385,14 @@ def resolve(a) -> int:
     if not dry:
         f.write_text(new)
     print(f"engine: shiny odds {odds} of 65536")
+    if (getattr(a, "look", None) or "auto") != "expansion":      # the naming screen stays on capitals after the first letter
+        t = g.read_text()
+        if not dry:
+            g.write_text(re.sub(r"(#define AUTO_LOWERCASE_KEYBOARD\s+)GEN_LATEST", r"\1GEN_3", t))
+    if (m := re.search(r"0x0*8([0-9a-f]{6})\s+IsMonDisobedient\s*$", Path(a.map).read_text(), re.M)):
+        from . import obedience
+        for q in obedience.apply(tree, Path(a.rom).read_bytes(), dry, keep, int(m[1], 16)):
+            print(f"engine: {q}")
     return 0
 
 
