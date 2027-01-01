@@ -91,3 +91,7 @@ Screenshots of the app for the readme or a release should be taken before a game
 
 "Save the source" (`upc/source_names.py`, docs/source.md) works on what the converter wrote. When a game is done `pieces.js` keeps only the files that aren't the engine's own, until the
 next game starts; the zip is put together from those and the engine's zip, whose files are copied over as they are packed. That takes about a minute and 60 MB.
+
+"Change the game": `source.js` is a worker that opens those kept files next to the engine's zip, finds text, trainers and scripts in them and puts changes back. Changes are whole files in the page's store under `edits`; the kept
+source itself never changes, which is what Undo goes by. `rebuild` in `host.js` lays the tree out again (`app.lay_out_source`), puts the changes over it and runs the same rounds as an upgrade, so `pieces.js` finds all that is still right.
+A job that fails there isn't tried again unless it was the memory, since it's most likely a typing mistake. `tests/source_app.test.js` has the editor's rules.

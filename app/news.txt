@@ -1,1 +1,1 @@
-New: Put it on GitHub. The source of a game you upgraded goes into a private repo of yours, where you can change scripts, trainers and text on your phone. GitHub builds the new game each time.
+New: Change the game. Search what people say, trainers, scripts or any file in the last game you upgraded, change it and build it again right here. The first build takes a while, and after that small changes build much faster. You can also put the source in a private GitHub repo, or build a source zip you changed somewhere else.

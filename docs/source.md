@@ -7,10 +7,27 @@ used for names become names, and every map and script gets a short note.
 python3 -m upc source OUT_DIR my-hack.zip          # or a new folder
 ```
 
-In the app it's "Save the source" once a game is done, or in the menu later. The zip is for a computer: unpack it, start with `SOURCE_GUIDE.md`, set up
+In the app it's "Save the source" once a game is done, or under "Change the game" later. The zip is for a computer: unpack it, start with `SOURCE_GUIDE.md`, set up
 pokeemerald-expansion as its `INSTALL.md` says, and build. The maps open in Porymap.
 
 It holds the hack's maps, text and pictures, so it is for your own use. Ask whoever made the hack before you share any of it.
+
+## In the app
+
+"Change the game" opens the source of the last game you upgraded, and "Build the game" makes a new ROM from it on the same device. No computer or GitHub needed.
+
+- **What people say:** search for a few words or a place. A line on the page is a line on the screen, an empty line starts a new box, and lines that don't fit get wrapped.
+- **Trainers:** name, class, team, moves and items.
+- **Scripts:** everything a place's scripts do.
+- **Any file:** the rest of the source that is text, the engine's own files as well.
+
+Everything the upgrade compiled is still on the device, so only what a change touches gets built again. Changing one line of text in Ash Gray took 21 seconds on my test machine, where the upgrade took 10 minutes. Changing a header that everything uses, or the first build after an app update, compiles nearly everything again. What's kept for it takes about 120 MB. If it doesn't
+build, the app says which file and line and opens it there. Your changes are kept, and they also go into "Save the source" and "Put it on GitHub". They go, like the source itself, when you upgrade another game,
+so save the source first.
+
+"Build a source zip" builds a source you changed somewhere else, from the zip you get with "Save the source". The first time it builds everything.
+
+There's no map or picture editor in it. Maps still need Porymap on a computer.
 
 ## On GitHub, from a phone
 

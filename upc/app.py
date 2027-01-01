@@ -263,6 +263,38 @@ def same_as_engine(tree: str, engine: str = "/engine.zip") -> str:
     return json.dumps(out)
 
 
+def lay_out_source(tree: str, same: str, engine: str = "/engine.zip") -> None:
+    """The engine's own files back to those the converter wrote, for building a game again."""
+    import zipfile
+
+    from .envsetup import UNUSED
+    z, root = zipfile.ZipFile(engine), Path(tree)
+    top = z.namelist()[0].split("/")[0] + "/"
+    for n in json.loads(same):
+        f = root / n
+        if not f.exists() and (not n.startswith(UNUSED) or n.startswith("test/") and n.endswith(".h")):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(z.read(top + n))
+
+
+def unpack_source(tree: str, source: str = "/source.zip") -> None:
+    """A source somebody worked on elsewhere: the zip of "Save the source", or of a repo or folder made from it."""
+    import zipfile
+
+    from .envsetup import UNUSED
+    z, root = zipfile.ZipFile(source), Path(tree)
+    names = [n for n in z.namelist() if not n.endswith("/")]
+    makefile = min((n for n in names if n == "Makefile" or n.endswith("/Makefile")), key=len, default=None)
+    top = makefile and makefile.removesuffix("Makefile")
+    if top is None or top + "include/expansion.h" not in names and top + "include/constants/expansion.h" not in names:
+        raise ValueError("no source in this zip")
+    for n in names:
+        name = n[len(top):]
+        if n.startswith(top) and not name.startswith((".git/", "build/")) and ".." not in name.split("/") and (not name.startswith(UNUSED) or name.startswith("test/") and name.endswith(".h")):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(z.read(n))
+
+
 def save_source(tree: str, same: str, name: str, out: str, engine: str = "/engine.zip", github: bool = False) -> int:
     """The source of a finished upgrade as a zip, with readable names and notes. `tree` has the files the converter wrote, `same` lists the engine's own."""
     import zipfile
