@@ -1,14 +1,16 @@
-# Upgrade Project app 1.17
+# Upgrade Project app 1.18
 
 The app takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
-New in this one: **more kinds of Emerald hacks.**
-- **Games made with pokeemerald-expansion**, like Team Rocket Edition. They have the new engine already, so nothing gets converted. Pick the game and it offers "Add the rules": Heart & Soul's randomiser, Nuzlocke, difficulty and challenge settings go into your game and the rest of it stays as it is. It takes a minute or two, and old saves keep working. It's for games made with expansion 1.7 to 1.18. A few rules are greyed out, like the level cap.
-- **Hacks compiled from Emerald's source** go through the normal upgrade now, whichever compiler they were made with. What the author wrote in code doesn't come across, same as with every other hack, and the report lists it. A game that replaced most of Emerald, like Monomyth, still gets refused.
+New in this one: **hacks compiled from any of the five games, and Monomyth.**
+- **Hacks compiled from the FireRed, LeafGreen, Ruby or Sapphire source** go through the normal upgrade now, like the Emerald ones already did, whichever compiler they were made with. What the author wrote in code doesn't come across, same as with every other hack, and the report lists it.
+- **Pokémon Monomyth 1.0.** Its makers rewrote most of the engine, so moving it to another one would throw their work away. It keeps its engine and gets Heart & Soul's play rules instead: randomiser, Nuzlocke, difficulty and challenges. Pick the game and tap "Add the rules". It takes a minute or so, and old saves keep working. About a dozen of the rules are greyed out, like shiny odds, shop prices, experience and the level cap.
 
-Team Rocket Edition is the only real hack I've tried this on. The rest was tested with games I built myself, in an emulator on a computer. If yours doesn't go through, send me the report.
+I tested the compiled hacks with ones I made myself from FireRed, Ruby and Emerald, in an emulator on a computer. I haven't had a real one yet, so if yours doesn't go through, send me the report. In Monomyth I tried the rules one by one, not a whole playthrough.
 
-Hacks compiled from FireRed's or Ruby's source, and games made with an expansion older than 1.7, still don't work.
+Other games that replaced most of the original, and games made with an expansion older than 1.7, still don't work.
+
+New since 1.16: **games made with pokeemerald-expansion** 1.7 to 1.18, like Team Rocket Edition. They have the new engine already, so nothing gets converted and they get the play rules too. Hacks compiled from Emerald's source get upgraded like any other.
 
 New since 1.15: the app tells you when there's a newer version. You can also check yourself with "App version" in the menu.
 
