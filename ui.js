@@ -10,7 +10,7 @@ const ORIGINALS = {
 const SKIP_SWITCHES = 'OW_BERRY_MUTATIONS OW_GFX_COMPRESS OW_LARGE_OW_SUPPORT OW_PKMN_OBJECTS_SHARE_PALETTES OW_POKEMON_OBJECT_EVENTS OW_SUBSTITUTE_PLACEHOLDER OW_TIME_OF_DAY_ENCOUNTERS P_CUSTOM_GENDER_DIFF_ICONS P_GENDER_DIFFERENCES P_LEARNSET_HELPER_TEACHABLE'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
-const APP = '1.17', PAGES = 'https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/', FILES = 'https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/';
+const APP = '1.18', PAGES = 'https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/', FILES = 'https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/';
 const appKey = (location.hash.split('=')[1] || '').split('&')[0], again = location.hash.endsWith('&again');          // again: Android closed the page in the middle of a game
 
 // ---- what is kept between visits (the original game, the engine, options) --------------------------------------------------------
@@ -110,17 +110,19 @@ async function pickGame() {
   const made = madeWith(b), name = f.name.replace(/\.gba$/i, '');
   if (made) {
     if (find(b, 'Mirror Thief') >= 0) return tell(`${f.name} has the play rules already. If it was upgraded here, pick the game it was made from.`);
-    if (!RULES.includes(minor(made))) return tell(`${f.name} was made with pokeemerald-expansion ${made}. The play rules only go into games made with ${RULES[0]} to ${RULES[RULES.length - 1]} so far.`);
+    const own = Object.values(OWN).find(o => o[0] === made);
+    if (!own && !RULES.includes(minor(made))) return tell(`${f.name} was made with pokeemerald-expansion ${made}. The play rules only go into games made with ${RULES[0]} to ${RULES[RULES.length - 1]} so far.`);
     state.need = null;
-    state.game = { name, bytes, made, title: `Made with pokeemerald-expansion ${made}` };
+    state.game = { name, bytes, made, title: own ? `${own[1]}, which has an engine of its own` : `Made with pokeemerald-expansion ${made}`, own: own && own[1] };
     state.sources[kept(made)] = !!await store.get(kept(made));
     Route.town(Scene.read(bytes));
     return home();
   }
-  const own = !/^(BP[RGE]|AX[VP])E$/.test(code), source = own && new TextDecoder('latin1').decode(b.subarray(0x108, 0x11F)) === 'pokemon emerald version';       // compiled from Emerald's source, with a code of its own
+  const own = !/^(BP[RGE]|AX[VP])E$/.test(code), said = new TextDecoder('latin1').decode(b.subarray(0x108, 0x128)).split('\0')[0];
+  const source = own && { 'pokemon emerald version': 'BPEE', 'pokemon red version': 'BPRE', 'pokemon green version': 'BPGE' }[said];       // compiled from source, with a code of its own
   if (own && !source) return tell(`That game’s code is ${code}. This only does English FireRed, LeafGreen, Ruby, Sapphire, Emerald and their hacks.`);
   const sum = hex(await crypto.subtle.digest('SHA-1', bytes));
-  state.need = source ? 'BPEE0' : code + Math.min(b[0xBC], code[0] === 'A' ? 2 : 1);
+  state.need = source ? source + (source !== 'BPEE' && b[0xBC] === 1 ? 1 : 0) : code + Math.min(b[0xBC], code[0] === 'A' ? 2 : 1);
   state.game = { name, bytes, title: ORIGINALS[sum] ? `The original ${ORIGINALS[sum][1]}` : `A hack of ${NAME[state.need]}` };
   Route.town(Scene.read(bytes));
   home();
@@ -128,14 +130,18 @@ async function pickGame() {
 
 // ---- games that have the engine already: they get the play rules (upc/graft.py) ------------------------------------------------------------
 const RULES = ['1.7', '1.8', '1.9', '1.10', '1.11', '1.12', '1.13', '1.14', '1.15', '1.16', '1.17', '1.18'];
+const BUILDS = { BPEE: 'pokeemerald', BPRE: 'pokefirered', BPGE: 'pokeleafgreen', AXVE: 'pokeruby', AXPE: 'pokesapphire' };
 const PRINTS = ['https://raw.githubusercontent.com/xbaconator9000x/Pokemon-Upgrade-Project/engines/', 'https://cdn.jsdelivr.net/gh/xbaconator9000x/Pokemon-Upgrade-Project@engines/'];
+const OWN = { MONE: ['monomyth', 'Pokémon Monomyth'] };         // games with an engine of their own (upc/graft_emerald.py)
 const kept = made => `engine ${made}`, minor = made => made.split('.').slice(0, 2).join('.');
 function find(b, words, from = 0, to = b.length) {              // words the way the games write them
   const code = [...words].map(c => c === ' ' ? 0 : c >= 'a' ? c.charCodeAt(0) + 0x74 : c.charCodeAt(0) + 0x7A);
   for (let i = b.indexOf(code[0], from); i >= 0 && i < to; i = b.indexOf(code[0], i + 1)) { let k = 1; while (k < code.length && b[i + k] === code[k]) k++; if (k === code.length) return i; }
   return -1;
 }
-function madeWith(b) {                                          // as graft.version
+function madeWith(b) {                                          // as graft.version, or who has an engine of its own
+  const own = OWN[String.fromCharCode(...b.subarray(0xAC, 0xB0))];
+  if (own) return own[0];
   const head = new TextDecoder('latin1').decode(b.subarray(0, 0x1000)), i = head.indexOf('RHHEXP');
   if (i > 0) return `${b[i + 6]}.${b[i + 7]}.${b[i + 8]}`;
   if (head.slice(0xAC, 0xAF) !== 'BPE' || find(b, 'Poison Puppeteer') < 0) return null;
@@ -146,8 +152,8 @@ function rulesRows(g) {
   const got = state.sources[kept(g.made)];
   return [
     { label: 'Your game', value: g.name, act: pickGame, help: `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` },
-    { label: 'Notes on its engine', value: got ? 'Ready' : 'Get them', todo: !got, act: () => getPrint(g.made), help: got ? `For games made with ${g.made}. Remembered on this device.` : `What the app has to know about version ${g.made}, about 3 MB. You only get it once.` },
-    { label: 'Add the rules', act: addRules, off: !got, line: true, help: 'This game has the new engine already, so nothing gets converted. It gets the randomiser, Nuzlocke and challenge settings. Takes a minute or two.' },
+    { label: 'Notes on its engine', value: got ? 'Ready' : 'Get them', todo: !got, act: () => getPrint(g.made), help: got ? `For ${g.own || `games made with ${g.made}`}. Remembered on this device.` : `What the app has to know about ${g.own || `version ${g.made}`}, about 3 MB. You only get it once.` },
+    { label: 'Add the rules', act: addRules, off: !got, line: true, help: `This game ${g.own ? 'keeps its own engine' : 'has the new engine already'}, so nothing gets converted. It gets the randomiser, Nuzlocke and challenge settings. Takes a minute or two.` },
   ];
 }
 async function fromOne(places, path) {
@@ -167,7 +173,7 @@ async function getPrint(made) {
     const more = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + n))).more, files = {};
     const every = await (await fromOne(PRINTS, 'headers.json')).json(), [commit, less, also] = every[made] || [more.commit, [], []];      // each release has its own headers
     const wanted = more.files.filter(p => !less.includes(p)).concat(also), left = [...wanted];
-    const places = [`https://raw.githubusercontent.com/${ENGINE.repo}/${commit}/`, `https://cdn.jsdelivr.net/gh/${ENGINE.repo}@${commit}/`];
+    const repo = more.repo || ENGINE.repo, places = [`https://raw.githubusercontent.com/${repo}/${commit}/`, `https://cdn.jsdelivr.net/gh/${repo}@${commit}/`];
     await Promise.all(Array.from({ length: 10 }, async () => { while (left.length) { const p = left.pop(); files[p] = await (await fromOne(places, p)).text(); tell(`Getting the notes. ${Object.keys(files).length} of ${wanted.length}.`); } }));
     await store.set(kept(made), { print, files: JSON.stringify(files) });
     state.sources[kept(made)] = true;
@@ -201,7 +207,7 @@ async function addRules() {
   w.postMessage({ cmd: 'rules', hack: g.bytes.slice(0), print: print.slice(0), files });
 }
 
-// a game compiled from Emerald's source has next to none of the original's code in place
+// a game compiled from source has next to none of the original's code in place
 function compiled(game, base) {
   const a = new Uint32Array(game, 0x10000, 0x8000), b = new Uint32Array(base, 0x10000, 0x8000);
   let same = 0;
@@ -462,9 +468,10 @@ async function start(tries = 0) {
   const room = await (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(() => null) : null);
   if (room && room.quota - room.usage < 250e6) { full = true; tell(words()); }
   let modern = null;
-  if (need() === 'BPEE0' && compiled(g.bytes, base)) {
-    modern = await store.get('emerald modern');
-    if (!modern) { modern = await fromOne(PRINTS, 'emerald-modern.gz').then(r => r.arrayBuffer()).catch(() => null); if (modern) store.set('emerald modern', modern); }
+  if (compiled(g.bytes, base)) {
+    const file = `${BUILDS[need().slice(0, 4)]}${+need()[4] ? `_rev${need()[4]}` : ''}-modern.gz`;
+    modern = await store.get(file);
+    if (!modern) { modern = await fromOne(PRINTS, file).then(r => r.arrayBuffer()).catch(() => null); if (modern) store.set(file, modern); }
   }
   if (!timer) return;                                                                   // stopped meanwhile
   const w = helper();
