@@ -27,13 +27,18 @@ function setUp(python, tools, sys, code) {
       const r = tools.run(name, argv.toJs().map(inside), { files: all, sys: name === 'cc1' ? sys : null, outputs: name === 'cc1' ? ['tmp/upc-cc1.out'] : [] });
       return [r.code, r.said, r.err];
     },
+    // the same with more to say: where it runs, and which files it reads and writes (paths without the first slash, "" for none)
+    toolIn(name, argv, cwd, stdin, stdout, output) {
+      const r = tools.run(name, argv.toJs().map(inside), { files: all, sys: name === 'cc1' || name === 'ld' ? sys : null, cwd, stdin, stdout, outputs: output ? [output] : [] });
+      return [r.code, r.said, r.err];
+    },
   });
   python.runPython(`
 import sys
 sys.path.insert(0, "/upc")
 import page
 from upc import app
-app.install(lambda name, argv, stdin: tuple(page.tool(name, argv, stdin)))
+app.install(lambda name, argv, stdin: tuple(page.tool(name, argv, stdin)), lambda *a: tuple(page.toolIn(*a)))
 `);
   return all;
 }
