@@ -1,6 +1,6 @@
 // Keeps the page usable without a connection: the files of one version, replaced when a new version is up.
 'use strict';
-const NAME = 'upgrade-91b2c38f03fe';
+const NAME = 'upgrade-7605022f655e';
 addEventListener('install', e => e.waitUntil((async () => {
   const { files } = await (await fetch('version.json', { cache: 'no-store' })).json(), c = await caches.open(NAME);
   for (const f of files) await c.add(new Request(f, { cache: 'reload' }));

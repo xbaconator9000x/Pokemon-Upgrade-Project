@@ -10,7 +10,7 @@ const ORIGINALS = {
 const SKIP_SWITCHES = 'OW_BERRY_MUTATIONS OW_GFX_COMPRESS OW_LARGE_OW_SUPPORT OW_PKMN_OBJECTS_SHARE_PALETTES OW_POKEMON_OBJECT_EVENTS OW_SUBSTITUTE_PLACEHOLDER OW_TIME_OF_DAY_ENCOUNTERS P_CUSTOM_GENDER_DIFF_ICONS P_GENDER_DIFFERENCES P_LEARNSET_HELPER_TEACHABLE'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
-const APP = '1.18', PAGES = 'https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/', FILES = 'https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/';
+const APP = '1.18.1', PAGES = 'https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/', FILES = 'https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/';
 const appKey = (location.hash.split('=')[1] || '').split('&')[0], again = location.hash.endsWith('&again');          // again: Android closed the page in the middle of a game
 
 // ---- what is kept between visits (the original game, the engine, options) --------------------------------------------------------
