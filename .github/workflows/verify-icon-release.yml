@@ -1,0 +1,162 @@
+name: Verify Upgrade 1.18.1 signing
+on:
+  push:
+    branches: [draft/android-icon-release-1.18.1]
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 865ccfeef95c209d0dda5426d68b5cbc6037bae1
+          path: verified-pages
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare exact published engine and refreshed metadata
+        run: |
+          set -euo pipefail
+          test "$(git -C verified-pages rev-parse HEAD)" = 865ccfeef95c209d0dda5426d68b5cbc6037bae1
+          mkdir "$RUNNER_TEMP/site" "$RUNNER_TEMP/release"
+          git -C verified-pages archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,json,hashlib,zipfile
+          p=Path(os.environ['RUNNER_TEMP'])/'site'
+          m=json.loads((p/'version.json').read_text())
+          assert m['app']=='1.18' and m['version']=='91b2c38f03fe'
+          assert hashlib.sha256(b''.join((p/f).read_bytes() for f in m['files'])).hexdigest()[:12]==m['version']
+          old=(p/'ui.js').read_text()
+          assert old.count("const APP = '1.18'")==1
+          (p/'ui.js').write_text(old.replace("const APP = '1.18'","const APP = '1.18.1'",1))
+          for name in ('icon.png','icon-32.png','icon-180.png','icon-192.png','icon-512-maskable.png','index.html','manifest.webmanifest'):
+              assert (p/name).read_bytes()==(Path('app/web')/name).read_bytes(), name
+          revised=hashlib.sha256(b''.join((p/f).read_bytes() for f in m['files'])).hexdigest()[:12]
+          assert revised!=m['version']
+          sw=(p/'sw.js').read_text()
+          assert sw.count(m['version'])==1
+          (p/'sw.js').write_text(sw.replace(m['version'],revised))
+          m.update(version=revised,app='1.18.1',news=Path('app/news.txt').read_text().strip())
+          (p/'version.json').write_text(json.dumps(m))
+          out=Path(os.environ['RUNNER_TEMP'])/'release'/'Upgrade-Project-web.zip'
+          with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+              for f in sorted(p.rglob('*')):
+                  if f.is_file(): z.write(f,f.relative_to(p))
+          with zipfile.ZipFile(out) as z:
+              assert z.testzip() is None
+              assert json.loads(z.read('version.json'))==m
+          print('Web cache revision:',revised)
+          PY
+      - name: Prepare Android SDK
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          if [ ! -f "$sdk/build-tools/35.0.0/apksigner" ] || [ ! -f "$sdk/platforms/android-35/android.jar" ]; then
+            sdkmanager "build-tools;35.0.0" "platforms;android-35"
+          fi
+          mkdir -p "$RUNNER_TEMP/sdk/build-tools" "$RUNNER_TEMP/sdk/platforms"
+          cp -a "$sdk/build-tools/35.0.0" "$RUNNER_TEMP/sdk/build-tools/"
+          cp -a "$sdk/platforms/android-35" "$RUNNER_TEMP/sdk/platforms/"
+      - name: Sign with existing Upgrade key and verify original identity
+        env:
+          KEYSTORE_BASE64: ${{ secrets.UPGRADE_KEYSTORE_BASE64 }}
+          KEYPASS: ${{ secrets.UPGRADE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYPASS" ]; then echo "Required Upgrade signing secrets unavailable"; exit 1; fi
+          keydir=$(mktemp -d "$RUNNER_TEMP/upgrade-key.XXXXXX")
+          trap 'rm -rf "$keydir"' EXIT
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keydir/release.keystore" 2>/dev/null; then echo "Upgrade keystore decoding failed"; exit 1; fi
+          unset KEYSTORE_BASE64
+          out="$keydir/Upgrade-Project.apk"
+          if ! bash app/android/build.sh "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/site" "$keydir/release.keystore" "$out" >"$keydir/build.log" 2>&1; then
+            echo "Native Upgrade build failed; signing details withheld"; exit 1
+          fi
+          unset KEYPASS
+          tools="$RUNNER_TEMP/sdk/build-tools/35.0.0"
+          report=$("$tools/apksigner" verify --verbose --print-certs "$out" 2>"$keydir/verification.log")
+          fingerprint=$(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$(printf '%s\n' "$report" | grep -c '^Signer #[0-9]* certificate SHA-256 digest: ')" = 1
+          if [ "$fingerprint" != 5dba54b2164ad1e919f24962a6e5d6647ab28b2d4722999ac25acc3be35171a5 ]; then echo "Original Upgrade signer mismatch"; exit 1; fi
+          printf '%s\n' "$report" | grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' >/dev/null
+          badging=$("$tools/aapt2" dump badging "$out" 2>"$keydir/badging.log")
+          printf '%s\n' "$badging" | grep -F "package: name='au.xbaconator.upgrade' versionCode='20' versionName='1.18.1'" >/dev/null
+          python3 - "$out" <<'PY'
+          import zipfile,sys,os,pathlib
+          site=pathlib.Path(os.environ['RUNNER_TEMP'])/'site'
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              assert 'classes.dex' in z.namelist()
+              for f in site.rglob('*'):
+                  if f.is_file() and f.name!='sw.js':
+                      assert z.read('assets/site/'+f.relative_to(site).as_posix())==f.read_bytes(),f
+              assert 'assets/site/sw.js' not in z.namelist()
+          PY
+          mv "$out" "$RUNNER_TEMP/release/Upgrade-Project.apk"
+          echo "PASS: original Upgrade signer, APK v2, package and version, complete exact website assets"
+          cd "$RUNNER_TEMP/release"
+          sha256sum Upgrade-Project.apk Upgrade-Project-web.zip > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-upgrade-1.18.1
+          path: '${{ runner.temp }}/release'
+          if-no-files-found: error
+          retention-days: 3
+  stage:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-upgrade-1.18.1
+          path: verified
+      - name: Verify artifact hashes
+        working-directory: verified
+        run: sha256sum --check SHA256SUMS
+      - uses: actions/checkout@v4
+        with:
+          ref: 5ff735ffbe2e61c32ffe807bba337d6832ef30aa
+          path: downloads-stage
+      - uses: actions/checkout@v4
+        with:
+          ref: 865ccfeef95c209d0dda5426d68b5cbc6037bae1
+          path: pages-stage
+      - name: Checkpoint verified outputs without replacing public branches
+        run: |
+          set -euo pipefail
+          cp verified/Upgrade-Project.apk verified/Upgrade-Project-web.zip downloads-stage/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('downloads-stage/README.md')
+          text=p.read_text()
+          assert text.startswith('# Upgrade Project app 1.18\n')
+          text=text.replace('# Upgrade Project app 1.18\n','# Upgrade Project app 1.18.1\n',1)
+          text=text.replace('New in this one: **hacks compiled from any of the five games, and Monomyth.**','New in 1.18.1: updated app icon. This is a visual update only; the converter works the same way.\n\nNew in 1.18: **hacks compiled from any of the five games, and Monomyth.**',1)
+          p.write_text(text)
+          PY
+          unzip -o -q verified/Upgrade-Project-web.zip -d pages-stage
+          git -C downloads-stage config user.name "Upgrade release"
+          git -C downloads-stage config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C pages-stage config user.name "Upgrade release"
+          git -C pages-stage config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C downloads-stage add Upgrade-Project.apk Upgrade-Project-web.zip README.md
+          git -C pages-stage add ui.js sw.js version.json
+          test "$(git -C downloads-stage diff --cached --name-only | LC_ALL=C sort | paste -sd,)" = README.md,Upgrade-Project-web.zip,Upgrade-Project.apk
+          test "$(git -C pages-stage diff --cached --name-only | LC_ALL=C sort | paste -sd,)" = sw.js,ui.js,version.json
+          git -C downloads-stage commit -m "Upgrade Project 1.18.1 verified icon-only downloads"
+          git -C pages-stage commit -m "Upgrade Project 1.18.1 verified icon-only web assets"
+          git -C downloads-stage push origin HEAD:refs/heads/draft/verified-downloads-1.18.1
+          git -C pages-stage push origin HEAD:refs/heads/draft/verified-pages-1.18.1
+          git -C downloads-stage rev-parse HEAD HEAD^{tree}
+          git -C pages-stage rev-parse HEAD HEAD^{tree}
