@@ -40,7 +40,7 @@ Use it in the [browser](https://xbaconator9000x.github.io/Pokemon-Upgrade-Projec
   `sudo apt-get install build-essential git binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`
 - Your own FireRed, LeafGreen, Ruby, Sapphire or Emerald game or hack as a plain `.gba` file (not a zip, not a patch), in English. For FireRed
   and LeafGreen it knows v1.0 and v1.1, for Ruby and Sapphire v1.0, v1.1 and v1.2. I've tried it on a lot of FireRed hacks, only a few Emerald ones, and
-  one Ruby hack (Pokémon Snakewood). No real LeafGreen or Sapphire hack yet, just the original games and test hacks I made. Hacks that were compiled from source can't be converted, but one made with pokeemerald-expansion 1.14 can get the play rules (see below).
+  one Ruby hack (Pokémon Snakewood). No real LeafGreen or Sapphire hack yet, just the original games and test hacks I made. Hacks compiled from pokeemerald's source go through the same conversion, but I've only tested that with hacks I made myself, and a game that changed most of Emerald (like Monomyth) still gets refused. Hacks made with pokeemerald-expansion get the play rules instead (see below). Hacks compiled from pokefirered or pokeruby aren't supported.
 - The internet the first time, and about 2 GB of disk. The tool downloads the expansion and pret/pokefirered, pret/pokeruby or pret/pokeemerald itself, builds the
   vanilla game it compares your hack against, and keeps all of that in a cache folder (`~/.cache/upc` on Linux) so the next
   conversion doesn't repeat it.
@@ -120,7 +120,7 @@ Some hacks, like Team Rocket Edition, were made with pokeemerald-expansion in th
 python3 -m upc rules GAME.gba NEW.gba
 ```
 
-It's for games made with expansion 1.14 so far, and it's only in the command line version for now, not in the app. A few rules are greyed out, like the level cap. [docs/GRAFT.md](docs/GRAFT.md) has the details and what I've tested.
+It's for games made with expansion 1.7 to 1.18, and it's only in the command line version for now, not in the app. Team Rocket Edition is the only real hack I've tried it on. The other versions were tested with games I built myself. A few rules are greyed out, like the level cap. [docs/GRAFT.md](docs/GRAFT.md) has the details and what I've tested.
 
 ## What doesn't
 

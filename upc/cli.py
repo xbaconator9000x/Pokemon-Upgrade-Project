@@ -860,7 +860,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("out", help="a .zip, or a new folder")
     p.add_argument("--name", default="", help="what to call the game in the guide (default: the tree's name)")
     p.set_defaults(fn=lambda a: __import__("upc.source_names", fromlist=["save"]).save(a.tree, a.out, a.name))
-    p = sub.add_parser("rules", help="Heart and Soul's play rules (randomiser, Nuzlocke, difficulty) for a game that was compiled from pokeemerald-expansion 1.14")
+    p = sub.add_parser("rules", help="Heart and Soul's play rules (randomiser, Nuzlocke, difficulty) for a game that was compiled from pokeemerald-expansion 1.7 to 1.18")
     p.add_argument("rom")
     p.add_argument("out")
     p.add_argument("--engine", help="a clean checkout of that version of pokeemerald-expansion (default: fetched once and kept)")

@@ -273,6 +273,7 @@ def make_tree(dest: Path, plain: bool = False, source: Path | None = None, say=p
         _unzip(source, dest)
         if not plain:
             _apply_packs(dest, dest)
+        steady_build(dest)
         return
     cache = source or expansion_cache(say)
     log = cache_dir() / "tree.log"
@@ -281,6 +282,28 @@ def make_tree(dest: Path, plain: bool = False, source: Path | None = None, say=p
     git(["clone", "-q", str(cache), str(dest)], None, log, "copying the expansion")
     if not plain:
         _apply_packs(dest, log)
+    steady_build(dest)
+
+
+def steady_build(tree: Path) -> None:
+    """The engine's makefile runs `mapjson groups` several times at once, and each rewrites heal_locations.json while the others (and jsonproc) read
+    it: now and then a build failed on half a file, or went on with an empty one. So its files come into being whole, by another name first."""
+    f = tree / "tools/mapjson/mapjson.cpp"
+    old = "    ofstream out_file(filepath, std::ofstream::binary);\n"
+    t = f.read_text() if f.is_file() else ""
+    if t.count(old) != 1 or t.count("    out_file << text;\n\n    out_file.close();\n") != 1:
+        return
+    t = t.replace(old, "    string part = filepath + \".\" + std::to_string(std::random_device{}()) + \".part\";\n    ofstream out_file(part, std::ofstream::binary);\n")
+    t = t.replace("    out_file << text;\n\n    out_file.close();\n", """    out_file << text;
+
+    out_file.close();
+    if (std::rename(part.c_str(), filepath.c_str()) != 0) {     // where one may not go over another
+        std::remove(filepath.c_str());
+        if (std::rename(part.c_str(), filepath.c_str()) != 0)
+            FATAL_ERROR("Cannot write file %s.\\n", filepath.c_str());
+    }
+""")
+    f.write_text("#include <cstdio>\n#include <random>\n" + t)
 
 
 # ---------------------------------------------------------------------------------------------------------------- pokefirered
@@ -338,6 +361,24 @@ def ensure_emerald(say=print, jobs: int | None = None) -> tuple[Path, Path]:
         raise SetupError("the pokeemerald that was built does not match retail Emerald. It cannot serve as a base.")
     (root / ".upc-built").write_text("ok")
     return rom, mp
+
+
+def ensure_emerald_modern(say=print, jobs: int | None = None) -> tuple[Path, Path]:
+    """(elf, ROM) of pret/pokeemerald built with today's GCC, as many hacks are; kept in the cache. Linked with -q: the ELF says where addresses stand."""
+    root = cache_dir() / "pokeemerald-modern"
+    rom, elf = root / "pokeemerald_modern.gba", root / "pokeemerald_modern.elf"
+    if (root / ".upc-built").is_file() and rom.is_file() and elf.is_file():
+        return elf, rom
+    ensure_pokeemerald(say)
+    shutil.rmtree(root, ignore_errors=True)
+    shutil.copytree(cache_dir() / "pokeemerald", root, symlinks=True)
+    (root / ".upc-built").unlink(missing_ok=True)
+    say("      building the clean Emerald with a newer compiler (a few minutes, once)")
+    log = cache_dir() / "logs" / "pokeemerald-modern.log"
+    if run_logged(["make", "modern", f"-j{jobs or os.cpu_count() or 2}", "LDFLAGS=-q -Map ../../pokeemerald_modern.map"], root, log, "pokeemerald", say):
+        raise SetupError(f"building pokeemerald failed: {_error_lines(log)}. See {log}")
+    (root / ".upc-built").write_text("ok")
+    return elf, rom
 
 
 POKERUBY_URL = "https://github.com/pret/pokeruby.git"

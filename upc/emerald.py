@@ -345,10 +345,18 @@ def finish(a, rom: Rom, base: Rom, tree, dry: bool, step) -> None:
         step("cries", lambda: export_music.export_cries(rom.data, tree, base.data, dry_run=dry))
 
 
-def audit(base: bytes, hack: bytes, map_text: str, report: dict) -> str:
+def audit(base: bytes, hack: bytes, map_text: str, report: dict, changed: list[int] | None = None) -> str:
     """Which of the original's routines the hack changed: none of its code comes along, so this is what to look at by hand."""
     from . import codediff
-    diff = codediff.diff(base, hack, map_text)
+    if changed is None:
+        diff = codediff.diff(base, hack, map_text)
+    else:                                              # a game compiled from source: told when it was lined up (emerald_source)
+        diff, wanted = {}, set(changed)
+        named = dict(codediff.parse_symbols(map_text))
+        for part in codediff.parse_map(map_text):
+            lo = part["addr"] - codediff.ROM_BASE
+            for o in sorted(x for x in wanted if lo <= x < lo + part["size"]):
+                diff.setdefault(codediff.module(part["obj"]), {"functions": []})["functions"].append(named.get(o, f"the one at 0x{o + codediff.ROM_BASE:X}"))
     rows = sorted(((k, v) for k, v in diff.items() if v["functions"]), key=lambda x: -len(x[1]["functions"]))
     total = sum(len(v["functions"]) for _, v in rows)
     out = ["# Code of the hack's own", "", f"{total} routines of the original were changed. Their code is not carried: the expansion does these things its own way.", ""]

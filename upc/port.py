@@ -316,7 +316,7 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
 
 
 MAKE = {b"BPRE": "firered", b"BPGE": "leafgreen", b"BPEE": "emerald", b"AXVE": "emerald", b"AXPE": "emerald"}
-COMPILED = ("{} was compiled from Emerald's source code (like every hack made with pokeemerald or pokeemerald-expansion), not made by editing the original ROM. A game this tool already converted looks the same. "
+COMPILED = ("{} was compiled from the source code of Ruby or Sapphire, not made by editing the original ROM. A game this tool already converted looks the same. "
             "Its engine can only be upgraded in its own source: there is nothing here to convert.")
 HAS_ENGINE = ("{} was made with pokeemerald-expansion {} and has the engine already, so there is nothing to convert. "
               "`upc rules GAME.gba NEW.gba` puts Heart and Soul's play rules into it.")
@@ -406,13 +406,16 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     made_with = graft.version(r.data)
     if made_with and made_with[:2] in graft.VERSIONS:
         return _fail(HAS_ENGINE.format(rom, ".".join(map(str, made_with))), 2)
+    told = None                                  # about a game compiled from source
+    recompiled = r.source_built == "Emerald"                     # one with a game code of its own; the others are told by the clean ROM below
+    emerald = emerald or recompiled
     own_base = r.code_moved and base and Path(base).is_file() and not compiled_anew(r.data, Path(base).read_bytes())   # the same build without the hack
-    if r.source_built and not own_base:
+    if r.source_built and not own_base and not recompiled:
         return _fail(f"{rom} was compiled from the {r.source_built} source code (game code {r.game_code}), not made by editing the original ROM. "
                      "Its engine can only be upgraded in its own source: there is nothing here to convert.", 2)
     if not r.is_firered_family and not emerald:
         return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE), LeafGreen (BPGE), Ruby (AXVE), Sapphire (AXPE) or Emerald (BPEE). That is the only thing the tool supports.", 2)
-    game = r.game_code.encode() if isinstance(r.game_code, str) else r.game_code
+    game = b"BPEE" if recompiled else r.game_code.encode() if isinstance(r.game_code, str) else r.game_code
     try:
         target_v, stem = (ruby.STEMS[(r.game_code, r.revision)],) * 2 if rs else ("emerald", "pokeemerald") if emerald else es.vanilla_names(game, r.revision)
     except es.SetupError as e:
@@ -431,11 +434,9 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             b = _load(base, "base ROM", emerald)
         except PortError as e:
             return _fail(str(e), 2)
-        wrong = resolve.base_mismatch(r.data, b.data)
+        wrong = None if recompiled else resolve.base_mismatch(r.data, b.data)
         if wrong:
             return _fail(wrong, 2)
-        if emerald and compiled_anew(r.data, b.data):
-            return _fail(COMPILED.format(rom), 2)
 
     # tools: the build needs them, and so does making a vanilla base
     need_vanilla = not (base and map_file) and not decomp
@@ -482,7 +483,16 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
                 vrom, vmap = es.ensure_ruby(stem, say=print, jobs=jobs) if rs else es.ensure_emerald(say=print, jobs=jobs)
                 base, map_file = base or str(vrom), map_file or str(vmap)
             decomp = decomp or str(Path(map_file).parent)
-            if compiled_anew(r.data, Path(base).read_bytes()):
+            if not rs and compiled_anew(r.data, Path(base).read_bytes()):
+                from . import emerald_source
+                print("      it was compiled from Emerald's source: finding everything in it")
+                try:
+                    rom, told = emerald_source.prepare(r, Path(base), rep / "layout", say=print, jobs=jobs)
+                except emerald_source.NotFromSource as e:
+                    return _fail(f"{rom} was compiled from Emerald's source code, and it can't be upgraded yet: {e}.", 2)
+                r = Rom.load(Path(rom))
+                print(f"      brought into the original's layout ({told['routines']:.0%} of the original's routines, {told['things']} things found, {told['behind'] / 1e6:.1f} MB of code and changed data behind it)")
+            elif rs and compiled_anew(r.data, Path(base).read_bytes()):
                 return _fail(COMPILED.format(rom), 2)
         elif decomp:
             pl = plan(rom, str(out), base, map_file, decomp)
@@ -581,7 +591,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
     if emerald:
         try:
             from . import emerald as _em
-            (rep / "audit.md").write_text(_em.audit(Path(base).read_bytes(), Path(rom).read_bytes(), Path(map_file).read_text(), report))
+            (rep / "audit.md").write_text(_em.audit(Path(base).read_bytes(), Path(rom).read_bytes(), Path(map_file).read_text(), report, told and told["changed"]))
             print(f"      code audit: see {rep / 'audit.md'}")
         except Exception as e:  # noqa: BLE001 - never stops a port
             print(f"      code audit skipped: {e}")

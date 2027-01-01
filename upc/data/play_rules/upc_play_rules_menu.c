@@ -46,6 +46,53 @@
 // Submenu (tab) definitions
 // =============================================================================
 
+#ifndef UPC_TYPE
+#define UPC_TYPE(kept) (kept)
+#elif defined(UPC_GRAFT) && UPC_VERSION < 109       // this file has the types the way they are kept
+#undef TYPE_NONE
+#define TYPE_NONE 0
+#undef TYPE_NORMAL
+#define TYPE_NORMAL 1
+#undef TYPE_FIGHTING
+#define TYPE_FIGHTING 2
+#undef TYPE_FLYING
+#define TYPE_FLYING 3
+#undef TYPE_POISON
+#define TYPE_POISON 4
+#undef TYPE_GROUND
+#define TYPE_GROUND 5
+#undef TYPE_ROCK
+#define TYPE_ROCK 6
+#undef TYPE_BUG
+#define TYPE_BUG 7
+#undef TYPE_GHOST
+#define TYPE_GHOST 8
+#undef TYPE_STEEL
+#define TYPE_STEEL 9
+#undef TYPE_MYSTERY
+#define TYPE_MYSTERY 10
+#undef TYPE_FIRE
+#define TYPE_FIRE 11
+#undef TYPE_WATER
+#define TYPE_WATER 12
+#undef TYPE_GRASS
+#define TYPE_GRASS 13
+#undef TYPE_ELECTRIC
+#define TYPE_ELECTRIC 14
+#undef TYPE_PSYCHIC
+#define TYPE_PSYCHIC 15
+#undef TYPE_ICE
+#define TYPE_ICE 16
+#undef TYPE_DRAGON
+#define TYPE_DRAGON 17
+#undef TYPE_DARK
+#define TYPE_DARK 18
+#undef TYPE_FAIRY
+#define TYPE_FAIRY 19
+#undef TYPE_STELLAR
+#define TYPE_STELLAR 20
+#endif
+
 enum {
     TAB_FEATURES,
     TAB_RANDOMIZER,
@@ -1344,9 +1391,9 @@ static void ChallengeMenu_ItemPrintFunc(u8 windowId, u32 itemId, u8 y)
         else if (n == 18)
             text = sText_Random;
         else if (n >= 9)
-            text = gTypesInfo[n + 2].name;
+            text = gTypesInfo[UPC_TYPE(n + 2)].name;
         else
-            text = gTypesInfo[n + 1].name;
+            text = gTypesInfo[UPC_TYPE(n + 1)].name;
         DrawRightSideChoiceText(text, GetStringRightAlignXOffset(FONT_NORMAL, text, 198), y + 1, TRUE, active);
         return;
     }

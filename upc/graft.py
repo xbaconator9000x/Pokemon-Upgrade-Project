@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import itertools
+import json
 import os
 import re
 import shutil
@@ -21,7 +22,7 @@ from .graft_names import MIRROR, ROM, Names, symbols
 from .lineup import _array
 
 DATA = Path(__file__).parent / "data"
-VERSIONS = {(1, 14)}                                  # the versions the code in data/graft is written for
+VERSIONS = {(1, n) for n in range(7, 19)}             # the versions the code in data/graft is written for
 RAM = 0x0203F800                                      # the rules; what the code keeps while it runs follows at +0x100
 RAM_NEEDS = 0x800
 OLD_RESULT = 0x0203FFF0
@@ -32,8 +33,8 @@ SHINY, WILD, STARTER, STATIC = (F, "ITEM_FEATURES_SHINY_CHANCE"), (R, "ITEM_RAND
 NUZLOCKE, LIMIT, ONE_TYPE = (N, "ITEM_NUZLOCKE_NUZLOCKE"), (D, "ITEM_DIFFICULTY_PARTY_LIMIT"), (C, "ITEM_CHALLENGES_ONE_TYPE")
 HOOKS: dict[str, list | None] = {
     "ReadFlash": None, "ProgramFlashSectorAndVerify": None, "CB2_NewGame": None, "CB2_InitOptionMenu": None,
-    "CreateWildMon": [WILD, SHINY], "ScriptGiveMon": [STARTER], "CreateScriptedWildMon": [STATIC], "CreateScriptedDoubleWildMon": [STATIC],
-    "ScrCmd_createmon": [LIMIT, ONE_TYPE],
+    "CreateWildMon": [WILD, SHINY], "CreateScriptedWildMon": [STATIC], "CreateScriptedDoubleWildMon": [STATIC],
+    "ScrCmd_createmon": [STARTER, LIMIT, ONE_TYPE],
     "CreateNPCTrainerPartyFromTrainer": [(R, "ITEM_RANDOM_TRAINER"), (D, "ITEM_DIFFICULTY_SCALING_IVS"), (D, "ITEM_DIFFICULTY_SCALING_EVS"), (C, "ITEM_CHALLENGES_MIRROR")],
     "GiveBoxMonInitialMoveset": [(R, "ITEM_RANDOM_MOVES")], "MonTryLearningNewMoveAtLevel": [(R, "ITEM_RANDOM_MOVES")],
     "GetAbilityBySpecies": [(R, "ITEM_RANDOM_ABILITIES")], "GetSpeciesType": [(R, "ITEM_RANDOM_TYPE")],
@@ -42,7 +43,7 @@ HOOKS: dict[str, list | None] = {
     "GetEvolutionTargetSpecies": [(R, "ITEM_RANDOM_EVOLUTIONS"), (C, "ITEM_CHALLENGES_EVO_LIMIT")],
     "ItemMenu_UseInBattle": [NUZLOCKE, ONE_TYPE, (D, "ITEM_DIFFICULTY_ITEM_PLAYER")], "BattleAI_SetupItems": [(D, "ITEM_DIFFICULTY_ITEM_TRAINER")],
     "CanThrowLastUsedBall": [NUZLOCKE, ONE_TYPE], "TryRunFromBattle": [(D, "ITEM_DIFFICULTY_LESS_ESCAPES")],
-    "MonGainEVs": [(D, "ITEM_DIFFICULTY_NO_EVS")], "GetSoftLevelCapExpValue": [(D, "ITEM_DIFFICULTY_EXP_MULTIPLIER")],
+    "MonGainEVs": [(D, "ITEM_DIFFICULTY_NO_EVS")], "ApplyExperienceMultipliers": [(D, "ITEM_DIFFICULTY_EXP_MULTIPLIER")],
     "ExecuteTableBasedItemEffect": [NUZLOCKE, (D, "ITEM_DIFFICULTY_NO_EVS")],
     "GiveMonToPlayer": [LIMIT, ONE_TYPE, (D, "ITEM_DIFFICULTY_MAX_PARTY_IVS")], "GetItemPrice": [(C, "ITEM_CHALLENGES_EXPENSIVE")],
     "GetItemImportance": [(F, "ITEM_FEATURES_INFINITE_TMS")], "CanUseDigOrEscapeRopeOnCurMap": [(D, "ITEM_DIFFICULTY_ESCAPE_ROPE_DIG")],
@@ -50,10 +51,41 @@ HOOKS: dict[str, list | None] = {
 }
 BEFORE: dict[str, list | None] = {
     "CB2_ChooseStarter": [], "GetSpeciesName": [], "CopyMonCategoryText": [], "PlayCry_Normal": [], "CreateMonPicSprite_Affine": [],      # what Emerald's starter screen shows
-    "ScriptGiveMonParameterized": [STARTER], "CB2_InitBattle": [NUZLOCKE], "ReturnFromBattleToOverworld": [NUZLOCKE], "DoWhiteOut": [NUZLOCKE],
+    "ScriptGiveMon": [STARTER], "CB2_InitBattle": [NUZLOCKE], "ReturnFromBattleToOverworld": [NUZLOCKE], "CB2_WhiteOut": [NUZLOCKE],
     "FieldTask_ReturnToPcMenu": [NUZLOCKE, LIMIT, ONE_TYPE],
 }
-FOUR = {"CreateMonPicSprite_Affine", "ReadFlash", "CreateNPCTrainerPartyFromTrainer", "GetEvolutionTargetSpecies", "ExecuteTableBasedItemEffect", "ScriptGiveMonParameterized", "CreateScriptedDoubleWildMon"}   # take four arguments
+FOUR = {"CreateMonWithNature", "ScriptGiveMon", "CalcTypeEffectivenessMultiplier", "CreateMonPicSprite_Affine", "ReadFlash", "CreateNPCTrainerPartyFromTrainer", "GetEvolutionTargetSpecies", "ExecuteTableBasedItemEffect", "CreateScriptedDoubleWildMon"}   # take four arguments
+INSTEAD = {"CreateWildMon": "CreateMonWithNature"}    # where the first has become part of its callers
+FORMER = {                                            # what a version before that called it: (up to this version, name)
+    "GiveMonToPlayer": ((99, 0), (1, 14), "GiveCapturedMonToPlayer"),          # the other way round: its name since
+    "GetItemPrice": ((1, 10), None, "ItemId_GetPrice"), "GetItemImportance": ((1, 10), None, "ItemId_GetImportance"),
+}
+
+
+def hooks(v: tuple[int, ...]) -> tuple[dict, dict, set]:
+    """(HOOKS, BEFORE, rows without a place) of a version"""
+    on, before, off = dict(HOOKS), dict(BEFORE), set(NEVER)
+    if v[:2] < (1, 13):                                # types and stats are read straight from the table, by everybody
+        for n in ("GetSpeciesType", "GetSpeciesBaseHP", "GetSpeciesBaseStat"):
+            off |= set(on.pop(n))
+        before["CalcTypeEffectivenessMultiplier"] = on.pop("CalcTypeEffectivenessMultiplier")
+    if v[:2] < (1, 12):
+        on["MonTryLearningNewMove"] = on.pop("MonTryLearningNewMoveAtLevel")
+    if v[:2] < (1, 8):
+        off |= {SHINY}
+        on.pop("ScrCmd_createmon")                     # givemon goes through ScriptGiveMon
+    return on, before, off
+
+
+def then(n: str, v: tuple[int, ...]) -> str:
+    """What this version calls a routine"""
+    if n in FORMER:
+        upto, since, other = FORMER[n]
+        if v[:2] <= upto and (since is None or v[:2] > since):
+            return other
+    return n
+
+
 COMMANDS = {0x75: "Graft_showmonpic", 0x7D: "Graft_bufferspeciesname", 0xA1: "Graft_playmoncry", 0x7C: "Graft_checkfieldmove"}
 COMMAND_NAMES = {0x75: "ScrCmd_showmonpic", 0x7D: "ScrCmd_bufferspeciesname", 0xA1: "ScrCmd_playmoncry"}       # 0x7C is told by the table alone
 SPECIALS = {"HealPlayerParty": "Graft_ScriptHealPlayerParty", "CalculatePlayerPartyCount": "Graft_ScriptPartyCount"}
@@ -75,13 +107,38 @@ class GraftError(Exception):
 def version(rom: bytes) -> tuple[int, int, int] | None:
     """Which pokeemerald-expansion a ROM was compiled from: its header says so."""
     i = rom.find(b"RHHEXP", 0, 0x1000)
-    return tuple(rom[i + 6:i + 9]) if i > 0 else None
+    if i > 0:
+        return tuple(rom[i + 6:i + 9])
+    # 1.11 lost its headers: the linker threw them out. It still has the abilities' names of that time, and its names of species stand in the table
+    if rom[0xAC:0xAF] == b"BPE" and rom.find(text.encode("Poison Puppeteer")) > 0 and _stride(rom, NAMED[0][1]) and _stride(rom, ITEM_NAMES):
+        return 1, 11, 4
+    return None
+
+
+NAMED = ((1, ("Bulbasaur", "Ivysaur", "Venusaur")), (25, ("Pikachu", "Raichu", "Sandshrew")), (129, ("Magikarp", "Gyarados", "Lapras")), (252, ("Treecko", "Grovyle", "Sceptile")))
+ITEM_NAMES = ("Poké Ball", "Great Ball", "Ultra Ball")
+
+
+def _stride(rom: bytes, names: tuple[str, ...]) -> tuple[int, int] | None:
+    """(place of the first, how far the next) of three names that stand in a table equally far from each other"""
+    a, b, c = (text.encode(n) for n in names)
+    i = rom.find(a)
+    while i >= 0:
+        j = rom.find(b, i, i + 0x400)
+        if j > 0 and rom[2 * j - i:2 * j - i + len(c)] == c:
+            return i, j - i
+        i = rom.find(a, i + 1)
+    return None
 
 
 def _header(rom: bytes) -> dict:
     i = rom.find(b"RHHEXP", 0, 0x1000)
-    moves, species, abilities = struct.unpack_from("<3H", rom, i + 10)
-    return {"moves": moves, "species": species, "abilities": abilities, "items": struct.unpack_from("<H", rom, i + 20)[0], "species_table": struct.unpack_from("<I", rom, 0x1BC)[0],
+    if i < 0:                                          # 1.11: found by the names in them, as soon as their shape is known
+        return dict.fromkeys(("moves", "species", "abilities", "items", "species_table", "item_table"), 0)
+    counts = {"moves": 0, "species": 0, "abilities": 0, "items": 0}            # 1.7 doesn't say: then the engine's own
+    if rom[i + 6:i + 8] >= b"\x01\x08":
+        counts = dict(zip(counts, (*struct.unpack_from("<3H", rom, i + 10), *struct.unpack_from("<H", rom, i + 20))))
+    return {**counts, "species_table": struct.unpack_from("<I", rom, 0x1BC)[0],
             "item_table": struct.unpack_from("<I", rom, 0x1C8)[0]}
 
 
@@ -151,19 +208,23 @@ def _run(cmd: list[str], cwd: Path, what: str, **k) -> bytes:
 
 def shape(tree: Path) -> dict:
     """Sizes, places and numbers of the engine's own types, asked of the compiler."""
-    asks = {"species": "sizeof(struct SpeciesInfo)", "species_name": "offsetof(struct SpeciesInfo, speciesName)", "item": "sizeof(struct Item)", "item_name": "offsetof(struct Item, name)"}
+    asks = {"species": "sizeof(struct SpeciesInfo)", "species_name": "offsetof(struct SpeciesInfo, speciesName)", "item": "sizeof(struct Item)", "item_name": "offsetof(struct Item, name)",
+            "item_name_size": "sizeof(((struct Item *)0)->name)", "species_count": "NUM_SPECIES", "items_count": "ITEMS_COUNT", "moves_count": "MOVES_COUNT"}
     header = (tree / "include/pokemon.h").read_text(errors="replace")
-    m = re.search(r"\nenum (?:__attribute__\(\([^)]*\)\) )?MonData[^{]*\{(.*?)\n\};", header, re.S)
+    m = re.search(r"\nenum\b[^{;]*\{([^}]*?\bMON_DATA_SPECIES\b.*?)\n?\};", header, re.S)            # has no name before 1.12
     names = re.findall(r"^\s*(MON_DATA_\w+)", m[1], re.M) if m else []
-    src = '#include "global.h"\n#include "pokemon.h"\n#include "item.h"\n#include "constants/items.h"\n'
+    item = (tree / "include/item.h").read_text(errors="replace")
+    if not re.search(r"\bstruct Item\s*\{", item):   # its name from 1.15 on
+        asks = {k: x.replace("struct Item,", "struct ItemInfo,").replace("struct Item)", "struct ItemInfo)").replace("struct Item *)", "struct ItemInfo *)") for k, x in asks.items()}
+    src = '#include "global.h"\n#include "sprite.h"\n#include "main.h"\n#include "pokemon.h"\n#include "item.h"\n#include "constants/items.h"\n#include "constants/moves.h"\n'
     src += "const int gAsks[] __attribute__((section(\".asks\"))) = {" + ", ".join([*asks.values(), *names]) + "};\n"
-    src += "const struct Item gPocket __attribute__((section(\".pocket\"))) = { .pocket = ~0 };\n"
+    src += ("const struct Item gPocket" if re.search(r"\bstruct Item\s*\{", item) else "const struct ItemInfo gPocket") + " __attribute__((section(\".pocket\"))) = { .pocket = ~0 };\n"
     work = Path(os.environ.get("TMPDIR", "/tmp")) / f"upc-shape-{os.getpid()}"
     work.mkdir(parents=True, exist_ok=True)
     try:
         (work / "s.c").write_text(src)
         while True:                                    # headers the build writes are empty here: no shape depends on them
-            p = subprocess.run(["arm-none-eabi-gcc", "-c", *GCC, "-w", "-iquote", "include", "-iquote", "src", "-iquote", str(work), "-DMODERN=1", "-DTESTING=0", "-o", str(work / "s.o"), str(work / "s.c")],
+            p = subprocess.run(["arm-none-eabi-gcc", "-c", *GCC, "-w", "-iquote", "include", "-iquote", "src", "-iquote", "gflib", "-iquote", str(work), "-DMODERN=1", "-DTESTING=0", "-o", str(work / "s.o"), str(work / "s.c")],
                                cwd=tree, capture_output=True, text=True)
             if p.returncode == 0:
                 break
@@ -196,7 +257,20 @@ def _set(tree: Path, wanted: dict[str, bool]) -> None:
 def configure(tree: Path, rom: bytes, head: dict) -> dict:
     """The settings of the game that shape its table of species: the ones with which the names in it can be read."""
     def reads(s: dict) -> bool:
+        if not head["species_table"]:
+            for i, names in NAMED:
+                if (got := _stride(rom, names)) and got[1] == s["species"]:
+                    head["species_table"] = ROM + got[0] - i * got[1] - s["species_name"]
+                    break
+            else:
+                return False
+            if (got := _stride(rom, ITEM_NAMES)) and got[1] == s["item"]:
+                head["item_table"] = ROM + got[0] - got[1] - s["item_name"]
+            else:
+                raise GraftError("its table of items could not be found")
         at = head["species_table"] - ROM + s["species_name"]
+        for k in ("species", "items", "moves"):
+            head[k] = head[k] or s[k + "_count"]
         n = min(400, head["species"])
         return at + n * s["species"] < len(rom) and sum(_name(rom, at + i * s["species"], 24) is not None for i in range(1, n)) > 0.98 * (n - 1)
     kept = {f: (tree / f).read_text() for f in set(CONFIG.values())}
@@ -224,6 +298,7 @@ def built(v: tuple[int, int, int], rom: bytes, head: dict, source: Path | None, 
         return tree, s
     shutil.rmtree(tree, ignore_errors=True)
     probe.rename(tree)
+    es.steady_build(tree)
     say("      building that version (10 minutes or so, once)")
     if es.run_logged(["make", f"-j{jobs}"], tree, es.cache_dir() / "logs" / "graft-build.log", "building the engine"):
         raise GraftError(f"the engine could not be built: see {es.cache_dir() / 'logs' / 'graft-build.log'}")
@@ -240,7 +315,7 @@ def pockets(rom: bytes, head: dict, s: dict) -> dict[str, int]:
     seen: dict[str, tuple[int, int]] = {}
     for i in range(1, head["items"]):
         o = head["item_table"] - ROM + i * size
-        p = struct.unpack_from("<I", rom, o + s["item_name"])[0] - ROM
+        p = struct.unpack_from("<I", rom, o + s["item_name"])[0] - ROM if s["item_name_size"] == 4 else o + s["item_name"]      # in the table itself before 1.13
         if 0 < p < len(rom):
             seen.setdefault((_name(rom, p, 32) or "").lower().replace("é", "e"), (i, (int.from_bytes(rom[o:o + size], "little") & mask) >> low))
     want = {"POCKET_ITEMS": "repel", "POCKET_POKE_BALLS": "poke ball", "POCKET_TM_HM": "tm01", "POCKET_BERRIES": "cheri berry"}
@@ -267,12 +342,17 @@ def starters(rom: bytes, routine: int | None, species: int) -> list[int]:
     return []
 
 
-def gifts(rom: bytes, native: int | None, species: int, first: list[int] | None = None) -> list[int]:
+def gifts(rom: bytes, native: int | None, species: int, first: list[int] | None = None, v: tuple[int, ...] = (1, 14), scripts: int = 0) -> list[int]:
     """The three of the starter screen, and whoever the scripts give away"""
     out: list[int] = list(first or ())
-    if native:
-        for m in re.finditer(rb"(?s)\x23" + re.escape(struct.pack("<I", native)) + rb"\x00[\x00-\x06](..)(..)", rom):
-            s, lv = struct.unpack("<HH", m[1] + m[2])
+    if v[:2] < (1, 8):                                 # givemon species level item, and three numbers nobody uses
+        form = rb"(?s)\x79(..)([\x01-\x64])(?=..\x00{9})"
+        rom = rom[scripts:scripts + 0x500000]
+    else:                                              # 1.8 doesn't say for whom
+        form = rb"(?s)\x23" + re.escape(struct.pack("<I", native | 1)[:3]) + rb"[\x08-\x0b]" + (rb"\x00[\x00-\x06]" if v[:2] >= (1, 9) else b"") + rb"(..)(..)" if native else None
+    if form:
+        for m in re.finditer(form, rom):
+            s, lv = int.from_bytes(m[1], "little"), int.from_bytes(m[2], "little")
             if 0 < s < species and (0 < lv <= 200 or lv >= 0x4000) and s not in out:
                 out.append(s)
     return out
@@ -317,7 +397,10 @@ class Patch:
         i = 0
         while i < k:
             x = self.h(a + i)
-            if x in (0x4700, 0x4708, 0x4770):
+            if x in (0x4700, 0x4708, 0x4770):         # it ends already: then what follows must be filling and not the next routine
+                rest = bytes(self.rom[a + i + 2 - ROM:a + k - ROM])
+                if any(rest[j:j + 2] not in (b"\0\0", b"\xc0\x46") for j in range(0, len(rest), 2)):
+                    return None
                 out.append(f" .hword 0x{x:04x}")
                 return out, lit
             far = None
@@ -386,29 +469,45 @@ def _nm(objs: list[Path], *flags: str) -> list[list[str]]:
     return [x.split() for x in subprocess.run(["arm-none-eabi-nm", *flags, *map(str, objs)], capture_output=True, text=True, check=True).stdout.splitlines()]
 
 
-def compile_rules(tree: Path, work: Path, header: str, caps: str, given: list[int]) -> list[Path]:
+def compile_rules(tree: Path, work: Path, header: str, caps: str, given: list[int], v: tuple[int, ...] = (1, 14)) -> list[Path]:
     shutil.rmtree(work, ignore_errors=True)
     (work / "data").mkdir(parents=True)
     known = {k: set(re.findall(rf"\b{k}_\w+", (tree / f"include/constants/{f}.h").read_text(errors="replace"))) for k, f in (("SPECIES", "species"), ("ABILITY", "abilities"), ("ITEM", "items"))}
+    old = {new: o for new, o in json.loads((DATA / "graft/old_names.json").read_text()).items() if new not in known["SPECIES"] and o in known["SPECIES"]}
+
+    def named_then(t: str) -> str:
+        return re.sub(r"\bSPECIES_\w+", lambda m: old.get(m[0], m[0]), t) if old else t
+    headers = "\n".join(p.read_text(errors="replace") for p in (tree / "include").rglob("*.h"))
+    named = set(re.findall(r"\benum\s+(?:__attribute__\s*\(\(\w+\)\)\s*)?(\w+)\s*\{", headers))
+
+    def plain(t: str) -> str:                          # a type that this version doesn't have yet is a number in it
+        return re.sub(r"\benum (Item|Ability|Type|Species|Move|EvolutionMode|EvoState|BattlerId)\b", lambda m: m[0] if m[1] in named else "u16" if m[1] in ("Item", "Species", "Move", "Ability") else "u32", t)
     for f in (DATA / "play_rules").iterdir():
         if f.name.startswith("upc_randomizer_") and f.suffix == ".h":      # lists: without whom this version doesn't have
-            (work / "data" / f.name).write_text("".join(x for x in f.read_text().splitlines(True) if x.startswith("#") or all(n in known[n.split("_")[0]] for n in re.findall(r"\b(?:SPECIES|ABILITY|ITEM)_\w+", x))))
+            (work / "data" / f.name).write_text("".join(x for x in named_then(f.read_text()).splitlines(True) if x.startswith("#") or all(n in known[n.split("_")[0]] for n in re.findall(r"\b(?:SPECIES|ABILITY|ITEM)_\w+", x))))
         elif f.suffix in (".c", ".h"):
-            (work / f.name).write_text(f.read_text().replace("enum Item ", "u16 "))     # 1.14 has no such type
-    shutil.copy(DATA / "graft/graft.c", work)
+            (work / f.name).write_text(plain(named_then(f.read_text())))
+    (work / "graft.c").write_text(plain((DATA / "graft/graft.c").read_text()))
     shutil.copy(DATA / "graft/compat.h", work)
     (work / "challenge_settings.h").write_text((DATA / "play_rules/challenge_settings.h.txt").read_text().replace("nuzlockeEncounterFlags[32]", "nuzlockeEncounterFlags[64]"))
     (work / "upc_rom.h").write_text(header)
     (work / "data/upc_level_caps.h").write_text(caps)
     (work / "data/upc_randomizer_game.h").write_text("static const u16 sGiftMons[] = {" + ", ".join(map(str, given or [1])) + "};\nstatic const u16 sItemsAskedFor[] = { ITEM_NONE };\n")
+    paths = [p for p in ("include", "src", "gflib") if (tree / p).is_dir()]
+    for t in [f.read_text() for f in work.glob("*.[ch]")]:                       # a header this version doesn't have yet has nothing it could tell
+        for h in re.findall(r'^#include "([\w./]+)"', t, re.M):
+            if h in ("move.h", "field_move.h", "upc_rom.h") and not any((d / h).exists() for d in (work, *(tree / p for p in paths))):
+                (work / h).parent.mkdir(parents=True, exist_ok=True)
+                (work / h).write_text("")
     objs = []
     for n in SOURCES:
         c, i, o = work / f"{n}.c", work / f"{n}.i", work / f"{n}.o"
-        t = _run(["arm-none-eabi-cpp", "-include", str(work / "compat.h"), "-iquote", str(work), "-iquote", "include", "-iquote", "src", "-Wno-trigraphs", "-DMODERN=1", "-DTESTING=0", "-DUPC_GRAFT=1",
+        t = _run(["arm-none-eabi-cpp", "-include", str(work / "compat.h"), "-iquote", str(work), *sum((["-iquote", p] for p in paths), []), "-Wno-trigraphs", "-DMODERN=1", "-DTESTING=0", "-DUPC_GRAFT=1",
+                  f"-DUPC_VERSION={v[0] * 100 + v[1]}", "-DUPC_SPARE_BIT=" + ("unused_13" if v >= (1, 8) else "unused"),
                   "-std=gnu17", str(c)], tree, f"Reading {n}.c")
-        t = _run(["tools/preproc/preproc", "-i", str(c), "charmap.txt"], tree, f"Reading {n}.c", input=t)
+        t = _run(["tools/preproc/preproc", *(["-i", str(c), "charmap.txt"] if v >= (1, 8) else [str(c), "charmap.txt", "-i"])], tree, f"Reading {n}.c", input=t)
         i.write_bytes(t)
-        _run(["arm-none-eabi-gcc", "-x", "cpp-output", "-c", *GCC, "-w", "-Werror=implicit-function-declaration", "-o", str(o), str(i)], tree, f"Compiling {n}.c against this version of the engine")
+        _run(["arm-none-eabi-gcc", "-x", "cpp-output", "-c", *GCC, "-Werror=implicit-function-declaration", "-o", str(o), str(i)], tree, f"Compiling {n}.c against this version of the engine")
         objs.append(o)
     return objs
 
@@ -455,35 +554,37 @@ def graft(rom: bytes, source: Path | None = None, jobs: int = 0, say=print, work
     kept = save_place(rom)
     if kept is None:
         raise GraftError("its save has no room for the rules, or is laid out in a way this doesn't know")
-    native = names.script_native("ScriptGiveMonParameterized")
+    native = names.script_native("ScriptGiveMonParameterized") or names.at("ScrCmd_createmon" if v[:2] > (1, 8) else "ScrCmd_givemon")
     numbers, unsure = names.field_numbers(s["fields"])
-    used = set(re.findall(r"\bMON_DATA_\w+", "".join((DATA / d / f"{n}.c").read_text() for d in ("graft", "play_rules") for n in SOURCES if (DATA / d / f"{n}.c").is_file())))
-    if used & unsure:
-        raise GraftError("its Pokemon data is numbered differently and could not be read: " + ", ".join(sorted(used & unsure)))
+    needed = set(re.findall(r"\bMON_DATA_\w+", "".join((DATA / d / f"{n}.c").read_text() for d in ("graft", "play_rules") for n in SOURCES if (DATA / d / f"{n}.c").is_file())))
+    if needed & unsure:
+        raise GraftError("its Pokemon data is numbered differently and could not be read: " + ", ".join(sorted(needed & unsure)))
 
     # which rules find their place
-    patch, off, missing = Patch(rom, names), set(NEVER), []
-    for table, before in ((HOOKS, False), (BEFORE, True)):
+    on, first, off = hooks(v)
+    patch, missing = Patch(rom, names), []
+    def hang(n: str, before: bool) -> bool:
+        a = (native & ~(MIRROR | 1) if native else None) if n == "ScrCmd_createmon" else names.at(then(n, v))
+        return a is not None and (n == "ScrCmd_createmon" or names.callers(a) > 0) and patch.hook(n, a, before)       # one that nobody calls has become part of its callers
+    for table, before in ((on, False), (first, True)):
         for n, rows in table.items():
-            a = (native & ~(MIRROR | 1) if native else None) if n == "ScrCmd_createmon" else names.at(n)
-            if n == "DoPoisonFieldEffect" and (a is None or not names.callers(a)):
-                off |= set(rows)                       # the game has no poison outside battles to change
+            if hang(n, before) or n in INSTEAD and hang(INSTEAD[n], before):
                 continue
-            if not patch.hook(n, a, before):
-                if rows is None:
-                    raise GraftError(f"the engine's {n} could not be found in it, and nothing works without that")
-                missing += [n] if rows else []
-                off |= set(rows)
+            if rows is None:
+                raise GraftError(f"the engine's {n} could not be found in it, and nothing works without that")
+            off |= set(rows)
+            if rows and n != "DoPoisonFieldEffect":    # that one: the game has no poison outside battles to change
+                missing.append(n)
     found = pockets(rom, head, s)
-    header = ["// Read from this ROM by upc/graft.py", f"#define UPC_RAM {RAM:#x}", f"#define UPC_NUM_SPECIES {head['species']}", f"#define UPC_KEPT_SIZE {KEPT}", f"#define UPC_KEPT_IN {kept[0]}",
+    header = ["// Read from this ROM by upc/graft.py", f"#define UPC_RAM {RAM:#x}", f"#define UPC_NUM_SPECIES {head['species']}", f"#define UPC_NUM_ITEMS {head['items']}", f"#define UPC_KEPT_SIZE {KEPT}", f"#define UPC_KEPT_IN {kept[0]}",
               f"#define UPC_KEPT_AT {kept[1]}", '#include "constants/items.h"', '#include "constants/item.h"']
     for k, x in [*found.items(), *((k, x) for k, x in numbers.items() if x != s["fields"][k])]:
         header += [f"#undef {k}", f"#define {k} {x}"]
     header.append("#define UPC_NOT_HERE " + ", ".join("{%s, %s}" % x for x in sorted(off)))
     say(f"[3/4] compiling the rules ({names.same} of {names.all} routines are the engine's own, {len(patch.entry)} are hooked)")
     work = work or es.cache_dir() / f"graft-work-{hashlib.sha1(rom).hexdigest()[:10]}"
-    given = gifts(rom, native, head["species"], starters(rom, names.at("GetStarterPokemon"), head["species"]))
-    objs = compile_rules(tree, work, "\n".join(header) + "\n", CAPS, given)
+    given = gifts(rom, native, head["species"], starters(rom, names.at("GetStarterPokemon"), head["species"]), v, 0x100000)
+    objs = compile_rules(tree, work, "\n".join(header) + "\n", CAPS, given, v)
     (work / "stubs.s").write_text("\n".join(patch.asm) + "\n")
     _run(["arm-none-eabi-as", "-mcpu=arm7tdmi", "-mthumb-interwork", "-o", str(work / "stubs.o"), str(work / "stubs.s")], work, "Writing the hooks")
     objs.append(work / "stubs.o")

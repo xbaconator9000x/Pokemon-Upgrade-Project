@@ -79,7 +79,7 @@ screen by screen: start-up, menus, the first frames of every script, battles, sh
 
 ## Games and revisions
 
-- Ruby and Sapphire games go into the engine's Emerald; see "Ruby and Sapphire" below. Emerald hacks made with map and hex editors port too; see "Emerald hacks". Hacks compiled from source (Polished TRE, Monomyth) are refused: their engine is upgraded in their own source. One made with pokeemerald-expansion 1.14 can get the play rules instead (`upc rules`, see [GRAFT.md](GRAFT.md)).
+- Ruby and Sapphire games go into the engine's Emerald; see "Ruby and Sapphire" below. Emerald hacks made with map and hex editors port too; see "Emerald hacks". Hacks compiled from pokeemerald's source port as well; see "Emerald hacks compiled from source". Hacks compiled from pokefirered or pokeruby are refused. One made with pokeemerald-expansion 1.7 to 1.18 has the engine already and can get the play rules instead (`upc rules`, see [GRAFT.md](GRAFT.md)).
 - Real hacks tested so far are built on FireRed 1.0 and Emerald, plus the Jessie & James work.
 - LeafGreen and FireRed 1.1 games are first moved into FireRed 1.0's layout (`upc/layout.py`), so everything that was made for FireRed 1.0 works on them.
   Every address the original has is known from its source. The hack's own addresses are recognised by what they lead to; a few that look like something
@@ -409,3 +409,12 @@ Games converted before that let you take the exam with your own team.
 
 Followers (an option) go into their ball when a scene moves somebody, and stay there while the same Pokemon stands on the screen as a person on the map (`upc/follower_twin.py`;
 checked in Ash Gray's scene with Pikachu in the tree). Which Pokemon a hack's own sprite shows comes from the cry its script plays, so a sprite nobody can talk to isn't recognised.
+
+## Emerald hacks compiled from source
+
+A hack that was compiled from pret/pokeemerald has nothing where the original has it. The tool lines it up with the clean game, follows the addresses from there, and writes the same game down in the original's layout (`upc/emerald_source.py`). From then on it's converted like any other Emerald hack, with the same limits.
+
+- Both compilers work: agbcc, and the newer GCC (`make modern`). For the newer one the tool builds the clean game with it once, which takes a few minutes.
+- The author's own C code isn't carried, like with every hack. `upc-reports/audit.md` lists the routines he changed.
+- What changed or is new has to fit in 16 MB. Games that replaced most of Emerald don't fit or can't be lined up, and are refused. Monomyth is one.
+- Tested with hacks I compiled myself: one that only moves everything (it comes out the same as the original game), and ones with changed Pokémon, moves, items, trainers, wild Pokémon, starters, scripts, texts, a map, a new person and another start. I haven't had a real hack of this kind that gets through yet.

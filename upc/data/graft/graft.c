@@ -47,7 +47,9 @@ void RemoveContextWindow(void);
 #define RULES (&gSaveBlock3Ptr->challengeSettings)
 #define ORIG(x) Orig_##x
 
+#if UPC_VERSION < 116
 struct Pokemon *const gUpcParties[] = {gPlayerParty, gEnemyParty, NULL};
+#endif
 
 // ---- keeping the rules: in a sector of the save, behind the last byte that a block or a checksum covers (UPC_KEPT_IN: its id, UPC_KEPT_AT: where) ------
 #define SECTOR_ID 0xFF4         // u16 id, u16 checksum, u32 signature, u32 counter
@@ -145,10 +147,12 @@ void Hook_CB2_InitOptionMenu(void)
 // ---- who one meets and gets ------------------------------------------------------------------------------------------------------------------------
 static void MaybeShiny(struct Pokemon *mon)
 {
+#if UPC_VERSION >= 108          // before that a Pokemon is shiny by its personality alone
     static const u16 sOdds[] = {0, 8, 16, 32, 64, 128};
     u32 yes = TRUE;
     if (RULES->tx_Features_ShinyChance != 0 && RULES->tx_Features_ShinyChance < ARRAY_COUNT(sOdds) && (Random32() & 0xFFFF) < sOdds[RULES->tx_Features_ShinyChance])
         SetMonData(mon, MON_DATA_IS_SHINY, &yes);
+#endif
 }
 
 void ORIG(CreateWildMon)(u16 species, u8 level);
@@ -159,6 +163,24 @@ void Hook_CreateWildMon(u16 species, u8 level)
     MaybeShiny(&gEnemyParty[0]);
     RandomizerFreeTables();
 }
+
+#if UPC_VERSION < 115
+// Where the compiler made CreateWildMon part of all who call it (upc/graft.py tells), this is what is left of it. Fixed encounters come through here too
+static bool8 sFixedEncounter;
+void ORIG(CreateMonWithNature)(struct Pokemon *mon, u16 species, u8 level, u8 fixedIV, u8 nature);
+void Hook_CreateMonWithNature(struct Pokemon *mon, u16 species, u8 level, u8 fixedIV, u8 nature)
+{
+    bool32 wild = mon == &gEnemyParty[0] && !sFixedEncounter && !gMain.inBattle;
+
+    ORIG(CreateMonWithNature)(mon, wild ? RandomizeWildEncounter(species, 0, species) : species, level, fixedIV, nature);
+    if (wild)
+        MaybeShiny(mon);
+    RandomizerFreeTables();
+}
+#define FIXED(x) (sFixedEncounter = (x))
+#else
+#define FIXED(x)
+#endif
 
 // The starter screen names, draws and cries its three from a table in the ROM: while it is open, each of them stands for whoever it will be
 static bool8 sStarterScreen;
@@ -176,32 +198,51 @@ void Pre_CopyMonCategoryText(u32 *r) { StarterShown(r); }
 void Pre_PlayCry_Normal(u32 *r) { StarterShown(r); }
 void Pre_CreateMonPicSprite_Affine(u32 *r) { StarterShown(r); }
 
-u32 ORIG(ScriptGiveMon)(u16 species, u8 level, u16 item);
-u32 Hook_ScriptGiveMon(u16 species, u8 level, u16 item)
+void Pre_ScriptGiveMon(u32 *r)
 {
     sStarterScreen = FALSE;
-    species = RandomizeStarterAndGiftMon(species);
+    r[0] = RandomizeStarterAndGiftMon(r[0]);
     RandomizerFreeTables();
-    return ORIG(ScriptGiveMon)(species, level, item);
 }
 
 void ORIG(CreateScriptedWildMon)(u16 species, u8 level, u16 item);
 void Hook_CreateScriptedWildMon(u16 species, u8 level, u16 item)
 {
+    FIXED(TRUE);
     ORIG(CreateScriptedWildMon)(RandomizeFixedEncounterMon(species), level, item);
+    FIXED(FALSE);
     MaybeShiny(&gEnemyParty[0]);
     RandomizerFreeTables();
 }
 
-// Puts somebody in the party by itself, so the party's rules come after it
+#if UPC_VERSION >= 108
+// Puts somebody in the party by itself, so the party's rules come after it. 1.8 has it as givemon, always for the player
+#if UPC_VERSION >= 109
+#define FOR_PLAYER(ctx) ((ctx)->scriptPtr[0] == B_SIDE_PLAYER)
+#else
+#define FOR_PLAYER(ctx) TRUE
+#endif
+// It reads: side and slot (from 1.9 on), species, level, flags and what they ask for. It gets a copy with the species it will be
+#define WHO (UPC_VERSION >= 109 ? 2 : 0)
 void ORIG(ScrCmd_createmon)(struct ScriptContext *ctx);
 void Hook_ScrCmd_createmon(struct ScriptContext *ctx)
 {
-    u32 before = CalculatePlayerPartyCount(), side = ctx->scriptPtr[0];
+    static EWRAM_DATA u8 sCopy[100];
+    u32 before = CalculatePlayerPartyCount(), player = FOR_PLAYER(ctx);
     struct Pokemon *mon = &gPlayerParty[before];
+    const u8 *script = ctx->scriptPtr;
+    u32 species = VarGet(script[WHO] | script[WHO + 1] << 8);
 
+    species = player ? RandomizeStarterAndGiftMon(species) : RandomizeFixedEncounterMon(species);
+    RandomizerFreeTables();
+    memcpy(sCopy, script, sizeof(sCopy));
+    sCopy[WHO] = species;
+    sCopy[WHO + 1] = species >> 8;
+    ctx->scriptPtr = sCopy;
     ORIG(ScrCmd_createmon)(ctx);
-    if (side != B_SIDE_PLAYER || before >= PARTY_SIZE || CalculatePlayerPartyCount() != before + 1)
+    if (ctx->scriptPtr >= sCopy && ctx->scriptPtr <= sCopy + sizeof(sCopy))
+        ctx->scriptPtr = script + (ctx->scriptPtr - sCopy);
+    if (!player || before >= PARTY_SIZE || CalculatePlayerPartyCount() != before + 1)
         return;
     if (UpcRules_SetPlayerIVs(&mon->box))
         CalculateMonStats(mon);
@@ -212,18 +253,24 @@ void Hook_ScrCmd_createmon(struct ScriptContext *ctx)
         CalculatePlayerPartyCount();
     }
 }
+#endif
 
-// side, slot, species, level ...: only the third changes, the rest is on the stack and stays there
-void Pre_ScriptGiveMonParameterized(u32 *r)
+#if UPC_VERSION >= 117       // neither tells how many it made nor is told whether it is the first
+void ORIG(CreateNPCTrainerPartyFromTrainer)(struct Pokemon *party, const struct Trainer *trainer);
+void Hook_CreateNPCTrainerPartyFromTrainer(struct Pokemon *party, const struct Trainer *trainer)
 {
-    r[2] = r[0] == B_SIDE_PLAYER ? RandomizeStarterAndGiftMon(r[2]) : RandomizeFixedEncounterMon(r[2]);
-    RandomizerFreeTables();
-}
-
+    u32 flags = gBattleTypeFlags;
+    bool32 first = party == gEnemyParty;
+#else
 u8 ORIG(CreateNPCTrainerPartyFromTrainer)(struct Pokemon *party, const struct Trainer *trainer, bool32 first, u32 flags);
 u8 Hook_CreateNPCTrainerPartyFromTrainer(struct Pokemon *party, const struct Trainer *trainer, bool32 first, u32 flags)
 {
+#endif
+#if UPC_VERSION >= 111
     u32 i, n = trainer->poolSize ? trainer->poolSize : trainer->partySize;
+#else
+    u32 i, n = trainer->partySize;
+#endif
     u8 r;
     struct { struct Trainer t; struct TrainerMon mons[]; } *own = NULL;
 
@@ -237,7 +284,13 @@ u8 Hook_CreateNPCTrainerPartyFromTrainer(struct Pokemon *party, const struct Tra
         *(const struct TrainerMon **)&own->t.party = own->mons;
         trainer = &own->t;
     }
+#if UPC_VERSION >= 117
+    ORIG(CreateNPCTrainerPartyFromTrainer)(party, trainer);
+    for (r = 0; r < PARTY_SIZE && GetMonData(&party[r], MON_DATA_SPECIES) != SPECIES_NONE; r++)
+        ;
+#else
     r = ORIG(CreateNPCTrainerPartyFromTrainer)(party, trainer, first, flags);
+#endif
     if (own != NULL)
         Free(own);
     RandomizerFreeTables();
@@ -247,7 +300,9 @@ u8 Hook_CreateNPCTrainerPartyFromTrainer(struct Pokemon *party, const struct Tra
         if (first)
             UpcRules_MirrorParty();
     }
+#if UPC_VERSION < 117
     return r;
+#endif
 }
 
 void ORIG(GiveBoxMonInitialMoveset)(struct BoxPokemon *boxMon);
@@ -285,6 +340,7 @@ void Hook_GiveBoxMonInitialMoveset(struct BoxPokemon *boxMon)
 
 // The next move a level teaches. The place in the list is ours: the game's own has no name outside its file
 #define sNextMove (*(u8 *)(UPC_RAM + 0x7F8))
+#if UPC_VERSION >= 112
 u16 ORIG(MonTryLearningNewMoveAtLevel)(struct Pokemon *mon, bool32 firstMove, u32 level);
 u16 Hook_MonTryLearningNewMoveAtLevel(struct Pokemon *mon, bool32 firstMove, u32 level)
 {
@@ -293,6 +349,17 @@ u16 Hook_MonTryLearningNewMoveAtLevel(struct Pokemon *mon, bool32 firstMove, u32
 
     if (!RandomizerFeatureEnabled(RANDOMIZE_LEARNSET))
         return ORIG(MonTryLearningNewMoveAtLevel)(mon, firstMove, level);
+#else
+u16 ORIG(MonTryLearningNewMove)(struct Pokemon *mon, bool8 firstMove);
+u16 Hook_MonTryLearningNewMove(struct Pokemon *mon, bool8 firstMove)
+{
+    u16 species;
+    u32 level = GetMonData(mon, MON_DATA_LEVEL);
+    const struct LevelUpMove *learnset;
+
+    if (!RandomizerFeatureEnabled(RANDOMIZE_LEARNSET))
+        return ORIG(MonTryLearningNewMove)(mon, firstMove);
+#endif
     species = GetMonData(mon, MON_DATA_SPECIES);
     learnset = GetSpeciesLevelUpLearnset(species);
     if (firstMove)
@@ -318,6 +385,7 @@ enum Ability Hook_GetAbilityBySpecies(u16 species, u8 abilityNum)
     return a;
 }
 
+#if UPC_VERSION >= 113
 enum Type ORIG(GetSpeciesType)(u16 species, u8 slot);
 enum Type Hook_GetSpeciesType(u16 species, u8 slot)
 {
@@ -326,6 +394,12 @@ enum Type Hook_GetSpeciesType(u16 species, u8 slot)
     return ORIG(GetSpeciesType)(species, slot);
 }
 
+#endif
+
+#if UPC_VERSION >= 113
+#if UPC_VERSION == 115
+#define DamageContext BattleContext
+#endif
 uq4_12_t ORIG(CalcTypeEffectivenessMultiplier)(struct DamageContext *ctx);
 uq4_12_t Hook_CalcTypeEffectivenessMultiplier(struct DamageContext *ctx)
 {
@@ -337,7 +411,11 @@ uq4_12_t Hook_CalcTypeEffectivenessMultiplier(struct DamageContext *ctx)
     ctx->moveType = was;
     return r;
 }
+#else
+void Pre_CalcTypeEffectivenessMultiplier(u32 *r) { r[1] = RandomizeType(r[1]); }      // move, its type, attacker, defender ...
+#endif
 
+#if UPC_VERSION >= 113
 u32 ORIG(GetSpeciesBaseHP)(u16 species);
 u32 Hook_GetSpeciesBaseHP(u16 species)
 {
@@ -351,16 +429,24 @@ u32 Hook_GetSpeciesBaseStat(u16 species, u32 stat)
     u32 v = GetBaseStatEqualizerValue();
     return v ? v : ORIG(GetSpeciesBaseStat)(species, stat);
 }
+#endif
 
-u32 ORIG(GetEvolutionTargetSpecies)(struct Pokemon *mon, enum EvolutionMode mode, u16 item, struct Pokemon *partner, bool32 *canStop, enum EvoState state);
-u32 Hook_GetEvolutionTargetSpecies(struct Pokemon *mon, enum EvolutionMode mode, u16 item, struct Pokemon *partner, bool32 *canStop, enum EvoState state)
+#if UPC_VERSION >= 112
+#define EVO_MORE , bool32 *canStop, u32 state
+#define EVO_PASS , canStop, state
+#else
+#define EVO_MORE
+#define EVO_PASS
+#endif
+u32 ORIG(GetEvolutionTargetSpecies)(struct Pokemon *mon, u32 mode, u16 item, struct Pokemon *partner EVO_MORE);
+u32 Hook_GetEvolutionTargetSpecies(struct Pokemon *mon, u32 mode, u16 item, struct Pokemon *partner EVO_MORE)
 {
     u16 species = GetMonData(mon, MON_DATA_SPECIES);
     u32 to;
 
     if (UpcRules_EvoLimitReached(species))
         return SPECIES_NONE;
-    to = ORIG(GetEvolutionTargetSpecies)(mon, mode, item, partner, canStop, state);
+    to = ORIG(GetEvolutionTargetSpecies)(mon, mode, item, partner EVO_PASS);
     if (to != SPECIES_NONE)
         to = RandomizeEvolution(to, species);
     RandomizerFreeTables();
@@ -435,10 +521,11 @@ void Hook_MonGainEVs(struct Pokemon *mon, u16 defeated)
         ORIG(MonGainEVs)(mon, defeated);
 }
 
-u32 ORIG(GetSoftLevelCapExpValue)(u32 level, u32 exp);
-u32 Hook_GetSoftLevelCapExpValue(u32 level, u32 exp)
+void ORIG(ApplyExperienceMultipliers)(s32 *exp, u8 who, u8 fainted);
+void Hook_ApplyExperienceMultipliers(s32 *exp, u8 who, u8 fainted)
 {
-    return ORIG(GetSoftLevelCapExpValue)(level, UpcRules_ApplyExpMultiplier(exp));
+    ORIG(ApplyExperienceMultipliers)(exp, who, fainted);
+    *exp = UpcRules_ApplyExpMultiplier(*exp);
 }
 
 // ---- items, healing, walking --------------------------------------------------------------------------------------------------------------------------
@@ -456,6 +543,7 @@ bool32 Hook_ExecuteTableBasedItemEffect(struct Pokemon *mon, u16 item, u8 partyI
     return ORIG(ExecuteTableBasedItemEffect)(mon, item, partyIndex, moveIndex);
 }
 
+// GiveCapturedMonToPlayer from 1.15 on
 u8 ORIG(GiveMonToPlayer)(struct Pokemon *mon);
 u8 Hook_GiveMonToPlayer(struct Pokemon *mon)
 {
@@ -551,7 +639,8 @@ bool8 Graft_playmoncry(struct ScriptContext *ctx)
 
 u32 UpcPlace(void) { return *(const u16 *)((const u8 *)&gMapHeader + 20); }    // more than 256 names: the engine's own answer is a byte
 
-void Pre_DoWhiteOut(u32 *r)
+// The screen after a defeat: DoWhiteOut is often part of it
+void Pre_CB2_WhiteOut(u32 *r)
 {
     if (UpcRules_WhiteOutEndsGame())
     {
@@ -623,7 +712,9 @@ bool8 Hook_ShouldEggHatch(void)
 void ORIG(CreateScriptedDoubleWildMon)(u16 a, u8 la, u16 ia, u16 b, u8 lb, u16 ib);
 void Hook_CreateScriptedDoubleWildMon(u16 a, u8 la, u16 ia, u16 b, u8 lb, u16 ib)
 {
+    FIXED(TRUE);
     ORIG(CreateScriptedDoubleWildMon)(RandomizeFixedEncounterMon(a), la, ia, RandomizeFixedEncounterMon(b), lb, ib);
+    FIXED(FALSE);
     RandomizerFreeTables();
 }
 
@@ -634,6 +725,7 @@ bool8 Hook_PartyHasMonWithSurf(void)
     return ORIG(PartyHasMonWithSurf)() || (!TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING) && UpcRules_HmHelp(MOVE_SURF));
 }
 
+#if UPC_VERSION >= 113
 extern bool8 Orig_checkfieldmove(struct ScriptContext *ctx);
 bool8 Graft_checkfieldmove(struct ScriptContext *ctx)
 {
@@ -655,3 +747,41 @@ bool8 Graft_checkfieldmove(struct ScriptContext *ctx)
     }
     return r;
 }
+#else
+extern bool8 Orig_checkfieldmove(struct ScriptContext *ctx);        // checkpartymove then: it is told the move
+bool8 Graft_checkfieldmove(struct ScriptContext *ctx)
+{
+    u32 i, move = ctx->scriptPtr[0] | ctx->scriptPtr[1] << 8;
+    bool8 r = Orig_checkfieldmove(ctx);
+
+    if (gSpecialVar_Result == PARTY_SIZE && UpcRules_HmHelp(move))
+    {
+        for (i = 0; i < gPlayerPartyCount; i++)
+        {
+            if (!GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
+            {
+                gSpecialVar_Result = i;
+                gSpecialVar_0x8004 = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES);
+                break;
+            }
+        }
+    }
+    return r;
+}
+#endif
+
+#if UPC_VERSION < 108
+void HealPokemon(struct Pokemon *mon)
+{
+    u32 i, zero = 0;
+    u16 hp = GetMonData(mon, MON_DATA_MAX_HP);
+
+    SetMonData(mon, MON_DATA_HP, &hp);
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        u8 pp = CalculatePPWithBonus(GetMonData(mon, MON_DATA_MOVE1 + i), GetMonData(mon, MON_DATA_PP_BONUSES), i);
+        SetMonData(mon, MON_DATA_PP1 + i, &pp);
+    }
+    SetMonData(mon, MON_DATA_STATUS, &zero);
+}
+#endif

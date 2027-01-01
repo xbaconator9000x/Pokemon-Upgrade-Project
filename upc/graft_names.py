@@ -35,7 +35,8 @@ class Names:
         self.functions = {o: s for o, s, _ in code}
         found = [o for o in self.functions if self.line.score.get(o, 0) > 0.95]
         self.same, self.all = len(found), len(self.functions)
-        self.end = max((self.line.to[o] + self.functions[o] for o in found), default=0) + 0x100 & ~3      # where the hack's code ends
+        ends = sorted(self.line.to[o] + self.functions[o] for o in found if self.functions[o] >= 48) or [0]
+        self.end = ends[int(0.998 * (len(ends) - 1))] + 0x2000 & ~3                            # where the hack's code ends, whatever a few chance matches say
         self.calls = calls(hack, 0x200, self.end)
         self.called = Counter(t for _, t in self.calls if 0x200 < t < self.end)
         self.words = _words(hack)
@@ -133,11 +134,11 @@ class Names:
         want = self.at(calls_what)
         if want is None:
             return None
-        seen = Counter(struct.unpack("<I", m[1])[0] for m in re.finditer(rb"(?s)\x23(..[\x08-\x0b][\x00-\x0b]|...[\x08\x0a])\x00[\x00-\x06]", self.hack[self.end:self.end + 0x600000]))
+        seen = Counter(struct.unpack("<I", m[1])[0] for m in re.finditer(rb"(?s)\x23(...[\x08\x0a])", self.hack[0x100000:self.end + 0x600000]))      # some versions have a little more code behind the scripts
         inside = [a for a, t in self.calls if t == want - ROM]
-        for v, _ in seen.most_common(40):
+        for v, _ in seen.most_common():                # noise too: only a routine that makes the call counts
             o = (v & ~(MIRROR | 1)) - ROM
-            if v & 1 and 0x200 < o < self.end and any(o < a < o + 1600 for a in inside):
+            if v & 1 and 0x200 < o < self.end and any(o < a < o + 4096 for a in inside) and self.hack[o + 1] == 0xB5:
                 return v
         return None
 

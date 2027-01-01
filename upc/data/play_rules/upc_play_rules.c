@@ -19,12 +19,17 @@
 #include "script.h"
 #include "script_pokemon_util.h"
 #include "constants/battle.h"
+#if __has_include("constants/characters.h")
 #include "constants/characters.h"
+#endif
 #include "constants/flags.h"
 #include "constants/items.h"
 #include "constants/region_map_sections.h"
 #include "data/upc_level_caps.h"
 
+#ifndef UPC_TYPE
+#define UPC_TYPE(kept) (kept)
+#endif
 #ifndef UPC_PLACE_MASK
 #define UPC_PLACE_MASK 0xFF
 #endif
@@ -397,9 +402,15 @@ const struct TrainerMon *UpcRules_TrainerMon(const struct TrainerMon *mon, struc
     {
         copy->species = species;
         copy->nickname = NULL;
+#if !defined(UPC_GRAFT) || UPC_VERSION >= 109
         copy->gender = TRAINER_MON_RANDOM_GENDER;
         copy->teraType = TYPE_NONE;
+#else
+        copy->gender = 0;
+#endif
+#if !defined(UPC_GRAFT) || UPC_VERSION >= 108
         copy->gigantamaxFactor = FALSE;
+#endif
     }
     if (species != mon->species || RandomizerFeatureEnabled(RANDOMIZE_ABILITIES))
         copy->ability = ABILITY_NONE;
@@ -432,9 +443,13 @@ bool32 UpcRules_HmHelp(u16 move)
     if (RULES->tx_Challenges_Nuzlocke == 0 && !RULES->tx_Challenges_Mirror && !RULES->tx_Random_Moves && !RULES->tx_Random_WildPokemon
      && RULES->tx_Challenges_PartyLimit == 0 && !IsOneTypeChallengeActive())
         return FALSE;
-    if (!IsMoveHM(move))
-        return FALSE;
-#ifdef UPC_GRAFT        // a finished game's own list of machines may be longer than the engine's
+#if defined(UPC_GRAFT) && UPC_VERSION < 113
+    for (item = UPC_NUM_ITEMS - 1; item != ITEM_NONE; item--)   // the last one: HMs stand after the TMs
+    {
+        if (GetItemPocket(item) == POCKET_TM_HM && ItemIdToBattleMoveId(item) == move)
+            break;
+    }
+#elif defined(UPC_GRAFT)        // a finished game's own list of machines may be longer than the engine's
     {
         u32 i;
         for (i = 1, item = ITEM_NONE; gTMHMItemMoveIds[i].itemId != ITEM_NONE; i++)
@@ -444,6 +459,8 @@ bool32 UpcRules_HmHelp(u16 move)
         }
     }
 #else
+    if (!IsMoveHM(move))
+        return FALSE;
     item = GetTMHMItemIdFromMoveId(move);
 #endif
     return item != ITEM_NONE && CheckBagHasItem(item, 1);
@@ -501,7 +518,7 @@ void UpcRules_MirrorParty(void)
 
 bool32 IsOneTypeChallengeActive(void)
 {
-    return RULES->tx_Challenges_OneTypeChallenge != TYPE_NONE;
+    return RULES->tx_Challenges_OneTypeChallenge != 0;       // TYPE_NONE
 }
 
 // Returns TRUE if the species has the given type, or if any species it can
@@ -534,5 +551,5 @@ bool32 DoesSpeciesPassOneTypeChallenge(u16 species)
     if (!IsOneTypeChallengeActive())
         return TRUE;
 
-    return DoesEvoLineHaveType(species, RULES->tx_Challenges_OneTypeChallenge, 0);
+    return DoesEvoLineHaveType(species, UPC_TYPE(RULES->tx_Challenges_OneTypeChallenge), 0);
 }
