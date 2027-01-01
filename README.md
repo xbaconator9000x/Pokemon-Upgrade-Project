@@ -1,8 +1,10 @@
-# Upgrade Project app 1.18
+# Upgrade Project app 1.18.1
 
 The app takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
-New in this one: **hacks compiled from any of the five games, and Monomyth.**
+New in 1.18.1: updated app icon. This is a visual update only; the converter works the same way.
+
+New in 1.18: **hacks compiled from any of the five games, and Monomyth.**
 - **Hacks compiled from the FireRed, LeafGreen, Ruby or Sapphire source** go through the normal upgrade now, like the Emerald ones already did, whichever compiler they were made with. What the author wrote in code doesn't come across, same as with every other hack, and the report lists it.
 - **Pokémon Monomyth 1.0.** Its makers rewrote most of the engine, so moving it to another one would throw their work away. It keeps its engine and gets Heart & Soul's play rules instead: randomiser, Nuzlocke, difficulty and challenges. Pick the game and tap "Add the rules". It takes a minute or so, and old saves keep working. About a dozen of the rules are greyed out, like shiny odds, shop prices, experience and the level cap.
 
