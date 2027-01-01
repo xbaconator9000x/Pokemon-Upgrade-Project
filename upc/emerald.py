@@ -350,7 +350,7 @@ def audit(base: bytes, hack: bytes, map_text: str, report: dict, changed: list[i
     from . import codediff
     if changed is None:
         diff = codediff.diff(base, hack, map_text)
-    else:                                              # a game compiled from source: told when it was lined up (emerald_source)
+    else:                                              # a game compiled from source: told when it was lined up (source_game)
         diff, wanted = {}, set(changed)
         named = dict(codediff.parse_symbols(map_text))
         for part in codediff.parse_map(map_text):

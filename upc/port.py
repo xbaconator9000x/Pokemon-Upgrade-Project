@@ -316,9 +316,7 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
 
 
 MAKE = {b"BPRE": "firered", b"BPGE": "leafgreen", b"BPEE": "emerald", b"AXVE": "emerald", b"AXPE": "emerald"}
-COMPILED = ("{} was compiled from the source code of Ruby or Sapphire, not made by editing the original ROM. A game this tool already converted looks the same. "
-            "Its engine can only be upgraded in its own source: there is nothing here to convert.")
-HAS_ENGINE = ("{} was made with pokeemerald-expansion {} and has the engine already, so there is nothing to convert. "
+HAS_ENGINE = ("{} was made with {} and has the engine already, so there is nothing to convert. "
               "`upc rules GAME.gba NEW.gba` puts Heart and Soul's play rules into it.")
 
 
@@ -397,31 +395,30 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
         r = Rom.load(p)
     except (RomError, OSError) as e:
         return _fail(f"cannot read {rom} as a GBA ROM: {e}", 2)
-    emerald = r.is_rse_family                    # Emerald's side of the engine, which Ruby and Sapphire games move into too
+    # a game compiled from source may have a game code of its own; what it was compiled from stands in its header
+    own_code = {"Emerald": "BPEE", "FireRed": "BPRE", "LeafGreen": "BPGE"}.get(r.source_built or "") if r.game_code not in ("BPRE", "BPGE", "BPEE", "AXVE", "AXPE") else None
+    code, revision = own_code or r.game_code, r.revision if not own_code or r.revision == 1 and own_code != "BPEE" else 0
+    emerald = code in ("BPEE", "AXVE", "AXPE")   # Emerald's side of the engine, which Ruby and Sapphire games move into too
     from . import ruby
     rs = ruby.is_ruby(r)
     if rs and (r.game_code, r.revision) not in ruby.STEMS:
         return _fail(f"{rom}: there is no {'Ruby' if r.game_code == 'AXVE' else 'Sapphire'} of revision {r.revision}. Revisions 0, 1 and 2 are supported.", 2)
     from . import graft
-    made_with = graft.version(r.data)
-    if made_with and made_with[:2] in graft.VERSIONS:
-        return _fail(HAS_ENGINE.format(rom, ".".join(map(str, made_with))), 2)
+    made_with = graft.takes(r.data)
+    if made_with:
+        if graft.version(r.data):
+            return _fail(HAS_ENGINE.format(rom, made_with), 2)
+        return _fail(f"{rom} has {made_with}, and moving it to another would throw away what its author built. `upc rules GAME.gba NEW.gba` puts Heart and Soul's play rules into it and leaves the rest alone.", 2)
     told = None                                  # about a game compiled from source
-    recompiled = r.source_built == "Emerald"                     # one with a game code of its own; the others are told by the clean ROM below
-    emerald = emerald or recompiled
-    own_base = r.code_moved and base and Path(base).is_file() and not compiled_anew(r.data, Path(base).read_bytes())   # the same build without the hack
-    if r.source_built and not own_base and not recompiled:
-        return _fail(f"{rom} was compiled from the {r.source_built} source code (game code {r.game_code}), not made by editing the original ROM. "
-                     "Its engine can only be upgraded in its own source: there is nothing here to convert.", 2)
-    if not r.is_firered_family and not emerald:
+    if code not in ("BPRE", "BPGE") and not emerald:
         return _fail(f"{rom} has game code {r.game_code!r}, which is not FireRed (BPRE), LeafGreen (BPGE), Ruby (AXVE), Sapphire (AXPE) or Emerald (BPEE). That is the only thing the tool supports.", 2)
-    game = b"BPEE" if recompiled else r.game_code.encode() if isinstance(r.game_code, str) else r.game_code
+    game = code.encode()
     try:
-        target_v, stem = (ruby.STEMS[(r.game_code, r.revision)],) * 2 if rs else ("emerald", "pokeemerald") if emerald else es.vanilla_names(game, r.revision)
+        target_v, stem = (ruby.STEMS[(r.game_code, r.revision)],) * 2 if rs else ("emerald", "pokeemerald") if emerald else es.vanilla_names(game, revision)
     except es.SetupError as e:
         return _fail(f"{e}. Revisions 0 and 1 of FireRed and LeafGreen are supported.", 2)
     name = {"BPRE": "FireRed", "BPGE": "LeafGreen", "BPEE": "Emerald", "AXVE": "Ruby", "AXPE": "Sapphire"}[game.decode()]
-    print(f"      {name} revision {r.revision} ({target_v})")
+    print(f"      {name} revision {revision} ({target_v})")
 
     out = Path(out_dir)
     existing = (out / TREE_MARKER).is_file()
@@ -434,7 +431,7 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             b = _load(base, "base ROM", emerald)
         except PortError as e:
             return _fail(str(e), 2)
-        wrong = None if recompiled else resolve.base_mismatch(r.data, b.data)
+        wrong = None if own_code else resolve.base_mismatch(r.data, b.data)
         if wrong:
             return _fail(wrong, 2)
 
@@ -483,25 +480,23 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
                 vrom, vmap = es.ensure_ruby(stem, say=print, jobs=jobs) if rs else es.ensure_emerald(say=print, jobs=jobs)
                 base, map_file = base or str(vrom), map_file or str(vmap)
             decomp = decomp or str(Path(map_file).parent)
-            if not rs and compiled_anew(r.data, Path(base).read_bytes()):
-                from . import emerald_source
-                print("      it was compiled from Emerald's source: finding everything in it")
-                try:
-                    rom, told = emerald_source.prepare(r, Path(base), rep / "layout", say=print, jobs=jobs)
-                except emerald_source.NotFromSource as e:
-                    return _fail(f"{rom} was compiled from Emerald's source code, and it can't be upgraded yet: {e}.", 2)
-                r = Rom.load(Path(rom))
-                print(f"      brought into the original's layout ({told['routines']:.0%} of the original's routines, {told['things']} things found, {told['behind'] / 1e6:.1f} MB of code and changed data behind it)")
-            elif rs and compiled_anew(r.data, Path(base).read_bytes()):
-                return _fail(COMPILED.format(rom), 2)
         elif decomp:
             pl = plan(rom, str(out), base, map_file, decomp)
             base, map_file = pl["base"], pl["map"]
         elif not (base and map_file):
-            vrom, vmap = es.ensure_vanilla(game, r.revision, say=print, jobs=jobs)
+            vrom, vmap = es.ensure_vanilla(game, revision, say=print, jobs=jobs)
             base = base or str(vrom)
             map_file = map_file or str(vmap)
             decomp = decomp or str(vrom.parent)
+        if compiled_anew(r.data, Path(base).read_bytes()):
+            from . import source_game
+            print(f"      it was compiled from {name}'s source: finding everything in it")
+            try:
+                rom, told = source_game.prepare(r, Path(base), rep / "source", say=print)
+            except source_game.NotFromSource as e:
+                return _fail(f"{rom} was compiled from {name}'s source code, and it can't be upgraded yet: {e}.", 2)
+            r = Rom.load(Path(rom))
+            print(f"      brought into the original's layout ({told['routines']:.0%} of the original's routines, {told['things']} things found, {told['behind'] / 1e6:.1f} MB of code and changed data behind it)")
         print(f"      using {base}")
     except es.SetupError as e:
         return _fail(str(e), 3)
@@ -602,7 +597,11 @@ def run_easy(rom: str, out_dir: str, base: str | None = None, map_file: str | No
             raise StopIteration
         from . import audit as _audit
         arep = _audit.audit(Path(base).read_bytes(), Path(rom).read_bytes(), Path(map_file).read_text())
-        (rep / "audit.md").write_text(_audit.markdown(arep))
+        said = _audit.markdown(arep)
+        if told:
+            from . import emerald as _em
+            said += "\n" + _em.audit(b"", b"", Path(map_file).read_text(), {}, told["changed"])
+        (rep / "audit.md").write_text(said)
         sm = _audit.summary(arep)
         print(f"      code audit: {sm['carried']} routines carried as data, {sm['handled']} handled, {sm['review']} left to the new engine's own version (see {rep / 'audit.md'})")
     except StopIteration:

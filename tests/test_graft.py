@@ -49,9 +49,9 @@ def test_empty_space():
     assert graft.empty(b"\x01" * 0x2000000, 0x8000) is None
 
 
-def _patch(code: list[int]) -> graft.Patch:
+def _patch(code: list[int], words: tuple = ()) -> graft.Patch:
     rom = struct.pack(f"<{len(code)}H", *code) + b"\0" * 256
-    return graft.Patch(rom, SimpleNamespace(table={"f": (ROM, 2 * len(code), "FUNC")}))
+    return graft.Patch(rom, SimpleNamespace(table={"f": (ROM, 2 * len(code), "FUNC")}, words=list(words), calls=[]))
 
 
 def test_a_routine_is_only_hooked_if_its_start_can_move():
@@ -61,6 +61,8 @@ def test_a_routine_is_only_hooked_if_its_start_can_move():
     p = _patch([0xB510, 0x2001, 0x2102, 0xF000, 0xF800, 0xBD10])                                     # a call goes over whole
     assert p.hook("f", ROM, False) and f".word 0x{ROM + 10 | 1:08x}" in "\n".join(p.asm)
     assert not _patch([0xB510] * 8).hook("f", None, False)
+    p = _patch([0xB510, 0x2001, 0x2102, 0x2203, 0x2304, 0xE7FA], (0, ROM | 1))                       # but if others only write down where it is, they get another address
+    assert p.hook("f", ROM, False) and p.told == {"f": [4]}
 
 
 def test_moved_code_keeps_what_it_loads_and_calls():

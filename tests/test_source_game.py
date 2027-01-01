@@ -1,11 +1,11 @@
-"""Games compiled from pokeemerald's source, brought back into the original's layout (upc/emerald_source.py)."""
+"""Games compiled from pokeemerald's source, brought back into the original's layout (upc/source_game.py)."""
 import bisect
 import struct
 from pathlib import Path
 
 import pytest
 
-from upc import emerald_source as src
+from upc import source_game as src
 from upc import envsetup as es
 from upc import graft, text
 
@@ -87,3 +87,21 @@ def test_map_files_are_written_whole(tmp_path: Path):
     assert "std::rename(part.c_str(), filepath.c_str())" in once and "out_file(part," in once
     es.steady_build(tmp_path)
     assert f.read_text() == once
+
+
+@pytest.mark.parametrize("stem", sorted(set(src.STEMS.values())))
+def test_every_game_has_its_layout(stem):
+    c = src.Clean.shipped(next(k for k, v in src.STEMS.items() if v == stem)[:0] + b"\0" * 0xAC + next(k[:4] + b"\0" * 12 + k[4:] for k, v in src.STEMS.items() if v == stem) + b"\0" * (src.END - 0xBD))
+    assert len(c.functions) > 7000 and len(c.starts) > 30000 and c.starts == sorted(c.starts)
+    assert c.begin and all(0 < o < src.END for o in c.begin.values() if isinstance(o, int))
+
+
+@pytest.mark.parametrize("folder,stem", [("pokefirered", "pokefirered"), ("pokeruby", "pokeruby")])
+def test_fire_red_and_ruby_come_back_too(folder, stem):
+    f = es.cache_dir() / folder / f"{stem}.gba"
+    if not f.is_file():
+        pytest.skip(f"needs the clean {stem} in the cache")
+    clean = src.Clean.shipped(f.read_bytes())
+    at = clean.starts[len(clean.starts) // 2]
+    out, told = src.settle(linked_again(clean, at, b"\x5a" * 0x140), clean)
+    assert sum(out[i:i + 4] != clean.rom[i:i + 4] for i in range(0, len(clean.rom), 4)) < 200 and told["things"] > 20000

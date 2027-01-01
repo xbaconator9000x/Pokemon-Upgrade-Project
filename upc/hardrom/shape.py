@@ -351,7 +351,8 @@ def _trainers(r: _Rom, species, moves, items) -> tuple[int, int, list, dict]:
 
 # ------------------------------------------------------------------------------------------------------------- all of it
 
-def read(d: bytes, rom, title: str, say=lambda s: None) -> Game:
+def read(d: bytes, rom, title: str, say=lambda s: None, tables: bool = False) -> Game:
+    """tables: only who and what there is, no trainers; layout then says where each table stands"""
     own = d[0xA0:0xAC].split(b"\0")[0].decode("ascii", "ignore").strip()
     if own and not re.search(r"EMER|FIRE|LEAF|RUBY|SAPP", own):
         title = own.title()
@@ -381,7 +382,7 @@ def read(d: bytes, rom, title: str, say=lambda s: None) -> Game:
         move_data[c] = hm.Move(power=power, type=ty, category=cat, accuracy=cell(i, "accuracy") or 100, effect=x[5] if x else e.most_common(1)[0][0] if e else "OWN",
                                priority=(cell(i, "priority") ^ 128) - 128, hits=x[7] if x else 1, drawback=x[8] if x else False, recoil=x[9] if x else False)
     say("items")
-    base, w, off = _names(r, KNOWN["items"], range(24, 61, 4))
+    base, w, off = items_at = _names(r, KNOWN["items"], range(24, 61, 4))
     item_names = _list(d, base, w, off)
     items = name_things(ref, "items", item_names)
     base, w, off = _names(r, KNOWN["abilities"], (13, 17), at)
@@ -389,7 +390,7 @@ def read(d: bytes, rom, title: str, say=lambda s: None) -> Game:
     abilities = name_things(ref, "abilities", ability_names)
     say("species")
     common = [n[0] for n in ref.species.values() if len(n[0]) > 5]
-    base, w, off = _names(r, tuple(dict.fromkeys(common)), (11, 13), at)
+    base, w, off = names_at = _names(r, tuple(dict.fromkeys(common)), (11, 13), at)
     names = _list(d, base, w, off, most=(at - base) // w + 1 if base < at < base + 3000 * w else 2400, gap=60)
     s_at, s_w, s_off, known = _species(r, names, at)
     count = max(names) + 1
@@ -413,11 +414,14 @@ def read(d: bytes, rom, title: str, say=lambda s: None) -> Game:
         data[c] = hm.Species(hp=s[0], atk=s[1], defence=s[2], spe=s[3], spa=s[4], spd=s[5], types=tys[i], level_up=[(lv, moves[m]) for lv, m in lists[i]], taught=tm, learnable=set(tm),
                              abilities=tuple(dict.fromkeys(abilities[d[o + k]] for k in slots if d[o + k] in abilities)), evolves=[(lv, species[to]) for lv, to in evolutions.get(i, ())],
                              rare=ref.species[c][3] if c in ref.species else False)
-    world = hm.Data(data, move_data, _chart(r, types), {to: (n, lv) for n, sp in data.items() for lv, to in sp.evolves if to in data})
+    world = hm.Data(data, move_data, {} if tables else _chart(r, types), {to: (n, lv) for n, sp in data.items() for lv, to in sp.evolves if to in data})
     for i, c in species.items():                         # legendaries of the game's own: strong, all but impossible to catch, no evolution
         sp = data[c]
         if c not in ref.species and sp.total >= 560 and d[s_at + i * s_w + s_off + 8] <= 5 and not sp.evolves and c not in world.pre:
             sp.rare = True
+    if tables:
+        shown = {c: names_[i] for table, names_ in ((species, names), (moves, move_names), (items, item_names), (abilities, ability_names)) for i, c in table.items()}
+        return Game("gen3", title, world, species, moves, items, abilities, shown, [], {"names": names_at, "species": (s_at, s_w, s_off), "moves": (m_at, m_w, place), "items": items_at, "count": count})
     say("trainers")
     t_at, n, spots, ways = _trainers(r, species, moves, items)
     classes, fights, skipped = _class_names(d), [], Counter()

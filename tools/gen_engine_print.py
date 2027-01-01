@@ -5,7 +5,7 @@ building it (upc/engine_print.py): python3 tools/gen_engine_print.py VERSION TRE
 TREE is a built checkout of that version with its settings as they came. In the file: the print of the build, the list of the engine's headers the rules
 are compiled against (the app fetches them from the engine's own repository), and the few headers that a build makes.
 
-`emerald-modern CLEAN.elf CLEAN.gba MODERN.elf MODERN.gba OUT` does it for pret/pokeemerald built with today's compiler, next to the original's."""
+`modern CLEAN.elf MODERN.elf OUT` does it for one of pret's builds with today's compiler, next to the original's."""
 import re
 import subprocess
 import sys
@@ -20,10 +20,11 @@ from upc.graft_names import DATA_CALLS, Names, symbols  # noqa: E402
 # what the shapes ask for
 ALWAYS = {"include/pokemon.h", "include/item.h", "include/sprite.h", "include/main.h", "include/global.h", "charmap.txt", "include/constants/species.h", "include/constants/abilities.h", "include/constants/items.h",
           "include/constants/moves.h", *graft.CONFIG.values()}
-if sys.argv[1] == "emerald-modern":                    # pret/pokeemerald by both compilers, linked with -q: CLEAN.elf CLEAN.gba MODERN.elf MODERN.gba OUT
-    from upc.emerald_source import Clean
-    a, b, c, d, out = map(Path, sys.argv[2:])
-    out.write_bytes(Clean.read(c, d).print_of(Clean.read(a, b)))
+if sys.argv[1] == "modern":                            # one of pret's, by both compilers, linked with -q: CLEAN.elf MODERN.elf OUT
+    from upc.source_game import Clean
+    a, c, out = map(Path, sys.argv[2:])
+    out.write_bytes(Clean.read(c, c.with_suffix(".gba")).print_of(Clean.read(a, a.with_suffix(".gba"))))
+    print(out.name, out.stat().st_size, "bytes")
     sys.exit()
 if sys.argv[1] == "headers":                           # REPO (a clone with the tags) FOLDER (with the prints): which headers each release has that a print was made for the last of
     import json

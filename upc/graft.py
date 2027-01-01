@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 
 from . import envsetup as es
-from . import text
+from . import graft_emerald, text
 
 from .graft_names import MIRROR, ROM, Names, symbols
 from .lineup import _array
@@ -65,6 +65,9 @@ FORMER = {                                            # what a version before th
 def hooks(v: tuple[int, ...]) -> tuple[dict, dict, set]:
     """(HOOKS, BEFORE, rows without a place) of a version"""
     on, before, off = dict(HOOKS), dict(BEFORE), set(NEVER)
+    if v[:2] < (1, 7):
+        on, before, gone = graft_emerald.hooks(on, before)
+        return on, before, off | set(gone)
     if v[:2] < (1, 13):                                # types and stats are read straight from the table, by everybody
         for n in ("GetSpeciesType", "GetSpeciesBaseHP", "GetSpeciesBaseStat"):
             off |= set(on.pop(n))
@@ -92,7 +95,8 @@ SPECIALS = {"HealPlayerParty": "Graft_ScriptHealPlayerParty", "CalculatePlayerPa
 NEVER = [(F, "ITEM_FEATURES_ITEM_DROP"), (R, "ITEM_RANDOM_ITEMS"), (R, "ITEM_RANDOM_EVO_METHODS"), (N, "ITEM_NUZLOCKE_NICKNAMING"), (D, "ITEM_DIFFICULTY_LEVEL_CAP")]
 ROWS = {"ITEM_FEATURES_ITEM_DROP": "item drop", "ITEM_RANDOM_ITEMS": "random items", "ITEM_RANDOM_EVO_METHODS": "random ways to evolve", "ITEM_NUZLOCKE_NICKNAMING": "forced nicknames",
         "ITEM_DIFFICULTY_LEVEL_CAP": "level cap", "ITEM_FEATURES_POISON": "field poison",
-        "ITEM_RANDOM_TYPE": "random types", "ITEM_CHALLENGES_BST_EQUALIZER": "equal stats", "ITEM_FEATURES_SHINY_CHANCE": "shiny odds"}
+        "ITEM_RANDOM_TYPE": "random types", "ITEM_RANDOM_TYPE_EFFEC": "random type chart", "ITEM_CHALLENGES_EXPENSIVE": "shop prices", "ITEM_DIFFICULTY_EXP_MULTIPLIER": "more or less experience",
+        "ITEM_DIFFICULTY_ITEM_TRAINER": "trainers without items", "ITEM_FEATURES_INFINITE_TMS": "reusable TMs", "ITEM_CHALLENGES_BST_EQUALIZER": "equal stats", "ITEM_FEATURES_SHINY_CHANCE": "shiny odds"}
 SOURCES = ("graft", "upc_play_rules", "upc_randomizer", "upc_play_rules_menu")
 CONFIG = {                                            # what a game may have turned off and that changes the shape of its tables
     "P_FOOTPRINTS": "include/config/pokemon.h", "OW_POKEMON_OBJECT_EVENTS": "include/config/overworld.h", "P_GENDER_DIFFERENCES": "include/config/pokemon.h",
@@ -114,6 +118,15 @@ def version(rom: bytes) -> tuple[int, int, int] | None:
     if rom[0xAC:0xAF] == b"BPE" and rom.find(text.encode("Poison Puppeteer")) > 0 and _stride(rom, NAMED[0][1]) and _stride(rom, ITEM_NAMES):
         return 1, 11, 4
     return None
+
+
+def takes(rom: bytes) -> str | None:
+    """The name of the engine of a game that keeps it and gets the rules, if it is one of those"""
+    v = version(rom)
+    if v:
+        return "pokeemerald-expansion %d.%d.%d" % v if v[:2] in VERSIONS else None
+    own = graft_emerald.profile(rom)
+    return own and "an engine of its own"
 
 
 NAMED = ((1, ("Bulbasaur", "Ivysaur", "Venusaur")), (25, ("Pikachu", "Raichu", "Sandshrew")), (129, ("Magikarp", "Gyarados", "Lapras")), (252, ("Treecko", "Grovyle", "Sceptile")))
@@ -162,7 +175,7 @@ def empty(rom: bytes, need: int) -> int | None:
 KEPT = 80                                             # bytes: the mark, the settings, a bit for each of 512 places, and what makes it add up to 0
 
 
-def save_place(rom: bytes) -> tuple[int, int] | None:
+def save_place(rom: bytes, boxes: bool = False) -> tuple[int, int] | None:
     """(id of a sector, offset in it) where nothing of the save is and no checksum looks. The table of what goes into each sector tells: a block's offset and size"""
     for n in (2, 4):                                   # numbers of 16 bits, or of 32 where an author needed more boxes
         zero = rb"\x00" * (n - 2)
@@ -171,10 +184,10 @@ def save_place(rom: bytes) -> tuple[int, int] | None:
                 continue
             part = [struct.unpack_from("<2H" if n == 2 else "<2I", rom, m.start() + 2 * n * i) for i in range(min(14, (len(rom) - m.start()) // (2 * n)))]
             full = part[1][1]
-            last = next((i for i in range(1, len(part)) if part[i][1] < full), None)       # the end of the second block
+            last = next((i for i in range(1, len(part)) if part[i][1] < full or boxes and part[i + 1:] and part[i + 1][0] == 0), None)       # the end of the second block
             if full % 4 or not 0xD00 <= full <= 0xFF4 or not 0x800 <= part[0][1] <= full or last is None or any(part[i][0] != (i - 1) * full for i in range(1, last + 1)):
                 continue
-            for i in (0, last):                        # both are in every save
+            for i in (0, last, *(range(last + 1, len(part)) if boxes else ())):       # the first two are in every save; the end of the boxes in all but those of a link
                 if part[i][1] + KEPT <= full:
                     return i, full - KEPT & ~3
             return None
@@ -366,6 +379,7 @@ class Patch:
         self.rom, self.names = bytearray(rom), names
         self.asm = [".syntax unified", ".thumb", '.section .stubs,"ax",%progbits']
         self.entry: dict[str, int] = {}
+        self.told: dict[str, list[int]] = {}
 
     def h(self, a: int) -> int:
         return struct.unpack_from("<H", self.rom, a - ROM)[0]
@@ -434,7 +448,7 @@ class Patch:
         k = self._whole(a, k)
         moved = None if self._jumps_back(n, a, k) else self._moved(n, a, k)
         if moved is None:
-            return False
+            return not before and n not in FOUR and self._named_only(n, a)
         self.asm += [" .align 2", f" .global Orig_{n}", " .thumb_func", f"Orig_{n}:", *moved[0], *self._go(f"B_{n}", f"0x{a + k | 1:08x}"), *moved[1]]
         self.asm += [" .align 2", f" .global In_{n}", " .thumb_func", f"In_{n}:"] + ([" mov r3, ip"] if n in FOUR else [])
         if before:
@@ -445,7 +459,19 @@ class Patch:
         self.entry[n] = a
         return True
 
+    def _named_only(self, n: str, a: int) -> bool:
+        """One whose beginning can't be moved, but nobody calls it: others only write its address down, and can write the other one down instead"""
+        words = [4 * i for i, x in enumerate(self.names.words) if x == a | 1]
+        if not words or len(words) > 8 or any(t == a - ROM for _, t in self.names.calls):
+            return False
+        self.asm += [f" .global Orig_{n}", f" .thumb_set Orig_{n}, 0x{a | 1:08x}", " .align 2", f" .global In_{n}", " .thumb_func", f"In_{n}:", *self._go(f"T_{n}", f"Hook_{n}")]
+        self.told[n] = words
+        return True
+
     def write(self, at: dict[str, int]) -> None:
+        for n, words in self.told.items():
+            for o in words:
+                struct.pack_into("<I", self.rom, o, at[f"In_{n}"] | 1)
         for n, a in self.entry.items():
             code = _entry(n, a, at[f"In_{n}"] | 1)
             self.rom[a - ROM:a - ROM + len(code)] = code
@@ -470,7 +496,7 @@ def _nm(objs: list[Path], *flags: str) -> list[list[str]]:
     return [x.split() for x in subprocess.run(["arm-none-eabi-nm", *flags, *map(str, objs)], capture_output=True, text=True, check=True).stdout.splitlines()]
 
 
-def compile_rules(tree: Path, work: Path, header: str, caps: str, given: list[int], v: tuple[int, ...] = (1, 14)) -> list[Path]:
+def compile_rules(tree: Path, work: Path, header: str, caps: str, given: list[int], v: tuple[int, ...] = (1, 14), lists: str = "", tables: str = "") -> list[Path]:
     shutil.rmtree(work, ignore_errors=True)
     (work / "data").mkdir(parents=True)
     known = {k: set(re.findall(rf"\b{k}_\w+", (tree / f"include/constants/{f}.h").read_text(errors="replace"))) for k, f in (("SPECIES", "species"), ("ABILITY", "abilities"), ("ITEM", "items"))}
@@ -488,6 +514,11 @@ def compile_rules(tree: Path, work: Path, header: str, caps: str, given: list[in
             (work / "data" / f.name).write_text("".join(x for x in named_then(f.read_text()).splitlines(True) if x.startswith("#") or all(n in known[n.split("_")[0]] for n in re.findall(r"\b(?:SPECIES|ABILITY|ITEM)_\w+", x))))
         elif f.suffix in (".c", ".h"):
             (work / f.name).write_text(plain(named_then(f.read_text())))
+    if v < (1, 7):                                     # lists of an older game: upc/graft_emerald.py writes them from its own names
+        (work / "data/upc_randomizer_forms.h").write_text("static const u8 sRandomizerModes[UPC_NUM_SPECIES] = {0};\n")
+        (work / "data/upc_randomizer_items.h").write_text("static const u16 sRandomizerItemWhitelist[] = {1};\n#define ITEM_WHITELIST_SIZE 1\n")
+        (work / "data/upc_randomizer_abilities.h").write_text(lists)
+        (work / "tables.c").write_text(tables)
     (work / "graft.c").write_text(plain((DATA / "graft/graft.c").read_text()))
     shutil.copy(DATA / "graft/compat.h", work)
     (work / "challenge_settings.h").write_text((DATA / "play_rules/challenge_settings.h.txt").read_text().replace("nuzlockeEncounterFlags[32]", "nuzlockeEncounterFlags[64]"))
@@ -497,11 +528,11 @@ def compile_rules(tree: Path, work: Path, header: str, caps: str, given: list[in
     paths = [p for p in ("include", "src", "gflib") if (tree / p).is_dir()]
     for t in [f.read_text() for f in work.glob("*.[ch]")]:                       # a header this version doesn't have yet has nothing it could tell
         for h in re.findall(r'^#include "([\w./]+)"', t, re.M):
-            if h in ("move.h", "field_move.h", "upc_rom.h") and not any((d / h).exists() for d in (work, *(tree / p for p in paths))):
+            if (h in ("move.h", "field_move.h", "upc_rom.h") or v < (1, 7)) and not any((d / h).exists() for d in (work, *(tree / p for p in paths))):
                 (work / h).parent.mkdir(parents=True, exist_ok=True)
                 (work / h).write_text("")
     objs = []
-    for n in SOURCES:
+    for n in (*SOURCES, "tables") if tables else SOURCES:
         c, i, o = work / f"{n}.c", work / f"{n}.i", work / f"{n}.o"
         t = _run(["arm-none-eabi-cpp", "-include", str(work / "compat.h"), "-iquote", str(work), *sum((["-iquote", p] for p in paths), []), "-Wno-trigraphs", "-DMODERN=1", "-DTESTING=0", "-DUPC_GRAFT=1",
                   f"-DUPC_VERSION={v[0] * 100 + v[1]}", "-DUPC_SPARE_BIT=" + ("unused_13" if v >= (1, 8) else "unused"),
@@ -537,29 +568,43 @@ def ram_end(names: Names) -> int:
 def graft(rom: bytes, source: Path | None = None, jobs: int = 0, say=print, work: Path | None = None, known: tuple | None = None) -> tuple[bytes, dict]:
     """The game with the rules in it, and what there is to tell about it. known: (folder with the headers of that version, its engine_print.Print), where nothing
     can be built"""
-    v = version(rom)
+    v, own = version(rom), None
+    if v is None and (own := graft_emerald.profile(rom)):
+        v, known = graft_emerald.VERSION, known or graft_emerald.engine(own, say)
     if v is None:
         raise GraftError("it does not say that it was made with pokeemerald-expansion")
     name = "%d.%d.%d" % v
-    if v[:2] not in VERSIONS:
+    if v[:2] not in VERSIONS and not own:
         raise GraftError(f"it was made with pokeemerald-expansion {name}, and the rules can so far only go into games made with " + ", ".join("%d.%d" % x for x in sorted(VERSIONS)))
     if rom.find(b"RUPC") >= 0 or any(x in rom for x in (text.encode("Mirror Thief"),)):
         raise GraftError("it already has the play rules")
-    head = _header(rom)
-    say(f"[1/4] made with pokeemerald-expansion {name}: {head['species']} species, {head['items']} items, {head['moves']} moves")
-    if known:
+    if own:
+        say(f"[1/4] {own['title']} has an engine of its own, made from Emerald's source. Reading its tables")
+        mine = graft_emerald.read(rom)
+        head = {"species": mine["count"], "items": max(mine["items"]) + 1, "moves": max(mine["moves"]) + 1}
+    else:
+        head = _header(rom)
+    say(f"      {head['species']} species, {head['items']} items, {head['moves']} moves" if own else f"[1/4] made with pokeemerald-expansion {name}: {head['species']} species, {head['items']} items, {head['moves']} moves")
+    if own:
+        tree, s = known[0], graft_emerald.shape(known[0])
+    elif known:
         tree, s = known[0], configure(known[0], rom, head)
     else:
         tree, s = built(v, rom, head, source, jobs or os.cpu_count() or 2, say)
     say("[2/4] finding the engine's routines in the game")
     names = Names(known[1], rom, known[1].table) if known else Names((tree / "pokeemerald.gba").read_bytes(), rom, symbols(tree / "pokeemerald.elf"))
-    top = ram_end(names)
-    if top > RAM:
+    ram = RAM
+    if own:
+        heap = graft_emerald.heap(names)
+        if heap is None:
+            raise GraftError("its heap could not be found, and there is no other memory for the rules")
+        ram = sum(heap) - graft_emerald.NEEDS + 0xFF & ~0xFF
+    elif (top := ram_end(names)) > RAM:
         raise GraftError(f"it uses its memory up to {top:#x}, which leaves no room for the rules")
-    kept = save_place(rom)
+    kept = save_place(rom, bool(own))
     if kept is None:
         raise GraftError("its save has no room for the rules, or is laid out in a way this doesn't know")
-    native = names.script_native("ScriptGiveMonParameterized") or names.at("ScrCmd_createmon" if v[:2] > (1, 8) else "ScrCmd_givemon")
+    native = None if own else names.script_native("ScriptGiveMonParameterized") or names.at("ScrCmd_createmon" if v[:2] > (1, 8) else "ScrCmd_givemon")
     numbers, unsure = names.field_numbers(s["fields"])
     needed = set(re.findall(r"\bMON_DATA_\w+", "".join((DATA / d / f"{n}.c").read_text() for d in ("graft", "play_rules") for n in SOURCES if (DATA / d / f"{n}.c").is_file())))
     if needed & unsure:
@@ -580,16 +625,20 @@ def graft(rom: bytes, source: Path | None = None, jobs: int = 0, say=print, work
             off |= set(rows)
             if rows and n != "DoPoisonFieldEffect":    # that one: the game has no poison outside battles to change
                 missing.append(n)
-    found = pockets(rom, head, s)
-    header = ["// Read from this ROM by upc/graft.py", f"#define UPC_RAM {RAM:#x}", f"#define UPC_NUM_SPECIES {head['species']}", f"#define UPC_NUM_ITEMS {head['items']}", f"#define UPC_KEPT_SIZE {KEPT}", f"#define UPC_KEPT_IN {kept[0]}",
+    used = set(re.findall(r"\b(?:ITEM|MOVE|ABILITY)_\w+", "".join((DATA / d / f"{n}.c").read_text() for d in ("graft", "play_rules") for n in SOURCES if (DATA / d / f"{n}.c").is_file()))) if own else set()
+    found = {} if own else pockets(rom, head, s)
+    header = ["// Read from this ROM by upc/graft.py", f"#define UPC_RAM {ram:#x}", f"#define UPC_NUM_SPECIES {head['species']}", f"#define UPC_NUM_ITEMS {head['items']}", f"#define UPC_KEPT_SIZE {KEPT}", f"#define UPC_KEPT_IN {kept[0]}",
               f"#define UPC_KEPT_AT {kept[1]}", '#include "constants/items.h"', '#include "constants/item.h"']
     for k, x in [*found.items(), *((k, x) for k, x in numbers.items() if x != s["fields"][k])]:
         header += [f"#undef {k}", f"#define {k} {x}"]
+    if own:
+        header += [f"#define UPC_HEAP {heap[0]:#x}", f"#define UPC_HEAP_SIZE {heap[1]:#x}", *graft_emerald.numbers(rom, mine, used, names.at("GetItemPocket"))]
     header.append("#define UPC_NOT_HERE " + ", ".join("{%s, %s}" % x for x in sorted(off)))
-    say(f"[3/4] compiling the rules ({names.same} of {names.all} routines are the engine's own, {len(patch.entry)} are hooked)")
+    say(f"[3/4] compiling the rules ({names.same} of {names.all} routines are the engine's own, {len(patch.entry) + len(patch.told)} are hooked)")
     work = work or es.cache_dir() / f"graft-work-{hashlib.sha1(rom).hexdigest()[:10]}"
     given = gifts(rom, native, head["species"], starters(rom, names.at("GetStarterPokemon"), head["species"]), v, 0x100000)
-    objs = compile_rules(tree, work, "\n".join(header) + "\n", CAPS, given, v)
+    more = (graft_emerald.lists(mine, (DATA / "play_rules/upc_randomizer_abilities.h").read_text()), graft_emerald.tables(mine)) if own else ("", "")
+    objs = compile_rules(tree, work, "\n".join(header) + "\n", CAPS, given, v, *more)
     (work / "stubs.s").write_text("\n".join(patch.asm) + "\n")
     _run(["arm-none-eabi-as", "-mcpu=arm7tdmi", "-mthumb-interwork", "-o", str(work / "stubs.o"), str(work / "stubs.s")], work, "Writing the hooks")
     objs.append(work / "stubs.o")
@@ -612,15 +661,15 @@ def graft(rom: bytes, source: Path | None = None, jobs: int = 0, say=print, work
             lost.append(n)
         else:
             lines.append(f"{n} = 0x{a | (1 if names.table.get(n, (0, 0, ''))[2] == 'FUNC' else 0):08x};")
-    roots = [f"In_{n}" for n in patch.entry] + list(COMMANDS.values()) + list(SPECIALS.values())
+    roots = [f"In_{n}" for n in (*patch.entry, *patch.told)] + list(COMMANDS.values()) + list(SPECIALS.values())
     lib = subprocess.run(["arm-none-eabi-gcc", "-mthumb", "-mthumb-interwork", "-print-libgcc-file-name"], capture_output=True, text=True).stdout.strip()
 
     def link(at: int) -> bytes:
         (work / "g.ld").write_text("ENTRY(In_CB2_NewGame)\n" + "\n".join(lines) + f"""
 SECTIONS {{ . = 0x{at:08x}; .text : {{ KEEP(*(.stubs)) *(.text*) *(.rodata*) }}
  .data : {{ *(.data*) }}
- . = 0x{RAM + 0x100:08x}; .bss (NOLOAD) : {{ *(.bss*) *(ewram_data*) *(.sbss*) *(COMMON) }}
- ASSERT(. < 0x{RAM + 0x7F0:08x}, "too much RAM")
+ . = 0x{ram + 0x100:08x}; .bss (NOLOAD) : {{ *(.bss*) *(ewram_data*) *(.sbss*) *(COMMON) }}
+ ASSERT(. < 0x{ram + 0x7F0:08x}, "too much RAM")
  /DISCARD/ : {{ *(.ARM*) *(.comment) *(.eh_frame) }} }}""")
         _run(["arm-none-eabi-ld", "--gc-sections", "--no-warn-mismatch", *sum((["-u", r] for r in roots), []), "-T", str(work / "g.ld"), "-o", str(work / "graft.elf"), *map(str, objs), lib], work,
              "Linking the rules" + (f" (not found in the game: {', '.join(lost)})" if lost else ""))
@@ -652,8 +701,9 @@ SECTIONS {{ . = 0x{at:08x}; .text : {{ KEEP(*(.stubs)) *(.text*) *(.rodata*) }}
             replaced += 1
     fix_checksum(patch.rom)
     say(f"[4/4] {len(code) // 1024 + 1} KB of rules at {at:#x}, {len(patch.entry)} routines hooked")
-    return bytes(patch.rom), {"version": name, "at": at, "size": len(code), "hooks": sorted(patch.entry), "missing": missing, "off": sorted(x[1] for x in off), "gifts": len(given),
-                              "same": names.same, "routines": names.all, "specials": replaced, "symbols": sym}
+    return bytes(patch.rom), {"version": name, "at": at, "size": len(code), "hooks": sorted([*patch.entry, *patch.told]), "missing": missing, "off": sorted(x[1] for x in off), "gifts": len(given),
+                              "same": names.same, "routines": names.all, "specials": replaced, "symbols": sym,
+                              "asked": {x.split(" = ")[0] for x in lines} | set(patch.entry) | set(patch.told) | set(COMMAND_NAMES.values()) | set(SPECIALS) | {"gScriptCmdTable", "gSpecials"}}
 
 
 def fix_checksum(rom: bytearray) -> None:

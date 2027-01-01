@@ -64,11 +64,13 @@ enum
 #include "data/upc_randomizer_items.h"
 #include "data/upc_randomizer_game.h"       // written for this game: what it gives away, what its scripts ask for
 
+#if !defined(UPC_GRAFT) || UPC_VERSION >= 107
 static const u16 sPreevolutionBabyMons[] =
 {
     SPECIES_PICHU, SPECIES_CLEFFA, SPECIES_IGGLYBUFF, SPECIES_TYROGUE, SPECIES_SMOOCHUM, SPECIES_ELEKID, SPECIES_MAGBY, SPECIES_AZURILL, SPECIES_WYNAUT,
     SPECIES_BUDEW, SPECIES_CHINGLING, SPECIES_BONSLY, SPECIES_MIME_JR, SPECIES_HAPPINY, SPECIES_MUNCHLAX, SPECIES_MANTYKE,
 };
+#endif
 
 static inline u32 _SFC32_Next_Stream(struct Sfc32State *state, const u8 stream)
 {
@@ -282,10 +284,14 @@ static bool32 IsSpeciesValidForRandomizer(u16 species)
 // randomizer can roll has to pass this, so the gen scope applies here.
 static bool32 IsSpeciesPermitted(u16 species)
 {
-#ifdef UPC_GRAFT
+#if defined(UPC_GRAFT) && UPC_VERSION >= 107        // for the others upc/graft_emerald.py has sorted them
     // Of an author's own, only those with a place of their own in the Pokedex and moves to learn: the rest are other looks of somebody, bosses and the like
     if (species >= SPECIES_EGG && (gSpeciesInfo[species].natDexNum <= NATIONAL_DEX_COUNT || gSpeciesInfo[species].levelUpLearnset == NULL
      || gSpeciesInfo[species].levelUpLearnset[0].move == MOVE_NONE || gSpeciesInfo[species].levelUpLearnset[0].move == LEVEL_UP_MOVE_END))
+        return FALSE;
+#endif
+#if defined(UPC_GRAFT) && UPC_VERSION < 107
+    if (gSpeciesInfo[species].isOtherLook)
         return FALSE;
 #endif
     return IsSpeciesValidForRandomizer(species) && IsSpeciesInGenScope(species);
@@ -595,7 +601,7 @@ static u16 RandomizeMonFromSeed(struct Sfc32State *state, u16 species)
     if (!BuildSpeciesGroups(GetRandomizerSpeciesMode()))
         return species;
     group = sSpeciesGroups[species];
-#ifdef UPC_GRAFT
+#if defined(UPC_GRAFT) && UPC_VERSION >= 107
     if (group == GROUP_INVALID && species >= SPECIES_EGG)       // an author's version of somebody stands where that one does
     {
         u32 i;
@@ -636,6 +642,9 @@ static u16 ChooseRandomForm(struct Sfc32State *state, const u16 baseSpecies)
     return baseSpecies;
 }
 
+#if defined(UPC_GRAFT) && UPC_VERSION < 107
+#define ChooseFormSpecial(state, species) (species)
+#else
 static u16 GetFormFromRareFormInfo(struct Sfc32State *state, const struct RandomizerRareFormInfo *info)
 {
     if (RandomizerNextRange(state, info->inverseRareFormChance) > 0)
@@ -672,6 +681,7 @@ static u16 ChooseFormSpecial(struct Sfc32State *state, const u16 baseSpecies)
 }
 #undef RANDOM_FROM_ARRAY
 #undef RARE_FORM
+#endif
 
 static u16 RandomizeMonAndKeepTables(enum RandomizerReason reason, u32 seed, u16 species)
 {
@@ -895,11 +905,13 @@ static bool32 IsMoveInvalid(u32 move)
     {
     case MOVE_NONE:
     case MOVE_STRUGGLE:
+#if !defined(UPC_GRAFT) || UPC_VERSION >= 107
     case MOVE_BLAZING_TORQUE:
     case MOVE_WICKED_TORQUE:
     case MOVE_NOXIOUS_TORQUE:
     case MOVE_COMBAT_TORQUE:
     case MOVE_MAGICAL_TORQUE:
+#endif
         return TRUE;
     default:
         return GetMovePP(move) == 0;

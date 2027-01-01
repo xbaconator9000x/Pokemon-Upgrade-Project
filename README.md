@@ -40,7 +40,7 @@ Use it in the [browser](https://xbaconator9000x.github.io/Pokemon-Upgrade-Projec
   `sudo apt-get install build-essential git binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev`
 - Your own FireRed, LeafGreen, Ruby, Sapphire or Emerald game or hack as a plain `.gba` file (not a zip, not a patch), in English. For FireRed
   and LeafGreen it knows v1.0 and v1.1, for Ruby and Sapphire v1.0, v1.1 and v1.2. I've tried it on a lot of FireRed hacks, only a few Emerald ones, and
-  one Ruby hack (Pokémon Snakewood). No real LeafGreen or Sapphire hack yet, just the original games and test hacks I made. Hacks compiled from pokeemerald's source go through the same conversion, but I've only tested that with hacks I made myself, and a game that changed most of Emerald (like Monomyth) still gets refused. Hacks made with pokeemerald-expansion get the play rules instead (see below). Hacks compiled from pokefirered or pokeruby aren't supported.
+  one Ruby hack (Pokémon Snakewood). No real LeafGreen or Sapphire hack yet, just the original games and test hacks I made. Hacks compiled from the source of any of these games (pokefirered, pokeruby, pokeemerald) go through the same conversion, but I've only tested that with hacks I made myself. Hacks made with pokeemerald-expansion, and Pokémon Monomyth, keep their own engine and get the play rules instead (see below).
 - The internet the first time, and about 2 GB of disk. The tool downloads the expansion and pret/pokefirered, pret/pokeruby or pret/pokeemerald itself, builds the
   vanilla game it compares your hack against, and keeps all of that in a cache folder (`~/.cache/upc` on Linux) so the next
   conversion doesn't repeat it.

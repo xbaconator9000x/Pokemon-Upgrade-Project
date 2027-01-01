@@ -21,6 +21,9 @@
 #include "item_menu.h"
 #include "battle_ai_main.h"
 void RemoveContextWindow(void);
+#if UPC_VERSION < 107
+void UpcNameOf(u8 *to, u16 species);
+#endif
 #include "item_use.h"
 #include "load_save.h"
 #include "main.h"
@@ -45,6 +48,15 @@ void RemoveContextWindow(void);
 #include "text.h"
 
 #define RULES (&gSaveBlock3Ptr->challengeSettings)
+#if UPC_VERSION < 107
+void UpcNameOf(u8 *to, u16 species)
+{
+    u32 i;
+    for (i = 0; i < UPC_NAME_SIZE - 1 && i < POKEMON_NAME_BUFFER_SIZE - 1; i++)
+        to[i] = ((const u8 *)UPC_NAMES)[species * UPC_NAME_SIZE + i];
+    to[i] = EOS;
+}
+#endif
 #define ORIG(x) Orig_##x
 
 #if UPC_VERSION < 116
@@ -72,17 +84,20 @@ void Hook_ReadFlash(u16 sector, u32 offset, u8 *dest, u32 size)
     }
 }
 
-u32 ORIG(ProgramFlashSectorAndVerify)(u16 sector, u8 *src);
-u32 Hook_ProgramFlashSectorAndVerify(u16 sector, u8 *src)
+#if UPC_VERSION >= 107
+static void KeepRules(u16 sector, u8 *src)
 {
     if (sector < 28 && *(u16 *)(src + SECTOR_ID) == UPC_KEPT_IN && src >= (u8 *)0x2000000 && src < (u8 *)0x2040000)
     {
         struct Kept *k = KeptIn(src);
-        u32 i, other = 0;
+        u32 i, other = 0, full = 0xFF;
 
         for (i = 0; i < sizeof(*k); i++)
+        {
             other |= ((u8 *)k)[i];
-        if (other == 0 || k->mark == MARK)      // never over something the game keeps there itself
+            full &= ((u8 *)k)[i];
+        }
+        if (other == 0 || full == 0xFF || k->mark == MARK)      // never over something the game keeps there itself
         {
             k->mark = MARK;
             k->rules = *RULES;
@@ -92,8 +107,40 @@ u32 Hook_ProgramFlashSectorAndVerify(u16 sector, u8 *src)
             k->balance = -other;
         }
     }
+}
+
+u32 ORIG(ProgramFlashSectorAndVerify)(u16 sector, u8 *src);
+u32 Hook_ProgramFlashSectorAndVerify(u16 sector, u8 *src)
+{
+    KeepRules(sector, src);
     return ORIG(ProgramFlashSectorAndVerify)(sector, src);
 }
+#else
+// This one packs what it saves and writes only as much of a sector as that takes: the rules go behind it, byte by byte, where the sector is still empty
+u16 UpcProgramFlashByte(u16 sector, u32 offset, u8 data);
+u32 ORIG(ProgramFlashSectorAndVerify)(u16 sector, u8 *src, u32 size);
+u32 Hook_ProgramFlashSectorAndVerify(u16 sector, u8 *src, u32 size)
+{
+    static EWRAM_DATA struct Kept sKept;
+    u32 i, other, r = ORIG(ProgramFlashSectorAndVerify)(sector, src, size);
+    u16 id;
+
+    if (r != 0 || sector >= 28 || size > UPC_KEPT_AT)
+        return r;
+    ORIG(ReadFlash)(sector, SECTOR_ID, (u8 *)&id, sizeof(id));
+    if (id != UPC_KEPT_IN)
+        return r;
+    sKept.mark = MARK;
+    sKept.rules = *RULES;
+    sKept.balance = 0;
+    for (i = 0, other = 0; i < sizeof(sKept) / 4; i++)
+        other += ((u32 *)&sKept)[i];
+    sKept.balance = -other;
+    for (i = 0; i < sizeof(sKept); i++)
+        UpcProgramFlashByte(sector, UPC_KEPT_AT + i, ((u8 *)&sKept)[i]);
+    return r;
+}
+#endif
 
 // ---- the screen ----------------------------------------------------------------------------------------------------------------------------------
 #define sAsked (*(u8 *)(UPC_RAM + 0x7F0))
@@ -101,6 +148,9 @@ u32 Hook_ProgramFlashSectorAndVerify(u16 sector, u8 *src)
 #define sBackTo (*(MainCallback *)(UPC_RAM + 0x7F4))
 
 void ORIG(CB2_NewGame)(void);
+#if UPC_VERSION < 107
+void ORIG(CB2_NewGameMore)(void);
+#endif
 void Hook_CB2_NewGame(void)         // comes twice: the first time the rules are asked
 {
     if (!sAsked)
@@ -109,10 +159,23 @@ void Hook_CB2_NewGame(void)         // comes twice: the first time the rules are
         CB2_UpcPlayRulesNewGame();
         return;
     }
-    sAsked = FALSE;
+#if UPC_VERSION < 107
+    if (sAsked == 2)
+        ORIG(CB2_NewGameMore)();
+    else
+#endif
     ORIG(CB2_NewGame)();
+    sAsked = FALSE;
     UpcPlayRules_Store();
 }
+
+#if UPC_VERSION < 107
+void Hook_CB2_NewGameMore(void)     // an author's second way to begin
+{
+    sAsked = 2;
+    CB2_UpcPlayRulesNewGame();
+}
+#endif
 
 static void CB2_OptionsLeft(void)
 {
@@ -131,6 +194,18 @@ static void Task_SelectInOptions(u8 taskId)
         UpcPlayRules_OpenFromGraft();
         gMain.savedCallback = CB2_OptionsLeft;
         DestroyTask(taskId);
+#if UPC_VERSION < 107       // the screen's own task had its turn before this one
+        {
+            u32 i;
+            for (i = 0; i < NUM_TASKS; i++)
+            {
+                if (gTasks[i].isActive)
+                    gTasks[i].func(i);
+            }
+            gMain.newKeys = 0;
+            gMain.newAndRepeatedKeys = 0;
+        }
+#endif
     }
 }
 
@@ -155,6 +230,24 @@ static void MaybeShiny(struct Pokemon *mon)
 #endif
 }
 
+#if UPC_VERSION < 107       // authors gave these more to be told, which goes through untouched here
+void Pre_CreateWildMon(u32 *r)
+{
+    r[0] = RandomizeWildEncounter(r[0], 0, r[0]);
+    RandomizerFreeTables();
+}
+void Pre_CreateScriptedWildMon(u32 *r)
+{
+    r[0] = RandomizeFixedEncounterMon(r[0]);
+    RandomizerFreeTables();
+}
+// The end of the heap is where the rules are kept: an old engine's own variables fill the rest
+void Pre_InitHeap(u32 *r)
+{
+    if (r[0] == UPC_HEAP && r[1] == UPC_HEAP_SIZE)
+        r[1] -= UPC_HEAP + UPC_HEAP_SIZE - UPC_RAM;
+}
+#else
 void ORIG(CreateWildMon)(u16 species, u8 level);
 void Hook_CreateWildMon(u16 species, u8 level)
 {
@@ -163,8 +256,9 @@ void Hook_CreateWildMon(u16 species, u8 level)
     MaybeShiny(&gEnemyParty[0]);
     RandomizerFreeTables();
 }
+#endif
 
-#if UPC_VERSION < 115
+#if UPC_VERSION < 115 && UPC_VERSION >= 107
 // Where the compiler made CreateWildMon part of all who call it (upc/graft.py tells), this is what is left of it. Fixed encounters come through here too
 static bool8 sFixedEncounter;
 void ORIG(CreateMonWithNature)(struct Pokemon *mon, u16 species, u8 level, u8 fixedIV, u8 nature);
@@ -205,6 +299,8 @@ void Pre_ScriptGiveMon(u32 *r)
     RandomizerFreeTables();
 }
 
+void Pre_ScriptGiveMonMore(u32 *r) { Pre_ScriptGiveMon(r); }     // an author's second way to give one
+#if UPC_VERSION >= 107
 void ORIG(CreateScriptedWildMon)(u16 species, u8 level, u16 item);
 void Hook_CreateScriptedWildMon(u16 species, u8 level, u16 item)
 {
@@ -214,6 +310,7 @@ void Hook_CreateScriptedWildMon(u16 species, u8 level, u16 item)
     MaybeShiny(&gEnemyParty[0]);
     RandomizerFreeTables();
 }
+#endif
 
 #if UPC_VERSION >= 108
 // Puts somebody in the party by itself, so the party's rules come after it. 1.8 has it as givemon, always for the player
@@ -255,6 +352,57 @@ void Hook_ScrCmd_createmon(struct ScriptContext *ctx)
 }
 #endif
 
+#if UPC_VERSION < 107
+// Everybody in it is made already: whoever gets another species is made again as that one, without the moves and the item that were meant for the first
+u8 ORIG(CreateNPCTrainerParty)(struct Pokemon *party, u16 trainerNum, bool8 firstTrainer);
+u8 Hook_CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 firstTrainer)
+{
+    u8 n = ORIG(CreateNPCTrainerParty)(party, trainerNum, firstTrainer);
+    u32 i, j, count, room = PARTY_SIZE - (party - gEnemyParty);
+
+    if (party < gEnemyParty || party >= &gEnemyParty[PARTY_SIZE] || gBattleTypeFlags & BATTLE_TYPE_FRONTIER)
+        return n;
+    for (count = 0; count < room && GetMonData(&party[count], MON_DATA_SANITY_HAS_SPECIES); count++)
+        ;
+    for (i = 0; i < count; i++)
+    {
+        struct Pokemon *mon = &party[i];
+        u16 was = GetMonData(mon, MON_DATA_SPECIES), species = RandomizeTrainerMon(trainerNum, i, count, was);
+
+        if (species != was)
+        {
+            u8 iv[NUM_STATS], level = GetMonData(mon, MON_DATA_LEVEL);
+
+            for (j = 0; j < NUM_STATS; j++)
+                iv[j] = GetMonData(mon, MON_DATA_HP_IV + j);
+            CreateMon(mon, species, level, USE_RANDOM_IVS, TRUE, GetMonData(mon, MON_DATA_PERSONALITY), OT_ID_PRESET, GetMonData(mon, MON_DATA_OT_ID));
+            for (j = 0; j < NUM_STATS; j++)
+                SetMonData(mon, MON_DATA_HP_IV + j, &iv[j]);
+        }
+        else if (RandomizerFeatureEnabled(RANDOMIZE_LEARNSET))
+        {
+            u16 none = MOVE_NONE;
+            for (j = 0; j < MAX_MON_MOVES; j++)
+                SetMonData(mon, MON_DATA_MOVE1 + j, &none);
+            GiveBoxMonInitialMoveset(&mon->box);
+        }
+        else
+        {
+            continue;
+        }
+        CalculateMonStats(mon);
+        {
+            u16 hp = GetMonData(mon, MON_DATA_MAX_HP);
+            SetMonData(mon, MON_DATA_HP, &hp);
+        }
+    }
+    RandomizerFreeTables();
+    UpcRules_TrainerParty(party, count);
+    if (firstTrainer)
+        UpcRules_MirrorParty();
+    return n;
+}
+#else
 #if UPC_VERSION >= 117       // neither tells how many it made nor is told whether it is the first
 void ORIG(CreateNPCTrainerPartyFromTrainer)(struct Pokemon *party, const struct Trainer *trainer);
 void Hook_CreateNPCTrainerPartyFromTrainer(struct Pokemon *party, const struct Trainer *trainer)
@@ -304,6 +452,7 @@ u8 Hook_CreateNPCTrainerPartyFromTrainer(struct Pokemon *party, const struct Tra
     return r;
 #endif
 }
+#endif
 
 void ORIG(GiveBoxMonInitialMoveset)(struct BoxPokemon *boxMon);
 void Hook_GiveBoxMonInitialMoveset(struct BoxPokemon *boxMon)
@@ -327,7 +476,7 @@ void Hook_GiveBoxMonInitialMoveset(struct BoxPokemon *boxMon)
             ;
         if (j == i)
         {
-            u8 pp = gMovesInfo[moves[i]].pp;
+            u8 pp = GetMovePP(moves[i]);
             SetBoxMonData(boxMon, MON_DATA_MOVE1 + i, &moves[i]);
             SetBoxMonData(boxMon, MON_DATA_PP1 + i, &pp);
         }
@@ -412,7 +561,9 @@ uq4_12_t Hook_CalcTypeEffectivenessMultiplier(struct DamageContext *ctx)
     return r;
 }
 #else
+#if UPC_VERSION >= 107
 void Pre_CalcTypeEffectivenessMultiplier(u32 *r) { r[1] = RandomizeType(r[1]); }      // move, its type, attacker, defender ...
+#endif
 #endif
 
 #if UPC_VERSION >= 113
@@ -480,6 +631,19 @@ void Hook_ItemMenu_UseInBattle(u8 taskId)
     DisplayItemMessage(taskId, FONT_NORMAL, why, CloseItemMessage);
 }
 
+#if UPC_VERSION < 107
+u8 ORIG(TryRunFromBattle)(u8 battler);
+u8 Hook_TryRunFromBattle(u8 battler)
+{
+    if (RULES->tx_Challenges_LessEscapes && GetBattlerSide(battler) == B_SIDE_PLAYER && !(gBattleTypeFlags & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_LINK)))
+    {
+        u32 mine = GetMonData(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_SPEED), theirs = GetMonData(&gEnemyParty[0], MON_DATA_SPEED);
+        if (mine * 128 / (theirs ? theirs : 1) + 30 <= (Random() & 0x1FF))
+            return FALSE;
+    }
+    return ORIG(TryRunFromBattle)(battler);
+}
+#else
 void ORIG(BattleAI_SetupItems)(void);
 void Hook_BattleAI_SetupItems(void)
 {
@@ -513,6 +677,7 @@ u32 Hook_TryRunFromBattle(u32 battler)
     }
     return ORIG(TryRunFromBattle)(battler);
 }
+#endif
 
 void ORIG(MonGainEVs)(struct Pokemon *mon, u16 defeated);
 void Hook_MonGainEVs(struct Pokemon *mon, u16 defeated)
@@ -521,12 +686,14 @@ void Hook_MonGainEVs(struct Pokemon *mon, u16 defeated)
         ORIG(MonGainEVs)(mon, defeated);
 }
 
+#if UPC_VERSION >= 107
 void ORIG(ApplyExperienceMultipliers)(s32 *exp, u8 who, u8 fainted);
 void Hook_ApplyExperienceMultipliers(s32 *exp, u8 who, u8 fainted)
 {
     ORIG(ApplyExperienceMultipliers)(exp, who, fainted);
     *exp = UpcRules_ApplyExpMultiplier(*exp);
 }
+#endif
 
 // ---- items, healing, walking --------------------------------------------------------------------------------------------------------------------------
 bool32 ORIG(ExecuteTableBasedItemEffect)(struct Pokemon *mon, u16 item, u8 partyIndex, u8 moveIndex);
@@ -536,9 +703,19 @@ bool32 Hook_ExecuteTableBasedItemEffect(struct Pokemon *mon, u16 item, u8 partyI
         return TRUE;                // "it won't have any effect"
     if (UpcRules_NoEVs())
     {
+#if UPC_VERSION < 107
+        static const u16 sVitamins[] = { UPC_VITAMINS };
+        u32 i;
+        for (i = 0; i < ARRAY_COUNT(sVitamins); i++)
+        {
+            if (sVitamins[i] == item)
+                return TRUE;
+        }
+#else
         const u8 *e = GetItemEffect(item);
         if (e != NULL && ((e[4] & ITEM4_EV_HP) || (e[4] & ITEM4_EV_ATK) || (e[5] & (ITEM5_EV_DEF | ITEM5_EV_SPEED | ITEM5_EV_SPDEF | ITEM5_EV_SPATK))))
             return TRUE;
+#endif
     }
     return ORIG(ExecuteTableBasedItemEffect)(mon, item, partyIndex, moveIndex);
 }
@@ -626,7 +803,11 @@ bool8 Graft_bufferspeciesname(struct ScriptContext *ctx)
 {
     u8 *const to[] = {gStringVar1, gStringVar2, gStringVar3, gStringVar4};
     u8 i = *ctx->scriptPtr++;
+#if UPC_VERSION < 107
+    UpcNameOf(to[i & 3], Named(ctx));
+#else
     StringCopy(to[i & 3], GetSpeciesName(Named(ctx) & 0x7FF));
+#endif
     return FALSE;
 }
 
@@ -637,7 +818,11 @@ bool8 Graft_playmoncry(struct ScriptContext *ctx)
     return FALSE;
 }
 
+#if UPC_VERSION < 107
+u32 UpcPlace(void) { return gMapHeader.regionMapSectionId; }
+#else
 u32 UpcPlace(void) { return *(const u16 *)((const u8 *)&gMapHeader + 20); }    // more than 256 names: the engine's own answer is a byte
+#endif
 
 // The screen after a defeat: DoWhiteOut is often part of it
 void Pre_CB2_WhiteOut(u32 *r)
@@ -656,6 +841,8 @@ static bool32 MayStay(struct Pokemon *mon)
     return GetMonData(mon, MON_DATA_IS_EGG) || (!IsBoxMonNuzlockeDead(&mon->box) && DoesSpeciesPassOneTypeChallenge(GetMonData(mon, MON_DATA_SPECIES)));
 }
 
+void Pre_FieldTask_ReturnToPcMenu(u32 *r);
+void Pre_CB2_ExitPokeStorage(u32 *r) { Pre_FieldTask_ReturnToPcMenu(r); }
 void Pre_FieldTask_ReturnToPcMenu(u32 *r)
 {
     s32 i, stay = 0, room = GetMaxPartySize();
@@ -701,7 +888,15 @@ bool8 Hook_ShouldEggHatch(void)
     if (other != species)
     {
         SetMonData(egg, MON_DATA_SPECIES, &other);
+#if UPC_VERSION < 107
+        static EWRAM_DATA struct Pokemon sHatchling;        // tells how much experience its kind has at that level
+        u32 exp;
+        CreateMon(&sHatchling, other, EGG_HATCH_LEVEL, 0, FALSE, 0, OT_ID_PLAYER_ID, 0);
+        exp = GetMonData(&sHatchling, MON_DATA_EXP);
+        SetMonData(egg, MON_DATA_EXP, &exp);
+#else
         SetMonData(egg, MON_DATA_EXP, &gExperienceTables[gSpeciesInfo[other].growthRate][EGG_HATCH_LEVEL]);
+#endif
         GiveBoxMonInitialMoveset(&egg->box);
     }
     RandomizerFreeTables();
@@ -709,6 +904,7 @@ bool8 Hook_ShouldEggHatch(void)
     return TRUE;
 }
 
+#if UPC_VERSION >= 107
 void ORIG(CreateScriptedDoubleWildMon)(u16 a, u8 la, u16 ia, u16 b, u8 lb, u16 ib);
 void Hook_CreateScriptedDoubleWildMon(u16 a, u8 la, u16 ia, u16 b, u8 lb, u16 ib)
 {
@@ -717,6 +913,7 @@ void Hook_CreateScriptedDoubleWildMon(u16 a, u8 la, u16 ia, u16 b, u8 lb, u16 ib
     FIXED(FALSE);
     RandomizerFreeTables();
 }
+#endif
 
 // ---- HMs when nobody can learn them ----------------------------------------------------------------------------------------------------------------------
 bool8 ORIG(PartyHasMonWithSurf)(void);

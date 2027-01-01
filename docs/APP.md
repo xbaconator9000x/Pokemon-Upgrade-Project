@@ -57,12 +57,14 @@ KEYPASS=... app/android/build.sh ANDROID_SDK site my.jks upgrade.apk
 
 Nobody can build an old engine on a phone first, so the app has a print of each build (`upc/engine_print.py`): a hash of 12 bits for every instruction, where the routines begin, the
 names the rules ask for, and which address stands where. It says where things are in a game, and nothing in it can be run or turned back into the game. There's one for each version of
-pokeemerald-expansion from 1.7 to 1.18 and one for pokeemerald built with the newer compiler. They're on the `engines` branch, and the app fetches the one it needs, with the headers of
+pokeemerald-expansion from 1.7 to 1.18, one for each revision of pret's five games built with the newer compiler, and one of Pokémon Monomyth 1.0, which has an engine of its own (docs/GRAFT.md). They're on the `engines` branch, and the app fetches the one it needs, with the headers of
 that version from the engine's own repository.
 
 ```sh
 python3 tools/gen_engine_print.py 1.14.4 TREE 1.14.gz           # TREE: a built checkout of that version, the last with that number
 python3 tools/gen_engine_print.py headers REPO FOLDER           # headers.json: what each release calls its headers; FOLDER has the prints
+python3 tools/gen_engine_print.py modern CLEAN.elf MODERN.elf pokefirered-modern.gz      # one of pret's games, built by both compilers and linked with -q
+python3 tools/gen_game_print.py monomyth.gba POKEEMERALD monomyth.gz                     # a game with an engine of its own; POKEEMERALD: a built checkout of pret's
 ```
 
 ## What was tested

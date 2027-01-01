@@ -363,22 +363,23 @@ def ensure_emerald(say=print, jobs: int | None = None) -> tuple[Path, Path]:
     return rom, mp
 
 
-def ensure_emerald_modern(say=print, jobs: int | None = None) -> tuple[Path, Path]:
-    """(elf, ROM) of pret/pokeemerald built with today's GCC, as many hacks are; kept in the cache. Linked with -q: the ELF says where addresses stand."""
-    root = cache_dir() / "pokeemerald-modern"
-    rom, elf = root / "pokeemerald_modern.gba", root / "pokeemerald_modern.elf"
-    if (root / ".upc-built").is_file() and rom.is_file() and elf.is_file():
-        return elf, rom
-    ensure_pokeemerald(say)
-    shutil.rmtree(root, ignore_errors=True)
-    shutil.copytree(cache_dir() / "pokeemerald", root, symlinks=True)
-    (root / ".upc-built").unlink(missing_ok=True)
-    say("      building the clean Emerald with a newer compiler (a few minutes, once)")
-    log = cache_dir() / "logs" / "pokeemerald-modern.log"
-    if run_logged(["make", "modern", f"-j{jobs or os.cpu_count() or 2}", "LDFLAGS=-q -Map ../../pokeemerald_modern.map"], root, log, "pokeemerald", say):
-        raise SetupError(f"building pokeemerald failed: {_error_lines(log)}. See {log}")
-    (root / ".upc-built").write_text("ok")
-    return elf, rom
+PRINTS_URL = "https://raw.githubusercontent.com/xbaconator9000x/Pokemon-Upgrade-Project/engines/"
+
+
+def engine_print(name: str, say=print) -> bytes:
+    """One of the prints of a clean build (engine_print.py), from the project's `engines` branch; kept in the cache"""
+    import urllib.request
+    f = cache_dir() / "prints" / name
+    if not f.is_file():
+        say(f"      getting {name} (about 2 MB, once)")
+        try:
+            with urllib.request.urlopen(PRINTS_URL + name, timeout=60) as r:
+                data = r.read()
+        except OSError as e:
+            raise SetupError(f"{PRINTS_URL}{name}: {e}") from None
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+    return f.read_bytes()
 
 
 POKERUBY_URL = "https://github.com/pret/pokeruby.git"

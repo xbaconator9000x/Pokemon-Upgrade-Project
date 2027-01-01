@@ -1,0 +1,85 @@
+{
+ "title": "Pokémon Monomyth",
+ "code": "MONE",
+ "base": "pret/pokeemerald",
+ "about": "Made from pret's Emerald with an engine of its own. What lines up with Emerald is found by itself; what its author rewrote is named here, as places in version 1.0. A later version is lined up with that one.",
+ "names": {
+  "CB2_NewGame": "0x8076d58",
+  "CB2_WhiteOut": "0x8076e00",
+  "DoWhiteOut": "0x8074a90",
+  "CB2_InitOptionMenu": "0x80ba030",
+  "CreateNPCTrainerParty": "0x801763c",
+  "ReturnFromBattleToOverworld": "0x801d690",
+  "CB2_ExitPokeStorage": "0x80c63d4",
+  "ScriptGiveMon": "0x80ed820",
+  "ScriptGiveMonMore": "0x80ed8b8",
+  "CreateScriptedWildMon": "0x80eda5c",
+  "CreateWildMon": "0x80b385c",
+  "GiveMonToPlayer": "0x80596e0",
+  "HealPlayerParty": "0x80ed708",
+  "FlagGet": "0x80b01fc",
+  "PartyHasMonWithSurf": "0x807e848",
+  "ItemMenu_UseInBattle": "0x81f68f8",
+  "TryRunFromBattle": "0x801e654",
+  "GetEvolutionTargetSpecies": "0x805b2c8",
+  "MonGainEVs": "0x805bd18",
+  "ExecuteTableBasedItemEffect": "0x8059d68",
+  "GiveBoxMonInitialMoveset": "0x8056bb4",
+  "MonTryLearningNewMove": "0x8058fa4",
+  "GetAbilityBySpecies": "0x8059910",
+  "ShouldEggHatch": "0x80607b8",
+  "DoPoisonFieldEffect": "0x80edf70",
+  "CanUseDigOrEscapeRopeOnCurMap": "0x80f2a60",
+  "CB2_InitBattle": "0x8016d4c",
+  "ReadFlash": "0x825b7d0",
+  "ProgramFlashSectorAndVerify": "0x825bb54",
+  "InitHeap": "0x800105c",
+  "IsMonShiny": "0x805d178",
+  "GetTrainerId": "0x80732c0",
+  "GetItemPocket": "0x80d7804",
+  "GetSetPokedexFlag": "0x80c1970",
+  "CopyMonToPC": "0x8059770",
+  "CheckBagHasItem": "0x80d7268",
+  "AddPCItem": "0x80d7938",
+  "ClearSaveData": "0x81b2f70",
+  "LoadPlayerParty": "0x8067154",
+  "SavePlayerParty": "0x80670c4",
+  "gLeveledUpInBattle": "0x202588d",
+  "CB2_ReturnToFieldWithOpenMenu": "0x8077064",
+  "GetSafariZoneFlag": "0x80eff0c",
+  "GiveMoveToMon": "0x8058edc",
+  "ScriptMenu_ShowPokemonPic": "0x80e32c8",
+  "gSpecialVar_0x8000": "0x2039258",
+  "ScrCmd_playmoncry": "0x8093304",
+  "ScrCmd_showmonpic": "0x8092860",
+  "ScrCmd_bufferspeciesname": "0x80928f8",
+  "gScriptCmdTable": "0x8297d18",
+  "gSpecials": "0x8298150",
+  "gTypeNames": "0x84ec5f8",
+  "BeginNormalPaletteFade": "0x809c8c8",
+  "GetBattlerSide": "0x80a013c",
+  "SpeciesToNationalPokedexNum": "0x805b9ec",
+  "CB2_NewGameMore": "0x8076dac",
+  "UpcProgramFlashByte": "0x825bcc0"
+ },
+ "headers": {
+  "include/main.h": [
+   [
+    "(?s)struct Main\\n\\{.*?\\n\\};",
+    "struct Main\n{\n    u8 state;\n    u8 oamLoadDisabled:1;\n    u8 inBattle:1;\n    u8 flags:6;\n    u8 notUsed2[4];\n    u16 heldKeysRaw;\n    u16 newKeysRaw;\n    u16 heldKeys;\n    u16 newKeys;\n    u16 newAndRepeatedKeys;\n    u16 keyRepeatCounter;\n    u16 watchedKeysPressed;\n    u16 watchedKeysMask;\n    MainCallback callback1;\n    MainCallback callback2;\n    MainCallback savedCallback;\n};"
+   ]
+  ],
+  "include/global.h": [
+   [
+    "/\\*0x04\\*/ struct WarpData location;",
+    "u8 notUsed4[4];\n    /*0x08*/ struct WarpData location;"
+   ]
+  ],
+  "include/constants/battle.h": [
+   [
+    "(?m)^(#define BATTLE_TYPE_(?:PALACE|ARENA)\\s+)\\(.*?\\)",
+    "\\g<1>0"
+   ]
+  ]
+ }
+}

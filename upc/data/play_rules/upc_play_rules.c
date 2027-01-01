@@ -377,6 +377,7 @@ void UpcRules_TrainerParty(struct Pokemon *party, u32 count)
     }
 }
 
+#if !defined(UPC_GRAFT) || UPC_VERSION >= 107
 // The entry a trainer's Pokemon is made from, with another species in it. What belongs to the old one goes: its moves, its ability, its name.
 const struct TrainerMon *UpcRules_TrainerMon(const struct TrainerMon *mon, struct TrainerMon *copy, const struct Trainer *trainer, u32 slot, u32 count)
 {
@@ -416,6 +417,7 @@ const struct TrainerMon *UpcRules_TrainerMon(const struct TrainerMon *mon, struc
         copy->ability = ABILITY_NONE;
     return copy;
 }
+#endif
 
 // =============================================================================
 // Features

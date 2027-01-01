@@ -1,6 +1,6 @@
-"""An Emerald game that was compiled from pret/pokeemerald, brought back into the original's layout.
+"""A game that was compiled from pret's source of FireRed, LeafGreen, Ruby, Sapphire or Emerald, brought back into the original's layout.
 
-Such a game is Emerald with its author's changes, but nothing is where the original has it, and everything else here knows the original's places.
+Such a game is the original with its author's changes, but nothing is where the original has it, and everything else here knows the original's places.
 `settle` writes the same game the way a hack made by editing the ROM looks: the original's ROM, in it what the author changed, and behind it what is
 new or no longer fits, with every address pointing there.
 
@@ -18,16 +18,25 @@ from collections import Counter, defaultdict, deque
 from itertools import accumulate
 from pathlib import Path
 
+from . import envsetup as es
 from .lineup import ROM, Lineup, _bl, _words
 
-DATA = Path(__file__).parent / "data" / "emerald_layout.json.gz"
+DATA = Path(__file__).parent / "data" / "source_layouts"
+STEMS = {b"BPEE\0": "pokeemerald", b"BPRE\0": "pokefirered", b"BPRE\1": "pokefirered_rev1", b"BPGE\0": "pokeleafgreen", b"BPGE\1": "pokeleafgreen_rev1",
+         **{c + bytes([r]): f"poke{n}" + (f"_rev{r}" if r else "") for c, n in ((b"AXVE", "ruby"), (b"AXPE", "sapphire")) for r in range(3)}}
+NAMES = {b"BPEE": "Emerald", b"BPRE": "FireRed", b"BPGE": "LeafGreen", b"AXVE": "Ruby", b"AXPE": "Sapphire"}
 END = 0x1000000                                       # the original's length: what doesn't fit goes behind it
 OP_ADDRESS = {0x04: 1, 0x05: 1, 0x06: 2, 0x07: 2, 0x0F: 2, 0x23: 1, 0x24: 1, 0x67: 1, 0x4F: 3, 0x50: 3, 0x5C: 0, 0x86: 1, 0x87: 1, 0x88: 1, 0x78: 1, 0xBA: 1, 0xBB: 2, 0xBC: 2, 0xBD: 1, 0xBE: 1, 0xBF: 2, 0x85: 2, 0xDB: 1,
               0xC8: 1, 0x3A: 0}      # script command -> how far behind it its address stands (0: not one place)
 
 
-# routines of the original a new game begins with: WarpToTruck, NewGameInitData (and its 3000), SetMoney, CB2_NewGame, ExecuteTruckSequence
-WARP_TO_TRUCK, NEW_GAME_DATA, MONEY, SET_MONEY, NEW_GAME, TRUCK_SCENE = 0x8444C, 0x844A0, 0x845BC, 0xE5128, 0x85EF8, 0xFB4E0
+# routines a new game begins with
+BEGIN = {"warp": ("WarpToTruck", "WarpToPlayersRoom"), "data": ("NewGameInitData",), "pay": ("SetMoney",), "scene": ("StartNewGameScene",), "first": ("CB2_NewGame",)}
+
+
+def stem(rom: bytes) -> str | None:
+    """Which original this is, as pret's builds are called"""
+    return STEMS.get(rom[0xAC:0xB0] + rom[0xBC:0xBD])
 
 
 class NotFromSource(Exception):
@@ -45,14 +54,17 @@ class Clean:
         self.rom, self.names = rom, names or {}
         self.functions = [(o, s, "") for o, s in functions]
         self.starts, self.slots, self.scripts = starts, slots, scripts
+        self.begin = {k: next((self.names[n] for n in ns if n in self.names), None) for k, ns in BEGIN.items()}
         self.code = max(o + s for o, s in functions if s < 0x10000 and o < scripts[0]) + 3 & ~3 if scripts[0] else 0
 
     @classmethod
     def shipped(cls, rom: bytes) -> "Clean":
-        """pret/pokeemerald's, for the original ROM (data/emerald_layout.json.gz, tools/gen_emerald_layout.py): places only, nothing of the game"""
-        d = json.loads(gzip.decompress(DATA.read_bytes()))
+        """pret/pokeemerald's, for the original ROM (data/source_layouts, tools/gen_source_layout.py): places only, nothing of the game"""
+        d = json.loads(gzip.decompress((DATA / f"{stem(rom) or 'pokeemerald'}.json.gz").read_bytes()))
         run = lambda k: list(accumulate(d[k]))  # noqa: E731
-        return cls(rom, list(zip(run("functions"), d["sizes"])), run("starts"), run("slots"), tuple(d["scripts"]))
+        out = cls(rom, list(zip(run("functions"), d["sizes"])), run("starts"), run("slots"), tuple(d["scripts"]))
+        out.begin = d["begin"]
+        return out
 
     @classmethod
     def read(cls, elf: Path, rom: Path) -> "Clean":
@@ -274,6 +286,8 @@ class Settle:
             else:                                      # something between them changed its length; what is still whole up to there counts
                 same = self.compare(b0, h0)[0]
                 e = self.clean.around(b0)[1]
+                while same < e - b0 <= same + 3 and not self.base[e - 1]:      # only filled up to where the next may stand, and that is elsewhere now
+                    e -= 1
                 # in a table nothing says where it ends, so one with room behind it may have grown; a script or a text ends by itself
                 if same == e - b0 and h0 + same <= h1 and (self.clean.scripts[0] < b0 <= self.clean.scripts[1] or h1 - h0 - same < 4):
                     if out and out[-1][1] == b0 and out[-1][2] == h0 - b0:
@@ -292,7 +306,7 @@ class Settle:
         runs = self.runs
         by_hack = sorted((a + d, b + d, a) for a, b, d in runs)
         firsts = [r[0] for r in by_hack]
-        back = {h: o for o, h in self.code.items()}
+        back = self._back = {h: o for o, h in self.code.items()}
         # what has no place in the original's layout, one behind the other
         apart, at, last = [], END, 0
         for h0, h1, _ in [*by_hack, (self.used + 3 & ~3, 0, 0)]:
@@ -373,8 +387,9 @@ class Settle:
         return {y: c.most_common(1)[0][0] for y, c in votes.items()}
 
     def _code(self, out: bytearray, to) -> None:
-        """Routines the author changed without changing their length: numbers in them"""
+        """Routines the author changed without changing their length: numbers in them, and what they name"""
         fs = sorted((o, s) for o, s, _ in self.clean.functions if o in self.line.to)
+        slots = self.clean.slots
         for (o, s), (n, _) in zip(fs, fs[1:]):
             h = self.line.to[o]
             if n - o < s or self.line.to[n] - h != n - o or not 0.5 < self.line.score[o] < 1:
@@ -383,47 +398,75 @@ class Settle:
                 a, b = self.line.mb[(o + k) // 2], self.line.mh[(h + k) // 2]
                 if a != b and a >= 0 and b >= 0:
                     out[o + k:o + k + 2] = self.hack[h + k:h + k + 2]
+            self._named(out, slots[bisect.bisect_left(slots, o):bisect.bisect_left(slots, n)], h - o, to)
+
+    def _named(self, out: bytearray, slots: list[int], d: int, to) -> None:
+        for s in slots:
+            if not s & 3 and s + d + 4 <= len(self.hack):
+                v = struct.unpack_from("<I", self.hack, s + d)[0]
+                if v in self.memory or self._valid(v):
+                    struct.pack_into("<I", out, s, self.memory[v] if v in self.memory else to(v))
 
     def _beginning(self, out: bytearray, to) -> None:
-        """What a new game begins with stands in three routines: where, with how much money, and what plays meanwhile. They are read by what they
+        """What a new game begins with stands in a few routines: where, with how much money, and what plays meanwhile. They are read by what they
         do, since they are often longer than they were, and the original's are written to do the same."""
         from .emerald_data import _arguments
         from .rom import Rom
-        if self.base[0xAC:0xB0] != b"BPEE" or any(n not in self.code for n in (WARP_TO_TRUCK, NEW_GAME_DATA, NEW_GAME)):
-            return
+        at = {k: v for k, v in self.clean.begin.items() if v is not None}
+        sizes = {o: s for o, s, _ in self.clean.functions}
         hack, base = (Rom(x, "") for x in (self.hack, self.base))
-        w, n, c = (self.code[x] for x in (WARP_TO_TRUCK, NEW_GAME_DATA, NEW_GAME))
-        was, now = _arguments(base, WARP_TO_TRUCK, 30), _arguments(hack, w, 60)
-        if now and was and [x & 0xFFFF for x in now] != [x & 0xFFFF for x in was]:
-            group, num, wid, x, y = (v & 0xFFFF for v in now)
-            s = lambda v: v - (0x10000 if v & 0x8000 else 0)  # noqa: E731
-            x, y, wid = s(x), s(y), s(wid) if wid < 0x80 else -1
-            # mov and neg say all of it, up to the call; nobody runs this, it is only read
-            put = lambda r, v: [0x2000 | r << 8 | (v if v >= 0 else -v) & 255, *([0x4240 | r << 3 | r] if v < 0 else [])]  # noqa: E731
-            code = [*put(3, y), 0x9300, *put(3, x), *put(2, wid), *put(0, group), *put(1, num), 0xF000, 0xF800]
-            if max(map(abs, (x, y, group, num, wid))) < 256:
-                struct.pack_into(f"<{len(code)}H", out, WARP_TO_TRUCK + 4, *code)
-        pay = self.code.get(SET_MONEY)
-        for o in range(n, min(n + 0x300, len(self.hack) - 4), 2):
-            if pay is not None and _bl(self.hack, o) == pay:
-                for k in range(o - 2, max(n, o - 16), -2):
-                    v, more = struct.unpack_from("<2H", self.hack, k)
-                    amount = hack.u32((k + 4 & ~3) + 4 * (v & 255)) if v >> 8 == 0x49 else None
-                    if v >> 8 == 0x21:
-                        amount = (v & 255) << (more >> 6 & 31) if more >> 11 == 0 and more & 63 == 0o11 else v & 255
-                    if amount is not None:
-                        if amount < 1000000:
-                            struct.pack_into("<I", out, MONEY, amount)
+        if at.get("warp") in self.code:
+            w, h = at["warp"], self.code[at["warp"]]
+            was, now = _arguments(base, w, sizes[w]), _arguments(hack, h, 60)
+            if now and was and [x & 0xFFFF for x in now] != [x & 0xFFFF for x in was]:
+                group, num, wid, x, y = (v & 0xFFFF for v in now)
+                s = lambda v: v - (0x10000 if v & 0x8000 else 0)  # noqa: E731
+                x, y, wid = s(x), s(y), s(wid) if wid < 0x80 else -1
+                # mov and neg say all of it, up to the two calls; nobody runs this, it is only read
+                put = lambda r, v: [0x2000 | r << 8 | (v if v >= 0 else -v) & 255, *([0x4240 | r << 3 | r] if v < 0 else [])]  # noqa: E731
+                code = [*put(3, y), 0x9300, *put(3, x), *put(2, wid), *put(0, group), *put(1, num)]
+                for c in [t for t in (_bl(self.base, k) for k in range(w, w + sizes[w] - 2, 2)) if t is not None][:2]:
+                    n = c - (w + 4 + 2 * len(code)) - 4
+                    code += [0xF000 | n >> 12 & 0x7FF, 0xF800 | n >> 1 & 0x7FF]
+                if max(map(abs, (x, y, group, num, wid))) < 256 and 4 + 2 * len(code) <= sizes[w] + 2:
+                    struct.pack_into(f"<{len(code)}H", out, w + 4, *code)
+        pools = lambda d, o, n: [struct.unpack_from("<I", d, k)[0] for k in range(o + 3 & ~3, o + n - 3, 4)]  # noqa: E731
+        if at.get("data") in self.code:
+            o, n = at["data"], self.code[at["data"]]
+            place = next((k for k in range(o + 3 & ~3, o + sizes[o] - 3, 4) if base.u32(k) == 3000), None)
+            pay, amount = self.code.get(at.get("pay", -1)), None
+            if pay is not None:
+                for k in range(n, min(n + 0x300, len(self.hack) - 4), 2):
+                    if _bl(self.hack, k) == pay:
+                        amount = self._second(hack, k, n)
                         break
-                break
-        size = next(s for o, s, _ in self.clean.functions if o == NEW_GAME)
-        theirs = [to(v) for v in struct.unpack_from(f"<{size // 4 + 4}I", self.hack, c & ~3) if v & 1 and ROM < v < ROM + self.used]
-        slots = [o for o in range(NEW_GAME, NEW_GAME + size - 3, 4) if base.u32(o) == ROM + TRUCK_SCENE + 1]
-        own = {base.u32(o) for o in range(NEW_GAME, NEW_GAME + size - 3, 4)}
-        if slots and base.u32(slots[0]) not in theirs:
-            new = [v for v in theirs if v not in own and v - ROM - 1 in self.code]
-            if new:
-                struct.pack_into("<I", out, slots[0], new[0])
+            elif (theirs := [v for v in pools(self.hack, n, sizes[o] + 64) if 0 < v < 1000000]) and 3000 not in theirs:       # Ruby writes it by itself
+                new = [v for v in theirs if v not in pools(self.base, o, sizes[o]) and not 0xB000 <= v <= 0xF7FF and v % 10 == 0]
+                amount = new[0] if len(new) == 1 else None
+            if place and amount is not None and amount < 1000000:
+                struct.pack_into("<I", out, place, amount)
+        # which routine comes next, or plays while the first map comes up: one named in the place of another
+        code = lambda v: v & 1 and ROM < v < ROM + self.used and v - ROM - 1 in self._back  # noqa: E731
+        for key in ("scene", "first"):
+            if at.get(key) not in self.code:
+                continue
+            o, n = at[key], self.code[at[key]]
+            own = {k: base.u32(k) for k in range(o + 3 & ~3, o + sizes[o] - 3, 4) if base.u32(k) & 1 and base.u32(k) >> 24 == 8}
+            theirs = list(dict.fromkeys(to(v) for v in pools(self.hack, n, sizes[o] + 8) if code(v)))
+            gone, new = [k for k, v in own.items() if v not in theirs], [v for v in theirs if v not in own.values()]
+            if len(gone) == 1 and new:
+                struct.pack_into("<I", out, gone[0], new[0])
+
+    def _second(self, hack, call: int, start: int) -> int | None:
+        """The number a call is given as its second argument"""
+        for k in range(call - 2, max(start, call - 16), -2):
+            v, more = struct.unpack_from("<2H", self.hack, k)
+            if v >> 8 == 0x49:
+                return hack.u32((k + 4 & ~3) + 4 * (v & 255))
+            if v >> 8 == 0x21:                         # and a shift somewhere before the call
+                up = [x >> 6 & 31 for x in struct.unpack_from(f"<{(call - k) // 2}H", self.hack, k) if x & 0xF83F == 0o11]
+                return (v & 255) << (up[0] if up else 0)
+        return None
 
     def _noise(self) -> list[tuple[int, int]]:
         """Pictures, sounds and maps of the game: in them nothing is an address"""
@@ -659,33 +702,24 @@ def settle(rom: bytes, clean: Clean, build: Clean | None = None) -> tuple[bytes,
 MODERN = Path("/modern.gz")                            # where the app puts the print of the other build
 
 
-def prepare(rom, base: Path, out: Path, say=print, jobs: int | None = None) -> tuple[str, dict]:
+def prepare(rom, base: Path, out: Path, say=print) -> tuple[str, dict]:
     """The game in the original's layout, written to `out`: (its path, what there is to tell)"""
     from . import text
-    if all(any(text.encode(n).rstrip(b"\xff") in rom.data for n in (w, w.upper())) for w in ("Intrepid Sword", "Grookey")):
+    if all(any(text.encode(n).rstrip(b"\xff") in rom.data for n in (w, w.upper())) for w in ("Intrepid Sword", "Grookey")) and rom.data[0xAC:0xAE] == b"BP":
         raise NotFromSource("it was made with a pokeemerald-expansion older than 1.7, which has the engine already and doesn't say which one it is")
     clean = Clean.shipped(base.read_bytes())
     try:
         data, told = settle(rom.data, clean)
-    except NotFromSource as e:
-        first = e
+    except NotFromSource as first:
         if first.alike > 0.4:                          # it is this compiler's, so the other one has nothing to say
             raise
-        from . import envsetup as es
-        build = Clean.printed(MODERN.read_bytes(), clean) if MODERN.is_file() else None
-        say("      not with the compiler of the originals, so with the newer one" + ("" if build else ": building the clean game with that"))
-        if not build:
-            try:
-                elf, gba = es.ensure_emerald_modern(say=say, jobs=jobs)
-            except es.SetupError as e:
-                raise NotFromSource(f"{first}, and the clean game could not be built with a newer compiler ({e})") from None
-            own = base.with_suffix(".elf")                 # the names, that tell what of the one build is what of the other
-            if not own.is_file():
-                raise NotFromSource(f"{first}, and {own.name} isn't there to go by") from None
-            clean.names = Clean.read(own, base).names
-            build = Clean.read(elf, gba)
+        say("      not with the compiler of the originals, so with the newer one")
         try:
-            data, told = settle(rom.data, clean, build)
+            print_ = MODERN.read_bytes() if MODERN.is_file() else es.engine_print(f"{stem(clean.rom)}-modern.gz", say)
+        except (es.SetupError, OSError) as e:
+            raise NotFromSource(f"{first}, and the notes on the newer compiler's build could not be fetched ({e})") from None
+        try:
+            data, told = settle(rom.data, clean, Clean.printed(print_, clean))
         except NotFromSource as second:                # the one it is nearer to says why
             raise (first if first.alike >= second.alike else second) from None
     told["changed"] = told.pop("settle").changed()

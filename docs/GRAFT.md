@@ -8,7 +8,7 @@ python3 -m upc rules GAME.gba NEW.gba
 
 puts them into the finished ROM and leaves the rest alone. A new game asks for the rules after the game's own intro. Later, SELECT on the options screen opens them. Old saves go on working.
 
-It works for games made with expansion 1.7 to 1.18. The first time takes about 10 minutes, because it fetches that version of the engine and builds it. After that it takes about half a minute. `upc upgrade` does the same by itself when you give it such a game.
+It works for games made with expansion 1.7 to 1.18, and for Pokémon Monomyth (see below). The first time takes about 10 minutes, because it fetches that version of the engine and builds it. After that it takes about half a minute. `upc upgrade` does the same by itself when you give it such a game.
 
 ## How it works
 
@@ -24,6 +24,17 @@ The rules are kept in the save, in bytes no block uses. They add up to zero, so 
 If a routine can't be found or can't be hooked safely, its rule is greyed out on the screen and the tool says which one. If something is missing that everything needs, it stops and says why.
 
 The app can't build an engine, so it goes by a print of that build instead (docs/APP.md). On the same game both give the same result, apart from the order of a few strings.
+
+## Pokémon Monomyth
+
+Monomyth is made from pret's Emerald, but its makers rewrote so much of the engine that a conversion would throw most of the game away. So it keeps its engine and gets the rules the same way. Its own source isn't public, so I read the ROM of version 1.0 and wrote down where the routines stand that it doesn't share with Emerald, and which of Emerald's types it changed (`upc/data/graft/games/monomyth.json`). `tools/gen_game_print.py` makes a print of the game with that, and a later version should line up with it if the changes are small.
+
+- Species, moves, items and abilities are read from the game's own tables (`upc/graft_emerald.py`).
+- Its memory is full, so the rules take the last 2.3 KB of the 112 KB heap. Its saves are compressed, so the rules go behind the last box sector.
+- On top of the list below, these are greyed out: shiny odds, reusable TMs, random types, random type chart, more or less experience, trainers without items, shop prices and equal stats.
+- The randomiser only uses what is in the game's own Pokédex. Other looks of a Pokémon don't turn up, but they do get swapped for others.
+
+The same could be done for another game like it, but somebody has to read that game first.
 
 ## What is greyed out everywhere
 
@@ -43,5 +54,7 @@ The app can't build an engine, so it goes by a print of that build instead (docs
 In an emulator, on Team Rocket Edition 3.0.6 (English), on a plain build of 1.14.4, and on a small test hack I compiled with each of 1.7.4, 1.8.6, 1.9.4, 1.10.3, 1.11.4, 1.12.3, 1.13.4, 1.15.3, 1.16.4, 1.17.3 and 1.18.1. On the test hacks a script checks a new game with the rules screen, gifts, wild, fixed and trainer Pokémon, moves, abilities, evolution, prices, EVs, the party limit, EXP, a battle, and a save that is loaded again. On Team Rocket Edition: the intro up to the starter, the rules screen in a new game and from the options, saving and loading in both directions, and each rule by itself: random starters, gifts, wild, fixed and trainer Pokémon, moves, types, abilities, type chart, evolutions and eggs; Nuzlocke deaths, the one catch per area, the refused ball and the wiped save; party limit, EXP, IVs and EVs, items in battle, running away, healing, prices, one type only, equal stats, evolution limit and mirror.
 
 Some of these (prices, revives, vitamins, level-up moves, eggs, surfing without the move) were checked by calling the game's own routine and not by playing up to that point.
+
+On Monomyth 1.0: the intro, the rules screen in a new game and from the options, a save that is loaded again, random gifts, wild, fixed and trainer Pokémon, moves, abilities and evolutions, the party limit, IVs and EVs, field poison, the mirror, the one catch per area with the refused ball, Nuzlocke deaths, the PC giving back the dead, and the game over on hard. With no rule set, the title and the intro look the same as in the original.
 
 Not tested: a whole playthrough, a real phone or console, shiny odds over a long run, and any other real hack made with the expansion. Games made with an expansion older than 1.7 don't say which one they have, so they're refused.

@@ -107,7 +107,7 @@ class Rom:
         if self.game_code in ("BPRE", "BPGE", "BPEE", "AXVE", "AXPE"):
             return {"BPRE": "FireRed", "BPGE": "LeafGreen"}.get(self.game_code) if self.code_moved else None
         name = self.data[0x108:0x128].rstrip(b"\0")
-        return {b"pokemon emerald version": "Emerald", b"pokemon red version": "FireRed"}.get(name)
+        return {b"pokemon emerald version": "Emerald", b"pokemon red version": "FireRed", b"pokemon green version": "LeafGreen"}.get(name)
 
     # identification -------------------------------------------------------
     @property

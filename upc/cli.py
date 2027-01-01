@@ -698,7 +698,7 @@ def cmd_upgrade(a: argparse.Namespace) -> int:
     from . import graft, port, settings
     s = settings.load(a.settings)
     rom = Path(a.rom)
-    if rom.is_file() and (graft.version(rom.read_bytes()) or (0, 0))[:2] in graft.VERSIONS:      # it has the engine already
+    if rom.is_file() and graft.takes(rom.read_bytes()):      # it has the engine already, or one of its own
         return cmd_rules(argparse.Namespace(rom=a.rom, out=str(rom.with_name(rom.stem + " upgraded.gba")), engine=None, jobs=0))
     out = Path(a.out_dir) if a.out_dir else rom.with_name(rom.stem + "-upgrade-tree")
     ns = argparse.Namespace(**{k: getattr(a, k, None) for k in ("base", "map", "decomp", "reports")})
