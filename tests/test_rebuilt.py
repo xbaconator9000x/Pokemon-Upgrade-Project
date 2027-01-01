@@ -3,7 +3,7 @@ import struct
 
 import pytest
 
-from upc import basegame, export_rules as r, port, text
+from upc import basegame, export_rules as r, port, source_game, text
 from upc.rom import Rom
 
 
@@ -63,12 +63,10 @@ def test_field_rules_twice_into_one_tree(tmp_path, monkeypatch):
     assert "failed" not in again and again["difference_counts"]["field_rules"] == 0
 
 
-def test_the_conversion_says_no(tmp_path, capsys):
-    p = tmp_path / "g.gba"
-    p.write_bytes(rebuilt())
-    assert port.run_easy(str(p), str(tmp_path / "out")) == 2
-    out = capsys.readouterr()
-    assert "compiled from the FireRed source code" in out.out + out.err
+def test_one_that_has_nothing_of_the_original_is_refused():
+    clean = source_game.Clean.shipped(b"\0" * 0xAC + b"BPRE" + b"\0" * (source_game.END - 0xB0))
+    with pytest.raises(source_game.NotFromSource):
+        source_game.settle(rebuilt(), clean)
 
 
 def test_a_rebuilt_game_with_the_same_build_as_base_goes_on(tmp_path, capsys):
