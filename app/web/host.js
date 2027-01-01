@@ -220,7 +220,7 @@ async function rules({ hack, print, files }) {
 }
 
 // the source of the game that was finished last, named and noted
-async function saveSource({ name, engineZip }) {
+async function saveSource({ name, engineZip, github }) {
   await loadAll();
   const got = await Pieces.getSource();
   if (!got) throw new Error('no source here');
@@ -230,7 +230,7 @@ async function saveSource({ name, engineZip }) {
   while (got.files.length) { const [p, d] = got.files.pop(); files.set(GAME.slice(1) + '/' + p, d); }
   python.globals.set('source_name', name);
   python.globals.set('source_same', got.same);
-  python.runPython(`app.save_source("${GAME}", source_same, source_name, "/source.zip")`);
+  python.runPython(`app.save_source("${GAME}", source_same, source_name, "/source.zip", github=${github ? 'True' : 'False'})`);
   const zip = files.get('source.zip').slice();
   python = null;
   postMessage({ what: 'source', zip: zip.buffer }, [zip.buffer]);

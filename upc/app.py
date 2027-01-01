@@ -263,7 +263,7 @@ def same_as_engine(tree: str, engine: str = "/engine.zip") -> str:
     return json.dumps(out)
 
 
-def save_source(tree: str, same: str, name: str, out: str, engine: str = "/engine.zip") -> int:
+def save_source(tree: str, same: str, name: str, out: str, engine: str = "/engine.zip", github: bool = False) -> int:
     """The source of a finished upgrade as a zip, with readable names and notes. `tree` has the files the converter wrote, `same` lists the engine's own."""
     import zipfile
 
@@ -276,4 +276,7 @@ def save_source(tree: str, same: str, name: str, out: str, engine: str = "/engin
     left = (set(json.loads(same)) | {n[len(top):] for n in z.namelist() if n.startswith(tuple(top + u for u in UNUSED)) and not n.endswith("/")}) - own
     get = lambda f: (root / f).read_bytes() if f in own else z.read(top + f)
     n = source_names.Names([f for f in own | left if source_names.wanted(f)], lambda f: get(f).decode(), name).run()
+    if github:
+        files = [x[len(top):] for x in z.namelist() if not x.endswith("/")]
+        return source_names.zip_github(out, n, get, left, files, top.rstrip("/").rsplit("-", 1)[1], source_names.target(own), name)
     return source_names.zip_source(out, n, get, engine, left, source_names.folder_name(name))

@@ -185,7 +185,7 @@ python3 -m upc source out_dir my-hack.zip
 ```
 
 That's a copy with readable names (`MandarinIsland_Mart`, `FLAG_HIDE_ROUTE_1_AREA_2_PIKACHU`) and a short note above every map and script. It builds the exact
-same game. In the app it's "Save the source". See [docs/source.md](docs/source.md). It has the hack's maps, text and art in it, so ask its author before you share it.
+same game. In the app it's "Save the source". "Put it on GitHub" sets it up in a private repo of yours instead, so you can change it on your phone and GitHub builds the game. See [docs/source.md](docs/source.md). It has the hack's maps, text and art in it, so ask its author before you share it.
 
 ## PokeDaisy
 

@@ -145,3 +145,16 @@ def test_pokemon_names_in_small_letters(tmp_path):
     f.write_text('.speciesName = _("BULBASAUR"),\n.speciesName = _("MR. MIME"),\n.speciesName = _("HO-OH"),\n.speciesName = _("FARFETCH\'D"),\n.speciesName = _("Pidgey"),\n.categoryName = _("SEED"),\n')
     assert options.apply(tmp_path, {"mon_names": "modern"}) == ["4 Pokemon names in small letters"]
     assert re.findall(r'"(.*?)"', f.read_text()) == ["Bulbasaur", "Mr. Mime", "Ho-Oh", "Farfetch'd", "Pidgey", "SEED"]
+
+
+def test_the_upload_for_github_has_only_what_the_engine_lacks(tmp_path):
+    t = tree()
+    files = {k: v if isinstance(v, bytes) else v.encode() for k, v in t.items()} | {"Makefile": b"all:\n", "src/main.c": b"int main;\n", "graphics/own.gbapal": b"\x01\x02"}
+    n = s.Names([f for f in files], lambda f: files[f].decode(), "My Game 1.0").run()
+    out = tmp_path / "x github.zip"
+    s.zip_github(out, n, files.get, {"Makefile", "src/main.c"}, ["Makefile", "src/main.c", "src/dropped.c", ".github/workflows/ci.yml"], "a" * 40, "firered", "My Game 1.0")
+    z = zipfile.ZipFile(out)
+    about, got = json.loads(z.read("upc-github/game.json")), set(z.namelist())
+    assert about["gone"] == ["src/dropped.c"] and about["commit"] == "a" * 40 and about["file"] == "My-Game-1.0"
+    assert not {"Makefile", "src/main.c"} & got and {"graphics/own.gbapal", "README.md", "SOURCE_GUIDE.md", "upc-github/unpack.py", "upc-github/build.sh"} <= got
+    assert "{" not in z.read("README.md").decode().replace("{COLOR", "") and not any(f.startswith("/") or ".github/" in f for f in got)

@@ -1,1 +1,1 @@
-Hacks compiled from the FireRed, LeafGreen, Ruby and Sapphire source can be upgraded now, not just Emerald ones. Pokémon Monomyth gets Heart & Soul’s play rules: randomiser, Nuzlocke and challenges. It keeps its own engine, and old saves go on working.
+New: Put it on GitHub. The source of a game you upgraded goes into a private repo of yours, where you can change scripts, trainers and text on your phone. GitHub builds the new game each time.

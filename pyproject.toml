@@ -20,5 +20,5 @@ packages = ["upc", "upc.data", "upc_packs"]
 upc_packs = "packs"
 
 [tool.setuptools.package-data]
-upc = ["data/*", "data/play_rules/*", "data/graft/*", "*.c.txt"]
+upc = ["data/**/*", "*.c.txt"]
 upc_packs = ["**/*"]

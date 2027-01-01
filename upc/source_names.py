@@ -730,9 +730,9 @@ def tidy_tree(tree, out=None, name: str = "") -> Names:
 
 
 # ---- the zip ---------------------------------------------------------------------------------------------------------------------------------
-def zip_source(out, names: Names, get, engine=None, same=frozenset(), folder: str = "source") -> int:
+def zip_source(out, names: Names, get, engine=None, same=frozenset(), folder: str = "source", only=None) -> int:
     """The tidied source as a zip. `get(path)` -> bytes. With `engine` (the engine's own zip) the files in `same`, which are still as they are in there, are copied
-    over packed as they are: that saves a phone minutes and most of the memory."""
+    over packed as they are: that saves a phone minutes and most of the memory. `only`: nothing but these."""
     import struct
     import zipfile
     import zlib
@@ -746,7 +746,7 @@ def zip_source(out, names: Names, get, engine=None, same=frozenset(), folder: st
     with open(out, "wb") as w:
         def add(path: str, data, method: int, crc: int, size: int, mode: int) -> None:
             nonlocal at
-            name = f"{folder}/{path}".encode()
+            name = (f"{folder}/{path}" if folder else path).encode()
             if size >= 1 << 32 or at >= 1 << 32:
                 raise ValueError("too big for a zip")
             head = struct.pack("<HHHHHIIIHH", 20, 0x800, method, 0, 0x5B21, crc, len(data), size, len(name), 0)
@@ -754,7 +754,7 @@ def zip_source(out, names: Names, get, engine=None, same=frozenset(), folder: st
             w.write(b"PK\3\4" + head + name)
             w.write(data)
             at += 30 + len(name) + len(data)
-        for path in sorted(set(want) | set(names.texts)):
+        for path in sorted(set(want) | set(names.texts) if only is None else only):
             old = want.get(path)
             i = packed.get(old)
             mode = (i.external_attr >> 16 if i else 0) or 0o100644
@@ -780,9 +780,52 @@ def zip_source(out, names: Names, get, engine=None, same=frozenset(), folder: st
     return len(ends)
 
 
-def save(tree, out, name: str = "") -> int:
+GITHUB = "upc-github"
+
+
+def zip_github(out, names: Names, get, same, engine_files, commit: str, target: str, name: str) -> int:
+    """What the engine hasn't got, small enough for one upload to GitHub, with what the workflow there needs to put the rest to it and build the game
+    (data/github). `same`: the files that are still as they are in the engine; `engine_files`: all of the engine's."""
+    import json
+    from pathlib import Path
+    there = Path(__file__).parent / "data" / "github"
+    want = {names.moved.get(f, f): f for f in names.files}
+    paths, file = set(want) | set(names.texts), folder_name(name)
+    about = {"name": name, "file": file, "target": target, "engine": "rh-hideout/pokeemerald-expansion", "commit": commit,
+             "gone": sorted(f for f in engine_files if f not in paths and not f.startswith(".github/"))}
+    trainers = "`src/data/trainers.party`" if target == "emerald" else "`src/data/trainers_frlg.party`"
+    names.texts |= {f"{GITHUB}/{n}": (there / n).read_text("utf-8") for n in ("unpack.py", "build.sh")}
+    names.texts[f"{GITHUB}/game.json"] = json.dumps(about, indent=1, ensure_ascii=False) + "\n"
+    names.texts["README.md"] = (there / "README.md").read_text("utf-8").replace("{name}", name).replace("{file}", file).replace("{trainers}", trainers)
+    only = {p for p in paths | set(names.texts) if (p in names.texts or want[p] != p or p not in same) and not p.startswith(".github/")}
+    return zip_source(out, names, get, folder="", only=only)
+
+
+def target(files) -> str:
+    return "emerald" if ".upc-emerald" in files else "leafgreen" if ".upc-leafgreen" in files else "firered"
+
+
+def save_github(tree, out, name: str = "") -> int:
+    """`upc source TREE OUT.zip --github`"""
+    import subprocess
+    from pathlib import Path
+    tree, name = Path(tree), name or Path(tree).name
+    git = lambda *a: subprocess.run(["git", "-C", str(tree), "-c", "core.quotepath=off", *a], capture_output=True, text=True, check=True).stdout
+    commit = git("rev-parse", "HEAD").strip()
+    engine = {f for f in git("ls-tree", "-r", "--name-only", commit).split("\n") if f}
+    other = set(git("diff", "--name-only", "HEAD").split("\n"))          # git's own comparison: some files have other line ends on disk
+    n = tidy_tree(tree, None, name)
+    same = engine - other
+    count = zip_github(out, n, lambda f: (tree / f).read_bytes(), same, engine, commit, target(n.files), name)
+    print(f"{out}: {count} files, {Path(out).stat().st_size / 1e6:.1f} MB. docs/source.md says how to put it on GitHub")
+    return 0
+
+
+def save(tree, out, name: str = "", github: bool = False) -> int:
     """`upc source TREE OUT`: OUT is a zip, or a new folder."""
     from pathlib import Path
+    if github:
+        return save_github(tree, out, name)
     tree, out = Path(tree), Path(out)
     if out.suffix.lower() == ".zip":
         n = tidy_tree(tree, None, name)

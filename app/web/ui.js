@@ -35,7 +35,7 @@ function menu(ul, rows, at = 0) {
     const li = document.createElement('li'), b = document.createElement('button');
     if (r.text !== undefined) {
       const l = document.createElement('label'), s = document.createElement('span'), f = document.createElement('input');
-      l.className = 'typed'; s.className = 'label'; s.textContent = r.label; f.type = 'text'; f.value = r.text; f.placeholder = 'Nobody'; f.autocomplete = 'off'; f.spellcheck = false;
+      l.className = 'typed'; s.className = 'label'; s.textContent = r.label; f.type = 'text'; f.value = r.text; f.placeholder = r.hint || 'Nobody'; f.autocomplete = 'off'; f.spellcheck = false;
       f.onfocus = () => { for (const o of ul.children) o.classList.remove('on'); li.classList.add('on'); tell(r.help); };
       f.onchange = () => r.set(f.value.trim());
       l.append(s, f); li.append(l); ul.append(li); if (i === at) li.classList.add('on');
@@ -95,6 +95,7 @@ function home(at) {
     { label: going() ? 'Carry on' : 'Start', act: () => start(), off: !ready, line: true, help: () => (going() ? 'This one was cut off. It goes on from where it stopped.' : 'Takes 5 to 30 minutes. Nothing you picked gets changed or sent anywhere.') + (small ? ' This device is short on memory, so close other apps first.' : '') },
   ];
   if (state.source && !(state.last && state.last.source)) rows.push({ label: 'Save the source', value: state.source, act: () => saveSource(state.source), help: 'The last game you upgraded here, as files you can open and change. For a computer.' });
+  if (state.source) rows.push({ label: 'Put it on GitHub', value: state.source, act: () => onGitHub(state.source), help: 'Change the game’s source on your phone, and GitHub builds the new game for you.' });
   if (state.last) rows.push({ label: 'Last game', value: state.last.name, act: () => done(state.last.name, state.last, state.last.took), help: 'The last one you upgraded here. Save it again or see what came across.' });
   rows.push({ label: 'App version', value: fresh ? `${fresh.app} is out` : APP, todo: !!fresh, act: checkNow, help: fresh ? `You have ${APP}. Tap to see what’s new.` : 'Tap to check for a newer version.' });
   if (at === undefined) at = g && g.made ? (state.sources[kept(g.made)] ? 2 : 1) : !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
@@ -521,6 +522,7 @@ function done(name, r, took, said) {
     { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Play it in any GBA emulator.` },
     { label: 'Convert a save', act: () => convertSave(name), off: !state.saves[name], help: 'Brings your old save along. Pick the .sav from the old game.' },
     { label: 'Save the source', act: () => saveSource(name), off: !r.source, help: 'The game as files you can open and change, with names and notes. A zip of about 60 MB, for a computer.' },
+    { label: 'Put it on GitHub', act: () => onGitHub(name), off: !r.source, help: 'Change the game’s source on your phone, and GitHub builds the new game for you.' },
     { label: 'What came across', act: () => { $('details').hidden = !$('details').hidden; }, help: 'What was moved, and what the new engine has no place for.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(r.log || ''))), off: !r.log, help: 'Everything it did, as a text file. Send it along if something’s wrong with the game.' },
     { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
@@ -551,7 +553,29 @@ function trouble(name, text, log) {
   tell(memory ? 'It ran out of memory. Close other apps and start it again. It keeps what was finished.' : 'It couldn’t finish this one. Save the report if you want to ask about it.');
 }
 
-async function saveSource(name) {
+// a private repo on GitHub that holds the source and builds the game: upc/data/github. Everything there is done by the person, this only opens the right pages
+async function onGitHub(name, at = 0) {
+  const kept = { who: '', repo: {}, ...await store.get('github') }, repo = kept.repo[name] || name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').toLowerCase() || 'my-game';
+  const save = async more => { Object.assign(kept, more); await store.set('github', kept); onGitHub(name, 2); };
+  const clean = s => s.replace(/^.*github\.com\//, '').replace(/^@/, '').replace(/[^A-Za-z0-9._-]+/g, '-');
+  const go = (url, said) => { if (inApp) location.href = url; else window.open(url, '_blank', 'noopener'); tell(said); };
+  const builder = await (await fetch('build.yml')).text();                    // before the tap: a page may only open another one right away
+  const there = `https://github.com/${kept.who}/${repo}`, off = !kept.who;
+  show('home'); Route.mood('idle');
+  const rows = [
+    { label: 'Your GitHub name', hint: 'Type it here', text: kept.who, set: v => save({ who: clean(v) }), help: 'The name you sign in to GitHub with. It only goes into the links below.' },
+    { label: 'Name of the repo', text: repo, set: v => save({ repo: { ...kept.repo, [name]: clean(v) || undefined } }), help: 'What the repo for this game is called.' },
+    { label: '1. Make the repo', off, act: () => go(`https://github.com/new?name=${encodeURIComponent(repo)}&visibility=private`, 'Leave it on Private and don’t add a README. Tap Create repository, then come back.'), help: 'Opens GitHub with the name filled in. It has to be private, because the source has the game’s own maps, text and art in it.' },
+    { label: '2. Add the builder', off, act: () => go(`${there}/new/main?filename=.github%2Fworkflows%2Fbuild.yml&value=${encodeURIComponent(builder)}`, 'It’s all filled in. Tap Commit changes, then come back.'), help: 'A short file that tells GitHub how to build the game.' },
+    { label: '3. Save the package', act: () => saveSource(name, true), help: 'What makes this game different from the engine, about 10 MB. GitHub gets the rest itself.' },
+    { label: '4. Upload it', off, act: () => go(`${there}/upload/main`, 'Tap choose your files, pick the one that ends in github.zip, wait for it to load, then tap Commit changes.'), help: 'Opens the page where you put the package in.' },
+    { label: '5. Get the game', off, act: () => go(`${there}/releases`, 'It’s here once the build is done. Under Actions you can see how far it is.'), help: 'The first build takes a while. After that there’s a new one whenever you change something.' },
+    { label: 'Back', act: () => home(4), line: true, help: 'Back to the menu.' },
+  ];
+  menu($('menu'), rows, at);
+  tell(rows[at].help);
+}
+async function saveSource(name, github = false) {
   if (saveSource.on) return tell('Still putting it together.');
   saveSource.on = true;
   tell('Naming things and writing the notes. This takes a minute or two.');
@@ -559,9 +583,9 @@ async function saveSource(name) {
   w.onerror = () => over('That didn’t work. Close other apps and try again.');
   w.onmessage = async ({ data }) => {
     if (data.what === 'wrong') over(/no source here/.test(data.text) ? 'The source of this one isn’t here any more. Upgrade it again to get it.' : 'That didn’t work. Close other apps and try again.');
-    if (data.what === 'source') over(`${await keep(`${name} source.zip`, data.zip)} Unpack it on a computer and start with SOURCE_GUIDE.md.`);
+    if (data.what === 'source') over(github ? `${await keep(`${name} github.zip`, data.zip)} Now upload it.` : `${await keep(`${name} source.zip`, data.zip)} Unpack it on a computer and start with SOURCE_GUIDE.md.`);
   };
-  w.postMessage({ cmd: 'source', name, engineZip: await store.get('engine') });
+  w.postMessage({ cmd: 'source', name, github, engineZip: await store.get('engine') });
 }
 
 function chooseSave() {

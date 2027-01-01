@@ -12,6 +12,20 @@ pokeemerald-expansion as its `INSTALL.md` says, and build. The maps open in Pory
 
 It holds the hack's maps, text and pictures, so it is for your own use. Ask whoever made the hack before you share any of it.
 
+## On GitHub, from a phone
+
+"Put it on GitHub" in the app goes through it with you, and opens the right page for each step:
+
+1. Make a **private** repo. It won't build in a public one, because the maps, text and art belong to whoever made the game.
+2. Add the workflow `.github/workflows/build.yml`. The app fills it in.
+3. Save the package, `<game> github.zip`. It's only what the engine doesn't have: 7.5 MB for Ash Gray.
+4. Upload it to the repo.
+
+GitHub then gets pokeemerald-expansion, puts the package over it, commits the whole source, builds the game and puts it under Releases. Every change after that builds it again. If a
+build fails, its page says which file and line, and the last game that worked stays where it is. The package is unpacked once: a repo that has a game already is left alone.
+
+On a computer: `python3 -m upc source OUT_DIR "my-hack github.zip" --github`. The scripts are in `upc/data/github`.
+
 ## What gets a name
 
 | Before | After | Where it comes from |
