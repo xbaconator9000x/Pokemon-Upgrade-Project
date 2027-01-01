@@ -67,7 +67,16 @@ class Lineup:
         self.points: dict[int, Counter] = defaultdict(Counter)   # an address the base's code names -> what the hack's names there
         self._lined: dict = {}
         self.alike: dict[int, float] = {}                     # how much of a changed routine is still there
-        self.mb, self.mh = masked(base[:self.end + 64 & ~3]), masked(hack[:hack_code & ~3])
+        if isinstance(base, (bytes, bytearray)):
+            self.mb, self.mh = masked(base[:self.end + 64 & ~3]), masked(hack[:hack_code & ~3])
+            wb = _words(base)
+            self.named = lambda x: wb[x // 4]                 # the address that stands at x in the base
+            self.goes = lambda x: _bl(base, x)
+        else:                                                 # a print of it (engine_print)
+            from .engine_print import squash
+            self.mb, self.mh = base.mb, squash(masked(hack[:hack_code & ~3]))
+            self.named = base.ref.get
+            self.goes = lambda x: base.ref[x] - ROM - 1 if x in base.ref else None
 
     def like(self, o: int, size: int, at: int) -> float:
         n = size // 2
@@ -123,16 +132,16 @@ class Lineup:
     def spread(self) -> int:
         """What the matched routines name, side by side."""
         self.points = defaultdict(Counter)
-        wb, wh = _words(self.base), _words(self.hack)
+        wh = _words(self.hack)
         size = {o: s for o, s, _ in self.functions}
         for o, at in self.to.items():
             for i, j in self._pairs(o, size[o], at):
                 x, y = o + 2 * i, at + 2 * j
                 kind = self.mb[x // 2]
                 if kind == -2 and x % 4 == 0 and y % 4 == 0:
-                    self.points[wb[x // 4]][wh[y // 4]] += 1
+                    self.points[self.named(x)][wh[y // 4]] += 1
                 elif kind == -1:
-                    ta, tb = _bl(self.base, x), _bl(self.hack, y)
+                    ta, tb = self.goes(x), _bl(self.hack, y)
                     if ta is not None and tb is not None:
                         self.points[ROM + ta + 1][ROM + tb + 1] += 1
         new = 0

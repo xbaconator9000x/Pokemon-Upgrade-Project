@@ -23,6 +23,8 @@ The rules are kept in the save, in bytes no block uses. They add up to zero, so 
 
 If a routine can't be found or can't be hooked safely, its rule is greyed out on the screen and the tool says which one. If something is missing that everything needs, it stops and says why.
 
+The app can't build an engine, so it goes by a print of that build instead (docs/APP.md). On the same game both give the same result, apart from the order of a few strings.
+
 ## What is greyed out everywhere
 
 - Level cap: the tool would need to know the order of the bosses.

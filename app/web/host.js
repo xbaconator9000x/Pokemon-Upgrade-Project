@@ -117,7 +117,7 @@ class Pool {
 const PIECES = new Set(['tool', 'cat', 'cc', 'asm', 'party', 'names']);
 
 // ---- one game ------------------------------------------------------------------------------------------------------------------
-async function upgrade({ hack, base, engineZip, sources, options, workers }) {
+async function upgrade({ hack, base, engineZip, sources, modern, options, workers }) {
   say('stage', { stage: 'tools' });
   await loadAll();
   const about = await Pieces.sha(JSON.stringify([salt, options, await Pieces.sha(sources), ...await Promise.all([hack, base, engineZip, code, ...await Promise.all(['pieces.js', 'engine.js'].map(bytesOf))].map(Pieces.sha))]));
@@ -132,6 +132,7 @@ async function upgrade({ hack, base, engineZip, sources, options, workers }) {
   FS.writeFile('/base.gba', new Uint8Array(base), { canOwn: true });
   FS.writeFile('/engine.zip', new Uint8Array(engineZip), { canOwn: true });
   FS.writeFile('/sources.json', sources);
+  if (modern) FS.writeFile('/modern.gz', new Uint8Array(modern));
   const which = python.runPython('import json\nfrom pathlib import Path\nfrom upc import app\napp.game_of(Path("/base.gba").read_bytes()[:0x200])');
   if (!which) throw new Error('That base game is not FireRed, LeafGreen, Ruby, Sapphire or Emerald.');
   FS.writeFile('/list.json', await bytesOf(which === 'BPEE0' ? 'base/list-emerald.json' : which.startsWith('AX') ? 'base/list-ruby.json' : 'base/list.json'));
@@ -203,6 +204,21 @@ app.rounds("${GAME}")
   postMessage({ what: 'done', rom: rom.buffer, usage, summary, source: await Pieces.hasSource(), log: log.join('\n') }, [rom.buffer]);
 }
 
+// the play rules for a game that has the engine already
+async function rules({ hack, print, files }) {
+  await loadAll();
+  python = await startPython();
+  Engine.setUp(python, Tools, sys, code);
+  python.FS.writeFile('/hack.gba', new Uint8Array(hack), { canOwn: true });
+  python.FS.writeFile('/print.gz', new Uint8Array(print), { canOwn: true });
+  python.FS.writeFile('/engine.json', files);
+  const told = JSON.parse(python.runPython('from upc import app\napp.rules()'));
+  if (told.error) throw new Error(told.error);
+  const rom = python.FS.readFile('/out.gba');
+  python = null;
+  postMessage({ what: 'done', rom: rom.buffer, rules: told, log: log.join('\n') }, [rom.buffer]);
+}
+
 // the source of the game that was finished last, named and noted
 async function saveSource({ name, engineZip }) {
   await loadAll();
@@ -235,6 +251,7 @@ onmessage = async ({ data }) => {
   try {
     if (data.cmd === 'upgrade') await upgrade(data);
     if (data.cmd === 'source') await saveSource(data);
+    if (data.cmd === 'rules') await rules(data);
     if (data.cmd === 'save') await convertSave(data);
   } catch (e) {
     for (const { w } of pool.workers || []) if (w) w.terminate();

@@ -74,6 +74,37 @@ class Clean:
         return cls(d, functions, sorted({t[0] for t in things if t[0] < len(d)}), sorted(slots),
                    (begin, max((o for o, _, _, n in things if ("EventScript_" in n or "_Text_" in n) and o < begin + 0x200000), default=0)), names)
 
+    print = twins = None                               # of a build that is only known by its print: see printed()
+
+    def print_of(self, clean: "Clean") -> bytes:
+        """What to know of this build to do without it: an engine_print.Print, and which of the original's things are where in it"""
+        from .engine_print import Print
+        o = SettleOther(clean, self.rom, self)
+        o._twins()
+        step = lambda xs: [b - a for a, b in zip([0, *xs], xs)]  # noqa: E731
+        both = sorted(o.data.items())
+        target = [struct.unpack_from("<I", self.rom, s)[0] for s in self.slots]
+        more = {"functions": [step([f[0] for f in self.functions]), [f[1] for f in self.functions]], "starts": step(self.starts), "slots": step(self.slots), "target": step(target), "scripts": self.scripts,
+                "data": [step([a for a, _ in both]), step([b for _, b in both]), [o._shared(a, b) for a, b in both]], "code": [step(x) for x in zip(*sorted(o.code_twins.items()))], "size": len(self.rom)}
+        return Print.take(self.rom, {f"~{i}": (ROM + a, s, "FUNC") for i, (a, s, _) in enumerate(self.functions)}, (), more).dump()
+
+    @classmethod
+    def printed(cls, data: bytes, clean: "Clean") -> "Clean":
+        """The build again from its print and the original ROM: its data, which is the original's, in its places. Its code stays unknown."""
+        from .engine_print import Print
+        p = Print.load(data)
+        m, run = p.more, lambda xs: list(accumulate(xs))  # noqa: E731
+        rom = bytearray(m["size"])
+        a, b, n = run(m["data"][0]), run(m["data"][1]), m["data"][2]
+        for x, y, z in zip(a, b, n):
+            rom[y:y + z] = clean.rom[x:x + z]
+        slots = run(m["slots"])
+        for s, v in zip(slots, run(m["target"])):
+            struct.pack_into("<I", rom, s, v)
+        out = cls(bytes(rom), list(zip(run(m["functions"][0]), m["functions"][1])), run(m["starts"]), slots, tuple(m["scripts"]))
+        out.print, out.twins = p, (dict(zip(a, b)), dict(zip(run(m["code"][0]), run(m["code"][1]))), dict(zip(a, n)))
+        return out
+
     def around(self, o: int) -> tuple[int, int]:
         """(start, end) of the named thing at o"""
         i = bisect.bisect_right(self.starts, o) - 1
@@ -103,7 +134,7 @@ class Settle:
         self.clean, self.base, self.hack = clean, clean.rom, hack
         self.used = len(hack.rstrip(b"\xff\0"))
         b = clean
-        self.line = Lineup(b.rom, hack, b.functions, min(len(hack), b.code + 0x100000) & ~3).run()
+        self.line = Lineup(b.print or b.rom, hack, b.functions, min(len(hack), b.code + 0x100000) & ~3).run()
         self._in_order()
         sure = [o for o, s, _ in b.functions if self.line.score.get(o, 0) > 0.95 and s >= 16]
         self.alike = len(sure) / max(1, sum(s >= 16 for _, s, _ in b.functions))
@@ -134,6 +165,8 @@ class Settle:
 
     def changed(self) -> list[int]:
         """The original's routines that are not in the game as they were: changed or gone"""
+        if self.clean.print:
+            return [o for o, s, _ in self.clean.functions if s >= 8 and 0 < self.line.score.get(o, 0) < 0.999]
         own = Lineup(self.clean.rom, self.clean.rom, self.clean.functions, self.clean.code).run()      # some can't be told even from themselves (ARM code)
         return [o for o, s, _ in self.clean.functions if s >= 8 and own.score.get(o, 0) >= 0.999 and self.line.score.get(o, 0) < 0.999]
 
@@ -315,6 +348,7 @@ class Settle:
         self._beginning(out, to)
         # the rest, behind
         noise = self._noise()
+        self._first, self._known, self._scripts = [n[0] for n in noise], {h for _, h in self.kept}, self._script_part()
         for a, b, w in apart:
             out[w:w + b - a] = self.hack[a:b]
             self._addresses(out, a, b, w, to, noise)
@@ -425,14 +459,14 @@ class Settle:
         return joined
 
     def _addresses(self, out: bytearray, a: int, b: int, w: int, to, noise) -> None:
-        first = [n[0] for n in noise]
+        first = self._first
 
         def quiet(h: int) -> bool:
             i = bisect.bisect_right(first, h + 3) - 1
             return not (i >= 0 and h < noise[i][1])
         if a < self.clean.code:                       # its code: literal pools
             a2 = min(b, self.clean.code + 0x100000)
-        hack, known, memory = self.hack, {h for _, h in self.kept}, self.memory
+        hack, known, memory = self.hack, self._known, self.memory
         words = struct.unpack_from(f"<{(b - a) // 4}I", hack, a)
         good = [self._valid(v) for v in words]
         columns = self._columns(a, b)
@@ -442,7 +476,7 @@ class Settle:
             elif v in memory and quiet(a + 4 * i):
                 struct.pack_into("<I", out, w + 4 * i, memory[v])
         # scripts: their addresses stand anywhere, behind certain commands
-        lo, hi = self._script_part()
+        lo, hi = self._scripts
         k = max(a, lo)
         while k < min(b, hi) - 6:
             gap = OP_ADDRESS.get(hack[k])
@@ -490,6 +524,9 @@ class SettleOther(Settle):
     def _twins(self) -> None:
         """What of the original is what in the clean game of the other compiler"""
         clean, build = self.clean, self.build
+        if build.twins:
+            self.data, self.code_twins, _ = build.twins
+            return
         two = object.__new__(Settle)
         two.clean, two.base, two.hack, two.used = clean, clean.rom, build.rom, len(build.rom.rstrip(b"\xff\0"))
         two.votes, two.at, two.routines = defaultdict(Counter), {}, defaultdict(Counter)
@@ -540,6 +577,8 @@ class SettleOther(Settle):
         """How much of the thing at a both clean games have. What has no name counts to the thing before it: a compiler's own tables, that only
         its own code uses."""
         clean, build = self.clean, self.build
+        if build.twins:
+            return build.twins[2].get(a, 0)
         n, m = clean.around(a)[1] - a, build.around(b)[1] - b
         if n == m:
             return n
@@ -574,6 +613,8 @@ class SettleOther(Settle):
 
     def _code(self, out: bytearray, to) -> None:
         """Numbers the author changed in a routine: they are put into the original's where it is clear which are meant"""
+        if self.build.print:
+            return
         o, twin = self.other, {b: a for a, b in self.code_twins.items()}
         size = {a: s for a, s, _ in self.clean.functions}
         number = lambda h: h >> 13 == 1  # noqa: E731 - mov, cmp, add, sub with a number
@@ -615,6 +656,9 @@ def settle(rom: bytes, clean: Clean, build: Clean | None = None) -> tuple[bytes,
     return out, {"routines": round(s.alike, 3), "things": len(s.kept), "in_place": sum(b - a for a, b, _ in s.runs), "behind": sum(b - a for a, b, _ in s.apart), "settle": s}
 
 
+MODERN = Path("/modern.gz")                            # where the app puts the print of the other build
+
+
 def prepare(rom, base: Path, out: Path, say=print, jobs: int | None = None) -> tuple[str, dict]:
     """The game in the original's layout, written to `out`: (its path, what there is to tell)"""
     from . import text
@@ -628,17 +672,20 @@ def prepare(rom, base: Path, out: Path, say=print, jobs: int | None = None) -> t
         if first.alike > 0.4:                          # it is this compiler's, so the other one has nothing to say
             raise
         from . import envsetup as es
-        say("      not with the compiler of the originals, so with the newer one: building the clean game with that")
+        build = Clean.printed(MODERN.read_bytes(), clean) if MODERN.is_file() else None
+        say("      not with the compiler of the originals, so with the newer one" + ("" if build else ": building the clean game with that"))
+        if not build:
+            try:
+                elf, gba = es.ensure_emerald_modern(say=say, jobs=jobs)
+            except es.SetupError as e:
+                raise NotFromSource(f"{first}, and the clean game could not be built with a newer compiler ({e})") from None
+            own = base.with_suffix(".elf")                 # the names, that tell what of the one build is what of the other
+            if not own.is_file():
+                raise NotFromSource(f"{first}, and {own.name} isn't there to go by") from None
+            clean.names = Clean.read(own, base).names
+            build = Clean.read(elf, gba)
         try:
-            elf, gba = es.ensure_emerald_modern(say=say, jobs=jobs)
-        except es.SetupError as e:
-            raise NotFromSource(f"{first}, and the clean game could not be built with a newer compiler ({e})") from None
-        own = base.with_suffix(".elf")                 # the names, that tell what of the one build is what of the other
-        if not own.is_file():
-            raise NotFromSource(f"{first}, and {own.name} isn't there to go by") from None
-        clean.names = Clean.read(own, base).names
-        try:
-            data, told = settle(rom.data, clean, Clean.read(elf, gba))
+            data, told = settle(rom.data, clean, build)
         except NotFromSource as second:                # the one it is nearer to says why
             raise (first if first.alike >= second.alike else second) from None
     told["changed"] = told.pop("settle").changed()

@@ -35,16 +35,21 @@ def lay_out_base(folder: Path | str, index: bytes, rom: bytes, listed: dict, sou
 
 
 # ---- outside programs, answered by the compiled ones in the page -------------------------------------------------------------------------------------
-PROGRAMS = ("arm-none-eabi-objdump", "arm-none-eabi-nm", "arm-none-eabi-gcc")
+PROGRAMS = ("arm-none-eabi-objdump", "arm-none-eabi-nm", "arm-none-eabi-gcc")      # and, for the play rules, as, ld, objcopy, cpp and preproc
 
 
-def install(tool) -> None:
-    """`tool(name, argv, stdin)` -> (exit code, output, errors) runs one of the page's programs on this Python's files."""
+def install(tool, tool_in=None) -> None:
+    """`tool(name, argv, stdin)` -> (exit code, output, errors) runs one of the page's programs on this Python's files. `tool_in(name, argv, folder, file it
+    reads, file it writes what it says to, file it makes)` does so somewhere else, for the play rules (upc/graft.py)."""
     import shutil
     import subprocess
 
     def run(cmd, *, input=None, capture_output=False, text=False, check=False, **_):
         name = str(cmd[0]).rsplit("/", 1)[-1]
+        if tool_in and str(_.get("cwd") or "").startswith("/engine"):
+            return build(name, [str(x) for x in cmd[1:]], str(_["cwd"]), input, text, check)
+        if "-print-libgcc-file-name" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, "/sys/lib/libgcc.a\n", "")
         if name not in PROGRAMS:
             raise FileNotFoundError(name)
         argv, wanted = [str(x) for x in cmd[1:]], None
@@ -60,6 +65,44 @@ def install(tool) -> None:
         r = subprocess.CompletedProcess(cmd, code, out if text else out.encode(), err if text else err.encode())
         if check and code:
             raise subprocess.CalledProcessError(code, cmd, r.stdout, r.stderr)
+        return r
+
+    def build(name, argv, cwd, given, text, check):
+        """What gcc's driver does with the steps of graft.py"""
+        here, tmp, said, out = cwd.strip("/"), "tmp/upc-step", b"", ""
+        bare = lambda p: p.lstrip("/") if p.startswith("/") else f"{here}/{p}"  # noqa: E731
+        made = argv[argv.index("-o") + 1] if "-o" in argv else ""
+        libc = ["-isystem", "/sys/include"]
+        if name == "arm-none-eabi-cpp":
+            steps = [("cc1", ["-E", "-quiet", "-mcpu=arm7tdmi", "-mfloat-abi=soft", "-marm", "-march=armv4t", *libc, *argv, "-o", f"/{tmp}.i"], "", "", f"{tmp}.i")]
+            out = f"{tmp}.i"
+        elif name == "preproc":                        # this one wants the switch first, an older engine's last
+            if argv[-1] == "-i":
+                argv = ["-i", *argv[:-1]]
+            Path(f"/{tmp}.in").write_bytes(given)
+            steps = [("preproc", argv, f"{tmp}.in", f"{tmp}.out", "")]
+            out = f"{tmp}.out"
+        elif name == "arm-none-eabi-gcc":
+            i = argv.index("-o")
+            rest = [a for a in argv[:i] + argv[i + 2:] if a != "-c"]
+            if "-x" in rest:
+                k = rest.index("-x")
+                rest[k:k + 2] = ["-fpreprocessed"]
+            steps = [("cc1", ["-quiet", "-mfloat-abi=soft", *libc, *rest, "-o", f"/{tmp}.s"], "", "", f"{tmp}.s"),
+                     ("as", ["-march=armv4t", "-mthumb-interwork", "-mfloat-abi=soft", "-meabi=gnu", "-o", made, f"/{tmp}.s"], "", "", bare(made))]
+        else:
+            steps = [(name.removeprefix("arm-none-eabi-"), argv, "", "", bare(made) if made else bare(argv[-1]) if name.endswith("objcopy") else "")]
+        for s_name, s_argv, stdin, stdout, output in steps:
+            code, heard, err = tool_in(s_name, s_argv, here, stdin, stdout, output)
+            if code:
+                break
+        if out and not code:
+            said = Path("/" + out).read_bytes()
+        else:
+            said = heard.encode()
+        r = subprocess.CompletedProcess([name, *argv], code, said.decode() if text else said, err if text else err.encode())
+        if check and code:
+            raise subprocess.CalledProcessError(code, name, r.stdout, r.stderr)
         return r
 
     subprocess.run = run
@@ -105,6 +148,23 @@ def convert(options: dict, step) -> int:
                              choices=options.get("choices"), switches=options.get("switches"))
     finally:
         port.ON_OUTPUT = None
+
+
+def rules(print_file: str = "/print.gz", files: str = "/engine.json", hack: str = "/hack.gba", out: str = "/out.gba") -> str:
+    """The play rules for a game that was made with the engine: writes the game with them in it and returns what there is to tell, as JSON. `files` has the
+    headers of that version, as fetched: {path: text}"""
+    from . import graft
+    from .engine_print import Print
+    tree, p = Path("/engine"), Print.load(Path(print_file).read_bytes())
+    for name, t in {**json.loads(Path(files).read_text()), **p.more["made"]}.items():
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        (tree / name).write_text(t)
+    try:
+        rom, told = graft.graft(Path(hack).read_bytes(), work=tree / "upc-work", known=(tree, p))
+    except graft.GraftError as e:
+        return json.dumps({"error": str(e)})
+    Path(out).write_bytes(rom)
+    return json.dumps({"off": [graft.ROWS.get(x) or x.split("_", 2)[2].replace("_", " ").lower() for x in told["off"]], "version": told["version"], "hooked": len(told["hooks"]), "missing": told["missing"]})
 
 
 def rounds(tree: str):

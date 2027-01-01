@@ -91,7 +91,8 @@ COMMAND_NAMES = {0x75: "ScrCmd_showmonpic", 0x7D: "ScrCmd_bufferspeciesname", 0x
 SPECIALS = {"HealPlayerParty": "Graft_ScriptHealPlayerParty", "CalculatePlayerPartyCount": "Graft_ScriptPartyCount"}
 NEVER = [(F, "ITEM_FEATURES_ITEM_DROP"), (R, "ITEM_RANDOM_ITEMS"), (R, "ITEM_RANDOM_EVO_METHODS"), (N, "ITEM_NUZLOCKE_NICKNAMING"), (D, "ITEM_DIFFICULTY_LEVEL_CAP")]
 ROWS = {"ITEM_FEATURES_ITEM_DROP": "item drop", "ITEM_RANDOM_ITEMS": "random items", "ITEM_RANDOM_EVO_METHODS": "random ways to evolve", "ITEM_NUZLOCKE_NICKNAMING": "forced nicknames",
-        "ITEM_DIFFICULTY_LEVEL_CAP": "level cap", "ITEM_FEATURES_POISON": "field poison"}
+        "ITEM_DIFFICULTY_LEVEL_CAP": "level cap", "ITEM_FEATURES_POISON": "field poison",
+        "ITEM_RANDOM_TYPE": "random types", "ITEM_CHALLENGES_BST_EQUALIZER": "equal stats", "ITEM_FEATURES_SHINY_CHANCE": "shiny odds"}
 SOURCES = ("graft", "upc_play_rules", "upc_randomizer", "upc_play_rules_menu")
 CONFIG = {                                            # what a game may have turned off and that changes the shape of its tables
     "P_FOOTPRINTS": "include/config/pokemon.h", "OW_POKEMON_OBJECT_EVENTS": "include/config/overworld.h", "P_GENDER_DIFFERENCES": "include/config/pokemon.h",
@@ -533,8 +534,9 @@ def ram_end(names: Names) -> int:
     return top
 
 
-def graft(rom: bytes, source: Path | None = None, jobs: int = 0, say=print, work: Path | None = None) -> tuple[bytes, dict]:
-    """The game with the rules in it, and what there is to tell about it."""
+def graft(rom: bytes, source: Path | None = None, jobs: int = 0, say=print, work: Path | None = None, known: tuple | None = None) -> tuple[bytes, dict]:
+    """The game with the rules in it, and what there is to tell about it. known: (folder with the headers of that version, its engine_print.Print), where nothing
+    can be built"""
     v = version(rom)
     if v is None:
         raise GraftError("it does not say that it was made with pokeemerald-expansion")
@@ -545,9 +547,12 @@ def graft(rom: bytes, source: Path | None = None, jobs: int = 0, say=print, work
         raise GraftError("it already has the play rules")
     head = _header(rom)
     say(f"[1/4] made with pokeemerald-expansion {name}: {head['species']} species, {head['items']} items, {head['moves']} moves")
-    tree, s = built(v, rom, head, source, jobs or os.cpu_count() or 2, say)
+    if known:
+        tree, s = known[0], configure(known[0], rom, head)
+    else:
+        tree, s = built(v, rom, head, source, jobs or os.cpu_count() or 2, say)
     say("[2/4] finding the engine's routines in the game")
-    names = Names((tree / "pokeemerald.gba").read_bytes(), rom, symbols(tree / "pokeemerald.elf"))
+    names = Names(known[1], rom, known[1].table) if known else Names((tree / "pokeemerald.gba").read_bytes(), rom, symbols(tree / "pokeemerald.elf"))
     top = ram_end(names)
     if top > RAM:
         raise GraftError(f"it uses its memory up to {top:#x}, which leaves no room for the rules")

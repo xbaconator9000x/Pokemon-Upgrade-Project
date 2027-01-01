@@ -13,6 +13,7 @@ from pathlib import Path
 from .lineup import ROM, Lineup, _words, calls
 
 STARTS = (0xB5, 0xB4, 0x47, 0x4B, 0x23, 0xB0, 0x20, 0x48, 0x49, 0x21, 0x22)       # how a routine may begin
+DATA_CALLS = ("GetMonData2", "GetMonData3", "GetBoxMonData2", "GetBoxMonData3", "SetMonData", "SetBoxMonData")
 MIRROR = 0x02000000                                                               # the engine writes some script commands with the ROM's second address
 
 
@@ -30,6 +31,7 @@ def symbols(elf: Path) -> dict[str, tuple[int, int, str]]:
 class Names:
     def __init__(self, base: bytes, hack: bytes, table: dict[str, tuple[int, int, str]], say=lambda s: None):
         self.base, self.hack, self.table = base, hack, table
+        self.print = not isinstance(base, (bytes, bytearray))
         code = [(a - ROM, s, n) for n, (a, s, t) in table.items() if t == "FUNC" and a >> 24 in (8, 9) and s >= 4]
         self.line = Lineup(base, hack, code, min(len(hack), max(o + s for o, s, _ in code) + 0x80000) & ~3).run()
         self.functions = {o: s for o, s, _ in code}
@@ -102,8 +104,8 @@ class Names:
                 there = c.most_common(1)[0][0]
                 if there >> 24 not in (8, 9):
                     continue
-                for k in range(0, size - 3, 4):
-                    v = struct.unpack_from("<I", self.base, at - ROM + k)[0]
+                inside = self.base.tables.get(at, ()) if self.print else ((k, struct.unpack_from("<I", self.base, at - ROM + k)[0]) for k in range(0, size - 3, 4))
+                for k, v in inside:
                     if v & 1 and v >> 24 == 8 and there - ROM + k + 4 <= len(self.hack):
                         h = struct.unpack_from("<I", self.hack, there - ROM + k)[0]
                         if h & 1 and h >> 24 == 8:
@@ -145,8 +147,8 @@ class Names:
     # ---- numbers that moved
     def field_numbers(self, enum: dict[str, int]) -> tuple[dict[str, int], set[str]]:
         """MON_DATA_*: a game that took some out has other numbers for those that follow. (numbers, those not sure)"""
-        fns = {self.table[n][0] - ROM for n in ("GetMonData2", "GetMonData3", "GetBoxMonData2", "GetBoxMonData3", "SetMonData", "SetBoxMonData") if n in self.table}
-        base = [x for x, y in calls(self.base, 0x200, self.line.end) if y in fns]
+        fns = {self.table[n][0] - ROM for n in DATA_CALLS if n in self.table}
+        base = sorted(self.base.second) if self.print else [x for x, y in calls(self.base, 0x200, self.line.end) if y in fns]
         pair: dict[int, Counter] = defaultdict(Counter)
         mb, mh = self.line.mb, self.line.mh
         for o, size in self.functions.items():
@@ -160,7 +162,7 @@ class Names:
                 for x in xs:
                     k = (x - o) // 2
                     if m.a <= k < m.a + m.size:
-                        p, q = _second(self.base, x), _second(self.hack, t + 2 * (m.b + k - m.a))
+                        p, q = self.base.second[x] if self.print else _second(self.base, x), _second(self.hack, t + 2 * (m.b + k - m.a))
                         if p is not None and q is not None:
                             pair[p][q] += 1
         known = {}

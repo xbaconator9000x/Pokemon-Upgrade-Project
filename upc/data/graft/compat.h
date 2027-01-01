@@ -57,6 +57,8 @@ extern struct Pokemon *const gUpcParties[];
 #define TYPE_STELLAR 0xFE
 #define UPC_TYPE(kept) ((kept) - 1)      // the rules keep them as later versions number them
 #define isTeraForm isMegaEvolution
+#endif
+#if !__has_include("constants/characters.h")       // where it was up to 1.9.3
 #include "characters.h"
 #endif
 #if UPC_VERSION < 108       // moves lie in an array of their own shape

@@ -53,6 +53,18 @@ KEYPASS=... app/android/build.sh ANDROID_SDK site my.jks upgrade.apk
 
 `site` works on any plain web server. Service workers and the hash function need `https` (or `localhost`).
 
+## Games that have the engine already, or were compiled from source
+
+Nobody can build an old engine on a phone first, so the app has a print of each build (`upc/engine_print.py`): a hash of 12 bits for every instruction, where the routines begin, the
+names the rules ask for, and which address stands where. It says where things are in a game, and nothing in it can be run or turned back into the game. There's one for each version of
+pokeemerald-expansion from 1.7 to 1.18 and one for pokeemerald built with the newer compiler. They're on the `engines` branch, and the app fetches the one it needs, with the headers of
+that version from the engine's own repository.
+
+```sh
+python3 tools/gen_engine_print.py 1.14.4 TREE 1.14.gz           # TREE: a built checkout of that version, the last with that number
+python3 tools/gen_engine_print.py headers REPO FOLDER           # headers.json: what each release calls its headers; FOLDER has the prints
+```
+
 ## What was tested
 
 The page was run from start to finish in Chrome on Linux with Ghost Grey and Radical Red; both games came out byte for byte like the ones built without the app. So did the Emerald test hack, a Ruby test hack and Ash Gray moved into LeafGreen's layout. The Android part (the

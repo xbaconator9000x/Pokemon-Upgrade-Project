@@ -86,7 +86,7 @@ const gotEngine = () => state.engine && state.sources[notes()];
 function home(at) {
   show('home'); Route.mood('idle');
   const g = state.game, base = state.originals[need()], ready = g && base && gotEngine();
-  const rows = [
+  const rows = g && g.made ? rulesRows(g) : [
     { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed, LeafGreen, Ruby, Sapphire or Emerald hack you want to upgrade. It has to be a .gba file.' },
     { label: NAME[need()], value: base ? 'Ready' : 'Pick it', todo: !base, act: pickBase, help: base ? 'The untouched original. Remembered on this device.' : `Your own untouched copy of ${NAME[need()]}. Your game gets compared with it. You only pick it once.` },
     { label: 'New engine', value: gotEngine() ? 'Ready' : state.engine ? 'Get the notes' : `Get it, ${ENGINE.mb} MB`, todo: !gotEngine(), act: getEngine, help: gotEngine() ? 'pokeemerald-expansion by RHH. Remembered on this device.' : state.engine ? `The engine is here. This game also needs the notes on ${NAME[need()]}, a few MB, once.` : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
@@ -97,7 +97,7 @@ function home(at) {
   if (state.source && !(state.last && state.last.source)) rows.push({ label: 'Save the source', value: state.source, act: () => saveSource(state.source), help: 'The last game you upgraded here, as files you can open and change. For a computer.' });
   if (state.last) rows.push({ label: 'Last game', value: state.last.name, act: () => done(state.last.name, state.last, state.last.took), help: 'The last one you upgraded here. Save it again or see what came across.' });
   rows.push({ label: 'App version', value: fresh ? `${fresh.app} is out` : APP, todo: !!fresh, act: checkNow, help: fresh ? `You have ${APP}. Tap to see what’s new.` : 'Tap to check for a newer version.' });
-  if (at === undefined) at = !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
+  if (at === undefined) at = g && g.made ? (state.sources[kept(g.made)] ? 2 : 1) : !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
   menu($('menu'), rows, at);
   tell(typeof rows[at].help === 'function' ? rows[at].help() : rows[at].help);
 }
@@ -107,12 +107,106 @@ async function pickGame() {
   if (!f) return;
   const bytes = await f.arrayBuffer(), b = new Uint8Array(bytes), code = String.fromCharCode(...b.subarray(0xAC, 0xB0));
   if (b.length < 0x100000 || b[0xB2] !== 0x96) return tell(`${f.name} isn’t a GBA game. If it’s a .zip, unpack it first.`);
-  if (!/^(BP[RGE]|AX[VP])E$/.test(code)) return tell(`That game’s code is ${code}. This only does English FireRed, LeafGreen, Ruby, Sapphire, Emerald and their hacks.`);
+  const made = madeWith(b), name = f.name.replace(/\.gba$/i, '');
+  if (made) {
+    if (find(b, 'Mirror Thief') >= 0) return tell(`${f.name} has the play rules already. If it was upgraded here, pick the game it was made from.`);
+    if (!RULES.includes(minor(made))) return tell(`${f.name} was made with pokeemerald-expansion ${made}. The play rules only go into games made with ${RULES[0]} to ${RULES[RULES.length - 1]} so far.`);
+    state.need = null;
+    state.game = { name, bytes, made, title: `Made with pokeemerald-expansion ${made}` };
+    state.sources[kept(made)] = !!await store.get(kept(made));
+    Route.town(Scene.read(bytes));
+    return home();
+  }
+  const own = !/^(BP[RGE]|AX[VP])E$/.test(code), source = own && new TextDecoder('latin1').decode(b.subarray(0x108, 0x11F)) === 'pokemon emerald version';       // compiled from Emerald's source, with a code of its own
+  if (own && !source) return tell(`That game’s code is ${code}. This only does English FireRed, LeafGreen, Ruby, Sapphire, Emerald and their hacks.`);
   const sum = hex(await crypto.subtle.digest('SHA-1', bytes));
-  state.need = code + Math.min(b[0xBC], code[0] === 'A' ? 2 : 1);
-  state.game = { name: f.name.replace(/\.gba$/i, ''), bytes, title: ORIGINALS[sum] ? `The original ${ORIGINALS[sum][1]}` : `A hack of ${NAME[state.need]}` };
+  state.need = source ? 'BPEE0' : code + Math.min(b[0xBC], code[0] === 'A' ? 2 : 1);
+  state.game = { name, bytes, title: ORIGINALS[sum] ? `The original ${ORIGINALS[sum][1]}` : `A hack of ${NAME[state.need]}` };
   Route.town(Scene.read(bytes));
   home();
+}
+
+// ---- games that have the engine already: they get the play rules (upc/graft.py) ------------------------------------------------------------
+const RULES = ['1.7', '1.8', '1.9', '1.10', '1.11', '1.12', '1.13', '1.14', '1.15', '1.16', '1.17', '1.18'];
+const PRINTS = ['https://raw.githubusercontent.com/xbaconator9000x/Pokemon-Upgrade-Project/engines/', 'https://cdn.jsdelivr.net/gh/xbaconator9000x/Pokemon-Upgrade-Project@engines/'];
+const kept = made => `engine ${made}`, minor = made => made.split('.').slice(0, 2).join('.');
+function find(b, words, from = 0, to = b.length) {              // words the way the games write them
+  const code = [...words].map(c => c === ' ' ? 0 : c >= 'a' ? c.charCodeAt(0) + 0x74 : c.charCodeAt(0) + 0x7A);
+  for (let i = b.indexOf(code[0], from); i >= 0 && i < to; i = b.indexOf(code[0], i + 1)) { let k = 1; while (k < code.length && b[i + k] === code[k]) k++; if (k === code.length) return i; }
+  return -1;
+}
+function madeWith(b) {                                          // as graft.version
+  const head = new TextDecoder('latin1').decode(b.subarray(0, 0x1000)), i = head.indexOf('RHHEXP');
+  if (i > 0) return `${b[i + 6]}.${b[i + 7]}.${b[i + 8]}`;
+  if (head.slice(0xAC, 0xAF) !== 'BPE' || find(b, 'Poison Puppeteer') < 0) return null;
+  const one = find(b, 'Bulbasaur');                             // 1.11 doesn't say so
+  return one > 0 && find(b, 'Ivysaur', one, one + 0x400) > 0 ? '1.11.4' : null;
+}
+function rulesRows(g) {
+  const got = state.sources[kept(g.made)];
+  return [
+    { label: 'Your game', value: g.name, act: pickGame, help: `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` },
+    { label: 'Notes on its engine', value: got ? 'Ready' : 'Get them', todo: !got, act: () => getPrint(g.made), help: got ? `For games made with ${g.made}. Remembered on this device.` : `What the app has to know about version ${g.made}, about 3 MB. You only get it once.` },
+    { label: 'Add the rules', act: addRules, off: !got, line: true, help: 'This game has the new engine already, so nothing gets converted. It gets the randomiser, Nuzlocke and challenge settings. Takes a minute or two.' },
+  ];
+}
+async function fromOne(places, path) {
+  for (let go = 0; go < 6; go++) {
+    const r = await fetch(places[go % places.length] + path).catch(() => null);
+    if (r && r.ok) return r;
+    await new Promise(w => setTimeout(w, 400 * go));
+  }
+  throw new Error(path);
+}
+async function getPrint(made) {
+  if (state.sources[kept(made)]) return;
+  try {
+    tell('Getting the notes.');
+    const print = await (await fromOne(PRINTS, `${minor(made)}.gz`)).arrayBuffer();
+    const all = new Uint8Array(await new Response(new Blob([print]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = new DataView(all.buffer).getUint32(0, true);
+    const more = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + n))).more, files = {};
+    const every = await (await fromOne(PRINTS, 'headers.json')).json(), [commit, less, also] = every[made] || [more.commit, [], []];      // each release has its own headers
+    const wanted = more.files.filter(p => !less.includes(p)).concat(also), left = [...wanted];
+    const places = [`https://raw.githubusercontent.com/${ENGINE.repo}/${commit}/`, `https://cdn.jsdelivr.net/gh/${ENGINE.repo}@${commit}/`];
+    await Promise.all(Array.from({ length: 10 }, async () => { while (left.length) { const p = left.pop(); files[p] = await (await fromOne(places, p)).text(); tell(`Getting the notes. ${Object.keys(files).length} of ${wanted.length}.`); } }));
+    await store.set(kept(made), { print, files: JSON.stringify(files) });
+    state.sources[kept(made)] = true;
+    home();
+  } catch (e) { home(1); tell('The download stopped. Check your connection and try again.'); }
+}
+async function addRules() {
+  const g = state.game, began = Date.now(), lines = [], { print, files } = await store.get(kept(g.made));
+  show('work'); $('workname').textContent = g.name; $('log').hidden = true; $('log').textContent = ''; $('stage').textContent = 'Adding the rules';
+  const progress = p => { $('bar').firstElementChild.style.width = `${p * 100}%`; $('bar').setAttribute('aria-valuenow', Math.floor(p * 100)); Route.go(p * .97); };
+  const finish = () => { clearInterval(timer); timer = 0; away(false); if (host) host.terminate(); host = null; }, words = 'Finding everything in your game and adding the rules. Keep this open.';
+  progress(.05); Route.mood('walk');
+  menu($('workmenu'), [
+    { label: 'Show what it’s doing', act: () => { $('log').hidden = !$('log').hidden; }, help: words },
+    { label: 'Stop', act: () => { finish(); home(2); }, help: 'Stops it. Nothing has been changed.' },
+  ]);
+  tell(words);
+  const clock = () => { const s = Math.floor((Date.now() - began) / 1000); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  timer = setInterval(clock, 1000); clock(); away(true);
+  const w = helper(), wrong = (text, log) => { finish(); trouble(g.name, text, `${log || lines.join('\n')}\n${text}`); };
+  w.onerror = e => wrong(e.message);
+  w.onmessage = ({ data }) => {
+    if (data.what === 'line') { lines.push(data.line); $('log').textContent += data.line + '\n'; const m = /^\[(\d)\/4\]/.exec(data.line); if (m) progress([0, .2, .3, .6, .95][m[1]]); }
+    if (data.what === 'wrong') wrong(data.text, data.log);
+    if (data.what !== 'done') return;
+    const took = Math.max(1, Math.round((Date.now() - began) / 60000)), last = { name: g.name, rom: data.rom, rules: data.rules, log: data.log, took };
+    state.last = last; store.set('last', last);
+    if (!inApp) { finish(); return done(g.name, last, took); }
+    keep(`${g.name} with rules.gba`, data.rom).then(said => { finish(); done(g.name, last, took, said); });
+  };
+  w.postMessage({ cmd: 'rules', hack: g.bytes.slice(0), print: print.slice(0), files });
+}
+
+// a game compiled from Emerald's source has next to none of the original's code in place
+function compiled(game, base) {
+  const a = new Uint32Array(game, 0x10000, 0x8000), b = new Uint32Array(base, 0x10000, 0x8000);
+  let same = 0;
+  for (let i = 0; i < a.length; i++) same += a[i] === b[i];
+  return same < a.length / 4;
 }
 
 async function pickBase() {
@@ -367,6 +461,11 @@ async function start(tries = 0) {
   await remember({ name: g.name, bytes: g.bytes, title: g.title, need: need(), choices: { ...state.choices }, switches: { ...state.switches }, tries });
   const room = await (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(() => null) : null);
   if (room && room.quota - room.usage < 250e6) { full = true; tell(words()); }
+  let modern = null;
+  if (need() === 'BPEE0' && compiled(g.bytes, base)) {
+    modern = await store.get('emerald modern');
+    if (!modern) { modern = await fromOne(PRINTS, 'emerald-modern.gz').then(r => r.arrayBuffer()).catch(() => null); if (modern) store.set('emerald modern', modern); }
+  }
   if (!timer) return;                                                                   // stopped meanwhile
   const w = helper();
   w.onerror = e => wrong(e.message, '');
@@ -385,7 +484,7 @@ async function start(tries = 0) {
       keep(`${g.name} upgraded.gba`, data.rom).then(said => { finish(); done(g.name, data, took, said); });      // Android may close the app before anyone looks: save first
     }
   };
-  w.postMessage({ cmd: 'upgrade', hack: g.bytes.slice(0), base, engineZip, sources, workers, options: { choices: state.choices, switches: state.switches } });
+  w.postMessage({ cmd: 'upgrade', hack: g.bytes.slice(0), base, engineZip, sources, modern, workers, options: { choices: state.choices, switches: state.switches } });
 }
 
 // ---- after it --------------------------------------------------------------------------------------------------------------------------------
@@ -406,6 +505,7 @@ function details(blocks) {
 function done(name, r, took, said) {
   show('finish'); Route.mood('done');
   $('finishname').textContent = name; $('details').hidden = true;
+  if (r.rules) return ruled(name, r, took, said);
   const file = `${name} upgraded.gba`, lead = l => l[0].toUpperCase() + l.slice(1);
   const left = r.summary.left.filter(l => !l.startsWith('custom code')).map(l => lead(l.replace(/ \((see|listed in) [^)]*\)/, '')));
   details([['Came across', r.summary.carried.map(lead)], ['Didn’t', left.length ? left : ['Nothing it knows of.']]]);
@@ -419,6 +519,17 @@ function done(name, r, took, said) {
     { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
   ]);
   tell(all);
+}
+function ruled(name, r, took, said) {
+  const file = `${name} with rules.gba`, lead = l => l[0].toUpperCase() + l.slice(1);
+  details([['Greyed out in this game', r.rules.off.length ? r.rules.off.map(lead) : ['Nothing.']]]);
+  menu($('finishmenu'), [
+    { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Your old save works with it, just give it the same name.` },
+    { label: 'What’s greyed out', act: () => { $('details').hidden = !$('details').hidden; }, help: 'Rules that don’t work in this game.' },
+    { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(r.log || ''))), help: 'What it did, as a text file. Send it along if something’s wrong with the game.' },
+    { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: 'Back to the start.' },
+  ]);
+  tell(`It’s done! A new game asks for the rules, and SELECT on the options screen opens them later.${said ? ' ' + said : ''}`);
 }
 function trouble(name, text, log) {
   show('finish'); Route.mood('idle');

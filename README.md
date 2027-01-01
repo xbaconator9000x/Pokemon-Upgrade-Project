@@ -120,7 +120,7 @@ Some hacks, like Team Rocket Edition, were made with pokeemerald-expansion in th
 python3 -m upc rules GAME.gba NEW.gba
 ```
 
-It's for games made with expansion 1.7 to 1.18, and it's only in the command line version for now, not in the app. Team Rocket Edition is the only real hack I've tried it on. The other versions were tested with games I built myself. A few rules are greyed out, like the level cap. [docs/GRAFT.md](docs/GRAFT.md) has the details and what I've tested.
+The app does it too: pick the game and it offers "Add the rules". That only takes a minute or two. It's for games made with expansion 1.7 to 1.18. Team Rocket Edition is the only real hack I've tried it on. The other versions were tested with games I built myself. A few rules are greyed out, like the level cap. [docs/GRAFT.md](docs/GRAFT.md) has the details and what I've tested.
 
 ## What doesn't
 
