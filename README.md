@@ -24,8 +24,6 @@ Get it from the [app downloads and release notes](https://github.com/xbaconator9
   [Upgrade-Project-web.zip](https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/Upgrade-Project-web.zip) into a folder, run
   `python3 -m http.server 8000` in there and open `http://localhost:8000`. Opening `index.html` straight from the folder doesn't work.
 
-Version 1.18.1 updates the app icon in the browser, Android app and self-hosted ZIP. This is a visual update only; the converter works the same way.
-
 There's no game in either of them. You need your own ROM.
 
 ## Only want a Hard mode?
