@@ -33,6 +33,10 @@ jobs:
           m=json.loads((p/'version.json').read_text())
           assert m['app']=='1.18' and m['version']=='91b2c38f03fe'
           assert hashlib.sha256(b''.join((p/f).read_bytes() for f in m['files'])).hexdigest()[:12]==m['version']
+          # Keep only the main application payload, not independent Hard Mode or Pages metadata.
+          allowed=set(m['files'])|{'version.json','sw.js'}
+          for file in p.rglob('*'):
+              if file.is_file() and file.relative_to(p).as_posix() not in allowed: file.unlink()
           old=(p/'ui.js').read_text()
           assert old.count("const APP = '1.18'")==1
           (p/'ui.js').write_text(old.replace("const APP = '1.18'","const APP = '1.18.1'",1))
@@ -156,7 +160,7 @@ jobs:
           test "$(git -C pages-stage diff --cached --name-only | LC_ALL=C sort | paste -sd,)" = sw.js,ui.js,version.json
           git -C downloads-stage commit -m "Upgrade Project 1.18.1 verified icon-only downloads"
           git -C pages-stage commit -m "Upgrade Project 1.18.1 verified icon-only web assets"
-          git -C downloads-stage push origin HEAD:refs/heads/draft/verified-downloads-1.18.1
-          git -C pages-stage push origin HEAD:refs/heads/draft/verified-pages-1.18.1
+          git -C downloads-stage push origin HEAD:refs/heads/draft/verified-downloads-1.18.1-r2
+          git -C pages-stage push origin HEAD:refs/heads/draft/verified-pages-1.18.1-r2
           git -C downloads-stage rev-parse HEAD HEAD^{tree}
           git -C pages-stage rev-parse HEAD HEAD^{tree}
