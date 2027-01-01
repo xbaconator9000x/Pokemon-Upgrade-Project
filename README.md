@@ -1,8 +1,16 @@
-# Upgrade Project app 1.16
+# Upgrade Project app 1.17
 
 The app takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
-New in this one: **the app tells you when there's a newer version.** It checks when you open it. Pick Update, Not now, or Skip this version. You can also check yourself with "App version" in the menu. Versions before this one can't check, so get this one by hand.
+New in this one: **more kinds of Emerald hacks.**
+- **Games made with pokeemerald-expansion**, like Team Rocket Edition. They have the new engine already, so nothing gets converted. Pick the game and it offers "Add the rules": Heart & Soul's randomiser, Nuzlocke, difficulty and challenge settings go into your game and the rest of it stays as it is. It takes a minute or two, and old saves keep working. It's for games made with expansion 1.7 to 1.18. A few rules are greyed out, like the level cap.
+- **Hacks compiled from Emerald's source** go through the normal upgrade now, whichever compiler they were made with. What the author wrote in code doesn't come across, same as with every other hack, and the report lists it. A game that replaced most of Emerald, like Monomyth, still gets refused.
+
+Team Rocket Edition is the only real hack I've tried this on. The rest was tested with games I built myself, in an emulator on a computer. If yours doesn't go through, send me the report.
+
+Hacks compiled from FireRed's or Ruby's source, and games made with an expansion older than 1.7, still don't work.
+
+New since 1.15: the app tells you when there's a newer version. You can also check yourself with "App version" in the menu.
 
 New since 1.14: **Play rules.** Turn it on under Options, The game, and your upgraded game asks how you want to play when you start a new one. It's the rules screen from Pokémon Heart & Soul:
 - **Randomiser:** starters and gifts, wild Pokémon, trainers, moves, abilities, types, evolutions and items.
