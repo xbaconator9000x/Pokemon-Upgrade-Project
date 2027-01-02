@@ -98,6 +98,20 @@ function joined(parts) {
 }
 
 // One job of upc/build_plan.py. `files` must hold its inputs; the outputs are in it afterwards. Returns null or what went wrong.
+// what a program said about mistakes, without its warnings. One inside a macro counts where the macro is used.
+function mistakes(said) {
+  const lines = said.split('\n'), out = [];
+  lines.forEach((l, i) => {
+    const m = /^(.*?:\d+(?::\d+)?): (?:fatal )?error: (.*)$/i.exec(l);
+    if (!m) { if (/^[^:]*\berror\b|undefined reference|^(cc1|as|ld)(\.\w+)?: /i.test(l) && !/warning/i.test(l)) out.push(l); return; }
+    let at = m[1];
+    for (let k = i + 1, n; k < lines.length && (n = /^(.*?:\d+): Info: macro invoked from here/.exec(lines[k])); k++) at = n[1];
+    out.push(`${at}: error: ${m[2]}`);
+  });
+  const some = [...new Set(out)].slice(0, 12).join('\n');
+  return some ? some + '\n' : said.slice(-1500);
+}
+
 function runJob(job, files, sys) {
   const T = '.t/', out = job.outputs[0], temps = [];
   for (const o of job.outputs) files.addDir(dirname(o));
@@ -106,7 +120,7 @@ function runJob(job, files, sys) {
     const r = run(name, argv, Object.assign({ files }, more));
     if (more.stdout && more.stdout.startsWith(T)) temps.push(more.stdout);
     for (const o of more.outputs || []) if (o.startsWith(T)) temps.push(o);
-    if (r.code) throw new Error(`${name} ${job.source || out}: ${r.err.slice(-1500)}`);
+    if (r.code) throw new Error(`${name} ${job.source || out}: ${mistakes(r.err)}`);
     return r;
   };
   const cpp = (input, more = []) => step('cc1', ['-E', '-quiet', ...job.cpp, '-mcpu=arm7tdmi', '-mfloat-abi=soft', '-marm', '-march=armv4t', '-isystem', '/sys/include', ...more, input, '-o', T + 'a.i'], { outputs: [T + 'a.i'], sys });
@@ -145,5 +159,5 @@ function runJob(job, files, sys) {
   } catch (e) { return String(e && e.message || e); } finally { for (const t of temps) files.delete(t); }
 }
 
-const api = { Files, prepare, run, runJob, joined };
+const api = { mistakes, Files, prepare, run, runJob, joined };
 if (typeof module !== 'undefined') module.exports = api; else self.Tools = api;

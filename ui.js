@@ -10,7 +10,7 @@ const ORIGINALS = {
 const SKIP_SWITCHES = 'OW_BERRY_MUTATIONS OW_GFX_COMPRESS OW_LARGE_OW_SUPPORT OW_PKMN_OBJECTS_SHARE_PALETTES OW_POKEMON_OBJECT_EVENTS OW_SUBSTITUTE_PLACEHOLDER OW_TIME_OF_DAY_ENCOUNTERS P_CUSTOM_GENDER_DIFF_ICONS P_GENDER_DIFFERENCES P_LEARNSET_HELPER_TEACHABLE'.split(' ');
 const NAME = Object.fromEntries(Object.values(ORIGINALS));
 const inApp = location.hostname === '127.0.0.1' && location.hash.startsWith('#app');
-const APP = '1.18.1', PAGES = 'https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/', FILES = 'https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/';
+const APP = '1.21', PAGES = 'https://xbaconator9000x.github.io/Pokemon-Upgrade-Project/', FILES = 'https://github.com/xbaconator9000x/Pokemon-Upgrade-Project/raw/downloads/';
 const appKey = (location.hash.split('=')[1] || '').split('&')[0], again = location.hash.endsWith('&again');          // again: Android closed the page in the middle of a game
 
 // ---- what is kept between visits (the original game, the engine, options) --------------------------------------------------------
@@ -21,12 +21,13 @@ const store = (() => {
 })();
 
 const state = { going: null, last: null, game: null, need: null, originals: {}, engine: false, sources: {}, choices: {}, switches: {}, saves: {} };
+let STYLES = [];
 let SECTIONS = [];                                              // options.json, the converter's own list
 
 // ---- the text box and the menus --------------------------------------------------------------------------------------------------
 function tell(words) { $('words').textContent = words; $('text').classList.toggle('long', words.length > 150); $('words').scrollTop = 0; }
 function mb(n) { return `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`; }
-function show(id) { for (const s of ['home', 'news', 'options', 'work', 'finish']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['home', 'news', 'options', 'work', 'finish', 'change', 'edit']) $(s).hidden = s !== id; }
 
 // rows: {label, value, todo, help, act, off, line, pick(step)}
 function menu(ul, rows, at = 0) {
@@ -35,9 +36,11 @@ function menu(ul, rows, at = 0) {
     const li = document.createElement('li'), b = document.createElement('button');
     if (r.text !== undefined) {
       const l = document.createElement('label'), s = document.createElement('span'), f = document.createElement('input');
-      l.className = 'typed'; s.className = 'label'; s.textContent = r.label; f.type = 'text'; f.value = r.text; f.placeholder = 'Nobody'; f.autocomplete = 'off'; f.spellcheck = false;
+      l.className = 'typed'; s.className = 'label'; s.textContent = r.label; f.type = 'text'; f.value = r.text; f.placeholder = r.hint || 'Nobody'; f.autocomplete = 'off'; f.spellcheck = false;
       f.onfocus = () => { for (const o of ul.children) o.classList.remove('on'); li.classList.add('on'); tell(r.help); };
       f.onchange = () => r.set(f.value.trim());
+      if (r.live) { f.enterKeyHint = 'search'; f.oninput = () => r.live(f.value); }
+      if (r.enter) f.onkeydown = e => { if (e.key === 'Enter') r.enter(); };
       l.append(s, f); li.append(l); ul.append(li); if (i === at) li.classList.add('on');
       return;
     }
@@ -53,7 +56,8 @@ function menu(ul, rows, at = 0) {
     b.disabled = !!r.off;
     if (r.line) li.classList.add('line');
     const choose = () => { for (const o of ul.children) o.classList.remove('on'); li.classList.add('on'); tell(typeof r.help === 'function' ? r.help() : r.help); };
-    b.onfocus = b.onpointerenter = choose;
+    b.onfocus = choose;
+    b.onpointermove = () => { if (!li.classList.contains('on')) choose(); };      // not pointerenter: a list that appears under a resting mouse isn't a choice
     b.onclick = e => {
       choose();
       if (!r.pick) return r.act && r.act();
@@ -90,11 +94,12 @@ function home(at) {
     { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed, LeafGreen, Ruby, Sapphire or Emerald hack you want to upgrade. It has to be a .gba file.' },
     { label: NAME[need()], value: base ? 'Ready' : 'Pick it', todo: !base, act: pickBase, help: base ? 'The untouched original. Remembered on this device.' : `Your own untouched copy of ${NAME[need()]}. Your game gets compared with it. You only pick it once.` },
     { label: 'New engine', value: gotEngine() ? 'Ready' : state.engine ? 'Get the notes' : `Get it, ${ENGINE.mb} MB`, todo: !gotEngine(), act: getEngine, help: gotEngine() ? 'pokeemerald-expansion by RHH. Remembered on this device.' : state.engine ? `The engine is here. This game also needs the notes on ${NAME[need()]}, a few MB, once.` : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
-    { label: 'Options', value: changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more.' },
+    { label: 'Options', value: styleNow() >= 0 ? STYLES[styleNow()].label : changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more, or a whole Heart & Soul style at once.' },
     { label: 'Convert a save', act: chooseSave, off: !Object.keys(state.saves).length, help: 'Moves an old save file over to a game you upgraded here.' },
     { label: going() ? 'Carry on' : 'Start', act: () => start(), off: !ready, line: true, help: () => (going() ? 'This one was cut off. It goes on from where it stopped.' : 'Takes 5 to 30 minutes. Nothing you picked gets changed or sent anywhere.') + (small ? ' This device is short on memory, so close other apps first.' : '') },
   ];
-  if (state.source && !(state.last && state.last.source)) rows.push({ label: 'Save the source', value: state.source, act: () => saveSource(state.source), help: 'The last game you upgraded here, as files you can open and change. For a computer.' });
+  if (state.source) rows.push({ label: 'Change the game', value: state.source, act: () => change(state.source), help: 'Change what people say, trainers, scripts or anything else in the last game you upgraded, and build it again right here.' });
+  else rows.push({ label: 'Build a source zip', act: buildZip, help: 'For the source of an upgraded game that you changed somewhere else. Pick the zip and this builds the game from it.' });
   if (state.last) rows.push({ label: 'Last game', value: state.last.name, act: () => done(state.last.name, state.last, state.last.took), help: 'The last one you upgraded here. Save it again or see what came across.' });
   rows.push({ label: 'App version', value: fresh ? `${fresh.app} is out` : APP, todo: !!fresh, act: checkNow, help: fresh ? `You have ${APP}. Tap to see what’s new.` : 'Tap to check for a newer version.' });
   if (at === undefined) at = g && g.made ? (state.sources[kept(g.made)] ? 2 : 1) : !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
@@ -308,11 +313,28 @@ function page(title, rows, at, back) {
   if (other && !at) scrollTo(0, 0);
 }
 
+// a style is many choices at once: none, one of the list, or whatever somebody put together
+function styleNow() {
+  const mine = state.choices, n = Object.keys(mine).length, same = s => n === Object.keys(s.choices).length && Object.entries(s.choices).every(([k, v]) => mine[k] === v);
+  return Object.keys(state.switches).length ? -2 : !n ? -1 : Math.max(-2, (i => i < 0 ? -2 : i)(STYLES.findIndex(same)));
+}
+function pickStyle(step) {
+  const now = styleNow(), count = STYLES.length + 1;
+  if (now === -2 && pickStyle.sure !== true) { pickStyle.sure = true; setTimeout(() => { pickStyle.sure = false; }, 6000); return tell('That replaces the choices you made yourself. Tap again to do it.'); }
+  pickStyle.sure = false;
+  const next = now === -2 ? 0 : (now + 1 + step + count) % count - 1;
+  state.choices = next < 0 ? {} : { ...STYLES[next].choices }; state.switches = {};
+  store.set('choices', state.choices); store.set('switches', {});
+  options(0);
+}
 function options(at) {
-  const rows = SECTIONS.map((s, i) => {
+  const style = styleNow();
+  const rows = [{ label: 'Style', value: style === -2 ? 'Your own' : style < 0 ? 'Standard' : STYLES[style].label, pick: pickStyle,
+    help: style === -2 ? 'You’ve picked your own mix. This goes back to a ready-made one.' : style < 0 ? 'The newest engine as it comes, with your game’s own look. There’s also a Heart & Soul style.' : STYLES[style].help + ' You can still change anything below.' }];
+  rows.push(...SECTIONS.map((s, i) => {
     const n = s.options.filter(o => state.choices[o.key] !== undefined).length;
     return { label: s.label, value: n ? `${n} changed` : 'Standard', act: () => section(i, 0), help: s.help };
-  });
+  }));
   const n = Object.keys(state.switches).length;
   rows.push({ label: 'Every switch', value: n ? `${n} changed` : 'Standard', act: () => switches(0), line: true,
     help: state.engine ? 'All the engine’s own settings, for people who know them.' : 'All the engine’s own settings. Get the new engine first.' });
@@ -330,7 +352,7 @@ function section(s, at) {
     return { label: o.label, value: o.choices[n].label, help: o.choices[n].help,
       pick: d => { const m = (n + d + o.choices.length) % o.choices.length; choose(o.key, o.choices[m].value, m === 0); section(s, i); } };
   });
-  page(SECTIONS[s].label, rows, at, () => options(s));
+  page(SECTIONS[s].label, rows, at, () => options(s + 1));
 }
 
 function several(s, i, at) {
@@ -367,7 +389,7 @@ async function switches(at) {
   tell('Reading the engine’s settings.');
   const all = await readSwitches();
   const rows = HEADERS.map(([key, label], i) => { const n = all[key].filter(x => state.switches[x.name] !== undefined).length; return { label, value: n ? `${n} changed` : `${all[key].length}`, act: () => switchList(key, label, i, 0), help: 'These go straight to the engine. Not every mix has been tried, and some can stop the build.' }; });
-  page('Every switch', rows, at, () => options(SECTIONS.length));
+  page('Every switch', rows, at, () => options(SECTIONS.length + 1));
 }
 function switchList(key, label, i, at) {
   const rows = found[key].map((x, k) => {
@@ -446,6 +468,9 @@ document.addEventListener('visibilitychange', () => { if (timer && !inApp && doc
 addEventListener('beforeunload', e => { if (timer) e.preventDefault(); });
 
 async function start(tries = 0) {
+  const old = state.source && Object.keys(await editsOf(state.source)).length;
+  if (old && !start.sure) { start.sure = true; setTimeout(() => { start.sure = false; }, 8000); return tell(`Your changes to ${state.source} go when this starts. Save its source first, under Change the game, or tap Start again.`); }
+  start.sure = false; store.set('edits', null);
   const g = state.game, began = Date.now(), lines = [];
   let stage = 'tools', part = 0, full = false;
   show('work');
@@ -520,7 +545,9 @@ function done(name, r, took, said) {
   menu($('finishmenu'), [
     { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Play it in any GBA emulator.` },
     { label: 'Convert a save', act: () => convertSave(name), off: !state.saves[name], help: 'Brings your old save along. Pick the .sav from the old game.' },
+    { label: 'Change the game', act: () => change(name), off: !r.source, help: 'Change what people say, trainers, scripts or anything else, and build it again right here.' },
     { label: 'Save the source', act: () => saveSource(name), off: !r.source, help: 'The game as files you can open and change, with names and notes. A zip of about 60 MB, for a computer.' },
+    { label: 'Put it on GitHub', act: () => onGitHub(name), off: !r.source, help: 'Change the game’s source on your phone, and GitHub builds the new game for you.' },
     { label: 'What came across', act: () => { $('details').hidden = !$('details').hidden; }, help: 'What was moved, and what the new engine has no place for.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(r.log || ''))), off: !r.log, help: 'Everything it did, as a text file. Send it along if something’s wrong with the game.' },
     { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
@@ -538,20 +565,216 @@ function ruled(name, r, took, said) {
   ]);
   tell(`It’s done! A new game asks for the rules, and SELECT on the options screen opens them later.${said ? ' ' + said : ''}`);
 }
-function trouble(name, text, log) {
+function trouble(name, text, log, mine) {
   show('finish'); Route.mood('idle');
   $('finishname').textContent = name; $('details').hidden = true;
   const memory = /memory|allocation/i.test(text);
   details([['What happened', [text]]]);
   menu($('finishmenu'), [
-    { label: 'Back', act: () => home(5), help: memory ? 'Close other apps and start it again. The finished pieces are kept.' : 'Back to the menu. Your files are still picked.' },
+    mine ? { label: 'Back to your changes', act: () => change(name), help: 'They’re all still there.' } : { label: 'Back', act: () => home(5), help: memory ? 'Close other apps and start it again. The finished pieces are kept.' : 'Back to the menu. Your files are still picked.' },
     { label: 'What happened', act: () => { $('details').hidden = !$('details').hidden; }, help: 'The message it stopped with.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(log))), help: 'A text file to send along when you ask for help.' },
   ]);
   tell(memory ? 'It ran out of memory. Close other apps and start it again. It keeps what was finished.' : 'It couldn’t finish this one. Save the report if you want to ask about it.');
 }
 
-async function saveSource(name) {
+// ---- changing the last game: its source is here, and so is everything that was built from it (source.js, and rebuild in host.js) ----------------------
+const KINDS = [['texts', 'What people say', 'A few words somebody says, or a place'], ['trainers', 'Trainers', 'A name, a class or a Pokémon'], ['scripts', 'Scripts', 'A place'], ['files', 'Any file', 'Part of its name, like species_info']];
+const edit = { w: null, n: 0, waits: new Map(), kind: 0, words: '', edits: {}, name: '' };
+function ask(cmd, more = {}) {
+  return new Promise((ok, no) => { const n = ++edit.n; edit.waits.set(n, [ok, no]); edit.w.postMessage({ n, cmd, ...more }); });
+}
+function closeEditor() { if (edit.w) edit.w.terminate(); edit.w = null; edit.waits.clear(); }
+const keepEdits = edits => { edit.edits = edits; return store.set('edits', { name: edit.name, files: edits }); };
+async function editsOf(name) { const e = await store.get('edits'); return e && e.name === name ? e.files : {}; }
+async function change(name) {
+  if (!edit.w || edit.name !== name) {
+    closeEditor();
+    tell('Opening the source.');
+    edit.name = name; edit.words = '';
+    edit.w = new Worker('source.js');
+    edit.w.onmessage = ({ data }) => { const [ok, no] = edit.waits.get(data.n) || []; edit.waits.delete(data.n); if (ok) data.error ? no(new Error(data.error)) : ok(data.got); };
+    edit.w.onerror = () => { for (const [, no] of edit.waits.values()) no(new Error('stopped')); };
+    try { edit.edits = await editsOf(name); edit.size = await ask('open', { engineZip: await store.get('engine'), edits: edit.edits }); } catch (e) {
+      closeEditor();
+      return tell(/no source here/.test(e.message) ? 'The source of this one isn’t here any more. Upgrade it again to change it.' : 'That didn’t work. Close other apps and try again.');
+    }
+  }
+  show('change'); Route.mood('idle'); $('changename').textContent = name;
+  lookFor(); await search();
+  tell(`Pick what to change. There are ${edit.size.texts.toLocaleString('en-AU')} things people say and ${edit.size.trainers} trainers in here.`);
+}
+function lookFor() {
+  const [, label, hint] = KINDS[edit.kind], n = Object.keys(edit.edits).length;
+  menu($('changemenu'), [
+    { label: 'Look in', value: label, pick: s => { edit.kind = (edit.kind + s + KINDS.length) % KINDS.length; lookFor(); search(); tell(KINDS[edit.kind][2] + ' finds it.'); }, help: `${hint} finds it.` },
+    { label: 'Find', text: edit.words, hint: 'Type here', set: () => {}, live: v => { edit.words = v; clearTimeout(lookFor.soon); lookFor.soon = setTimeout(search, 250); }, help: `${hint} finds it.` },
+    { label: 'Build the game', value: n ? `${n} ${n === 1 ? 'file' : 'files'} changed` : 'Nothing changed', act: () => rebuild(edit.name), off: !n, help: 'Makes a new ROM with your changes. Only what’s different gets built, so it’s much quicker than the upgrade was.' },
+  ]);
+  menu($('changeend'), [
+    { label: 'Undo everything', act: undoAll, off: !n, help: 'Back to how the game was when it was upgraded.' },
+    { label: 'Save the source', act: () => saveSource(edit.name), help: 'The whole project with your changes, as a zip of about 60 MB. Keep one: the source here goes when you upgrade another game.' },
+    { label: 'Put it on GitHub', act: () => { closeEditor(); onGitHub(edit.name); }, help: 'Keeps the source in a private repo of yours, and GitHub can build it too.' },
+    { label: 'Build a source zip', act: buildZip, help: 'For a source you changed somewhere else, like on a computer. Pick the zip and this builds the whole game from it.' },
+    { label: 'Back', act: () => { closeEditor(); home(); }, line: true, help: 'Your changes are kept.' },
+  ], -1);
+}
+async function undoAll() {
+  if (!undoAll.sure) { undoAll.sure = true; setTimeout(() => { undoAll.sure = false; }, 6000); return tell('Tap Undo everything again to throw all your changes away.'); }
+  undoAll.sure = false; await keepEdits({}); closeEditor(); await change(edit.name); tell('All your changes are gone.');
+}
+async function search(quiet = false) {
+  const kind = KINDS[edit.kind][0], words = edit.words.trim(), mine = search.last = {};
+  const got = words || kind === 'trainers' || kind === 'scripts' ? await ask('find', { kind, q: words }).catch(() => null) : { total: 0, rows: [] };
+  if (!got || mine !== search.last) return;
+  menu($('found'), got.rows.map(r => ({ label: r.label, value: r.value || undefined, todo: false, act: () => open(kind, r.id), help: r.value ? `${r.value}. Tap to change it.` : 'Tap to change it.' })), -1);
+  if (quiet === true) return;
+  if (words && !got.total) tell(`Nothing with “${words}” in it.`);
+  else if (words) tell(got.total > got.rows.length ? `${got.total.toLocaleString('en-AU')} found. These are the first ${got.rows.length}.` : `${got.total} found.`);
+}
+const HOW = {
+  texts: 'Each line here is a line on the screen, and an empty line starts a new box. {PLAYER} is the player’s name.',
+  trainers: 'Pokémon are written like SPECIES_PIKACHU @ ITEM_ORAN_BERRY, with a level and up to four moves. Leave an empty line between them.',
+  scripts: 'The place’s scripts. A mistake in here shows when you build, with the line it’s on.',
+  files: 'The file as it is. A mistake in here shows when you build, with the line it’s on.',
+};
+const SHOWN = 250;                                                 // lines at a time: a phone can't type in a box with a whole big file in it
+async function open(kind, id, at) {
+  const it = await ask('show', { kind, id }).catch(() => null), box = $('typed');
+  if (!it) return tell('That one can’t be opened.');
+  show('edit'); box.classList.toggle('code', kind !== 'texts');
+  const long = kind === 'files' || kind === 'scripts';
+  let lines = it.text.split('\n'), from = 0, to = lines.length;
+  const typed = () => { if (!long) return box.value; lines.splice(from, to - from, ...box.value.split('\n')); to = from + box.value.split('\n').length; return lines.join('\n'); };
+  const part = n => {                                              // the part line n is in
+    typed();
+    from = Math.max(0, Math.min(n - 20, lines.length - SHOWN)); to = Math.min(lines.length, from + SHOWN);
+    if (lines.length <= SHOWN * 1.5) { from = 0; to = lines.length; }
+    box.value = lines.slice(from, to).join('\n'); box.scrollTop = 0; head();
+  };
+  const mark = (n, a = 0, b = lines[n].length) => {               // line n, letters a to b
+    if (n < from || n >= to) part(n);
+    const start = lines.slice(from, n).join('\n').length + (n > from ? 1 : 0);
+    box.focus({ preventScroll: true }); box.setSelectionRange(start + a, start + b);
+    box.scrollTop = Math.max(0, box.scrollHeight * (n - from - 3) / (to - from)); box.scrollLeft = 0;
+  };
+  let words = '', last = -1;
+  const next = () => {
+    typed();
+    const w = words.trim().toLowerCase();
+    if (!w) return tell('Type what to look for first.');
+    for (let k = 1; k <= lines.length; k++) { const n = (last + k) % lines.length, x = lines[n].toLowerCase().indexOf(w); if (x >= 0) { last = n; mark(n, x, x + w.length); return tell(`Line ${n + 1}.`); } }
+    tell(`There’s no “${words.trim()}” in this file.`);
+  };
+  function head() {
+    $('editname').textContent = it.title;
+    menu($('editfind'), !long ? [] : [
+      { label: 'Find', text: words, hint: 'In this file', set: () => {}, live: v => { words = v; last = -1; }, enter: next, help: 'Type a few letters, then tap Next.' },
+      { label: 'Next', act: next, help: 'The next line with that in it.' },
+      ...(to - from < lines.length ? [{ label: 'Lines', value: `${from + 1} to ${to} of ${lines.length}`, pick: s => { part(s > 0 ? to >= lines.length ? 0 : to + 20 : from ? from - SHOWN + 20 : lines.length - 1); tell(`Lines ${from + 1} to ${to}.`); }, help: 'It’s a long file, so you get it in parts. What you type in one part is kept when you go to another.' }] : []),
+    ], -1);
+  }
+  if (long && lines.length > SHOWN * 1.5) to = SHOWN;
+  box.value = long ? lines.slice(from, to).join('\n') : it.text; head();
+  box.scrollTop = 0; scrollTo(0, 0);
+  const back = () => { show('change'); lookFor(); search(true); }, same = () => typed() === it.text;
+  const rows = sure => [
+    { label: 'Save', act: async () => {
+      if (same()) return back();
+      const r = await ask('put', { kind, id, text: typed() }).catch(() => ({ wrong: 'That couldn’t be put back. Is its name still there?' }));
+      if (r.wrong) return tell(r.wrong);
+      await keepEdits(r.edits); back(); tell(`${r.told ? r.told + ' ' : ''}Saved. Tap Build the game when you’re done changing things.`);
+    }, help: 'Keeps this change. The game stays as it is until you build it.' },
+    { label: 'Undo my change', off: !it.changed, act: async () => { const r = await ask('undo', { kind, id }).catch(() => null); if (!r) return tell('That didn’t work. Undo everything still does.'); await keepEdits(r.edits); await open(kind, id); tell('It’s back to how it was.'); }, help: 'Back to how it was when the game was upgraded.' },
+    { label: 'Back', act: () => { if (same() || sure) return back(); menu($('editmenu'), rows(true), 2); tell('You changed something. Tap Back again to leave without saving it.'); }, line: true, help: 'Without saving.' },
+  ];
+  menu($('editmenu'), rows(false), -1);
+  if (at) mark(Math.min(at, lines.length) - 1);
+  tell(at ? `This is line ${at}.` : it.codes ? 'This one has codes in it: \\n is a new line, \\l one more, \\p a new box.' : HOW[kind]);
+}
+async function buildZip() {
+  const f = await askFile('.zip,application/zip');
+  if (!f) return;
+  closeEditor(); rebuild(f.name.replace(/( source| github)?( ?\(\d+\))?\.zip$/i, ''), await f.arrayBuffer());
+}
+async function rebuild(name, zip = null) {
+  const edits = zip ? {} : edit.edits, began = Date.now(), lines = [];
+  closeEditor(); await new Promise(r => setTimeout(r, 50));
+  show('work'); $('workname').textContent = name; $('log').hidden = true; $('log').textContent = ''; $('stage').textContent = STAGES.tools[0];
+  const words = zip ? 'Building the whole game from your source. That takes a while the first time.' : 'Building your game with the changes in it. Keep this open.';
+  const progress = p => { const n = Math.floor(p * 100); $('bar').firstElementChild.style.width = `${p * 100}%`; $('bar').setAttribute('aria-valuenow', n); Route.go(p * .97); if (inApp && n !== progress.last) { progress.last = n; fetch(`net/progress?part=${n}&key=${appKey}`).catch(() => {}); } };
+  const finish = () => { clearInterval(timer); timer = 0; away(false); if (host) host.terminate(); host = null; }, back = () => zip ? home() : change(name);
+  progress(0); Route.mood('walk');
+  menu($('workmenu'), [
+    { label: 'Show what it’s doing', act: () => { $('log').hidden = !$('log').hidden; }, help: words },
+    { label: 'Stop', act: () => { finish(); back(); }, help: 'Stops it. Your changes are kept.' },
+  ]);
+  tell(words);
+  const clock = () => { const s = Math.floor((Date.now() - began) / 1000); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  timer = setInterval(clock, 1000); clock(); away(true);
+  const cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 4, workers = Math.max(1, Math.min(memory <= 2 ? 1 : memory <= 4 ? 2 : 4, cores - 1 || 1));
+  const w = helper(), wrong = (text, log) => { finish(); broke(name, text, `${log || lines.join('\n')}\n${text}`, !zip); };
+  w.onerror = e => wrong(e.message);
+  w.onmessage = ({ data }) => {
+    if (data.what === 'stage') $('stage').textContent = STAGES[data.stage][0];
+    if (data.what === 'step') progress(.05 + .95 * data.done / data.total);
+    if (data.what === 'line') { lines.push(data.line); $('log').textContent += data.line + '\n'; }
+    if (data.what === 'wrong') wrong(data.text, data.log);
+    if (data.what !== 'done') return;
+    const secs = Math.round((Date.now() - began) / 1000), file = `${name} changed.gba`;
+    finish(); show('finish'); Route.mood('done'); $('finishname').textContent = name; $('details').hidden = true;
+    const rows = said => [
+      { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, data.rom)), help: `Saves ${file}. Saves of the upgraded game work with it.` },
+      { label: zip ? 'Back' : 'Change more', act: back, help: zip ? 'Back to the menu.' : 'Back to the source. Your changes are still there.' },
+      { label: 'Back to the menu', act: () => home(), line: true, help: 'Your changes are kept.' },
+    ].filter((r, i) => !zip || i < 2);
+    const said = `It’s done! It took ${secs < 90 ? `${secs} seconds` : `${Math.round(secs / 60)} minutes`} and uses ${mb(data.size)} of 32 MB.`;
+    menu($('finishmenu'), rows('')); tell(said);
+    if (inApp) keep(file, data.rom).then(s => { menu($('finishmenu'), rows(s)); tell(`${said} ${s}`); });
+  };
+  w.postMessage({ cmd: 'rebuild', engineZip: zip ? null : await store.get('engine'), edits, zip, workers });
+}
+// a mistake in the source: the compiler says where
+function broke(name, text, log, mine) {
+  const all = [...text.matchAll(/^(?:\w+ \S*: )?([\w./-]+\.\w+):(\d+)(?::\d+)?:\s*(?:fatal )?(?:error|Error|ERROR):?\s*(.*)$/gm)].map(m => ({ file: m[1].replace(/^\.?\/?(game|work\/game)\//, ''), line: +m[2], said: m[3] }));
+  if (/no source in this zip/.test(text)) { home(); return tell('There’s no game source in that zip. It has to be one from Save the source, or a repo made from it.'); }
+  if (!all.length) return trouble(name, text, log, mine);
+  show('finish'); Route.mood('idle'); $('finishname').textContent = name; $('details').hidden = true;
+  details([['What the compiler said', all.slice(0, 8).map(e => `${e.file}, line ${e.line}: ${e.said}`)]]);
+  $('details').hidden = false;
+  const one = all.find(e => edit.edits[e.file] !== undefined) || all[0];
+  menu($('finishmenu'), [
+    { label: 'Show me', off: !mine, act: async () => { await change(name); await open('files', [one.file], one.line); }, help: 'Opens the file at that line.' },
+    { label: 'Back to your changes', off: !mine, act: () => change(name), help: 'They’re all still there.' },
+    { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(log))), help: 'A text file to send along when you ask for help.' },
+    { label: 'Back to the menu', act: () => home(), line: true, help: 'Your changes are kept.' },
+  ]);
+  tell(`It didn’t build. Something’s wrong in ${one.file.split('/').slice(-2).join('/')}, line ${one.line}.`);
+}
+
+// a private repo on GitHub that holds the source and builds the game: upc/data/github. Everything there is done by the person, this only opens the right pages
+async function onGitHub(name, at = 0) {
+  const kept = { who: '', repo: {}, ...await store.get('github') }, repo = kept.repo[name] || name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').toLowerCase() || 'my-game';
+  const save = async more => { Object.assign(kept, more); await store.set('github', kept); onGitHub(name, 2); };
+  const clean = s => s.replace(/^.*github\.com\//, '').replace(/^@/, '').replace(/[^A-Za-z0-9._-]+/g, '-');
+  const go = (url, said) => { if (inApp) location.href = url; else window.open(url, '_blank', 'noopener'); tell(said); };
+  const builder = await (await fetch('build.yml')).text();                    // before the tap: a page may only open another one right away
+  const there = `https://github.com/${kept.who}/${repo}`, off = !kept.who;
+  show('home'); Route.mood('idle');
+  const rows = [
+    { label: 'Your GitHub name', hint: 'Type it here', text: kept.who, set: v => save({ who: clean(v) }), help: 'The name you sign in to GitHub with. It only goes into the links below.' },
+    { label: 'Name of the repo', text: repo, set: v => save({ repo: { ...kept.repo, [name]: clean(v) || undefined } }), help: 'What the repo for this game is called.' },
+    { label: '1. Make the repo', off, act: () => go(`https://github.com/new?name=${encodeURIComponent(repo)}&visibility=private`, 'Leave it on Private and don’t add a README. Tap Create repository, then come back.'), help: 'Opens GitHub with the name filled in. It has to be private, because the source has the game’s own maps, text and art in it.' },
+    { label: '2. Add the builder', off, act: () => go(`${there}/new/main?filename=.github%2Fworkflows%2Fbuild.yml&value=${encodeURIComponent(builder)}`, 'It’s all filled in. Tap Commit changes, then come back.'), help: 'A short file that tells GitHub how to build the game.' },
+    { label: '3. Save the package', act: () => saveSource(name, true), help: 'What makes this game different from the engine, about 10 MB. GitHub gets the rest itself.' },
+    { label: '4. Upload it', off, act: () => go(`${there}/upload/main`, 'Tap choose your files, pick the one that ends in github.zip, wait for it to load, then tap Commit changes.'), help: 'Opens the page where you put the package in.' },
+    { label: '5. Get the game', off, act: () => go(`${there}/releases`, 'It’s here once the build is done. Under Actions you can see how far it is.'), help: 'The first build takes a while. After that there’s a new one whenever you change something.' },
+    { label: 'Back', act: () => home(4), line: true, help: 'Back to the menu.' },
+  ];
+  menu($('menu'), rows, at);
+  tell(rows[at].help);
+}
+async function saveSource(name, github = false) {
   if (saveSource.on) return tell('Still putting it together.');
   saveSource.on = true;
   tell('Naming things and writing the notes. This takes a minute or two.');
@@ -559,9 +782,9 @@ async function saveSource(name) {
   w.onerror = () => over('That didn’t work. Close other apps and try again.');
   w.onmessage = async ({ data }) => {
     if (data.what === 'wrong') over(/no source here/.test(data.text) ? 'The source of this one isn’t here any more. Upgrade it again to get it.' : 'That didn’t work. Close other apps and try again.');
-    if (data.what === 'source') over(`${await keep(`${name} source.zip`, data.zip)} Unpack it on a computer and start with SOURCE_GUIDE.md.`);
+    if (data.what === 'source') over(github ? `${await keep(`${name} github.zip`, data.zip)} Now upload it.` : `${await keep(`${name} source.zip`, data.zip)} Unpack it on a computer and start with SOURCE_GUIDE.md.`);
   };
-  w.postMessage({ cmd: 'source', name, engineZip: await store.get('engine') });
+  w.postMessage({ cmd: 'source', name, github, edits: await editsOf(name), engineZip: await store.get('engine') });
 }
 
 function chooseSave() {
@@ -586,7 +809,7 @@ async function convertSave(name) {
 }
 
 (async () => {
-  SECTIONS = await (await fetch('options.json')).json();
+  SECTIONS = await (await fetch('options.json')).json(); STYLES = await (await fetch('styles.json')).json();
   const listed = new Map(SECTIONS.flatMap(s => s.options.map(o => [o.key, o])));
   for (const [k, v] of Object.entries(await store.get('choices') || {})) { const o = listed.get(k); if (o && (!o.choices || o.choices.some(c => c.value === v))) state.choices[k] = v; }      // a newer version may have dropped some
   state.switches = await store.get('switches') || {};

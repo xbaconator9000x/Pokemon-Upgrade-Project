@@ -99,6 +99,7 @@ class Pool {
         }
         if (!r.wrong) continue;
         const left = some.slice(r.made.length), bad = left[0];                        // most likely short of memory: a new helper, or one helper fewer
+        if (careful && !/memory|allocat|stopped|range/i.test(r.wrong)) { wrong = r.wrong; break; }
         tries.set(bad, (tries.get(bad) || 0) + 1);
         note(`again (${tries.get(bad)}): ${r.wrong.slice(0, 300)}`);
         if (tries.get(bad) > 3) { wrong = r.wrong; break; }
@@ -161,6 +162,19 @@ async function upgrade({ hack, base, engineZip, sources, modern, options, worker
   for (const [p, d] of kept) files.set(p, d);
   kept.length = 0;
 
+  const { rom, usage } = await build(files, workers);
+  let savemap = null;
+  try { savemap = python.runPython(`app.save_map("${GAME}")`); } catch (e) { note('save converter: ' + String(e).split('\n').slice(-2)[0]); }
+  if (savemap) say('savemap', { savemap });
+  const summary = JSON.parse(python.runPython(`app.summary("${GAME}")`));
+  await Pieces.tidy();
+  python = null;
+  await Pieces.keepSource(GAME.slice(1) + '/');
+  postMessage({ what: 'done', rom: rom.buffer, usage, summary, source: await Pieces.hasSource(), log: log.join('\n') }, [rom.buffer]);
+}
+
+// the tree that lies in GAME becomes a ROM; what was made before and still fits is taken from Pieces
+async function build(files, workers) {
   const tree = new Engine.PythonFiles(python.FS, GAME + '/');
   const versions = new Map(), set = tree.set.bind(tree);
   tree.version = p => { const n = tree.node(p); return `${versions.get(p) || 0} ${n ? +(n.mtime || n.timestamp || 0) : ''}`; };      // Python writes some files itself
@@ -194,15 +208,40 @@ app.rounds("${GAME}")
   note(`${pool.found || 0} pieces were here already, ${pool.made} made` + (pool.lost ? `, ${pool.lost} helpers lost` : ''));
   pool.stop();
   const rom = tree.get(python.runPython(`app.rom_file("${GAME}")`)).slice();
-  let savemap = null;
-  try { savemap = python.runPython(`app.save_map("${GAME}")`); } catch (e) { note('save converter: ' + String(e).split('\n').slice(-2)[0]); }
-  if (savemap) say('savemap', { savemap });
-  const summary = JSON.parse(python.runPython(`app.summary("${GAME}")`));
-  await Pieces.tidy();
-  python = null;
-  await Pieces.keepSource(GAME.slice(1) + '/');
-  postMessage({ what: 'done', rom: rom.buffer, usage, summary, source: await Pieces.hasSource(), log: log.join('\n') }, [rom.buffer]);
+  return { rom, usage };
 }
+
+// the last game again, with what was changed in its source; or a source from elsewhere
+async function rebuild({ engineZip, edits, zip, workers }) {
+  say('stage', { stage: 'tools' });
+  await loadAll();
+  const got = zip ? null : await Pieces.getSource();
+  if (!zip && !got) throw new Error('no source here');
+  python = await startPython();
+  const files = Engine.setUp(python, Tools, sys, code);
+  say('stage', { stage: 'pictures' });
+  python.runPython('from upc import app');
+  if (zip) {
+    python.FS.writeFile('/source.zip', new Uint8Array(zip), { canOwn: true });
+    python.runPython(`app.unpack_source("${GAME}")`);
+    python.FS.unlink('/source.zip');
+  } else {
+    python.FS.writeFile('/engine.zip', new Uint8Array(engineZip), { canOwn: true });
+    while (got.files.length) { const [p, d] = got.files.pop(); files.set(GAME.slice(1) + '/' + p, d); }
+    python.globals.set('source_same', got.same);
+    python.runPython(`app.lay_out_source("${GAME}", source_same)`);
+    python.FS.unlink('/engine.zip');
+    putEdits(files, edits);
+  }
+  careful = true;
+  const { rom } = await build(files, workers);
+  const size = python.runPython(`from upc import port\nport.real_size(app.Path("${GAME}") / app.rom_file("${GAME}"))`);
+  if (zip) await Pieces.flush(); else await Pieces.tidy();
+  python = null;
+  postMessage({ what: 'done', rom: rom.buffer, size, log: log.join('\n') }, [rom.buffer]);
+}
+const putEdits = (files, edits) => { for (const [p, t] of Object.entries(edits || {})) files.set(GAME.slice(1) + '/' + p, new TextEncoder().encode(t)); };
+let careful = false;                                                               // somebody typed in this source: a mistake in it stays one, however often it is tried
 
 // the play rules for a game that has the engine already
 async function rules({ hack, print, files }) {
@@ -220,7 +259,7 @@ async function rules({ hack, print, files }) {
 }
 
 // the source of the game that was finished last, named and noted
-async function saveSource({ name, engineZip }) {
+async function saveSource({ name, engineZip, github, edits }) {
   await loadAll();
   const got = await Pieces.getSource();
   if (!got) throw new Error('no source here');
@@ -228,9 +267,10 @@ async function saveSource({ name, engineZip }) {
   const files = Engine.setUp(python, Tools, sys, code);
   python.FS.writeFile('/engine.zip', new Uint8Array(engineZip), { canOwn: true });
   while (got.files.length) { const [p, d] = got.files.pop(); files.set(GAME.slice(1) + '/' + p, d); }
+  putEdits(files, edits);
   python.globals.set('source_name', name);
   python.globals.set('source_same', got.same);
-  python.runPython(`app.save_source("${GAME}", source_same, source_name, "/source.zip")`);
+  python.runPython(`app.save_source("${GAME}", source_same, source_name, "/source.zip", github=${github ? 'True' : 'False'})`);
   const zip = files.get('source.zip').slice();
   python = null;
   postMessage({ what: 'source', zip: zip.buffer }, [zip.buffer]);
@@ -250,6 +290,7 @@ async function convertSave({ save, map }) {
 onmessage = async ({ data }) => {
   try {
     if (data.cmd === 'upgrade') await upgrade(data);
+    if (data.cmd === 'rebuild') await rebuild(data);
     if (data.cmd === 'source') await saveSource(data);
     if (data.cmd === 'rules') await rules(data);
     if (data.cmd === 'save') await convertSave(data);

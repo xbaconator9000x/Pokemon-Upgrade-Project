@@ -44,6 +44,14 @@ h1, h2, .menu, .fine, #details { text-shadow: 2px 2px var(--ink-shadow); }
 .typed input { flex: 1 1 180px; min-width: 0; font: inherit; color: var(--value); background: #e8f0f8; border: var(--px) solid var(--frame-light); border-radius: 0; padding: 3px 9px; }
 .typed input::placeholder { color: #788898; }
 .typed input:focus { outline: var(--px) solid var(--yellow); outline-offset: 0; }
+#found { max-height: 46vh; overflow: auto; margin: 6px 0; border-block: var(--px) solid var(--frame-light); font-size: 21px; }
+#found:empty, #editfind:empty { display: none; }
+#found button { flex-direction: column; align-items: flex-start; gap: 0; }
+#found .label { overflow-wrap: anywhere; }
+#found .value { max-width: 100%; text-align: left; }
+#typed { display: block; width: 100%; height: 30vh; resize: vertical; font: inherit; line-height: 1.3; color: var(--ink); background: #fff; border: var(--px) solid var(--frame-light); border-radius: 0; padding: 9px; }
+#typed.code { font: 14px/1.4 ui-monospace, monospace; white-space: pre; overflow: auto; -webkit-font-smoothing: auto; }
+#typed:focus { outline: var(--px) solid var(--yellow); outline-offset: 0; }
 .picker { display: flex; align-items: center; gap: 6px; }
 .picker i { width: 9px; height: 15px; background: var(--cursor); clip-path: polygon(100% 0, 100% 100%, 0 50%); flex: none; }
 .picker i + .value + i { transform: scaleX(-1); }
