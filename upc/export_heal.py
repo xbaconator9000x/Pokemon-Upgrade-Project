@@ -9,6 +9,7 @@ number. Those numbers mean other maps in the expansion, so they go through a tab
 from __future__ import annotations
 
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -62,6 +63,18 @@ def script_name(rom: Rom, v: int) -> str:
     return f"HEAL_LOCATION_UPC_{v}" if VANILLA_COUNT < v <= heal_count(rom) else "HEAL_LOCATION_NONE"
 
 
+def read_after_groups(tree: Path) -> None:
+    """The engine's mapjson writes heal_locations.json anew while it makes map_groups.h, and its Makefile lets others read the file at the same moment.
+    Now and then `make -j` stopped there with half a file, so these two wait."""
+    f = Path(tree) / "json_data_rules.mk"
+    if not f.exists():
+        return
+    s = f.read_text()
+    new = re.sub(r"(?m)^((?:\$\(DATA_SRC_SUBDIR\)|include/constants)/heal_locations\.h:(?!.*\|).*)$", r"\1 | include/constants/map_groups.h", s)
+    if new != s:
+        f.write_text(new)
+
+
 def export_heal_locations(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     from .export_maps import T
     rep: dict = {"difference_counts": {}}
@@ -70,6 +83,8 @@ def export_heal_locations(rom: Rom, tree: Path, dry_run: bool = False) -> dict:
     if found is None or not path.exists():
         rep["skipped"] = "heal locations not read from this ROM"
         return rep
+    if not dry_run:
+        read_after_groups(tree)
     data = json.loads(path.read_text())
     rows = data["heal_locations"]
     first = next((i for i, r in enumerate(rows) if r["id"] == "HEAL_LOCATION_PALLET_TOWN"), None)

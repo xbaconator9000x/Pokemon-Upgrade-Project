@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import text as textmod
 from .emerald_base import NAMES, Ref, name
+from .export_heal import read_after_groups
 from .export_learnsets import _diff, _finish, tm_items
 from .export_species import _blocks, _set, config_values
 from .export_text import _table_text, text_field, title
@@ -276,6 +277,8 @@ def region_map(ref: Ref, tree: Path, dry: bool = False) -> dict:
 
 def heal_locations(ref: Ref, tree: Path, map_name, dry: bool = False) -> dict:
     rep: dict = {}
+    if not dry:
+        read_after_groups(tree)
     f = tree / "src/data/heal_locations.json"
     data = json.loads(f.read_text())
     by_id = {e["id"]: e for e in data["heal_locations"]}

@@ -28,7 +28,7 @@ so save the source first.
 "Build a source zip" builds a source you changed somewhere else, from the zip you get with "Save the source". The first time it builds everything.
 
 There's no map editor in it. On a phone, use [PokéBacon Studio](https://github.com/xbaconator9000x/pokebacon-studio) for that: "Save the source" here, attach the zip there as a source project, change the maps and export the source ZIP,
-then "Build a source zip" here. Build it here and not there, since "Build ROM here" in PokéBacon makes the Emerald side of the project. I checked this with one changed map in Ash Gray. A few of its maps can't be drawn in PokéBacon yet.
+then "Build a source zip" here. Build it here and not there, since "Build ROM here" in PokéBacon makes the Emerald side of the project. I checked this with one changed map in Ash Gray. PokéBacon up to 4.91.0 can't draw a few of its maps; that's fixed in the next one.
 On a computer there's Porymap.
 
 ## On GitHub, from a phone
