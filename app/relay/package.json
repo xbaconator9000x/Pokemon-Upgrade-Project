@@ -1,0 +1,12 @@
+{
+  "name": "upgrade-reports",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": {
+    "bindings": {
+      "GITHUB_TOKEN": { "description": "The fine-grained token from docs/RELAY.md. It only needs **Issues: Read and write** on this one repo." }
+    }
+  }
+}

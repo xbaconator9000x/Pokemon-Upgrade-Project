@@ -1,6 +1,6 @@
 # The app
 
-The converter as a web page and as an Android app. Both are the same files; everything runs on the device, and no game leaves it.
+The converter as a web page and as an Android app. Both are the same files; everything runs on the device, and no game leaves it. The only thing it can send is a report, when you tap Send.
 
 ## What the player needs
 
@@ -29,6 +29,11 @@ round at once in Ash Gray, which still played a battle; that says nothing about 
 
 Nothing of a game is in the app. `app/web/base/` has the names and addresses of the original's routines and where in the ROM its pictures are; the pictures are cut out of the
 player's own copy, and the source files of pret/pokefirered, pret/pokeruby and pret/pokeemerald that the converter reads are fetched from GitHub.
+
+## Reports
+
+`noteDown` in `ui.js` keeps the facts about the last upgrade: the game's header and SHA-1, the options, what came across, what didn't, what the converter couldn't match (`port.gaps`) and the end of the log. "Send to dev" and "Report a problem" show them and send them
+with what the player wrote. `report.js` turns that into an issue and sends it, through the box in [RELAY.md](RELAY.md) or by opening GitHub.
 
 ## Building it
 

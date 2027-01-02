@@ -1,0 +1,1 @@
+# Where the app sends beta reports. Put the worker's address on a line of its own (docs/RELAY.md). With none here, the app opens a filled in GitHub issue instead.

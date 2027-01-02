@@ -219,7 +219,8 @@ def summary(tree: str) -> str:
     from . import port
     f = Path(tree) / "upc-reports/export.json"
     report = json.loads(f.read_text()) if f.is_file() else {}
-    return json.dumps({"carried": port.carried_lines(report), "left": port.not_carried_lines(report, True), "size": port.real_size(Path(tree) / rom_file(tree)),
+    g = f.with_name("resolve.json")
+    return json.dumps({"gaps": port.gaps(report, json.loads(g.read_text()) if g.is_file() else {}), "carried": port.carried_lines(report), "left": port.not_carried_lines(report, True), "size": port.real_size(Path(tree) / rom_file(tree)),
             "failed": port.export_summary(report)[0]})
 
 

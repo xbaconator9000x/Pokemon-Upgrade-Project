@@ -56,10 +56,18 @@
     <ul class="menu" id="editmenu"></ul>
   </section>
 
+  <section class="window" id="report" hidden>
+    <h2 id="reportname"></h2>
+    <textarea id="said" maxlength="4000" aria-label="What went wrong, or what you noticed" placeholder="What went wrong? Where in the game was it? You can leave this empty."></textarea>
+    <ul class="menu" id="reportmenu"></ul>
+    <pre id="sends" hidden tabindex="0"></pre>
+  </section>
+
   <section class="text" id="text" role="status" aria-live="polite"><p id="words"></p><b class="more" aria-hidden="true"></b></section>
 </main>
 <input type="file" id="file" hidden>
 <script src="route.js"></script>
 <script src="scene.js"></script>
+<script src="report.js"></script>
 <script src="ui.js"></script>
 </html>

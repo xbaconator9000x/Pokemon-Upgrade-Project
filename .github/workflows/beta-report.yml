@@ -1,0 +1,29 @@
+name: beta report
+
+# Labels a report from the app and says which earlier ones are about the same game. The comment is also what sends the owner a notification:
+# reports come in under the owner's own token, and GitHub doesn't tell people about their own issues.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+concurrency: beta-report
+
+jobs:
+  sort:
+    if: startsWith(github.event.issue.title, 'Beta report:')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const label = 'beta report', issue = context.payload.issue, repo = context.repo;
+            await github.rest.issues.addLabels({ ...repo, issue_number: issue.number, labels: [label] });
+            const sha = i => (/\*\*SHA-1:\*\* ([0-9a-f]{40})/.exec(i.body || '') || [])[1], game = i => i.title.replace(/, [^,]*$/, '').toLowerCase();
+            const all = (await github.paginate(github.rest.issues.listForRepo, { ...repo, labels: label, state: 'all', per_page: 100 })).filter(i => i.number < issue.number);
+            const same = all.filter(i => sha(i) && sha(i) === sha(issue)), near = all.filter(i => !same.includes(i) && game(i) === game(issue) && !/: the app$/.test(game(i)));
+            const names = l => l.slice(0, 20).map(i => `#${i.number}${i.state === 'closed' ? ' (closed)' : ''}`).join(', ');
+            const body = [same.length ? `Same ROM as ${names(same)}.` : 'First report for this ROM.', near.length ? `Same name, but another file: ${names(near)}.` : ''].join(' ').trim();
+            await github.rest.issues.createComment({ ...repo, issue_number: issue.number, body });

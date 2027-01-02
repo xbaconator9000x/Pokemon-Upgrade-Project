@@ -27,7 +27,7 @@ let SECTIONS = [];                                              // options.json,
 // ---- the text box and the menus --------------------------------------------------------------------------------------------------
 function tell(words) { $('words').textContent = words; $('text').classList.toggle('long', words.length > 150); $('words').scrollTop = 0; }
 function mb(n) { return `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`; }
-function show(id) { for (const s of ['home', 'news', 'options', 'work', 'finish', 'change', 'edit']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['home', 'news', 'options', 'work', 'finish', 'change', 'edit', 'report']) $(s).hidden = s !== id; }
 
 // rows: {label, value, todo, help, act, off, line, pick(step)}
 function menu(ul, rows, at = 0) {
@@ -101,6 +101,7 @@ function home(at) {
   if (state.source) rows.push({ label: 'Change the game', value: state.source, act: () => change(state.source), help: 'Change what people say, trainers, scripts or anything else in the last game you upgraded, and build it again right here.' });
   else rows.push({ label: 'Build a source zip', act: buildZip, help: 'For the source of an upgraded game that you changed somewhere else. Pick the zip and this builds the game from it.' });
   if (state.last) rows.push({ label: 'Last game', value: state.last.name, act: () => done(state.last.name, state.last, state.last.took), help: 'The last one you upgraded here. Save it again or see what came across.' });
+  rows.push({ label: 'Report a problem', act: () => toDev('home'), help: 'Found something broken, or something that should have come across? Tell the dev here.' });
   rows.push({ label: 'App version', value: fresh ? `${fresh.app} is out` : APP, todo: !!fresh, act: checkNow, help: fresh ? `You have ${APP}. Tap to see what’s new.` : 'Tap to check for a newer version.' });
   if (at === undefined) at = g && g.made ? (state.sources[kept(g.made)] ? 2 : 1) : !g ? 0 : !base ? 1 : !gotEngine() ? 2 : 5;
   menu($('menu'), rows, at);
@@ -186,7 +187,7 @@ async function getPrint(made) {
   } catch (e) { home(1); tell('The download stopped. Check your connection and try again.'); }
 }
 async function addRules() {
-  const g = state.game, began = Date.now(), lines = [], { print, files } = await store.get(kept(g.made));
+  const g = state.game, about = await facts(g), began = Date.now(), lines = [], { print, files } = await store.get(kept(g.made));
   show('work'); $('workname').textContent = g.name; $('log').hidden = true; $('log').textContent = ''; $('stage').textContent = 'Adding the rules';
   const progress = p => { $('bar').firstElementChild.style.width = `${p * 100}%`; $('bar').setAttribute('aria-valuenow', Math.floor(p * 100)); Route.go(p * .97); };
   const finish = () => { clearInterval(timer); timer = 0; away(false); if (host) host.terminate(); host = null; }, words = 'Finding everything in your game and adding the rules. Keep this open.';
@@ -198,7 +199,7 @@ async function addRules() {
   tell(words);
   const clock = () => { const s = Math.floor((Date.now() - began) / 1000); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   timer = setInterval(clock, 1000); clock(); away(true);
-  const w = helper(), wrong = (text, log) => { finish(); trouble(g.name, text, `${log || lines.join('\n')}\n${text}`); };
+  const w = helper(), wrong = (text, log) => { finish(); noteDown(about, { kind: 'failed', stage: 'Adding the rules', error: text, log: log || lines.join('\n') }); trouble(g.name, text, `${log || lines.join('\n')}\n${text}`); };
   w.onerror = e => wrong(e.message);
   w.onmessage = ({ data }) => {
     if (data.what === 'line') { lines.push(data.line); $('log').textContent += data.line + '\n'; const m = /^\[(\d)\/4\]/.exec(data.line); if (m) progress([0, .2, .3, .6, .95][m[1]]); }
@@ -206,6 +207,7 @@ async function addRules() {
     if (data.what !== 'done') return;
     const took = Math.max(1, Math.round((Date.now() - began) / 60000)), last = { name: g.name, rom: data.rom, rules: data.rules, log: data.log, took };
     state.last = last; store.set('last', last);
+    noteDown(about, { kind: 'done', stage: 'Adding the rules', took, left: data.rules.off.map(o => `greyed out: ${o}`), log: data.log });
     if (!inApp) { finish(); return done(g.name, last, took); }
     keep(`${g.name} with rules.gba`, data.rom).then(said => { finish(); done(g.name, last, took, said); });
   };
@@ -498,10 +500,11 @@ async function start(tries = 0) {
     modern = await store.get(file);
     if (!modern) { modern = await fromOne(PRINTS, file).then(r => r.arrayBuffer()).catch(() => null); if (modern) store.set(file, modern); }
   }
+  const about = await facts(g, NAME[need()]);
   if (!timer) return;                                                                   // stopped meanwhile
   const w = helper();
   w.onerror = e => wrong(e.message, '');
-  const wrong = (text, log) => { finish(); remember(null); trouble(g.name, text, (log || lines.join('\n')) + `\n${text}`); };
+  const wrong = (text, log) => { finish(); remember(null); noteDown(about, { kind: 'failed', stage: STAGES[stage][0], took: Math.round((Date.now() - began) / 60000), error: text, log: log || lines.join('\n') }); trouble(g.name, text, (log || lines.join('\n')) + `\n${text}`); };
   w.onmessage = ({ data }) => {
     if (data.what === 'stage') { stage = data.stage; $('stage').textContent = STAGES[stage][0]; if (!rows.sure) tell(words()); if (stage === 'convert') progress(PART.convert[0]); if (stage === 'pictures' && part < .33) progress(.33); }
     if (data.what === 'step') { const [a, b] = stage === 'convert' ? PART.convert : PART.build; progress(a + (b - a) * data.done / data.total); }
@@ -510,7 +513,7 @@ async function start(tries = 0) {
     if (data.what === 'wrong') wrong(data.text, data.log);
     if (data.what === 'done') {
       const took = Math.max(1, Math.round((Date.now() - began) / 60000));
-      remember(null);
+      remember(null); noteDown(about, { kind: 'done', took, size: data.summary.size, carried: data.summary.carried, left: data.summary.left.filter(l => !l.startsWith('custom code')), gaps: data.summary.gaps, log: data.log });
       state.source = data.source ? g.name : null; store.set('source', state.source);
       if (!inApp) { finish(); state.last = { name: g.name, rom: data.rom, summary: data.summary, log: data.log, source: data.source, took }; store.set('last', state.last); done(g.name, data, took); return; }
       keep(`${g.name} upgraded.gba`, data.rom).then(said => { finish(); done(g.name, data, took, said); });      // Android may close the app before anyone looks: save first
@@ -544,6 +547,7 @@ function done(name, r, took, said) {
   const all = `It’s done! It took ${took} ${took === 1 ? 'minute' : 'minutes'} and uses ${mb(r.summary.size)} of 32 MB.${said ? ' ' + said : ''}`;
   menu($('finishmenu'), [
     { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Play it in any GBA emulator.` },
+    devRow(name, () => done(name, r, took, said)),
     { label: 'Convert a save', act: () => convertSave(name), off: !state.saves[name], help: 'Brings your old save along. Pick the .sav from the old game.' },
     { label: 'Change the game', act: () => change(name), off: !r.source, help: 'Change what people say, trainers, scripts or anything else, and build it again right here.' },
     { label: 'Save the source', act: () => saveSource(name), off: !r.source, help: 'The game as files you can open and change, with names and notes. A zip of about 60 MB, for a computer.' },
@@ -552,18 +556,19 @@ function done(name, r, took, said) {
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(r.log || ''))), off: !r.log, help: 'Everything it did, as a text file. Send it along if something’s wrong with the game.' },
     { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: inApp ? 'It’s in Downloads.' : 'This one stays here, under Last game, until the next is done.' },
   ]);
-  tell(all);
+  tell(all + asks(name, left.length));
 }
 function ruled(name, r, took, said) {
   const file = `${name} with rules.gba`, lead = l => l[0].toUpperCase() + l.slice(1);
   details([['Greyed out in this game', r.rules.off.length ? r.rules.off.map(lead) : ['Nothing.']]]);
   menu($('finishmenu'), [
     { label: said ? 'Save it again' : 'Save the game', act: async () => tell(await keep(file, r.rom)), help: `Saves ${file}. Your old save works with it, just give it the same name.` },
+    devRow(name, () => done(name, r, took, said)),
     { label: 'What’s greyed out', act: () => { $('details').hidden = !$('details').hidden; }, help: 'Rules that don’t work in this game.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(r.log || ''))), help: 'What it did, as a text file. Send it along if something’s wrong with the game.' },
     { label: 'Upgrade another', act: () => { state.game = null; Route.town(null); home(0); }, line: true, help: 'Back to the start.' },
   ]);
-  tell(`It’s done! A new game asks for the rules, and SELECT on the options screen opens them later.${said ? ' ' + said : ''}`);
+  tell(`It’s done! A new game asks for the rules, and SELECT on the options screen opens them later.${said ? ' ' + said : ''}${asks(name)}`);
 }
 function trouble(name, text, log, mine) {
   show('finish'); Route.mood('idle');
@@ -572,10 +577,11 @@ function trouble(name, text, log, mine) {
   details([['What happened', [text]]]);
   menu($('finishmenu'), [
     mine ? { label: 'Back to your changes', act: () => change(name), help: 'They’re all still there.' } : { label: 'Back', act: () => home(5), help: memory ? 'Close other apps and start it again. The finished pieces are kept.' : 'Back to the menu. Your files are still picked.' },
+    devRow(name, () => trouble(name, text, log, mine)),
     { label: 'What happened', act: () => { $('details').hidden = !$('details').hidden; }, help: 'The message it stopped with.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(log))), help: 'A text file to send along when you ask for help.' },
   ]);
-  tell(memory ? 'It ran out of memory. Close other apps and start it again. It keeps what was finished.' : 'It couldn’t finish this one. Save the report if you want to ask about it.');
+  tell(memory ? 'It ran out of memory. Close other apps and start it again. It keeps what was finished.' : 'It couldn’t finish this one. Send it to the dev so they can take a look.');
 }
 
 // ---- changing the last game: its source is here, and so is everything that was built from it (source.js, and rebuild in host.js) ----------------------
@@ -627,7 +633,7 @@ async function search(quiet = false) {
   const kind = KINDS[edit.kind][0], words = edit.words.trim(), mine = search.last = {};
   const got = words || kind === 'trainers' || kind === 'scripts' ? await ask('find', { kind, q: words }).catch(() => null) : { total: 0, rows: [] };
   if (!got || mine !== search.last) return;
-  menu($('found'), got.rows.map(r => ({ label: r.label, value: r.value || undefined, todo: false, act: () => open(kind, r.id), help: r.value ? `${r.value}. Tap to change it.` : 'Tap to change it.' })), -1);
+  menu($('found'), got.rows.map(r => ({ label: r.label, value: r.value || undefined, todo: false, act: () => openFile(kind, r.id), help: r.value ? `${r.value}. Tap to change it.` : 'Tap to change it.' })), -1);
   if (quiet === true) return;
   if (words && !got.total) tell(`Nothing with “${words}” in it.`);
   else if (words) tell(got.total > got.rows.length ? `${got.total.toLocaleString('en-AU')} found. These are the first ${got.rows.length}.` : `${got.total} found.`);
@@ -639,7 +645,7 @@ const HOW = {
   files: 'The file as it is. A mistake in here shows when you build, with the line it’s on.',
 };
 const SHOWN = 250;                                                 // lines at a time: a phone can't type in a box with a whole big file in it
-async function open(kind, id, at) {
+async function openFile(kind, id, at) {
   const it = await ask('show', { kind, id }).catch(() => null), box = $('typed');
   if (!it) return tell('That one can’t be opened.');
   show('edit'); box.classList.toggle('code', kind !== 'texts');
@@ -685,7 +691,7 @@ async function open(kind, id, at) {
       if (r.wrong) return tell(r.wrong);
       await keepEdits(r.edits); back(); tell(`${r.told ? r.told + ' ' : ''}Saved. Tap Build the game when you’re done changing things.`);
     }, help: 'Keeps this change. The game stays as it is until you build it.' },
-    { label: 'Undo my change', off: !it.changed, act: async () => { const r = await ask('undo', { kind, id }).catch(() => null); if (!r) return tell('That didn’t work. Undo everything still does.'); await keepEdits(r.edits); await open(kind, id); tell('It’s back to how it was.'); }, help: 'Back to how it was when the game was upgraded.' },
+    { label: 'Undo my change', off: !it.changed, act: async () => { const r = await ask('undo', { kind, id }).catch(() => null); if (!r) return tell('That didn’t work. Undo everything still does.'); await keepEdits(r.edits); await openFile(kind, id); tell('It’s back to how it was.'); }, help: 'Back to how it was when the game was upgraded.' },
     { label: 'Back', act: () => { if (same() || sure) return back(); menu($('editmenu'), rows(true), 2); tell('You changed something. Tap Back again to leave without saving it.'); }, line: true, help: 'Without saving.' },
   ];
   menu($('editmenu'), rows(false), -1);
@@ -713,7 +719,7 @@ async function rebuild(name, zip = null) {
   const clock = () => { const s = Math.floor((Date.now() - began) / 1000); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   timer = setInterval(clock, 1000); clock(); away(true);
   const cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 4, workers = Math.max(1, Math.min(memory <= 2 ? 1 : memory <= 4 ? 2 : 4, cores - 1 || 1));
-  const w = helper(), wrong = (text, log) => { finish(); broke(name, text, `${log || lines.join('\n')}\n${text}`, !zip); };
+  const w = helper(), wrong = (text, log) => { finish(); noteDown({ name }, { kind: 'failed', stage: zip ? 'Building a source zip' : 'Building a changed game', error: text, log: log || lines.join('\n') }); broke(name, text, `${log || lines.join('\n')}\n${text}`, !zip); };
   w.onerror = e => wrong(e.message);
   w.onmessage = ({ data }) => {
     if (data.what === 'stage') $('stage').textContent = STAGES[data.stage][0];
@@ -744,12 +750,72 @@ function broke(name, text, log, mine) {
   $('details').hidden = false;
   const one = all.find(e => edit.edits[e.file] !== undefined) || all[0];
   menu($('finishmenu'), [
-    { label: 'Show me', off: !mine, act: async () => { await change(name); await open('files', [one.file], one.line); }, help: 'Opens the file at that line.' },
+    { label: 'Show me', off: !mine, act: async () => { await change(name); await openFile('files', [one.file], one.line); }, help: 'Opens the file at that line.' },
     { label: 'Back to your changes', off: !mine, act: () => change(name), help: 'They’re all still there.' },
     { label: 'Save the report', act: async () => tell(await keep(`${name} report.txt`, new TextEncoder().encode(log))), help: 'A text file to send along when you ask for help.' },
+    devRow(name, () => broke(name, text, log, mine)),
     { label: 'Back to the menu', act: () => home(), line: true, help: 'Your changes are kept.' },
   ]);
   tell(`It didn’t build. Something’s wrong in ${one.file.split('/').slice(-2).join('/')}, line ${one.line}.`);
+}
+
+// ---- telling the dev (report.js): what was tried, what came across and what didn't, and what the player has to say. Nothing goes anywhere before Send ----
+async function facts(g, base) {
+  const b = new Uint8Array(g.bytes), text = (a, n) => String.fromCharCode(...b.subarray(a, a + n)).replace(/\0.*$/, '');
+  return { name: g.name, title: text(0xA0, 12), code: text(0xAC, 4), rev: b[0xBC], bytes: b.length, sha1: hex(await crypto.subtle.digest('SHA-1', g.bytes)), base, made: g.made };
+}
+function device() {
+  const u = navigator.userAgent, browser = (/(Firefox|Edg|Chrome|Version)\/(\d+)/.exec(u) || []).slice(1).join(' ').replace('Version', 'Safari').replace('Edg ', 'Edge '), system = (/Android \d+|Windows|iPhone|iPad|Mac OS|Linux/.exec(u) || [''])[0];
+  return [inApp ? 'Android app' : 'web page', system, browser, `${navigator.hardwareConcurrency || '?'} cores`, navigator.deviceMemory ? `${navigator.deviceMemory} GB or more` : ''].filter(Boolean).join(', ');
+}
+function noteDown(game, more) {                                 // kept until the next upgrade: most problems turn up while playing
+  const { choices, switches } = state, log = more.log || '';
+  state.report = { v: 1, app: APP, device: device(), game, options: [...Object.entries(choices), ...Object.entries(switches)].map(([k, v]) => `${k}=${v}`), ...more, error: more.error && more.error.slice(-1500), log: log.slice(more.kind === 'failed' ? -12000 : -4000) };
+  store.set('report', state.report);
+}
+const reportOf = name => state.report && state.report.game.name === name ? state.report : null;
+function devRow(name, back) {
+  const r = reportOf(name);
+  return { label: 'Send to dev', value: r && r.sent ? 'Sent' : undefined, off: !r, act: () => toDev(back), help: r && r.sent ? 'You sent this one. Tap to add something.' : 'Sends the dev how this one went, so what’s missing can get fixed. You see it first.' };
+}
+const asks = (name, n = 0) => { const r = reportOf(name); return r && !r.sent ? ` ${n ? `${n} ${n === 1 ? 'thing' : 'things'} didn’t come across. ` : ''}Want to send the dev how it went?` : ''; };
+async function toDev(back) {
+  const fromHome = back === 'home', leave = fromHome ? () => home() : back, box = $('said');
+  let game = state.report && !(fromHome && toDev.other) ? state.report : null, to = null, busy = false, stuck = false;
+  const report = () => {
+    const say = box.value.trim(), { sent, ...rest } = game || { v: 1, app: APP, device: device() };
+    return { ...rest, ...(say ? { say } : {}), ...(!game || sent || fromHome ? { kind: 'note' } : {}) };
+  };
+  const draw = at => menu($('reportmenu'), [
+    ...(fromHome && state.report ? [{ label: 'About', value: game ? game.game.name : 'Something else', pick: () => { toDev.other = !!game; game = game ? null : state.report; draw(0); look(); tell(game ? 'The notes on that upgrade go along.' : 'Only what you write goes along, and which device you have.'); }, help: 'The last game you upgraded here, or something else.' }] : []),
+    { label: to || to === null ? 'Send' : 'Send on GitHub', act: () => to === '' ? byHand() : send(), help: to || to === null ? 'Sends it. It shows up on the project’s GitHub page, where anyone can read it.' : 'Opens GitHub with it all filled in. You need an account there.' },
+    ...(stuck ? [{ label: 'Send on GitHub', act: byHand, help: 'Opens GitHub with it all filled in. You need an account there.' }] : []),
+    { label: 'See what gets sent', act: () => { $('sends').hidden = !$('sends').hidden; look(); if (!$('sends').hidden) $('sends').scrollIntoView({ block: 'start' }); }, help: 'Everything that goes along. Never the ROM or a save.' },
+    { label: 'Back', act: () => { store.set('said', box.value); leave(); }, line: true, help: 'Doesn’t send anything.' },
+  ], at);
+  const look = () => { const i = Report.issueOf(report()); $('sends').textContent = `${i.title}\n\n${i.body.replace(/<\/?(details|summary)>/g, '').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/\\([\\`*_[\]|~\-+>#=.)])/g, '$1').replace(/\*\*/g, '').replace(/^`{4}\n?/gm, '').replace(/\u200b/g, '').replace(/\n{3,}/g, '\n\n')}`; };
+  const ready = () => { if (game && !fromHome && !game.sent || box.value.trim()) return true; tell('Write what went wrong first.'); box.focus(); return false; };
+  const sent = async words => { if (game) { game.sent = true; await store.set('report', game); } box.value = ''; store.set('said', ''); leave(); tell(words); };
+  async function byHand() {
+    if (!ready()) return;
+    const r = report(), { url, whole } = Report.link(r);
+    if (!whole && navigator.clipboard) navigator.clipboard.writeText(Report.issueOf(r).body).catch(() => {});
+    if (inApp) location.href = url; else window.open(url, '_blank', 'noopener');
+    await sent('Now tap Create on GitHub, and that’s it. Thanks!');
+  }
+  async function send() {
+    if (busy || !ready()) return;
+    if (to === null) { busy = true; tell('Sending it.'); to = await Report.relay(); busy = false; }
+    if (!to) { draw(-1); return tell('Tap Send on GitHub. It opens with everything filled in, and you need an account there.'); }
+    busy = true; tell('Sending it.');
+    try { const r = await Report.send(to, report()); await sent(`Sent, it’s report ${r.number}. Thanks!`); } catch (e) { busy = false; stuck = true; draw(-1); tell(e.message); }
+  }
+  show('report'); Route.mood('idle'); scrollTo(0, 0);
+  $('reportname').textContent = fromHome ? 'Report a problem' : 'Send to dev';
+  $('sends').hidden = true; box.value = await store.get('said') || ''; box.oninput = () => { if (!$('sends').hidden) look(); };
+  draw(-1);
+  tell('This goes on the project’s public GitHub page. The ROM doesn’t. Leave your GitHub name if you want to hear back.');
+  Report.relay().then(a => { if (to === null) { to = a; if (!busy && !$('report').hidden) draw(-1); } });
 }
 
 // a private repo on GitHub that holds the source and builds the game: upc/data/github. Everything there is done by the person, this only opens the right pages
@@ -816,7 +882,7 @@ async function convertSave(name) {
   state.saves = await store.get('saves') || {};
   for (const k of Object.keys(NAME)) if (await store.get('original ' + k)) state.originals[k] = true;
   state.engine = !!await store.get('engine'); for (const n of ['sources', 'sources emerald', 'sources ruby']) state.sources[n] = !!await store.get(n);
-  state.last = await store.get('last') || null;
+  state.last = await store.get('last') || null; state.report = await store.get('report') || null;
   state.source = await store.get('source') || null;
   if (state.last && !state.source) state.last.source = false;
   const cut = await store.get('going');

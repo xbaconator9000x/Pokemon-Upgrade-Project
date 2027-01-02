@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -58,7 +59,7 @@ def plan(rom_path: str, tree: str, base: str | None = None, map_file: str | None
     rom = _load(rom_path, "ROM")
     t = Path(tree)
     if not t.is_dir():
-        raise PortError(f"expansion folder not found: {tree}. See the quick start in README.md for how to get it.")
+        raise PortError(f"expansion folder not found: {tree}. See docs/COMMAND_LINE.md for how to get it.")
     if not (t / TREE_MARKER).is_file():
         raise PortError(f"{tree} does not look like a pokeemerald-expansion checkout with FireRed mode ({TREE_MARKER} is missing)")
     if decomp:
@@ -312,6 +313,31 @@ def not_carried_lines(report: dict, resolved: bool, built_ok: bool | None = None
     if not resolved:
         out.append("title screen, interface graphics, new game changes and rewritten engine text (the resolve step did not finish: see resolve.log in the reports folder)")
     out.append("custom code: new battle mechanics, engine features, inserted routines. See docs/limits.md and docs/gaps.md")
+    return out
+
+
+_GAP = re.compile("unma|left_out|unknown|missing|bad_|skipped|error|fail|not_located|own_code|as_bytes|issue|^kept$", re.I)
+_USUAL = re.compile("no avatar override|no scripted moveset|as in FireRed|no such battles|no custom battle music|own team builder|no counterpart in the expansion$", re.I)
+
+
+def gaps(*reports: dict) -> list[dict]:
+    """What the reports say had no match, was skipped or went wrong, for the report a tester sends: {what, count, which}."""
+    out = []
+
+    def look(where: str, v: dict) -> None:
+        for k, x in v.items():
+            if _GAP.search(str(k)) and x:
+                things = x if isinstance(x, list) else x["sample"] if isinstance(x, dict) and isinstance(x.get("sample"), list) else [f"{a}: {b}" for a, b in x.items()] if isinstance(x, dict) else [x]
+                things = [t if isinstance(t, str) else json.dumps(t, ensure_ascii=False) for t in things]
+                things = [t for t in things if not _USUAL.search(t) and t not in ("count: 0", "names: []")]
+                if things:
+                    count = x["count"] if isinstance(x, dict) and isinstance(x.get("count"), int) else x if isinstance(x, int) and not isinstance(x, bool) else len(things)
+                    which = "" if isinstance(x, int) else ", ".join(things)
+                    out.append({"what": f"{where} {k}".strip().replace("_", " "), "count": count, "which": which if len(which) <= 360 else which[:360].rsplit(", ", 1)[0] + " ..."})
+            elif isinstance(x, dict) and len(x) < 200:
+                look(f"{where} {k}".strip(), x)
+    for r in reports:
+        look("", r)
     return out
 
 

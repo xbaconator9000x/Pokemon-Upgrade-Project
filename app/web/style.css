@@ -49,9 +49,9 @@ h1, h2, .menu, .fine, #details { text-shadow: 2px 2px var(--ink-shadow); }
 #found button { flex-direction: column; align-items: flex-start; gap: 0; }
 #found .label { overflow-wrap: anywhere; }
 #found .value { max-width: 100%; text-align: left; }
-#typed { display: block; width: 100%; height: 30vh; resize: vertical; font: inherit; line-height: 1.3; color: var(--ink); background: #fff; border: var(--px) solid var(--frame-light); border-radius: 0; padding: 9px; }
+#typed, #said { display: block; width: 100%; height: 30vh; resize: vertical; font: inherit; line-height: 1.3; color: var(--ink); background: #fff; border: var(--px) solid var(--frame-light); border-radius: 0; padding: 9px; }
 #typed.code { font: 14px/1.4 ui-monospace, monospace; white-space: pre; overflow: auto; -webkit-font-smoothing: auto; }
-#typed:focus { outline: var(--px) solid var(--yellow); outline-offset: 0; }
+#typed:focus, #said:focus { outline: var(--px) solid var(--yellow); outline-offset: 0; }
 .picker { display: flex; align-items: center; gap: 6px; }
 .picker i { width: 9px; height: 15px; background: var(--cursor); clip-path: polygon(100% 0, 100% 100%, 0 50%); flex: none; }
 .picker i + .value + i { transform: scaleX(-1); }
@@ -67,8 +67,10 @@ h1, h2, .menu, .fine, #details { text-shadow: 2px 2px var(--ink-shadow); }
 .bar { height: 21px; border: var(--px) solid var(--ink); background: #586070; padding: 3px; }
 .bar i { display: block; height: 100%; width: 0; background: linear-gradient(#a0f0a8 0 33%, #58d080 33%); }
 .fine { margin: 9px 0; display: flex; justify-content: space-between; gap: 12px; }
-#log, #details { font-size: 21px; max-height: 40vh; overflow: auto; margin: 9px 0 0; }
-#log { background: #303848; color: #e8f0f0; padding: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#log, #details, #sends { font-size: 21px; max-height: 40vh; overflow: auto; margin: 9px 0 0; }
+#said { height: 24vh; }
+#said::placeholder { color: #788898; }
+#log, #sends { background: #303848; color: #e8f0f0; padding: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
 #details h3 { font-size: 27px; font-weight: 400; margin: 9px 0 3px; color: var(--value); text-shadow: 2px 2px var(--value-shadow); }
 #details p { margin: 0 0 3px; }
 
