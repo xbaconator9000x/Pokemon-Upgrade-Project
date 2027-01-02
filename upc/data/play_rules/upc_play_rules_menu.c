@@ -94,6 +94,9 @@
 #endif
 
 enum {
+#ifndef UPC_GRAFT                    // a finished game keeps its own
+    TAB_MODE,
+#endif
     TAB_FEATURES,
     TAB_RANDOMIZER,
     TAB_NUZLOCKE,
@@ -105,6 +108,17 @@ enum {
 // =============================================================================
 // Per-tab item enums
 // =============================================================================
+
+enum {
+    ITEM_MODE_SPLIT,
+    ITEM_MODE_FAIRY,
+    ITEM_MODE_STURDY,
+    ITEM_MODE_SYNCHRONIZE,
+    ITEM_MODE_SITRUS,
+    ITEM_MODE_RECHARGE,
+    ITEM_MODE_NEXT,
+    ITEM_MODE_COUNT,
+};
 
 enum {
     ITEM_FEATURES_SHINY_CHANCE,
@@ -530,6 +544,110 @@ static const u8 *const sChoices_BstEqual[] = {
 };
 
 // =============================================================================
+// MODE descriptions + table
+// =============================================================================
+#ifndef UPC_GRAFT
+static const u8 *const sChoices_ModeSplit[] = {
+    COMPOUND_STRING("NORMAL"),
+    COMPOUND_STRING("BY TYPE"),
+    COMPOUND_STRING("BY MOVE"),
+};
+static const u8 *const sChoices_ModeOffOn[] = {
+    COMPOUND_STRING("NORMAL"),
+    COMPOUND_STRING("OFF"),
+    COMPOUND_STRING("ON"),
+};
+static const u8 *const sChoices_ModeOldNew[] = {
+    COMPOUND_STRING("NORMAL"),
+    COMPOUND_STRING("GEN 3"),
+    COMPOUND_STRING("MODERN"),
+};
+static const u8 *const sChoices_ModeRecharge[] = {
+    COMPOUND_STRING("NORMAL"),
+    COMPOUND_STRING("GEN 3"),
+    COMPOUND_STRING("GEN 1"),
+};
+static const u8 *const sDesc_ModeSplit[] = {
+    COMPOUND_STRING("The split works like it does in this\ngame."),
+    COMPOUND_STRING("Its type makes a move PHYSICAL or\nSPECIAL, like in Generation III."),
+    COMPOUND_STRING("Each move is its own: PHYSICAL or\nSPECIAL, like since Generation IV."),
+};
+static const u8 *const sDesc_ModeFairy[] = {
+    COMPOUND_STRING("POKéMON have the types this game\ngives them."),
+    COMPOUND_STRING("CLEFAIRY, MAWILE and others keep\ntheir types from before FAIRY."),
+    COMPOUND_STRING("CLEFAIRY, MAWILE and others are\nFAIRY types. So is CHARM."),
+};
+static const u8 *const sDesc_ModeSturdy[] = {
+    COMPOUND_STRING("STURDY works like it does in this\ngame."),
+    COMPOUND_STRING("STURDY only stops one-hit KO moves,\nlike GUILLOTINE."),
+    COMPOUND_STRING("At full HP, STURDY survives any hit\nwith 1 HP."),
+};
+static const u8 *const sDesc_ModeSynchronize[] = {
+    COMPOUND_STRING("SYNCHRONIZE works as it does in\nthis game."),
+    COMPOUND_STRING("With SYNCHRONIZE in front, half the\nwild POKéMON have its nature."),
+    COMPOUND_STRING("With SYNCHRONIZE in front, all wild\nPOKéMON have its nature."),
+};
+static const u8 *const sDesc_ModeSitrus[] = {
+    COMPOUND_STRING("SITRUS BERRIES heal as much as in\nthis game."),
+    COMPOUND_STRING("SITRUS BERRIES heal 30 HP."),
+    COMPOUND_STRING("SITRUS BERRIES heal a quarter of a\nPOKéMON's HP."),
+};
+static const u8 *const sDesc_ModeRecharge[] = {
+    COMPOUND_STRING("HYPER BEAM and others work as they\ndo in this game."),
+    COMPOUND_STRING("HYPER BEAM and others always rest\nfor a turn."),
+    COMPOUND_STRING("HYPER BEAM and others don't rest if\nthey knocked the target out."),
+};
+static const u8 *const sDesc_ModeNext[] = {
+    COMPOUND_STRING("Continue to the features."),
+};
+
+static const struct ChallengeMenuItem sTabItems_Mode[] = {
+    [ITEM_MODE_SPLIT] = {
+        .name         = COMPOUND_STRING("PHYS/SP SPLIT"),
+        .descriptions = sDesc_ModeSplit,
+        .numChoices   = 3,
+        .choiceNames  = sChoices_ModeSplit,
+    },
+    [ITEM_MODE_FAIRY] = {
+        .name         = COMPOUND_STRING("FAIRY TYPE"),
+        .descriptions = sDesc_ModeFairy,
+        .numChoices   = 3,
+        .choiceNames  = sChoices_ModeOffOn,
+    },
+    [ITEM_MODE_STURDY] = {
+        .name         = COMPOUND_STRING("STURDY"),
+        .descriptions = sDesc_ModeSturdy,
+        .numChoices   = 3,
+        .choiceNames  = sChoices_ModeOldNew,
+    },
+    [ITEM_MODE_SYNCHRONIZE] = {
+        .name         = COMPOUND_STRING("SYNCHRONIZE"),
+        .descriptions = sDesc_ModeSynchronize,
+        .numChoices   = 3,
+        .choiceNames  = sChoices_ModeOldNew,
+    },
+    [ITEM_MODE_SITRUS] = {
+        .name         = COMPOUND_STRING("SITRUS BERRY"),
+        .descriptions = sDesc_ModeSitrus,
+        .numChoices   = 3,
+        .choiceNames  = sChoices_ModeOldNew,
+    },
+    [ITEM_MODE_RECHARGE] = {
+        .name         = COMPOUND_STRING("RECHARGE"),
+        .descriptions = sDesc_ModeRecharge,
+        .numChoices   = 3,
+        .choiceNames  = sChoices_ModeRecharge,
+    },
+    [ITEM_MODE_NEXT] = {
+        .name         = COMPOUND_STRING("NEXT"),
+        .descriptions = sDesc_ModeNext,
+        .numChoices   = 0,
+        .choiceNames  = NULL,
+    },
+};
+#endif
+
+// =============================================================================
 // FEATURES descriptions + table
 // =============================================================================
 
@@ -610,7 +728,7 @@ static const u8 *const sDesc_RandomWild[] = {
 };
 static const u8 *const sDesc_RandomMapBased[] = {
     COMPOUND_STRING("Wild encounters are fully random\nevery time."),
-    COMPOUND_STRING("Drawn once for each area. There the\nsame POKéMON always appear."),
+    COMPOUND_STRING("Drawn once for each area. There\nthe same POKéMON always appear."),
 };
 static const u8 *const sDesc_RandomTrainer[] = {
     COMPOUND_STRING("Trainers have their expected\nparties."),
@@ -1100,6 +1218,9 @@ struct TabDef
 };
 
 static const struct TabDef sTabs[TAB_COUNT] = {
+#ifndef UPC_GRAFT
+    [TAB_MODE]       = { COMPOUND_STRING("MODE"),       sTabItems_Mode,       ITEM_MODE_COUNT },
+#endif
     [TAB_FEATURES]   = { COMPOUND_STRING("FEATURES"),   sTabItems_Features,   ITEM_FEATURES_COUNT },
     [TAB_RANDOMIZER] = { COMPOUND_STRING("RANDOMISER"), sTabItems_Randomizer, ITEM_RANDOM_COUNT },
     [TAB_NUZLOCKE]   = { COMPOUND_STRING("NUZLOCKE"),   sTabItems_Nuzlocke,   ITEM_NUZLOCKE_COUNT },
@@ -1690,6 +1811,11 @@ static void ProcessLeftRight(void)
 
     if (*sel != prev)
     {
+#ifndef UPC_GRAFT
+        // Only FAIRY types: then there have to be some
+        if (sMenu->currentTab == TAB_CHALLENGES && itemIndex == ITEM_CHALLENGES_ONE_TYPE && *sel == TYPE_FAIRY - 2)
+            *GetSelectionPtr(TAB_MODE, ITEM_MODE_FAIRY) = 2;
+#endif
         // Nuzlocke OFF or EASY — reset sub-options to defaults
         if (sMenu->currentTab == TAB_NUZLOCKE && itemIndex == ITEM_NUZLOCKE_NUZLOCKE
             && (*sel == 0 || *sel == 1))
@@ -1814,6 +1940,16 @@ static void Task_Save(u8 taskId)
 static void Task_ConfirmSaveYes(u8 taskId)
 {
     struct ChallengeSettings *cs = &gSaveBlock3Ptr->challengeSettings;
+
+#ifndef UPC_GRAFT
+    // Mode tab
+    cs->tx_Mode_Split = *GetSelectionPtr(TAB_MODE, ITEM_MODE_SPLIT);
+    cs->tx_Mode_Fairy = *GetSelectionPtr(TAB_MODE, ITEM_MODE_FAIRY);
+    cs->tx_Mode_Sturdy = *GetSelectionPtr(TAB_MODE, ITEM_MODE_STURDY);
+    cs->tx_Mode_Synchronize = *GetSelectionPtr(TAB_MODE, ITEM_MODE_SYNCHRONIZE);
+    cs->tx_Mode_Sitrus = *GetSelectionPtr(TAB_MODE, ITEM_MODE_SITRUS);
+    cs->tx_Mode_Recharge = *GetSelectionPtr(TAB_MODE, ITEM_MODE_RECHARGE);
+#endif
 
     // Features tab
     cs->tx_Features_ShinyChance    = *GetSelectionPtr(TAB_FEATURES, ITEM_FEATURES_SHINY_CHANCE);
@@ -2014,11 +2150,21 @@ static void CB2_InitChallengeMenu(void)
         break;
     case 6:
         sMenu = AllocZeroed(sizeof(struct ChallengeMenuState));
-        sMenu->currentTab = TAB_FEATURES;
+        sMenu->currentTab = 0;
         sMenu->arrowTaskId = TASK_NONE;
 
         {
             struct ChallengeSettings *cs = &gSaveBlock3Ptr->challengeSettings;
+
+#ifndef UPC_GRAFT
+            // Mode tab
+            *GetSelectionPtr(TAB_MODE, ITEM_MODE_SPLIT) = cs->tx_Mode_Split;
+            *GetSelectionPtr(TAB_MODE, ITEM_MODE_FAIRY) = cs->tx_Mode_Fairy;
+            *GetSelectionPtr(TAB_MODE, ITEM_MODE_STURDY) = cs->tx_Mode_Sturdy;
+            *GetSelectionPtr(TAB_MODE, ITEM_MODE_SYNCHRONIZE) = cs->tx_Mode_Synchronize;
+            *GetSelectionPtr(TAB_MODE, ITEM_MODE_SITRUS) = cs->tx_Mode_Sitrus;
+            *GetSelectionPtr(TAB_MODE, ITEM_MODE_RECHARGE) = cs->tx_Mode_Recharge;
+#endif
 
             // Features tab
             *GetSelectionPtr(TAB_FEATURES, ITEM_FEATURES_SHINY_CHANCE) = cs->tx_Features_ShinyChance;

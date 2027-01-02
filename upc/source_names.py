@@ -597,7 +597,7 @@ class Names:
              "## Building it", "", "Set up pokeemerald-expansion as `INSTALL.md` says, then run " + ("`make firered -j4 RELEASE=1`" if any(n.endswith("_Frlg") for n in self.hack_maps) else "`make -j4 RELEASE=1`") + " in this folder.", "",
              "## How to read the names", "",
              "Names and notes were worked out from the game itself: what a town is called, who is talking, what a script gives. They say what happens, not why its author did it.", "",
-             "- A map's people and warps are in `data/maps/<name>/map.json`, its scripts and text in `scripts.inc` next to it. Both open in Porymap.",
+             "- A map's people and warps are in `data/maps/<name>/map.json`, its scripts and text in `scripts.inc` next to it. Both open in Porymap, or in PokéBacon Studio on a phone.",
              *(["- `Shared_...` scripts are used by more than one map and are in " + ", ".join(f"`{n}`" for _, n in self.shared) + "."] if self.shared else []),
              "- `OBJ_EVENT_GFX_CUSTOM_12` is a picture the game drew itself where nothing says who it is. The number is its number in the original.",
              "- `FLAG_0x1042` and `VAR_0x6079` are used in several places without one clear job. Rename them once you know what they do.",

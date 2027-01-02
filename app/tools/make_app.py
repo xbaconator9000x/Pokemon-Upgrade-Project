@@ -61,6 +61,7 @@ sha = (root / "packs/quest_log/expansion/BASE_COMMIT").read_text().strip()
 (out / "ui.js").write_text((out / "ui.js").read_text().replace("ENGINE_SHA", sha))
 sys.path.insert(0, str(root))
 from upc import options                                                   # noqa: E402
+(out / "styles.json").write_text(json.dumps(options.STYLES, ensure_ascii=False, separators=(",", ":")))
 (out / "options.json").write_text(json.dumps(options.SECTIONS, ensure_ascii=False, separators=(",", ":")))
 (out / "ui.js").write_text((out / "ui.js").read_text().replace("SWITCHES_LEFT_OUT", " ".join(sorted(options.LEFT_OUT))))
 version = re.search(r'versionName="([\d.]+)"', (root / "app/android/AndroidManifest.xml").read_text())[1]

@@ -119,8 +119,10 @@ Professor Birch says. The three tombs of the Regis, Regice's two minutes, the tu
 
 The option "Play rules" puts Heart and Soul's rules screen into a game: `upc/play_rules.py`, with the adapted sources in `upc/data/play_rules`.
 
-- Left out of their screen: the MODE tab (how Sturdy, Synchronize, the Sitrus Berry and so on work) and the clock, because the app's own options set those. Frontier bans and
-  the second set of shiny colours belong to their game.
+- The MODE tab (since 2 January 2027) has the physical and special split, the Fairy type, Sturdy, Synchronize, the Sitrus Berry and recharging. NORMAL is what the upgraded game does. A Pokemon whose types the
+  hack's author changed keeps them. TMs and poison are under FEATURES. Not in it, because they belong to their game: which generation's moves Pokemon learn, other abilities for legendaries, and mints in a shop.
+  Games that already have the engine (`upc rules`) don't get the tab.
+- Left out of their screen: the clock, which the app's own options set. Frontier bans and the second set of shiny colours belong to their game.
 - A Pokemon that waits on the map keeps its looks there when STATIC is random; the battle shows who it really is. People who say a name in plain text still say the old one. A
   name or picture that a script looks up is right. In-game trades, roamers and the Battle Frontier are not randomised.
 - Items a script asks for later, key items and HMs are never exchanged, and the first Poke Balls stay Poke Balls.

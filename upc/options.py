@@ -20,6 +20,10 @@ def _port(key: str, label: str, *choices: tuple) -> dict:
 
 
 NEVER_SEEN_ALWAYS = ("NEVER", "SEEN", "ALWAYS")
+# what Heart and Soul 2.0.6 sets in include/config/battle.h and the newest engine does not, without what belongs to its own story (obedience, badges)
+HEART_RULES = {**{f"B_{x}": "GEN_3" for x in ("BADGE_BOOST BURN_DAMAGE CONFUSE_BERRIES_HEAL CONFUSION_SELF_DMG_CHANCE CRIT_MULTIPLIER DUSK_BALL_MODIFIER FRIEND_BALL_MODIFIER "
+               "HEAVY_BALL_MODIFIER LURE_BALL_MODIFIER MULTIPLE_TARGETS_DMG NEST_BALL_MODIFIER PARALYSIS_SPEED PARALYZE_ELECTRIC QUICK_BALL_MODIFIER SAFARI_BALL_MODIFIER SLEEP_TURNS "
+               "SPORT_BALL_MODIFIER TIMER_BALL_MODIFIER TOXIC_NEVER_MISS OVERWORLD_FOG TRAINER_EXP_MULTIPLIER UNEVOLVED_EXP_MULTIPLIER").split()}, "B_THUNDERSTORM_TERRAIN": "FALSE"}
 SECTIONS = [
     {"key": "game", "label": "The game", "help": "Menus, stats, Hard mode and the start-up.", "options": [
         _port("look", "Look", ("auto", "The game’s own", "Keeps the game’s own menus, battle screens and wording.", {}),
@@ -64,7 +68,8 @@ SECTIONS = [
     ]},
     {"key": "battle", "label": "Battles", "help": "Rules, hints and shortcuts in battle.", "options": [
         _o("rules", "Rules", ("new", "Newest games", "Critical hits, status, weather and the like work as in the newest games."),
-           ("gba", "GBA games", "Those rules work as they did in the GBA games. Moves keep their own stats.", {"@rules": "GEN_3"})),
+           ("gba", "GBA games", "Those rules work as they did in the GBA games. Moves keep their own stats.", {"@rules": "GEN_3"}),
+           ("heart", "Heart & Soul", "The mix in Pokémon Heart & Soul: burns, sleep, critical hits and balls from the GBA games, the rest from the newest.", HEART_RULES)),
         _o("split", "Move category", ("move", "By move", "Every move is physical or special by itself, like since Diamond and Pearl."),
            ("type", "By type", "The type decides, like in the GBA games. All Fire moves are special.", {"B_PHYSICAL_SPECIAL_SPLIT": "GEN_3"})),
         _o("effect_hint", "Effect hint", ("seen", "Seen before", "Shows if a move is super effective against Pokémon you’ve seen before."),
@@ -125,6 +130,10 @@ SECTIONS = [
     ]},
 ]
 OPTIONS = {o["key"]: o for s in SECTIONS for o in s["options"]}
+# many choices at once. `--option style=heart_soul`, and the first row of the app's options
+STYLES = [{"value": "heart_soul", "label": "Heart & Soul", "help": "Plays like Pokémon Heart & Soul: its rules screen with the randomiser and Nuzlocke, followers, day and night by the clock and its mix of battle rules. Your game keeps its own story and look.",
+           "choices": {"play_rules": "on", "day_night": "clock", "followers": "on", "field_poison": "one", "tms": "keep", "hms": "yes", "shadows": "on", "rules": "heart", "effect_hint": "always",
+                       "critical_catch": "off", "friendship": "off", "exp_scaled": "off", "trade_evos": "item", "shiny_odds": "8"}}]
 FORMS = ("regional", "mega", "gmax", "tera")
 # what "the rules of the GBA games" leaves to the options and the stats that have their own place
 NOT_RULES = {"B_PHYSICAL_SPECIAL_SPLIT", "B_EXP_CATCH", "B_SCALED_EXP", "B_SPLIT_EXP", "B_TRAINER_EXP_MULTIPLIER", "B_UNEVOLVED_EXP_MULTIPLIER", "B_LEVEL_UP_NOTIFICATION", "B_UPDATED_MOVE_DATA",
@@ -140,8 +149,13 @@ class OptionError(ValueError):
 
 
 def check(chosen: dict) -> dict:
-    """The choices, tidied up. Values may come as text from the command line."""
-    out = {}
+    """The choices, tidied up. Values may come as text from the command line. A style stands for its choices; those named beside it win."""
+    out, style = {}, chosen.get("style")
+    if style is not None:
+        hit = next((s for s in STYLES if s["value"] == style), None)
+        if hit is None:
+            raise OptionError(f"style: {style} is not one of {', '.join(s['value'] for s in STYLES)}")
+        chosen = {**hit["choices"], **{k: v for k, v in chosen.items() if k != "style"}}
     for k, v in chosen.items():
         o = OPTIONS.get(k)
         if o is None:
@@ -279,7 +293,7 @@ def _held_exp_share(tree: Path) -> str:
 
 
 def listing() -> str:
-    out = []
+    out = ["Styles (many choices at once)"] + [f"  style={s['value']}: {s['help']}\n      {', '.join(f'{k}={v}' for k, v in s['choices'].items())}" for s in STYLES]
     for s in SECTIONS:
         out.append(f"\n{s['label']}")
         for o in s["options"]:

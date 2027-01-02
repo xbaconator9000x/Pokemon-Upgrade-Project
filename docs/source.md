@@ -8,7 +8,7 @@ python3 -m upc source OUT_DIR my-hack.zip          # or a new folder
 ```
 
 In the app it's "Save the source" once a game is done, or under "Change the game" later. The zip is for a computer: unpack it, start with `SOURCE_GUIDE.md`, set up
-pokeemerald-expansion as its `INSTALL.md` says, and build. The maps open in Porymap.
+pokeemerald-expansion as its `INSTALL.md` says, and build. The maps open in Porymap, or in PokéBacon Studio on a phone.
 
 It holds the hack's maps, text and pictures, so it is for your own use. Ask whoever made the hack before you share any of it.
 
@@ -27,7 +27,9 @@ so save the source first.
 
 "Build a source zip" builds a source you changed somewhere else, from the zip you get with "Save the source". The first time it builds everything.
 
-There's no map or picture editor in it. Maps still need Porymap on a computer.
+There's no map editor in it. On a phone, use [PokéBacon Studio](https://github.com/xbaconator9000x/pokebacon-studio) for that: "Save the source" here, attach the zip there as a source project, change the maps and export the source ZIP,
+then "Build a source zip" here. Build it here and not there, since "Build ROM here" in PokéBacon makes the Emerald side of the project. I checked this with one changed map in Ash Gray. A few of its maps can't be drawn in PokéBacon yet.
+On a computer there's Porymap.
 
 ## On GitHub, from a phone
 

@@ -104,7 +104,8 @@ def by_class(party: dict) -> list[list[int]]:
     for c, levels, name in party.values():
         if name and re.fullmatch(r"(Gym )?Leader( Frlg)?", c):
             named.setdefault(name, []).append(levels)
-    return sorted((_one_team(x) for x in named.values()), key=max)[:8]
+    # the engine's own leaders stay behind as names with a team of level 5
+    return sorted((t for t in (_one_team(x) for x in named.values()) if max(t) > 5), key=max)[:8]
 
 
 def leaders(scripts: list[str], party: dict) -> dict[int, list[int]]:
@@ -137,8 +138,12 @@ def leaders(scripts: list[str], party: dict) -> dict[int, list[int]]:
 def level_caps(tree: Path, scripts: list[str]) -> tuple[list[list[int]], str]:
     party = teams(party_file(tree).read_text())
     found = leaders(scripts, party)
-    if len(found) < 6 and len(named := by_class(party)) >= 6:
-        found = dict(enumerate(named))
+    if len(found) < 6:
+        named = by_class(party)
+        if len(named) < 6:                                                  # Ghost Grey: some only by what they are called, some only by their badge
+            named = sorted([*found.values(), *(t for t in named if t not in found.values())], key=max)[:8]
+        if len(named) >= 6:
+            found = dict(enumerate(named))
     if len(found) < 6:
         return CAPS, f"level caps: only {len(found)} gym leaders found, so Heart and Soul's own ({', '.join(map(str, CAPS[0]))})"
     # the order they are fought in is that of their levels: the number of badges counts, not which ones
@@ -205,7 +210,7 @@ def _pokemon(e: Edits) -> None:
            ("party limit", "re:(\nbool8 IsPlayerPartyAndPokemonStorageFull\\(void\\)\n\\{\n    s32 i;\n\n    for \\(i = 0; i < )PARTY_SIZE", r"\1GetMaxPartySize()"),
            ("random abilities", "re:(\nenum Ability GetAbilityBySpecies\\(.*?)(\n    return gLastUsedAbility;\n\\})", r"\1" "\n    gLastUsedAbility = RandomizeAbility(species, abilityNum, gLastUsedAbility);" r"\2"),
            ("random types", "    return gSpeciesInfo[SanitizeSpeciesId(species)].types[slot];", "    species = SanitizeSpeciesId(species);\n    if (RandomizerFeatureEnabled(RANDOMIZE_MON_TYPES) && species != SPECIES_NONE)\n"
-            "        return RandomizeMonType(species, slot);\n    return gSpeciesInfo[species].types[slot];"),
+            "        return RandomizeMonType(species, slot);\n    return UpcRules_SpeciesType(species, slot, gSpeciesInfo[species].types[slot]);"),
            ("level cap", r"re:if \((B_RARE_CANDY_CAP(?: && B_EXP_CAP_TYPE == EXP_CAP_HARD)?)\)", r"if ((\1) || UpcRules_LevelCap())"),
            ("evolutions", "re:(\nenum Species GetEvolutionTargetSpecies\\([^\n]*\n\\{.*?)    const struct Evolution \\*evolutions = GetSpeciesEvolutions\\(species\\);\n",
             r"\1    const struct Evolution *evolutions = GetSpeciesEvolutions(RandomizeEvoMethod(species));" "\n\n    if (UpcRules_EvoLimitReached(species))\n        return SPECIES_NONE;\n"),
@@ -365,6 +370,27 @@ def _types(e: Edits) -> None:
     e.file("src/pokemon.c", ("random types", "    if (gSpeciesInfo[species].types[0] == type\n     || gSpeciesInfo[species].types[1] == type)", "    if (GetSpeciesType(species, 0) == type\n     || GetSpeciesType(species, 1) == type)"))
 
 
+def _mode(e: Edits) -> None:
+    """Heart and Soul's MODE: rules of battle the player picks. Its Pokemon's moves by generation, other abilities for legendaries and mints in a shop belong to that game."""
+    e.file("src/pokemon.c",
+           ("Sitrus Berry", "                        // Only restore HP if not at max health\n", "                        dataUnsigned = UpcRules_SitrusHeal(item, maxHP, dataUnsigned);\n\n                        // Only restore HP if not at max health\n"))
+    e.file("include/move.h", ("Fairy moves", "re:(static inline enum Type GetMoveType\\(enum Move moveId\\)\n\\{\n    return )(gMovesInfo\\[SanitizeMoveId\\(moveId\\)\\]\\.type);",
+                              r"enum Type UpcRules_MoveType(u16 move, enum Type type); // src/upc_play_rules.c" "\n\n" r"\1UpcRules_MoveType(moveId, \2);"), include=False)
+    e.file("src/battle_util.c",
+           ("physical and special", "re:(\nenum DamageCategory GetBattleMoveCategory\\((?:(?!\n\\}).)*?    if \\()B_PHYSICAL_SPECIAL_SPLIT < GEN_4\\)", r"\1UpcRules_SplitByType(B_PHYSICAL_SPECIAL_SPLIT < GEN_4))"),
+           ("Sturdy", "GetConfig(B_STURDY) >= GEN_5", "UpcRules_Sturdy(GetConfig(B_STURDY) >= GEN_5)", 0))
+    for f in ("src/battle_ai_util.c", "src/battle_ai_switch.c"):
+        e.file(f, ("Sturdy", "GetConfig(B_STURDY) >= GEN_5", "UpcRules_Sturdy(GetConfig(B_STURDY) >= GEN_5)", 0))
+    e.file("src/battle_set_effect.c", ("recharging", "B_SKIP_RECHARGE == GEN_1 && !IsBattlerAlive", "UpcRules_NoRecharge(B_SKIP_RECHARGE == GEN_1) && !IsBattlerAlive"))
+    e.file("src/ow_abilities.c", ("Synchronize", "    if (!(sSynchronizeModes[origin](species)))\n        return NATURE_RANDOM;\n",
+                                  "    if (UpcRules_SynchronizeMode() != 0)\n    {\n        if (origin != WILDMON_ORIGIN || (UpcRules_SynchronizeMode() == 1 && Random() % 2))\n            return NATURE_RANDOM;\n    }\n"
+                                  "    else if (!(sSynchronizeModes[origin](species)))\n    {\n        return NATURE_RANDOM;\n    }\n"))
+    e.file("src/battle_hold_effects.c", ("Sitrus Berry", "re:(\nstatic enum ItemEffect ItemHealHp\\(.*?            healAmount = GetItemHoldEffectParam\\(itemId\\);\n)", r"\1        healAmount = UpcRules_SitrusHeal(itemId, GetNonDynamaxMaxHP(battler), healAmount);" "\n"))
+    e.file("src/battle_script_commands.c", ("Sitrus Berry", "        if (hp + healAmount > maxHP)\n            healAmount = maxHP - hp;\n", "        healAmount = UpcRules_SitrusHeal(gLastUsedItem, maxHP, healAmount);\n        if (hp + healAmount > maxHP)\n            healAmount = maxHP - hp;\n"))
+    e.file("src/battle_ai_switch.c", ("Sitrus Berry", "            itemHeal = GetItemHoldEffectParam(aiItem);\n", "            itemHeal = UpcRules_SitrusHeal(aiItem, maxHP, GetItemHoldEffectParam(aiItem));\n"),
+           ("Sitrus Berry", "re:(    case HOLD_EFFECT_RESTORE_PCT_HP:\n.*?                itemHeal = 1;\n)", r"\1            itemHeal = UpcRules_SitrusHeal(aiItem, maxHP, itemHeal);" "\n"))
+
+
 def _credits(e: Edits) -> None:
     """Their names in the game's own credits: a line on the engine's page in FireRed's, and in Emerald's, which has no such page, one for both"""
     f = e.tree / "src/credits_frlg.c"
@@ -469,7 +495,7 @@ def apply(tree: Path, dry_run: bool = False) -> dict:
     e.file("include/global.h", ("the settings", "struct SaveBlock3\n{", (DATA / "challenge_settings.h.txt").read_text() + "struct SaveBlock3\n{"),
            ("the settings", "}; /* max size 1624 bytes */", "    struct ChallengeSettings challengeSettings;\n}; /* max size 1624 bytes */"), include=False)
     e.file("include/pokemon.h", ("who fell", "    u8 unused_13:1;\n", "    u8 nuzlockeDead:1;       // UPC: fell in a Nuzlocke\n"), include=False)
-    for step in (_pokemon, _battle, _items, _world, _types, _poison, _boxes, _ways_in, _credits):
+    for step in (_pokemon, _battle, _items, _world, _types, _mode, _poison, _boxes, _ways_in, _credits):
         step(e)
     if not dry_run:
         for f in sorted(DATA.glob("*.[ch]")):

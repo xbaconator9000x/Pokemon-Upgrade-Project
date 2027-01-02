@@ -53,5 +53,14 @@ struct ChallengeSettings
     u32 tx_Challenges_Mirror:1;
     u32 tx_Challenges_Mirror_Thief:1;
     u8 nuzlockeEncounterFlags[32];  // a bit for each place on the map
+#ifndef UPC_GRAFT
+    // Mode: 0 = the game's, 1 = as in the GBA games, 2 = as in the new ones. At the end: a save made before these has zeros here
+    u16 tx_Mode_Split:2;
+    u16 tx_Mode_Fairy:2;
+    u16 tx_Mode_Sturdy:2;
+    u16 tx_Mode_Synchronize:2;
+    u16 tx_Mode_Sitrus:2;
+    u16 tx_Mode_Recharge:2;         // 1 = always, 2 = not after a knock-out (generation I)
+#endif
 };
 

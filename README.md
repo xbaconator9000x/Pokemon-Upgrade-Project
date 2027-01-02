@@ -112,6 +112,12 @@ party limits, one type only and plenty more. You can open it again with SELECT i
 It's their code. I fitted it to the newer engine and to any game that goes through, so the level caps come from your hack's own gym leaders and the randomiser uses
 the Pokémon your hack has. It's off unless you pick it.
 
+### The Heart & Soul style
+
+`--option style=heart_soul`, or "Style" at the top of the app's options, sets many options at once so a game plays like Heart & Soul: the play rules, followers, day and night by the clock,
+their mix of battle rules (burns, sleep, critical hits and balls like in the GBA games), reusable TMs, a Linking Cord for trade evolutions and a few more. Name another option next to it and yours wins. It's still the newest
+pokeemerald-expansion underneath, not their fork, and your game keeps its own story, menus and look. Their Johto extras, like the radio and the Bug Contest, aren't in it.
+
 ### Games that already have the engine
 
 Some hacks, like Team Rocket Edition, were made with pokeemerald-expansion in the first place. There's nothing to convert there, but they don't have Heart & Soul's rules. This puts them in and leaves the rest of the game as it is:

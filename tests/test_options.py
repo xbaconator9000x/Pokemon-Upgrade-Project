@@ -76,3 +76,12 @@ def test_saved(tmp_path):
     f = tmp_path / "s.json"
     settings.save({**settings.load(f), "options": {"followers": "on"}}, f)
     assert settings.load(f)["options"] == {"followers": "on"} and settings.DEFAULTS["options"] == {}
+
+
+def test_a_style_is_its_choices_and_those_beside_it_win():
+    style = options.STYLES[0]
+    assert options.check({"style": style["value"]}) == style["choices"]                       # each one is a real option and a real choice
+    assert all(options.OPTIONS[k]["choices"][0]["value"] != v for k, v in style["choices"].items())      # and not what happens anyway: the app counts on it
+    assert options.check({"style": "heart_soul", "tms": "once"})["tms"] == "once"
+    with pytest.raises(options.OptionError):
+        options.check({"style": "nope"})

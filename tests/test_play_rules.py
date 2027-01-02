@@ -103,6 +103,11 @@ def test_words_fit_the_screen():
     lines = [x for m in re.finditer(r'COMPOUND_STRING\("([^"{]*)"\)', MENU) for x in [m[1].split("\\n")]]
     assert len(lines) > 150
     assert [x for x in lines if len(x) > 2 or any(width(y) > 198 for y in x)] == []
+    theirs = Path.home() / ".cache/upc/pokefirered/src/text.c"            # a game with FireRed's letters has the screen in those, and they are wider
+    if theirs.exists():
+        at = (f := theirs.read_text()).index("sFontNormalLatinGlyphWidths[]")
+        frlg = [int(x) for x in re.findall(r"\d+", f[f.index("{", at):f.index("};", at)])]
+        assert [y for x in lines for y in x if sum(frlg[code[c]] for c in y.replace("\\'", "'")) > 200] == []
     assert [m[1] for m in re.finditer(r'\.name\s*= COMPOUND_STRING\("([^"]*)"\)', MENU) if width(m[1]) > 94] == []
 
 
@@ -110,6 +115,7 @@ def test_nothing_chosen_is_the_plain_game():
     """An old save, or one converted from the original, has zeros there."""
     body = (p.DATA / "challenge_settings.h.txt").read_text()
     assert sum(int(n) for n in re.findall(r"u32 \w+:(\d+);", body)) == 64
+    assert sum(int(n) for n in re.findall(r"u16 tx_Mode_\w+:(\d+);", body)) == 12
     assert "tx_Challenges_OneTypeChallenge:5;   // 0 = off" in body and "tx_Features_ShinyChance:3;  // 0 = the game's" in body
     assert "sEqualizerValues[] = {0," in (c := (p.DATA / "upc_play_rules.c").read_text()) and "sExpensiveMultipliers[] = {1," in c
 
@@ -143,3 +149,10 @@ def test_rayquaza_film_is_left_out_only_where_nothing_plays_it(tmp_path):
     (m / "scripts.inc").write_text("\tend\n")
     assert prune_tables.rayquaza(tmp_path) and not prune_tables.rayquaza(tmp_path)
     assert "SetMainCallback2(exitCallback);\n        return;" in (tmp_path / "src/rayquaza_scene.c").read_text()
+
+
+def test_leaders_the_engine_left_behind_do_not_count(tmp_path):
+    """Ghost Grey: FireRed's are its own, and Emerald's names have a team of level 5"""
+    who = {"BROCK": 14, "MISTY": 21, "ERIKA": 29, "BRAWLY": 5, "WATTSON": 5, "NORMAN": 5, "WINONA": 5, "WALLACE": 5, "FLANNERY": 5}
+    party = p.teams("".join(f"=== TRAINER_LEADER_{n} ===\nName: {n}\nClass: Leader\n\nSPECIES_ABRA\nLevel: {lv}\n\n" for n, lv in who.items()))
+    assert [max(x) for x in p.by_class(party)] == [14, 21, 29]

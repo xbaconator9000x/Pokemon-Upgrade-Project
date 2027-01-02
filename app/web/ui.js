@@ -21,6 +21,7 @@ const store = (() => {
 })();
 
 const state = { going: null, last: null, game: null, need: null, originals: {}, engine: false, sources: {}, choices: {}, switches: {}, saves: {} };
+let STYLES = [];
 let SECTIONS = [];                                              // options.json, the converter's own list
 
 // ---- the text box and the menus --------------------------------------------------------------------------------------------------
@@ -93,7 +94,7 @@ function home(at) {
     { label: 'Your game', value: g ? g.name : 'Pick it', todo: !g, act: pickGame, help: g ? `${g.title}, ${mb(g.bytes.byteLength)}. Tap to pick another.` : 'Pick the FireRed, LeafGreen, Ruby, Sapphire or Emerald hack you want to upgrade. It has to be a .gba file.' },
     { label: NAME[need()], value: base ? 'Ready' : 'Pick it', todo: !base, act: pickBase, help: base ? 'The untouched original. Remembered on this device.' : `Your own untouched copy of ${NAME[need()]}. Your game gets compared with it. You only pick it once.` },
     { label: 'New engine', value: gotEngine() ? 'Ready' : state.engine ? 'Get the notes' : `Get it, ${ENGINE.mb} MB`, todo: !gotEngine(), act: getEngine, help: gotEngine() ? 'pokeemerald-expansion by RHH. Remembered on this device.' : state.engine ? `The engine is here. This game also needs the notes on ${NAME[need()]}, a few MB, once.` : 'The new engine comes straight from its makers on GitHub. You only get it once.' },
-    { label: 'Options', value: changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more.' },
+    { label: 'Options', value: styleNow() >= 0 ? STYLES[styleNow()].label : changed() ? `${changed()} changed` : 'Standard', act: () => options(0), help: 'Day and night, followers, battle rules and more, or a whole Heart & Soul style at once.' },
     { label: 'Convert a save', act: chooseSave, off: !Object.keys(state.saves).length, help: 'Moves an old save file over to a game you upgraded here.' },
     { label: going() ? 'Carry on' : 'Start', act: () => start(), off: !ready, line: true, help: () => (going() ? 'This one was cut off. It goes on from where it stopped.' : 'Takes 5 to 30 minutes. Nothing you picked gets changed or sent anywhere.') + (small ? ' This device is short on memory, so close other apps first.' : '') },
   ];
@@ -312,11 +313,28 @@ function page(title, rows, at, back) {
   if (other && !at) scrollTo(0, 0);
 }
 
+// a style is many choices at once: none, one of the list, or whatever somebody put together
+function styleNow() {
+  const mine = state.choices, n = Object.keys(mine).length, same = s => n === Object.keys(s.choices).length && Object.entries(s.choices).every(([k, v]) => mine[k] === v);
+  return Object.keys(state.switches).length ? -2 : !n ? -1 : Math.max(-2, (i => i < 0 ? -2 : i)(STYLES.findIndex(same)));
+}
+function pickStyle(step) {
+  const now = styleNow(), count = STYLES.length + 1;
+  if (now === -2 && pickStyle.sure !== true) { pickStyle.sure = true; setTimeout(() => { pickStyle.sure = false; }, 6000); return tell('That replaces the choices you made yourself. Tap again to do it.'); }
+  pickStyle.sure = false;
+  const next = now === -2 ? 0 : (now + 1 + step + count) % count - 1;
+  state.choices = next < 0 ? {} : { ...STYLES[next].choices }; state.switches = {};
+  store.set('choices', state.choices); store.set('switches', {});
+  options(0);
+}
 function options(at) {
-  const rows = SECTIONS.map((s, i) => {
+  const style = styleNow();
+  const rows = [{ label: 'Style', value: style === -2 ? 'Your own' : style < 0 ? 'Standard' : STYLES[style].label, pick: pickStyle,
+    help: style === -2 ? 'You’ve picked your own mix. This goes back to a ready-made one.' : style < 0 ? 'The newest engine as it comes, with your game’s own look. There’s also a Heart & Soul style.' : STYLES[style].help + ' You can still change anything below.' }];
+  rows.push(...SECTIONS.map((s, i) => {
     const n = s.options.filter(o => state.choices[o.key] !== undefined).length;
     return { label: s.label, value: n ? `${n} changed` : 'Standard', act: () => section(i, 0), help: s.help };
-  });
+  }));
   const n = Object.keys(state.switches).length;
   rows.push({ label: 'Every switch', value: n ? `${n} changed` : 'Standard', act: () => switches(0), line: true,
     help: state.engine ? 'All the engine’s own settings, for people who know them.' : 'All the engine’s own settings. Get the new engine first.' });
@@ -334,7 +352,7 @@ function section(s, at) {
     return { label: o.label, value: o.choices[n].label, help: o.choices[n].help,
       pick: d => { const m = (n + d + o.choices.length) % o.choices.length; choose(o.key, o.choices[m].value, m === 0); section(s, i); } };
   });
-  page(SECTIONS[s].label, rows, at, () => options(s));
+  page(SECTIONS[s].label, rows, at, () => options(s + 1));
 }
 
 function several(s, i, at) {
@@ -371,7 +389,7 @@ async function switches(at) {
   tell('Reading the engine’s settings.');
   const all = await readSwitches();
   const rows = HEADERS.map(([key, label], i) => { const n = all[key].filter(x => state.switches[x.name] !== undefined).length; return { label, value: n ? `${n} changed` : `${all[key].length}`, act: () => switchList(key, label, i, 0), help: 'These go straight to the engine. Not every mix has been tried, and some can stop the build.' }; });
-  page('Every switch', rows, at, () => options(SECTIONS.length));
+  page('Every switch', rows, at, () => options(SECTIONS.length + 1));
 }
 function switchList(key, label, i, at) {
   const rows = found[key].map((x, k) => {
@@ -791,7 +809,7 @@ async function convertSave(name) {
 }
 
 (async () => {
-  SECTIONS = await (await fetch('options.json')).json();
+  SECTIONS = await (await fetch('options.json')).json(); STYLES = await (await fetch('styles.json')).json();
   const listed = new Map(SECTIONS.flatMap(s => s.options.map(o => [o.key, o])));
   for (const [k, v] of Object.entries(await store.get('choices') || {})) { const o = listed.get(k); if (o && (!o.choices || o.choices.some(c => c.value === v))) state.choices[k] = v; }      // a newer version may have dropped some
   state.switches = await store.get('switches') || {};

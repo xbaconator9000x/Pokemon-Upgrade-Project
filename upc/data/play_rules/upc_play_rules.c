@@ -555,3 +555,154 @@ bool32 DoesSpeciesPassOneTypeChallenge(u16 species)
 
     return DoesEvoLineHaveType(species, UPC_TYPE(RULES->tx_Challenges_OneTypeChallenge), 0);
 }
+
+// =============================================================================
+// Mode: 0 is the game's own, 1 as in the GBA games, 2 as in the new ones
+// =============================================================================
+#ifndef UPC_GRAFT
+#define OLD_WAY 1
+#define NEW_WAY 2
+
+static bool32 Mode(u32 mode, bool32 gameDoes, bool32 oldWay)
+{
+    return mode == 0 ? gameDoes : mode == OLD_WAY ? oldWay : !oldWay;
+}
+
+bool32 UpcRules_SplitByType(bool32 gameDoes)
+{
+    return Mode(RULES->tx_Mode_Split, gameDoes, TRUE);
+}
+
+bool32 UpcRules_Sturdy(bool32 gameDoes)
+{
+    return Mode(RULES->tx_Mode_Sturdy, gameDoes, FALSE);
+}
+
+bool32 UpcRules_NoRecharge(bool32 gameDoes)
+{
+    return Mode(RULES->tx_Mode_Recharge, gameDoes, FALSE);
+}
+
+u32 UpcRules_SynchronizeMode(void)
+{
+    return RULES->tx_Mode_Synchronize;
+}
+
+u32 UpcRules_SitrusHeal(u32 item, u32 maxHP, u32 heal)
+{
+    if (item != ITEM_SITRUS_BERRY || RULES->tx_Mode_Sitrus == 0)
+        return heal;
+    return RULES->tx_Mode_Sitrus == OLD_WAY ? 30 : max(maxHP / 4, 1);
+}
+
+// What was there before the sixth generation, and what has the Fairy type since. A Pokemon the game's author gave other types keeps them.
+static const struct
+{
+    u16 species;
+    u8 before[2];
+    u8 since[2];
+} sFairies[] =
+{
+    {SPECIES_CLEFFA, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_FAIRY, TYPE_FAIRY}},
+    {SPECIES_CLEFAIRY, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_FAIRY, TYPE_FAIRY}},
+    {SPECIES_CLEFABLE, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_FAIRY, TYPE_FAIRY}},
+    {SPECIES_IGGLYBUFF, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_NORMAL, TYPE_FAIRY}},
+    {SPECIES_JIGGLYPUFF, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_NORMAL, TYPE_FAIRY}},
+    {SPECIES_WIGGLYTUFF, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_NORMAL, TYPE_FAIRY}},
+    {SPECIES_TOGEPI, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_FAIRY, TYPE_FAIRY}},
+    {SPECIES_TOGETIC, {TYPE_NORMAL, TYPE_FLYING}, {TYPE_FAIRY, TYPE_FLYING}},
+    {SPECIES_TOGEKISS, {TYPE_NORMAL, TYPE_FLYING}, {TYPE_FAIRY, TYPE_FLYING}},
+    {SPECIES_AZURILL, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_NORMAL, TYPE_FAIRY}},
+    {SPECIES_MARILL, {TYPE_WATER, TYPE_WATER}, {TYPE_WATER, TYPE_FAIRY}},
+    {SPECIES_AZUMARILL, {TYPE_WATER, TYPE_WATER}, {TYPE_WATER, TYPE_FAIRY}},
+    {SPECIES_SNUBBULL, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_FAIRY, TYPE_FAIRY}},
+    {SPECIES_GRANBULL, {TYPE_NORMAL, TYPE_NORMAL}, {TYPE_FAIRY, TYPE_FAIRY}},
+    {SPECIES_RALTS, {TYPE_PSYCHIC, TYPE_PSYCHIC}, {TYPE_PSYCHIC, TYPE_FAIRY}},
+    {SPECIES_KIRLIA, {TYPE_PSYCHIC, TYPE_PSYCHIC}, {TYPE_PSYCHIC, TYPE_FAIRY}},
+    {SPECIES_GARDEVOIR, {TYPE_PSYCHIC, TYPE_PSYCHIC}, {TYPE_PSYCHIC, TYPE_FAIRY}},
+    {SPECIES_MIME_JR, {TYPE_PSYCHIC, TYPE_PSYCHIC}, {TYPE_PSYCHIC, TYPE_FAIRY}},
+    {SPECIES_MR_MIME, {TYPE_PSYCHIC, TYPE_PSYCHIC}, {TYPE_PSYCHIC, TYPE_FAIRY}},
+    {SPECIES_MAWILE, {TYPE_STEEL, TYPE_STEEL}, {TYPE_STEEL, TYPE_FAIRY}},
+    {SPECIES_COTTONEE, {TYPE_GRASS, TYPE_GRASS}, {TYPE_GRASS, TYPE_FAIRY}},
+    {SPECIES_WHIMSICOTT, {TYPE_GRASS, TYPE_GRASS}, {TYPE_GRASS, TYPE_FAIRY}},
+};
+
+enum Type UpcRules_SpeciesType(u16 species, u32 slot, enum Type type)
+{
+    u32 i, mode = RULES->tx_Mode_Fairy;
+
+    if (mode == 0)
+        return type;
+    for (i = 0; i < ARRAY_COUNT(sFairies); i++)
+    {
+        const u8 *from = mode == OLD_WAY ? sFairies[i].since : sFairies[i].before;
+
+        if (sFairies[i].species != species)
+            continue;
+        if (gSpeciesInfo[species].types[0] != from[0] || gSpeciesInfo[species].types[1] != from[1])
+            return type;
+        return mode == OLD_WAY ? sFairies[i].before[slot] : sFairies[i].since[slot];
+    }
+    return type;
+}
+
+static const struct
+{
+    u16 move;
+    u8 before;
+} sFairyMoves[] =
+{
+    {MOVE_FAIRY_WIND, TYPE_NORMAL},
+    {MOVE_DISARMING_VOICE, TYPE_NORMAL},
+    {MOVE_DAZZLING_GLEAM, TYPE_NORMAL},
+    {MOVE_MOONBLAST, TYPE_DARK},
+    {MOVE_DRAINING_KISS, TYPE_NORMAL},
+    {MOVE_PLAY_ROUGH, TYPE_NORMAL},
+    {MOVE_BABY_DOLL_EYES, TYPE_NORMAL},
+    {MOVE_AROMATIC_MIST, TYPE_NORMAL},
+    {MOVE_CRAFTY_SHIELD, TYPE_NORMAL},
+    {MOVE_FAIRY_LOCK, TYPE_NORMAL},
+    {MOVE_FLOWER_SHIELD, TYPE_GRASS},
+    {MOVE_FLORAL_HEALING, TYPE_GRASS},
+    {MOVE_MISTY_TERRAIN, TYPE_NORMAL},
+    {MOVE_MISTY_EXPLOSION, TYPE_NORMAL},
+    {MOVE_GEOMANCY, TYPE_PSYCHIC},
+    {MOVE_LIGHT_OF_RUIN, TYPE_NORMAL},
+    {MOVE_FLEUR_CANNON, TYPE_GRASS},
+    {MOVE_SPIRIT_BREAK, TYPE_FIGHTING},
+    {MOVE_NATURES_MADNESS, TYPE_NORMAL},
+    {MOVE_DECORATE, TYPE_NORMAL},
+    {MOVE_STRANGE_STEAM, TYPE_NORMAL},
+    {MOVE_SPARKLY_SWIRL, TYPE_NORMAL},
+    {MOVE_ALLURING_VOICE, TYPE_NORMAL},
+    {MOVE_SPRINGTIDE_STORM, TYPE_FLYING},
+    {MOVE_GUARDIAN_OF_ALOLA, TYPE_NORMAL},
+    {MOVE_LETS_SNUGGLE_FOREVER, TYPE_NORMAL},
+    {MOVE_TWINKLE_TACKLE, TYPE_NORMAL},
+    {MOVE_MAX_STARFALL, TYPE_NORMAL},
+    {MOVE_G_MAX_FINALE, TYPE_NORMAL},
+    {MOVE_G_MAX_SMITE, TYPE_NORMAL},
+    {MOVE_MAGICAL_TORQUE, TYPE_PSYCHIC},
+    {MOVE_SWEET_KISS, TYPE_NORMAL},
+    {MOVE_CHARM, TYPE_NORMAL},
+    {MOVE_MOONLIGHT, TYPE_NORMAL},
+};
+
+enum Type UpcRules_MoveType(u16 move, enum Type type)
+{
+    u32 i;
+
+    if (RULES->tx_Mode_Fairy == 0)
+        return type;
+    if (RULES->tx_Mode_Fairy == NEW_WAY)
+        return type == TYPE_NORMAL && (move == MOVE_CHARM || move == MOVE_MOONLIGHT || move == MOVE_SWEET_KISS) ? TYPE_FAIRY : type;
+    if (type != TYPE_FAIRY)
+        return type;
+    for (i = 0; i < ARRAY_COUNT(sFairyMoves); i++)
+    {
+        if (sFairyMoves[i].move == move)
+            return sFairyMoves[i].before;
+    }
+    return TYPE_NORMAL;
+}
+#endif

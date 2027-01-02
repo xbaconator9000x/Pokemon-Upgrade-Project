@@ -88,6 +88,13 @@ bool32 UpcRules_NoEVs(void);
 bool32 UpcRules_HmHelp(u16 move);
 s32 UpcRules_ApplyExpMultiplier(s32 exp);
 void UpcScriptHealParty(void);
+bool32 UpcRules_SplitByType(bool32 gameDoes);
+bool32 UpcRules_Sturdy(bool32 gameDoes);
+bool32 UpcRules_NoRecharge(bool32 gameDoes);
+u32 UpcRules_SynchronizeMode(void);         // 0: the game's
+u32 UpcRules_SitrusHeal(u32 item, u32 maxHP, u32 heal);
+enum Type UpcRules_SpeciesType(u16 species, u32 slot, enum Type type);
+enum Type UpcRules_MoveType(u16 move, enum Type type);
 
 // src/upc_play_rules_menu.c
 void CB2_UpcPlayRulesNewGame(void);         // the screen before a new game; goes on to CB2_NewGame
