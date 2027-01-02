@@ -1,8 +1,18 @@
-# Upgrade Project app 1.18.1
+# Upgrade Project app 1.21
 
 The app takes a FireRed, LeafGreen, Ruby, Sapphire or Emerald game, or a hack of one, and moves it onto pokeemerald-expansion, all on your own device. Nothing gets uploaded.
 
-New in 1.18.1: updated app icon. This is a visual update only; the converter works the same way.
+New in 1.21:
+- **Change the game.** Once a game is upgraded you can search what people say, trainers, scripts or any other file in it, change it, and build the game again on the same device. No computer needed. The first build after an app update redoes nearly everything. After that a small change is quick: about 20 seconds on my test machine, where the whole upgrade took 10 minutes. If something's wrong, it opens the file at that line.
+- **Build a source zip.** For a source you changed somewhere else. To change maps on a phone, save the source, open the zip in [PokéBacon Studio](https://github.com/xbaconator9000x/pokebacon-studio), export it and build it here.
+- **Put it on GitHub.** Sets up the game's source for a private repo of yours, where GitHub can build it too. If a build there stops at `heal_locations.json`, run it again. That's a timing problem in the engine's build and I have a fix coming.
+- **Heart & Soul style.** One choice at the top of the options that turns on their rules screen, followers, day and night by the clock and their mix of battle rules. Your game keeps its own story and look.
+- **Their MODE tab in the play rules:** physical and special split, Fairy type, Sturdy, Synchronize, Sitrus Berry and Hyper Beam's rest.
+- Level caps don't count gym leaders the engine left behind any more. In Ghost Grey they started at level 5.
+
+I tested all this in a browser and an emulator on a computer, mostly with Ash Gray. I haven't tried it on a phone yet. Upgrading another game replaces the source and your changes, so save the source first.
+
+New in 1.18.1: updated app icon.
 
 New in 1.18: **hacks compiled from any of the five games, and Monomyth.**
 - **Hacks compiled from the FireRed, LeafGreen, Ruby or Sapphire source** go through the normal upgrade now, like the Emerald ones already did, whichever compiler they were made with. What the author wrote in code doesn't come across, same as with every other hack, and the report lists it.
@@ -57,7 +67,7 @@ New since 1.9:
 - **Trade evolutions, under Options, Pokémon.** Pokémon that need a trade can evolve by level instead (37, or by levelling up with the item they'd be traded with), or with a Linking Cord from the shop. If your hack already changed how they evolve, that stays.
 
 New since 1.8:
-- **Save the source.** When a game's done you can also save it as files you can open and change: a zip with the whole pokeemerald-expansion project of your game. Maps, scripts, flags and pictures have readable names like `MandarinIsland_Mart`, and there's a short note above every map and script saying what it does. You need a computer to do anything with it. Start with `SOURCE_GUIDE.md`.
+- **Save the source.** When a game's done you can also save it as files you can open and change: a zip with the whole pokeemerald-expansion project of your game. Maps, scripts, flags and pictures have readable names like `MandarinIsland_Mart`, and there's a short note above every map and script saying what it does. Start with `SOURCE_GUIDE.md`.
 - **Names, under Options, Pokémon.** Pick Pikachu and Pokémon are written like Pikachu instead of PIKACHU. The companion app PokeDaisy should then show your party, bag, money and where you are by itself. I checked that against its code but haven't tried it in PokeDaisy yet.
 
 The source has the hack's maps, text and art in it. Ask whoever made the hack before you share it.
